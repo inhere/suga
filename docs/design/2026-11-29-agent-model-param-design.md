@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # agent 工具按次指定子 agent 模型 设计
 
-> 状态：Draft 0.1 / 待人工计划批准；issue `suga-kdv1`
+> 状态：Draft 0.2 / 待人工计划批准；issue `suga-kdv1`
 
 - 思考模式：RIGOROUS；核心目标：`agent` 工具加可选 `model`，模型可把便宜的搜索交给便宜模型、难的分析交给强模型。
 - scope freeze：`agent` 工具参数与校验、子 agent 模型优先级、trace / `:tasks` / 页脚显示实际模型；其余 deferred。
@@ -12,6 +12,7 @@
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
 | 0.1 | 2026-11-29 | Claude | 初稿 |
+| 0.2 | 2026-11-29 | Claude | 用户 2026-11-29“kdv1 Q1 选 A，Q2 选 A，Q3 选 A”：Q1–Q3 转为 D8–D10，待确认清空 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -26,7 +27,7 @@
 ## 范围与非目标
 
 - 范围：explore / research 子 agent（前台与后台）。
-- 非目标：fork（固定主会话模型以复用缓存）；新 provider、裸 endpoint；按模型的步数/token 上限；`:model` 后默认模型的跟随（见 Q1）。
+- 非目标：fork（固定主会话模型以复用缓存）；新 provider、裸 endpoint；按模型的步数/token 上限；`agents.model` 为空时默认跟随 `:model` 切换后的当前模型（维持现状，另登记 issue，D8）。
 
 ## 已确认事实与规范
 
@@ -70,11 +71,14 @@
 
 - D1 取值：只接受可选模型集里的规范 `<provider>/<model>`，精确匹配，不走宽松匹配；错误沿用 `:model` 写法 `model %q is not configured; choose one of: ...`，超过 20 个截断为 `... N more`。
 - D2 暴露：用 JSON Schema `enum`，启动时由配置生成并排序，之后不变；`:model` 不改配置也不重建工具表，前缀保持稳定；描述只写一句“省略则用默认子 agent 模型”。
-- D3 优先级：per-call `model` > `agents.model` > 启动模型（`--model` / `SUGA_MODEL` / `model`）；现状保留，不改为跟随 `:model`（Q1）。
+- D3 优先级：per-call `model` > `agents.model` > 启动模型（`--model` / `SUGA_MODEL` / `model`）；现状保留，不改为跟随 `:model`（D8）。
 - D4 fork：带 `model` 直接返回错误，说明 fork 用本会话模型以复用缓存。不选静默忽略：模型会以为拿到了便宜的运行。
 - D5 上限：窗口、价格、输出上限、fallback 链随所选模型；`agents.max_steps/max_tokens/timeout` 与 budget 不按模型区分。
 - D6 可见：trace attr `model`、任务 Label `model`、页脚追加模型；`:tasks` 仅在传了 `model` 时 Summary 写成 `agent: <描述> [<ref>]`（任务开始时已知）。
 - D7 开关：不加 `agents.allow_model_param`；选模型不是安全边界，费用由已有上限兜底。
+- D8 默认模型：本次不改为跟随 `:model`，现状写入非目标，另登记 issue。
+- D9 覆盖：per-call `model` 可覆盖 `agents.model`，由 `agents.max_tokens` 与 budget 兜底。
+- D10 暴露度：维持 Full，走两轴评审。
 
 ## 验证
 
@@ -87,10 +91,12 @@
 
 ## 待确认事项
 
-- Q1 `agents.model` 为空时，默认是否改为跟随 `:model` 切换后的当前模型？A 不改，另登记 issue（推荐，行为变化与本参数无关）；B 本次一起改。
-- Q2 设了 `agents.model` 后，per-call `model` 是否仍可覆盖？A 可覆盖，靠 `agents.max_tokens` 与 budget 兜底（推荐）；B 设了即锁定，不暴露参数。
-- Q3 暴露度：A 维持 Full（推荐，除非能给出无外部用户的依据）；B 用户提供依据后入本机工具档，一轮合并轴评审。
+无。选项记录（用户 2026-11-29 均选 A）：
+
+- Q1 默认是否跟随 `:model`：A 不改，另登记 issue；B 本次一起改。→ A（D8）
+- Q2 per-call 能否覆盖 `agents.model`：A 可覆盖；B 设了即锁定。→ A（D9）
+- Q3 暴露度：A 维持 Full；B 给出依据后入本机工具档。→ A（D10）
 
 ## 结论与人工计划 Gate
 
-按 D1–D7 实施，预计 6 个文件、约 150 行。需要用户回复 Q1–Q3 并批准本设计后再写计划；本设计不授权实施。
+按 D1–D10 实施，预计 6 个文件、约 150 行。待确认项已由用户定（D8–D10）；需用户批准本设计后再写计划；本设计不授权实施。
