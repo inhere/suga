@@ -225,3 +225,88 @@ func waitAgentRunning(t *testing.T, agents *fakeAgents, m *tasks.Manager) {
 	}
 	t.Fatal("the agent task did not start in time")
 }
+
+// scopeCountAgents counts Scope calls: a refused call must not reach it.
+type scopeCountAgents struct {
+	fakeAgents
+	scopes int
+}
+
+func (s *scopeCountAgents) Scope(ctx context.Context) (string, string) {
+	s.scopes++
+	return s.fakeAgents.Scope(ctx)
+}
+
+func TestAgentModel(t *testing.T) {
+	refs := []string{"openai/gpt-4o", "other/m1", "p3/x"}
+	run := func(tool *AgentTool, args map[string]any) (*api.ToolResult, error) {
+		return tool.Execute(api.WithSessionID(context.Background(), "s1"), api.ToolCall{CallID: "c7", Name: "agent", Arguments: args})
+	}
+	modelProp := func(tool *AgentTool) map[string]any {
+		props := tool.Schema().InputSchema["properties"].(map[string]any)
+		prop, _ := props["model"].(map[string]any)
+		return prop
+	}
+
+	t.Run("the enum keeps the SetModels order, schema after schema", func(t *testing.T) {
+		tool := NewAgentTool(&fakeAgents{})
+		tool.SetModels(refs)
+		want := []any{"openai/gpt-4o", "other/m1", "p3/x"}
+		assert.Eq(t, want, modelProp(tool)["enum"])
+		assert.Eq(t, want, modelProp(tool)["enum"])
+		assert.StrContains(t, modelProp(tool)["description"].(string), "Not for type fork")
+		// The caller's slice is copied.
+		refs[0] = "changed/x"
+		assert.Eq(t, want, modelProp(tool)["enum"])
+		refs[0] = "openai/gpt-4o"
+	})
+	t.Run("no model argument below two models", func(t *testing.T) {
+		tool := NewAgentTool(&fakeAgents{})
+		assert.Nil(t, modelProp(tool))
+		tool.SetModels(nil)
+		assert.Nil(t, modelProp(tool))
+		tool.SetModels([]string{"openai/gpt-4o"})
+		assert.Nil(t, modelProp(tool))
+	})
+	t.Run("a direct call with an unknown model fails and lists the choices", func(t *testing.T) {
+		agents := &fakeAgents{}
+		tool := NewAgentTool(agents)
+		tool.SetModels(refs)
+		_, err := run(tool, map[string]any{"prompt": "x", "model": "nope/x"})
+		assert.Require(t, assert.Err(t, err))
+		assert.StrContains(t, err.Error(), `model "nope/x" is not configured`)
+		for _, ref := range refs {
+			assert.StrContains(t, err.Error(), ref)
+		}
+		assert.Len(t, agents.requests(), 0)
+	})
+	t.Run("fork with a model fails before Scope", func(t *testing.T) {
+		agents := &scopeCountAgents{}
+		tool := NewAgentTool(agents)
+		tool.SetModels(refs)
+		tool.SetTasks(newAgentTaskManager(t, tasks.Limits{}))
+		_, err := run(tool, map[string]any{"prompt": "x", "type": "fork", "model": "other/m1"})
+		assert.Require(t, assert.Err(t, err))
+		assert.StrContains(t, err.Error(), "model cannot be used with type fork")
+		assert.Eq(t, 0, agents.scopes)
+		assert.Len(t, agents.requests(), 0)
+	})
+	t.Run("a valid model reaches RunAgent and the meta shows the reported one", func(t *testing.T) {
+		agents := &fakeAgents{rep: AgentReport{SessionID: "sess_c", Report: "ok", Stop: "final", Model: "other/m1", ModelChanged: true}}
+		tool := NewAgentTool(agents)
+		tool.SetModels(refs)
+		res, err := run(tool, map[string]any{"prompt": "x", "model": " other/m1 "})
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Require(t, assert.Len(t, agents.requests(), 1))
+		assert.Eq(t, "other/m1", agents.requests()[0].Model)
+		assert.Eq(t, "other/m1", res.Metadata["model"])
+	})
+	t.Run("no model, no meta key", func(t *testing.T) {
+		tool := NewAgentTool(&fakeAgents{})
+		tool.SetModels(refs)
+		res, err := run(tool, map[string]any{"prompt": "x"})
+		assert.Require(t, assert.NoErr(t, err))
+		_, has := res.Metadata["model"]
+		assert.False(t, has)
+	})
+}
