@@ -10,7 +10,7 @@
 
 ### 修复
 
-- 终端冒烟（`test/ptye2e`）：回合结束后只等到 `▣ 完成` 或 `tokens · ` 就发下一行 / Ctrl-C / Ctrl-D 的用例，在负载高的全量冒烟下会偶发失败——键在行编辑器重画提示符前到达被吞掉（suga-uxmu）。约二十个用例统一补上 `promptReady`（等新提示符画出来再发键），`promptReady` 超时现在计为用例失败（以前只记日志），并去掉了若干固定 `time.Sleep`（suga-rjhj）。
+- 终端冒烟（`test/ptye2e`）：回合结束后只等到 `▣ 完成` 或 `tokens · ` 就发下一行 / Ctrl-C / Ctrl-D 的用例，在负载高的全量冒烟下会偶发失败——键在行编辑器重画提示符前到达被吞掉（suga-uxmu）。约二十个用例统一补上 `promptReady`（等新提示符画出来再发键），`promptReady` 超时本来就算用例失败（经 `until` → `check` → `t.Errorf`），只是它的注释写着“只记日志”，现已改正；同时去掉了若干固定 `time.Sleep`（suga-rjhj）。
 
 ## [0.58.0] - 2026-11-28
 
