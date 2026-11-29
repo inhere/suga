@@ -247,22 +247,28 @@ func TestChatPTYSmoke(t *testing.T) {
 		expect(t, s, `❯ `, mark)
 
 		s.SendLine("write it")
-		expect(t, s, `允许执行 file_write`, mark)
+		expectApproval(t, s, mark, 1)
+		answered := s.Mark()
 		s.SendLine("y")
 		expect(t, s, `工具处理完成`, mark)
+		// 回合收尾、新提示符画出之后再发下一行：提前敲入的行会被当作插话丢掉。
+		promptReady(t, s, answered)
 		if body, err := os.ReadFile(filepath.Join(work, "approved.txt")); err != nil || string(body) != "APPROVED" {
 			t.Fatalf("accepted write = %q, %v; terminal tail:\n%s", body, err, tail(s.Text()))
 		}
 
 		mark = s.Mark()
 		s.SendLine("reject it")
-		expect(t, s, `允许执行 file_write`, mark)
+		expectApproval(t, s, mark, 2)
+		answered = s.Mark()
 		s.SendLine("n")
 		expect(t, s, `用户拒绝执行 file_write`, mark)
 		if _, err := os.Stat(filepath.Join(work, "rejected.txt")); !os.IsNotExist(err) {
 			t.Fatalf("rejected write exists or stat failed: %v; terminal tail:\n%s", err, tail(s.Text()))
 		}
-		promptReady(t, s, mark)
+		// 用回答之后的 mark：以 mark 为起点会匹配到 "reject it" 自己回显出来的
+		// "↳ ❯"，提示符还没回来就发 :quit，被当成插话，模型又被问了一轮。
+		promptReady(t, s, answered)
 		s.SendLine(":quit")
 		waitExit(t, s)
 	})
@@ -490,6 +496,22 @@ func expect(t *testing.T, s *ptytest.Session, pattern string, mark int) {
 	if !s.Expect(pattern, mark, 15*time.Second) {
 		t.Fatalf("expected %q; terminal tail:\n%s", pattern, tail(s.Text()))
 	}
+}
+
+// expectApproval 等第 nth 个“允许执行 file_write”确认问题出现。除了看去掉 ANSI 的
+// 字节流，也看屏幕模型：问题所在行可能被输入行/状态行的重绘切开（ConPTY 上尤其
+// 常见，字节流里就拼不出完整文字），而终端屏幕上它仍然是完整的一行。
+// 匹配的文字不变，只是不再依赖重绘恰好不切开它。
+func expectApproval(t *testing.T, s *ptytest.Session, mark, nth int) {
+	t.Helper()
+	const question = `允许执行 file_write`
+	want := unspaced(question)
+	for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		if s.Contains(question, mark) || strings.Count(screenText(s, 100), want) >= nth {
+			return
+		}
+	}
+	t.Fatalf("expected %q (#%d); terminal tail:\n%s", question, nth, tail(s.Text()))
 }
 
 func waitExit(t *testing.T, s *ptytest.Session) {

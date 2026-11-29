@@ -5,6 +5,7 @@ package ptye2e
 import (
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -106,9 +107,20 @@ func TestChatBudget(t *testing.T) {
 		time.Sleep(300 * time.Millisecond)
 		requests := len(fake.Requests())
 		before := s.Mark()
-		s.SendLine("不应调用模型")
-		// The prompt drawn after the line (not the echo of the line itself).
-		until(t, s, "spent session still returns to prompt", `(?:\n|↳ )❯`, before)
+		const spentLine = "不应调用模型"
+		s.SendLine(spentLine)
+		// 按屏幕状态等：发送的那行已留在历史里（"❯ 不应调用模型"），且最后一行是
+		// 回来的空提示符。字节流里找 "\n❯" 依赖终端怎么换行（ConPTY 用光标定位重绘，
+		// 不一定有换行），负载下也可能被重绘切开。
+		returned := false
+		for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+			rows := screenRows(s, 100)
+			if len(rows) > 1 && rows[len(rows)-1] == "❯" && slices.Contains(rows[:len(rows)-1], "❯ "+spentLine) {
+				returned = true
+				break
+			}
+		}
+		check(t, "spent session still returns to prompt", returned)
 		time.Sleep(500 * time.Millisecond)
 		check(t, "short-circuit has no second wrap-up request", !s.Contains(`▣`, before))
 		check(t, "session short-circuit made no extra model request", len(fake.Requests()) == requests && requests <= 2)
