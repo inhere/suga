@@ -51,11 +51,13 @@ func (s *subAgents) ForkSeed(ctx context.Context, req native.AgentRequest) (any,
 	if runner == nil {
 		return nil, &personal.ForkUnavailableError{Reason: "no_request"}
 	}
-	// A request without a call is the :bg entry: no turn runs, so there is no
-	// model call to continue from and the seed is the between-turns one. Seeding
-	// it here (not before AgentTool.StartFork) keeps one seed path for both
-	// entries, after the limit check.
-	if req.CallID == "" {
+	// A command entry (chat's :bg) runs no turn, so there is no model call to
+	// continue from and the seed is the between-turns one. The marker decides,
+	// not an empty CallID: a model call whose CallID is missing stays on the
+	// model path and is refused there (no_request), never rebuilt as :bg.
+	// Seeding it here (not before AgentTool.StartFork) keeps one seed path for
+	// both entries, after the limit check.
+	if req.FromCommand {
 		return runner.ForkSeedBetweenTurns(ctx, req.ParentSession, req.Prompt)
 	}
 	return runner.ForkSeedForCall(ctx, req.ParentSession, req.CallID, req.Prompt)
@@ -108,9 +110,10 @@ func newStartFork(run *personal.Runner, agentTool *native.AgentTool) func(ctx co
 			return tasks.Info{}, errors.New("agent: fork needs a task")
 		}
 		// The session is on the ctx (chat sets it) and the seed comes from the parent
-		// Runner itself, so this path needs no late binding of its own.
+		// Runner itself, so this path needs no late binding of its own. FromCommand
+		// is what tells the seed path this is :bg, not a model call.
 		req := native.AgentRequest{Description: forkTaskLabel(task), Prompt: task,
-			ParentSession: api.SessionIDFrom(ctx)}
+			ParentSession: api.SessionIDFrom(ctx), FromCommand: true}
 		return agentTool.StartFork(ctx, req)
 	}
 }

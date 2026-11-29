@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
 
 	appconfig "github.com/inhere/suga/internal/config"
@@ -138,5 +139,45 @@ func TestForkRunner(t *testing.T) {
 		_, err := s.ForkSeed(context.Background(), native.AgentRequest{})
 		var unavailable *personal.ForkUnavailableError
 		assert.True(t, errors.As(err, &unavailable))
+	})
+}
+
+// TestForkSeedEntryMarker: which seed a fork gets is decided by
+// AgentRequest.FromCommand, not by an empty CallID. A model call that reaches
+// the tool without one stays on the model path and is refused there, so it can
+// never be seeded (or rebuilt) as chat's :bg would be.
+func TestForkSeedEntryMarker(t *testing.T) {
+	resetConfig(t)
+	t.Setenv("SUGA_HOME", t.TempDir())
+	t.Setenv("SUGA_SESSION_ID", "")
+	fake := &betweenTurnsServer{}
+	server := fake.start(t)
+	setProviders(t, map[string]any{"openai": map[string]any{"api_key": "k", "base_url": server.URL}})
+	assert.NoErr(t, gkconfig.Set("model", "openai/gpt-4o"))
+	assert.NoErr(t, gkconfig.Set("mcp.servers", nil))
+	assert.NoErr(t, gkconfig.Set("agents.enabled", true))
+	rt, err := Open(context.Background(), Options{Workspace: t.TempDir(), RuleCWD: t.TempDir()})
+	assert.Require(t, assert.NoErr(t, err))
+	t.Cleanup(func() { _ = rt.Close() })
+	// One completed turn: the session has a request a seed could be built from,
+	// so a refusal below is the entry marker's doing and not a missing request.
+	res, err := rt.Runner.Run(context.Background(), personal.RunRequest{Prompt: "修一下解析器"})
+	assert.Require(t, assert.NoErr(t, err))
+	s := &subAgents{fork: &forkHost{}}
+	s.fork.bind(rt.Runner)
+
+	t.Run("a model call without a CallID is refused, not rebuilt as :bg", func(t *testing.T) {
+		_, err := s.ForkSeed(context.Background(), native.AgentRequest{ParentSession: res.SessionID, Prompt: "查一下 X"})
+		var unavailable *personal.ForkUnavailableError
+		assert.Require(t, assert.True(t, errors.As(err, &unavailable)))
+		assert.Eq(t, "no_request", unavailable.Reason)
+	})
+	t.Run("a command entry takes the between-turns seed", func(t *testing.T) {
+		seed, err := s.ForkSeed(context.Background(), native.AgentRequest{
+			ParentSession: res.SessionID, Prompt: "查一下 X", FromCommand: true})
+		assert.Require(t, assert.NoErr(t, err))
+		got, err := forkSeedOf(seed)
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, "bg", got.Source)
 	})
 }
