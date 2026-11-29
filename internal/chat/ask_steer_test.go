@@ -34,6 +34,12 @@ func TestChatInputSource_AskOnSteerReadRepaintsTheNextPrompt(t *testing.T) {
 			res := h.answer(t, asked)
 			assert.NoErr(t, res.err)
 
+			// Ask 在答案被取走之后重新挂起转向读取（向 reader goroutine 发请求）；该读取启动后
+			// 会自己画一次提示符。等它阻塞在键盘读取上，让这次绘制先完成，
+			// 再请求下一个提示符；否则它可能落进下面检查的片段里，被误认为残留的
+			// 转向提示符。
+			waitKbIdle(t, h.kb)
+
 			// The real turn keeps the re-armed steer read until it ends. This test
 			// models that end before asking for the next prompt.
 			h.source.SetBusy(false)
