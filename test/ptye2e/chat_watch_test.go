@@ -162,7 +162,7 @@ func stopHookScenario(t *testing.T, binary string) {
 	m = s.Mark()
 	s.SendLine("你好")
 	until(t, s, "stop: first turn ends", `tokens · `, m)
-	settleOutput(s, len(s.RawText()), 500*time.Millisecond) // back at the prompt
+	promptReady(t, s, m) // back at the prompt
 	m = s.Mark()
 	s.SendLine("第二句") // while the first Stop still runs (it sleeps 3s)
 	until(t, s, "stop: second turn ends", `tokens · `, m)

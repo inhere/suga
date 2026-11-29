@@ -74,7 +74,8 @@ func TestChatResume(t *testing.T) {
 	m = first.Mark()
 	first.SendLine("第一句")
 	check(t, "the turn answers", first.Expect(resumeTail, m, 15*time.Second) && first.Expect(`tokens · `, m, 15*time.Second))
-	time.Sleep(300 * time.Millisecond)
+	// The next line waits for the redrawn prompt (suga-rjhj).
+	promptReady(t, first, m)
 	first.SendLine("第二句")
 	check(t, "the second turn reached the model", fake.WaitArrived(2, 15*time.Second))
 	// Killed mid-turn: nothing resets the running status.
@@ -131,8 +132,9 @@ func TestChatResume(t *testing.T) {
 	text := byID.Since(m)
 	check(t, "--session-id: the notice is above the answer", strings.Index(text, resumeRecovered) >= 0 && strings.Index(text, resumeRecovered) < strings.Index(text, resumeTail))
 	check(t, "--session-id: the model was asked once more", fake.Arrived() == 3)
-	// Leave it running again, for the `run --resume` path below.
-	time.Sleep(300 * time.Millisecond)
+	// Leave it running again, for the `run --resume` path below: the fourth line
+	// is typed only at the redrawn prompt (suga-rjhj).
+	promptReady(t, byID, m)
 	byID.SendLine("第四句")
 	check(t, "the killed turn reached the model", fake.WaitArrived(4, 15*time.Second))
 	killChat(t, chatPID(t, binary, work, env, sid))

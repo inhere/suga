@@ -48,6 +48,7 @@ func TestChatRender(t *testing.T) {
 	expect(t, s, `tokens · `, mark)
 
 	// :code shows the block it folded whole, again highlighted.
+	promptReady(t, s, mark)
 	mark = s.Mark()
 	s.SendLine(":code")
 	expect(t, s, fmt.Sprintf(`第 1 个代码块（go，共 %d 行）`, codeLines+2), mark)

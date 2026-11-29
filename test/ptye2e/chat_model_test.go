@@ -129,6 +129,7 @@ func TestChatModel(t *testing.T) {
 	first.SendLine("first request")
 	check(t, "next request uses m2", sameStrings(waitModels(fake, 1), []string{"m2"}))
 	expect(t, first, `tokens · `, mark)
+	promptReady(t, first, mark)
 	first.SendLine(":quit")
 	waitExit(t, first)
 	found := sessionIDLine.FindStringSubmatch(first.Text())
@@ -150,6 +151,7 @@ func TestChatModel(t *testing.T) {
 	second.SendLine("resumed request")
 	check(t, "resumed request uses m2", sameStrings(waitModels(fake, 2), []string{"m2", "m2"}))
 	expect(t, second, `tokens · `, mark)
+	promptReady(t, second, mark)
 	second.SendLine(":quit")
 	waitExit(t, second)
 

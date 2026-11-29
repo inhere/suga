@@ -8,6 +8,10 @@
 
 - 公开 API：`pkg/agentcore/tools/native` 的 `AgentRequest` 新增 `FromCommand`，由宿主里以命令启动分身的入口（chat 的 `:bg`）设为 `true`，模型调用永远为 `false`。宿主据此选择分身种子：`true` 用“回合之间”的种子（可续写或重建），`false` 走模型调用路径（取不到当步请求时以 `no_request` 拒绝）。此前靠 `CallID` 是否为空区分这两个入口，模型侧任何一条 `CallID` 为空的新路径都会被误当成 `:bg` 重建。
 
+### 修复
+
+- 终端冒烟（`test/ptye2e`）：回合结束后只等到 `▣ 完成` 或 `tokens · ` 就发下一行 / Ctrl-C / Ctrl-D 的用例，在负载高的全量冒烟下会偶发失败——键在行编辑器重画提示符前到达被吞掉（suga-uxmu）。约二十个用例统一补上 `promptReady`（等新提示符画出来再发键），`promptReady` 超时现在计为用例失败（以前只记日志），并去掉了若干固定 `time.Sleep`（suga-rjhj）。
+
 ## [0.58.0] - 2026-11-28
 
 ### 新增

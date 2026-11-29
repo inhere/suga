@@ -325,6 +325,10 @@ func steerSend(t *testing.T, binary string) {
 
 	// --- an aborted turn discards the message (exit 3) ----------------------
 	steerRemoveMarker(t, marker)
+	// The previous turn's answer is on screen but its status line is not: the
+	// next line must wait for the redrawn prompt (suga-rjhj).
+	until(t, s, "send: the second turn ends", `tokens · `, m)
+	promptReady(t, s, m)
 	m = s.Mark()
 	s.SendLine("再跑一个长命令")
 	until(t, s, "send: tool call shown (third turn)", `\$ shell_exec`, m)

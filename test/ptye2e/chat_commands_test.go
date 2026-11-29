@@ -65,6 +65,10 @@ func TestChatCommands(t *testing.T) {
 		if !s.Expect(`\x07`, mark, 3*time.Second) {
 			t.Errorf("FAIL completion bell; terminal tail:\n%q", tail(s.RawText()))
 		}
+		expect(t, s, `tokens · `, mark)
+		// The bell line closes the turn: the next line goes in at a redrawn
+		// prompt only (suga-rjhj).
+		promptReady(t, s, mark)
 		step(":usage", `本次 1 轮`)
 		mark = step(":tasks", `running`)
 		check(t, "running task listed", s.Contains(`TASK_COMMAND|sleep 5|Start-Sleep`, mark))
@@ -81,7 +85,10 @@ func TestChatCommands(t *testing.T) {
 		expect(t, s, `历史消息：`, mark)
 		step(":context -h", `用法：:context`)
 		step(":sessio", `未知命令 :sessio，是否想用 :session`)
-		step(":)", `tokens · `)
+		mark = step(":)", `tokens · `)
+		// Ctrl-C reaches the line editor only at a prompt, not while the turn's
+		// status line is still being drawn (suga-rjhj).
+		promptReady(t, s, mark)
 		s.SendCtrlC()
 		time.Sleep(200 * time.Millisecond)
 		s.SendCtrlC()
@@ -101,6 +108,7 @@ func TestChatCommands(t *testing.T) {
 		expect(t, s, `❯ `, mark)
 		s.SendLine("read it")
 		expect(t, s, `tokens · `, mark)
+		promptReady(t, s, mark)
 		mark = s.Mark()
 		s.SendLine(":context --files")
 		expect(t, s, `target.txt · file_read`, mark)

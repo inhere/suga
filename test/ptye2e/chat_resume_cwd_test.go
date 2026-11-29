@@ -220,6 +220,8 @@ func resumeCwdQuestionScenario(t *testing.T, binary, wsA, wsB string, env []stri
 		s.SendLine(resumeCwdPrompt)
 		check(t, name+": the relative file of directory A is found", s.Expect(resumeCwdMark, mark, 15*time.Second))
 		check(t, name+": the turn ends", s.Expect(`tokens · `, mark, 15*time.Second))
+		// :exit is typed only at the redrawn prompt (suga-rjhj).
+		promptReady(t, s, mark)
 	}
 	mark = s.Mark()
 	s.SendLine(":exit")

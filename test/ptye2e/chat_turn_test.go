@@ -152,6 +152,9 @@ func TestChatPTYSmokeTurns(t *testing.T) {
 		// The turn ends while the task runs: the background call returns at once.
 		expect(t, s, `命令完成`, mark)
 		expect(t, s, `tokens ·`, mark)
+		// :tasks is typed at the redrawn prompt of the turn that just ended
+		// while its background task keeps running (suga-rjhj).
+		promptReady(t, s, mark)
 
 		s.SendLine(":tasks")
 		expect(t, s, `t1 · running ·`, mark)
