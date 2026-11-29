@@ -69,9 +69,13 @@ func TestChatObserve(t *testing.T) {
 	s.SendLine("y")
 	expect(t, s, `⎿ ok: SMOKE_OK`, mark)
 	expect(t, s, `tokens · `, mark)
+	// Ctrl-C only reaches the input processing at a redrawn prompt (suga-rjhj).
+	promptReady(t, s, mark)
 	mark = s.Mark()
 	time.Sleep(300 * time.Millisecond)
 	s.SendCtrlC()
+	expect(t, s, `再按一次 Ctrl\+C 退出`, mark)
+	mark = s.Mark()
 	time.Sleep(300 * time.Millisecond)
 	s.SendCtrlC()
 	expect(t, s, `续接：suga chat --resume (?:sess_|sg_|s_)`, mark)

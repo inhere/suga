@@ -87,12 +87,16 @@ func TestChatShortName(t *testing.T) {
 	check(t, "send by short name succeeds", code == 0 && strings.TrimSpace(errOut) == "delivered")
 	until(t, s, "chat shows the delivered message", `\[来自 cli\] 来自短名称`, m)
 	check(t, "chat answers the delivered message", s.Expect(shortNameReply, m, 15*time.Second) && s.Expect(`tokens · `, m, 15*time.Second))
+	promptReady(t, s, m)
 
 	// A typed prompt becomes the session title, never an address: the record keeps
 	// the short name and the prompt text is not resolvable.
 	m = s.Mark()
 	s.SendLine("第一句话")
 	check(t, "the typed prompt is answered", s.Expect(shortNameReply, m, 15*time.Second) && s.Expect(`tokens · `, m, 15*time.Second))
+	// The `suga send` below runs outside chat; the next typed line follows at the
+	// redrawn prompt (suga-rjhj).
+	promptReady(t, s, m)
 	_, _, code = sugaRun(t, binary, work, env, "send", "--session", "第一句话", "不要送到这里")
 	check(t, "the first prompt is not a name", code == 3)
 	record, ok = psRecord(t, binary, work, env, sid)

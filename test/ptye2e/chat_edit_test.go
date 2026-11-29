@@ -77,6 +77,9 @@ func TestChatDiff(t *testing.T) {
 	expect(t, s, `diff target.txt`, mark)
 	expect(t, s, `tokens · `, mark)
 	check(t, "the edit is applied", !s.Contains(`用户拒绝执行`, mark))
+	// :diff is a local command typed at a prompt: sent while the turn's last line
+	// is still drawn it would be lost (suga-rjhj).
+	promptReady(t, s, mark)
 	mark = s.Mark()
 	s.SendLine(":diff")
 	expect(t, s, `\+  2 SMOKE_TARGET new`, mark)

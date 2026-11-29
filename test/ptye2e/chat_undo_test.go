@@ -117,10 +117,12 @@ func undoScenario(t *testing.T, binary string) {
 	m = s.Mark()
 	s.SendLine("收到回滚通知")
 	check(t, "next turn after undo", s.Expect(`完成`, m, 15*time.Second) && s.Expect(`tokens · `, m, 15*time.Second))
+	promptReady(t, s, m)
 
 	m = s.Mark()
 	s.SendLine("shell")
 	check(t, "shell tool completed", approveTurn(t, s, m, "shell") && s.Contains(`SMOKE_SHELL`, m))
+	promptReady(t, s, m)
 	m, rawMark := s.Mark(), len(s.RawText())
 	s.SendLine(":checkpoints")
 	until(t, s, "shell is shown as outside undo", `shell_exec：.*改动不在快照范围内`, m)
@@ -169,6 +171,8 @@ func undoScenario(t *testing.T, binary string) {
 	if err := os.WriteFile(target, []byte("MANUAL_CONFLICT\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// :undo is typed at the redrawn prompt (suga-rjhj).
+	promptReady(t, s, m)
 	m = s.Mark()
 	s.SendLine(":undo")
 	until(t, s, "conflict listed", `跳过 target\.txt.*冲突`, m)
@@ -265,6 +269,8 @@ func noSnapshotScenario(t *testing.T, binary string) {
 	until(t, s, "no-snapshot edit still runs", `允许执行 file_edit`, m)
 	s.SendLine("y")
 	check(t, "no-snapshot write completes", s.Expect(`ok: edited `, m, 15*time.Second) && s.Expect(`tokens · `, m, 15*time.Second))
+	// :checkpoints is typed at the redrawn prompt (suga-rjhj).
+	promptReady(t, s, m)
 	m = s.Mark()
 	s.SendLine(":checkpoints")
 	until(t, s, "no-snapshot reports no checkpoint", `没有可回滚的快照`, m)

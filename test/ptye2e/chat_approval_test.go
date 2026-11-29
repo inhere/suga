@@ -86,6 +86,9 @@ func TestChatApproval(t *testing.T) {
 		// NO_COLOR is set for these scenarios: the input line gets no background.
 		check(t, "no highlight without colors", !strings.Contains(s.RawText()[rawMark:], "\x1b[48;"))
 		approvalAnsweredPrompt(t, s, "y", m)
+		// The next line goes in only at a redrawn prompt: a key typed while the
+		// turn's last line is still being drawn is lost (suga-rjhj).
+		promptReady(t, s, m)
 
 		// Ctrl-C on the question cancels this turn only: nothing runs, chat stays.
 		m = s.Mark()
@@ -119,6 +122,7 @@ func TestChatApproval(t *testing.T) {
 		check(t, "a: executed", s.Expect(approvalOK, m, 15*time.Second) && s.Expect(`tokens · `, m, 15*time.Second))
 		check(t, "a: approved note shown", s.Contains(`⎿ ok: SMOKE_OK[^\r\n]*已经人工批准执行`, m))
 		approvalAnsweredPrompt(t, s, "a", m)
+		promptReady(t, s, m)
 
 		m = s.Mark()
 		s.SendLine("又一次")

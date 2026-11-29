@@ -57,7 +57,8 @@ func TestChatToolLines(t *testing.T) {
 	expect(t, s, `tokens · `, mark)
 
 	// One command per line: :help lists name and summary; the details are
-	// :<command> -h.
+	// :<command> -h. It is typed at the redrawn prompt (suga-rjhj).
+	promptReady(t, s, mark)
 	mark = s.Mark()
 	s.SendLine(":help")
 	expect(t, s, `:add-dir `, mark)

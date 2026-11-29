@@ -42,6 +42,9 @@ func TestChatIdle(t *testing.T) {
 	mark = s.Mark()
 	expectWithin(t, s, running, mark, 10*time.Second)
 	expectWithin(t, s, done, mark, 15*time.Second)
+	// The consolidation drew its own line: send only at a redrawn prompt
+	// (suga-rjhj).
+	promptReady(t, s, mark)
 
 	mark = s.Mark()
 	s.SendLine("再来")
@@ -58,7 +61,7 @@ func TestChatIdle(t *testing.T) {
 	check(t, "preempt: no success line", !s.Contains(`已整理上下文`, mark))
 
 	// Wait for the prompt: input typed before it stays in the line unsubmitted.
-	time.Sleep(500 * time.Millisecond)
+	promptReady(t, s, mark)
 	mark = s.Mark()
 	s.SendLine(":quit")
 	expect(t, s, `续接：suga chat --resume (?:sess_|sg_|s_)`, mark)

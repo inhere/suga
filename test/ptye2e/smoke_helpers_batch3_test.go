@@ -28,6 +28,12 @@ import (
 // turn it would be taken as a steer.
 func promptReady(t *testing.T, s *ptytest.Session, mark int) {
 	t.Helper()
+	// The timeout already fails the case: until records the wait as the named
+	// check, and check reports it with t.Errorf (the scenario goes on, so its
+	// other checks still report). The log below only adds the text tail, which
+	// the check's own report does not have; a prompt that never comes back used
+	// to pass silently and left the swallowed key to show up as an unrelated miss
+	// later (suga-rjhj).
 	if !until(t, s, "next prompt is up", freshPrompt, mark) {
 		t.Logf("next prompt is up: text tail %q", tail(s.Since(mark)))
 	}

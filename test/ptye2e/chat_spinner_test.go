@@ -94,7 +94,9 @@ func TestChatSpinner(t *testing.T) {
 
 		// Ctrl-D at the prompt leaves chat: the title is emptied (a terminal that
 		// keeps no title stack then shows its own default) and the saved title
-		// popped after it.
+		// popped after it. Typed before the prompt is redrawn the key is lost
+		// (suga-rjhj).
+		promptReady(t, s, readMark)
 		exitRaw := len(s.RawText())
 		s.Send(ptytest.CtrlD)
 		expectRaw(t, s, titleClear, exitRaw)

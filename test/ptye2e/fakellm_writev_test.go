@@ -26,6 +26,8 @@ func TestFakeLLMWriteByContent(t *testing.T) {
 	s.SendLine("please write v1")
 	until(t, s, "turn 1 done", `tokens · `, m)
 	check(t, "file is v1", readFile(target) == "v1")
+	// Turn 2's line goes in at the redrawn prompt (suga-rjhj).
+	promptReady(t, s, m)
 
 	m2 := s.Mark() // after turn 1's footer, so turn 2 has its own
 	s.SendLine("please write v2")

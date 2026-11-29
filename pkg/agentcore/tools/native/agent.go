@@ -31,6 +31,12 @@ type AgentRequest struct {
 	// ParentSession, ParentTurn and CallID name the turn's tool call that
 	// started it (SubAgents.Scope fills the first two at the call).
 	ParentSession, ParentTurn, CallID string
+	// FromCommand marks the entries a host command starts on its own (chat's
+	// :bg), where no turn runs and so no call exists to continue from: the
+	// fork seed is the between-turns one. A model-driven call never sets it,
+	// not even when its CallID is empty - the seed then follows CallID and
+	// refuses with no_request.
+	FromCommand bool
 	// Background: it runs as a task; the host marks the parent session
 	// tainted itself when the sub-agent read external content (the report
 	// reaches the model through a notice or the task tool, not this result).
@@ -247,6 +253,7 @@ func (t *AgentTool) executeFork(ctx context.Context, call api.ToolCall, req Agen
 // the :bg command both start forks here, so both refuse in the same way.
 func (t *AgentTool) StartFork(ctx context.Context, req AgentRequest) (tasks.Info, error) {
 	req.Type, req.Background = AgentFork, true
+	// The marker stays as the caller set it: the seed path depends on it.
 	if t.tasks == nil {
 		return tasks.Info{}, errors.New("agent: fork needs background tasks")
 	}

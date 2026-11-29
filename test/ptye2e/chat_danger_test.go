@@ -54,6 +54,8 @@ func TestChatDanger(t *testing.T) {
 	check(t, "y is not enough: refused", s.Expect(`用户拒绝执行危险删除`, m, 15*time.Second) && s.Expect(`tokens · `, m, 15*time.Second))
 	info, err := os.Stat(scratch)
 	check(t, "y: scratch home kept", err == nil && info.IsDir())
+	// The next line is typed only once the turn redrew its prompt (suga-rjhj).
+	promptReady(t, s, m)
 	m = s.Mark()
 	s.SendLine("再删一次")
 	until(t, s, "asked again", prompt, m)
@@ -61,6 +63,7 @@ func TestChatDanger(t *testing.T) {
 	check(t, "yes: executed", s.Expect(`⎿ ok`, m, 15*time.Second) && s.Expect(`tokens · `, m, 15*time.Second))
 	_, err = os.Stat(scratch)
 	check(t, "yes: scratch home removed", os.IsNotExist(err))
+	promptReady(t, s, m)
 
 	session := ctrlCTwice(t, s)
 	check(t, "session id", session != "")

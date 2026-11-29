@@ -176,6 +176,8 @@ func TestChatPTYSmoke(t *testing.T) {
 		s.SendLine("hello")
 		expect(t, s, `收到：hello`, mark)
 		expect(t, s, `tokens ·`, mark)
+		// :quit goes in at the redrawn prompt (suga-rjhj).
+		promptReady(t, s, mark)
 		s.SendLine(":quit")
 		waitExit(t, s)
 	})
@@ -260,6 +262,7 @@ func TestChatPTYSmoke(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(work, "rejected.txt")); !os.IsNotExist(err) {
 			t.Fatalf("rejected write exists or stat failed: %v; terminal tail:\n%s", err, tail(s.Text()))
 		}
+		promptReady(t, s, mark)
 		s.SendLine(":quit")
 		waitExit(t, s)
 	})
