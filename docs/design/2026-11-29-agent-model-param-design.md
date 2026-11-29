@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # agent 工具按次指定子 agent 模型 设计
 
-> 状态：Draft 0.3 / 待人工计划批准；issue `suga-kdv1`
+> 状态：Draft 0.3 / 已批准进入计划（2026-11-29）；issue `suga-kdv1`
 
 - 思考模式：RIGOROUS；核心目标：`agent` 工具加可选 `model`，模型可把便宜的搜索交给便宜模型、难的分析交给强模型。
 - scope freeze：`agent` 工具参数与校验、子 agent 模型优先级、trace / `:tasks` / 页脚显示实际模型；其余 deferred。
@@ -119,3 +119,5 @@
 与用户选择之外的用户可见差异：`agents.model` 指向另一 provider 时，裸 fallback 引用不再改绑到该 provider（D5，与 `:model` 一致）；所选模型与默认不同时，子 agent 结果页脚多一个模型名（D6）。
 
 待确认项已由用户定（D8–D10）；需用户批准本设计后再写计划；本设计不授权实施。
+
+批准记录：2026-11-29 用户原话“批准 suga 子 agent 指定模型设计 0.3（接受未复核修订），开始写计划”。授权进入计划，不授权实施。
