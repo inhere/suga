@@ -49,7 +49,10 @@ const oscRun = `(?:\x1b\][^\a\x1b]*(?:\a|\x1b\\))*`
 // prompt whose predecessor started a different column, so after a turn the bytes
 // can read "↳ \r❯" instead of "↳ ❯" - the same prompt on the same row (suga-itjl on
 // a slow windows-latest runner: the screen said ready, the bytes did not match).
-const promptGap = `(?:\r|\x1b\][^\a\x1b]*(?:\a|\x1b\\))*`
+// A turn longer than chat.notify_after rings the bell right before the prompt, so
+// the bytes can read "↳ \a❯": a bare BEL is allowed too (a pattern that missed it
+// made promptReady wait out its 15s and then type into the next turn).
+const promptGap = `(?:\r|\a|\x1b\][^\a\x1b]*(?:\a|\x1b\\))*`
 
 // freshPrompt is a prompt drawn on a row of its own: after a line break, or after
 // the steer prompt of a turn that just ended (promptReady).
@@ -69,6 +72,7 @@ func TestFreshPromptPattern(t *testing.T) {
 		{"a prompt after a repaint's carriage return (suga-itjl)", "你好\r\n↳ \r❯", true},
 		{"a carriage return before the line break's prompt", "tokens · 1s\r\n\r❯ ", true},
 		{"a console title between the break and the prompt", "tokens · 1s\r\n\x1b]0;Administrator: pwsh\x07❯ ", true},
+		{"the completion bell before the prompt", "tokens · 2s\r\n↳ \a❯ ", true},
 		{"the turn is still running: bare steer prompt", "你好\r\n↳ ", false},
 		{"the echo of the line just sent", "❯ echo hi", false},
 	}

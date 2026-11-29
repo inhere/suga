@@ -20,10 +20,13 @@ func TestChatCommands(t *testing.T) {
 	binary := buildSuga(t)
 
 	t.Run("commands and tasks", func(t *testing.T) {
-		// A background task that outlives the checks (5 seconds), then is killed.
-		command := "sleep 5; echo TASK_COMMAND"
+		// A background task that outlives the checks, then is killed. It must not
+		// end by itself while the test runs: a finished task injects a notice turn,
+		// and a line typed during that turn is taken as a steer, not a command. A
+		// short sleep raced the checks on a slow runner.
+		command := "sleep 120; echo TASK_COMMAND"
 		if runtime.GOOS == "windows" {
-			command = "Start-Sleep -Seconds 5; Write-Output TASK_COMMAND"
+			command = "Start-Sleep -Seconds 120; Write-Output TASK_COMMAND"
 		}
 		server := httptest.NewServer(&fakeLLM{Mode: "tool", Background: true, Command: command, Delay: time.Second})
 		defer server.Close()
@@ -71,7 +74,7 @@ func TestChatCommands(t *testing.T) {
 		promptReady(t, s, mark)
 		step(":usage", `本次 1 轮`)
 		mark = step(":tasks", `running`)
-		check(t, "running task listed", s.Contains(`TASK_COMMAND|sleep 5|Start-Sleep`, mark))
+		check(t, "running task listed", s.Contains(`TASK_COMMAND`, mark))
 		step(":tasks -k t1", `已终止任务 t1：`)
 		step(":tasks", `t1 · killed`)
 		step(":tasks -k t1", `任务 t1 已结束（killed），无需终止`)
