@@ -21,19 +21,30 @@ import (
 	"github.com/inhere/suga/internal/personal/store"
 )
 
+// defaultSubAgentArgs is the agent call the parent makes when the server was not
+// told to use other arguments.
+const defaultSubAgentArgs = `{"description":"find Foo","prompt":"Where is Foo defined? Report file:line."}`
+
 // subAgentServer is a fake OpenAI endpoint: the parent model calls the agent
-// tool once and then answers; a sub-agent request (its system prompt names
-// it) greps once and then reports. It keeps the parent's second request.
+// tool once (with agentArgs, or the default call) and then answers; a sub-agent
+// request (its system prompt names it) greps once and then reports. It keeps the
+// parent's last request and, for every sub-agent request, the Authorization it
+// carried and the model it asked for.
 type subAgentServer struct {
+	agentArgs string // the agent tool's arguments; "" = the default call
+
 	mu          sync.Mutex
 	parentCalls int
 	childCalls  int
-	parentLast  string // the parent's last request, as JSON
+	parentLast  string   // the parent's last request, as JSON
+	childAuth   []string // Authorization of each sub-agent request
+	childModel  []string // model requested by each sub-agent request
 }
 
 func (s *subAgentServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	raw, _ := io.ReadAll(r.Body)
 	var body struct {
+		Model    string `json:"model"`
 		Messages []struct {
 			Role    string `json:"role"`
 			Content any    `json:"content"`
@@ -59,6 +70,8 @@ func (s *subAgentServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 	if child {
 		s.childCalls++
+		s.childAuth = append(s.childAuth, r.Header.Get("Authorization"))
+		s.childModel = append(s.childModel, body.Model)
 		if s.childCalls == 1 {
 			reply(call("file_grep", `{"pattern":"func Foo"}`), 100)
 			return
@@ -68,7 +81,11 @@ func (s *subAgentServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	s.parentCalls++
 	if s.parentCalls == 1 {
-		reply(call("agent", `{"description":"find Foo","prompt":"Where is Foo defined? Report file:line."}`), 10)
+		args := s.agentArgs
+		if args == "" {
+			args = defaultSubAgentArgs
+		}
+		reply(call("agent", args), 10)
 		return
 	}
 	s.parentLast = string(raw)
@@ -168,6 +185,68 @@ func TestRunWithSubAgent(t *testing.T) {
 		assert.Require(t, assert.Len(t, rep.Models, 1), statsOut)
 		assert.Eq(t, 4, rep.Models[0].Calls)
 		assert.Eq(t, 220, rep.Models[0].InputTokens)
+	})
+
+	// GR110 + cross provider (design 0.3): a sub-agent told to run on another
+	// provider's model reaches that endpoint with that provider's own key and asks
+	// for the model's id; the parent sees the model in the footer and the trace.
+	t.Run("a model of another provider runs the sub-agent there", func(t *testing.T) {
+		gkconfig.Reset()
+		t.Cleanup(gkconfig.Reset)
+		t.Setenv("SUGA_HOME", shortTestHome(t))
+		workspace := t.TempDir()
+		assert.NoErr(t, os.WriteFile(filepath.Join(workspace, "a.go"), []byte("package a\n\nfunc Foo() {}\n"), 0o644))
+		t.Chdir(workspace)
+		assert.NoErr(t, gkconfig.Set("workspace", workspace))
+		assert.NoErr(t, gkconfig.Set("model", "openai/gpt-4o"))
+		parent := &subAgentServer{agentArgs: `{"description":"find Foo","prompt":"Where is Foo defined? Report file:line.","model":"other/m1"}`}
+		parentServer := httptest.NewServer(parent)
+		t.Cleanup(parentServer.Close)
+		other := &subAgentServer{}
+		otherServer := httptest.NewServer(other)
+		t.Cleanup(otherServer.Close)
+		// Both providers list a model, so the agent tool offers a model argument.
+		assert.NoErr(t, gkconfig.Set("providers", map[string]any{
+			"openai": map[string]any{"type": "openai", "api_key": "k1", "base_url": parentServer.URL,
+				"models": map[string]any{"gpt-4o": map[string]any{}}},
+			"other": map[string]any{"type": "openai", "api_key": "k2", "base_url": otherServer.URL,
+				"models": map[string]any{"m1": map[string]any{}}},
+		}))
+
+		var out, diag bytes.Buffer
+		args := []string{"--prompt", "find Foo", "--output-format", "stream-json", "--read-only"}
+		assert.Require(t, assert.NoErr(t, RunPersonalCLI(context.Background(), "run", args, strings.NewReader(""), &out, &diag)), diag.String())
+
+		assert.Eq(t, 0, parent.childCalls) // no sub-agent request went to the first endpoint
+		assert.Eq(t, 2, other.childCalls)  // grep, then the report
+		assert.Require(t, assert.Len(t, other.childAuth, 2))
+		for i, auth := range other.childAuth {
+			assert.Eq(t, "Bearer k2", auth)         // that provider's own key
+			assert.Eq(t, "m1", other.childModel[i]) // the bare id of the selected ref
+		}
+		assert.StrContains(t, parent.parentLast, "REPORT: Foo is defined in a.go:3")
+		assert.StrContains(t, parent.parentLast, "stop=final · other/m1]") // the footer names the model
+
+		// The parent's tool event carries the model the sub-agent really ran on.
+		dbPath, err := appconfig.ResolveCoreStorePath()
+		assert.Require(t, assert.NoErr(t, err))
+		repo, err := store.Open(dbPath)
+		assert.Require(t, assert.NoErr(t, err))
+		defer func() { _ = repo.Close() }()
+		all, err := repo.ListSessions(context.Background())
+		assert.Require(t, assert.NoErr(t, err))
+		var parentSession store.Session
+		for _, s := range all {
+			if !store.IsAgentSession(s) {
+				parentSession = s
+			}
+		}
+		assert.True(t, parentSession.ID != "")
+		events, err := repo.ListEvents(context.Background(), store.EventFilter{SessionID: parentSession.ID, Kinds: []string{store.EventTool}})
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Require(t, assert.Len(t, events, 1))
+		assert.Eq(t, "agent", events[0].Name)
+		assert.Eq(t, "other/m1", events[0].Attrs["model"])
 	})
 }
 

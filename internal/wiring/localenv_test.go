@@ -7,6 +7,8 @@ import (
 
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
+
+	"github.com/inhere/suga/pkg/agentcore"
 )
 
 func TestLoadLocalEnv(t *testing.T) {
@@ -65,5 +67,52 @@ func TestLoadLocalEnv(t *testing.T) {
 		assert.StrContains(t, env.Hooks.Config, "hook-cmd")
 		assert.Require(t, assert.Len(t, env.MCPServers, 1))
 		assert.Eq(t, "srv", env.MCPServers[0].ID)
+	})
+}
+
+// TestLoadLocalEnvAgentModel: the manifest's agent tool carries the model enum
+// (sorted configured refs), so what diagnose shows is what the runtime offers.
+func TestLoadLocalEnvAgentModel(t *testing.T) {
+	workspace := manifestConfig(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("SUGA_HOME", t.TempDir())
+	t.Setenv("SUGA_SESSION_ID", "")
+	t.Setenv("SUGA_HOOKS", "")
+
+	env, err := LoadLocalEnv(workspace)
+	assert.Require(t, assert.NoErr(t, err))
+	var schema map[string]any
+	for _, tool := range env.Tools {
+		if tool.Name == "agent" {
+			schema = tool.InputSchema
+		}
+	}
+	assert.Require(t, assert.NotNil(t, schema))
+	prop, _ := schema["properties"].(map[string]any)["model"].(map[string]any)
+	assert.Require(t, assert.NotNil(t, prop))
+
+	_, specs, err := configuredModelOptions("")
+	assert.Require(t, assert.NoErr(t, err))
+	want := make([]any, 0, len(specs))
+	for _, ref := range sortedModelRefs(specs) {
+		want = append(want, ref)
+	}
+	assert.True(t, len(want) >= 2)
+	assert.Eq(t, want, prop["enum"])
+	assert.StrContains(t, prop["description"].(string), "Not for type fork")
+
+	t.Run("the agentcore pre-validation rejects a value outside the enum", func(t *testing.T) {
+		calls := []agentcore.ToolCall{{CallID: "c1", Name: "agent",
+			Arguments: map[string]any{"description": "d", "prompt": "x", "model": "nope/x"}}}
+		agentcore.PrepareToolCalls([]agentcore.ToolSchema{{Name: "agent", InputSchema: schema}}, calls)
+		assert.StrContains(t, calls[0].ArgumentsError, "must be one of")
+	})
+	t.Run("a listed value passes", func(t *testing.T) {
+		calls := []agentcore.ToolCall{{CallID: "c1", Name: "agent",
+			Arguments: map[string]any{"description": "d", "prompt": "x", "model": want[0]}}}
+		agentcore.PrepareToolCalls([]agentcore.ToolSchema{{Name: "agent", InputSchema: schema}}, calls)
+		assert.Eq(t, "", calls[0].ArgumentsError)
 	})
 }

@@ -266,8 +266,8 @@ suga session undo <session> [--turn <turn-id> | -n <count>] [--force] [--yes] [-
 - **三种类型**：`explore`（默认）拿到工作区只读工具（`file_read`、`file_list`、`file_grep`、`file_find`）；`research` 再加 `web_fetch` 与 `web_search`；`fork` 是下面说的分身。`explore` 与 `research` 从零开始，看不到本会话的任何内容；分身相反，从本对话的全部上下文起步。子 agent 不能写文件、不能执行命令、不能询问用户，也不能再派子 agent。调用里的 `description` 就是它在 chat、ACP 与 trace 里的名字。
 - **后台**：传 `background: true` 时它作为任务（种类 `agent`）运行：调用立刻返回任务 id，`task wait` 等它结束，报告就是该任务的输出（结束时还有一条带报告开头的通知）。可以一次派几个并行探索（与 shell 任务共用 `tasks.max_running` 槽位）。只读会话也有 `task` 工具，因为它只用到 `list`/`output`/`wait`/`kill`（`shell_exec` 仍只在写模式后台运行）。
 - **上限**：`agents.max_steps`（30）、`agents.max_tokens`（400000，按未命中缓存的输入加输出累计，长上下文命中缓存不会很快耗尽它）、`agents.timeout`（10m，软截止，之后 60 秒宽限）。到任一个上限时子 agent 被要求收尾，基于已有信息给出报告。
-- **报告尾行**：`[sub-agent <会话> · N steps · in … / out … · <耗时> · stop=<原因>]`，原因有 `final`、`max_steps`、`max_tokens`、`timeout`、`cancelled`、`failed`。
-- **模型与开关**：`agents.model` 可让子 agent 跑在更便宜的模型上；`agents.enabled: false` 则不注册该工具。
+- **报告尾行**：`[sub-agent <会话> · N steps · in … / out … · <耗时> · stop=<原因>]`，原因有 `final`、`max_steps`、`max_tokens`、`timeout`、`cancelled`、`failed`；所选模型与默认子 agent 模型不同时，`]` 前多一段 ` · <provider>/<model>`。
+- **模型与开关**：`agents.model` 可让子 agent 跑在更便宜的模型上；`agents.enabled: false` 则不注册该工具。配置了 2 个及以上可选模型（即 `:model` 能切换的集合）时，调用可以带 `model` 按次指定子 agent 用哪个模型，取值只能是该集合里的 `<provider>/<model>`，`type: fork` 不能带（分身用本会话的模型以复用缓存）；provider 与 key 随所选模型，`fallback_models`/`compact_model` 仍按父模型解析。实际模型记在 trace 的 `model=` 与后台任务的 label `model`（按次传入的引用另记 `model_param`）。
 - **用量与污染**：子 agent 的模型调用计入调用它的会话当前进行中的 run（stream-json 与 ACP 的 `usage_update` 都含它，ACP 在 prompt 进行中上报），也计入会话累计——会话累计 = 父会话加它的全部子会话（`suga inspect stats --session`）。子 agent 读过的外部内容会和其它外部读取一样把父会话标记为已污染：`research` 类型的子 agent（或读到了引用网页内容的文件）会让之后的写记忆需要确认。
 - **子会话**：每次调用都在一个自己的会话里运行——`kind: agent`，带 `parent_session_id`、`agent_type` 以及发起它的回合与工具调用，标题就是 description。`suga session list` 与 `session_search` 默认不列出子会话；`suga session list --agents` 会列出并标明各自的父会话。`suga inspect trace <会话>` 可以照常查看某一个子会话，`suga data gc` 随父会话一起删除它。
 

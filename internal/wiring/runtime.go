@@ -556,12 +556,13 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 	// starts its forks through it, so both entries refuse in the same way.
 	var forkTool *native.AgentTool
 	if agentSettings.Enabled {
-		forkTool = native.NewAgentTool(&subAgents{fork: forkBind, workspace: workspace, ruleCWD: ruleCWD, mainModel: opts.Model, projectMemoryKey: opts.ProjectMemoryKey,
+		forkTool = native.NewAgentTool(&subAgents{fork: forkBind, modelSpecs: modelSpecs, workspace: workspace, ruleCWD: ruleCWD, mainModel: opts.Model, projectMemoryKey: opts.ProjectMemoryKey,
 			noProjectRules: opts.NoProjectRules, ruleFile: ruleFile, settings: agentSettings, addDirs: dirs, readDeny: readDeny,
 			budget: personal.BudgetSettings{Tokens: budget.Tokens, CostUSD: budget.CostUSD, Scope: budget.Scope,
 				Estimate: budget.Estimate, EstimateFactor: budget.EstimateFactor, NoticeRatio: budget.NoticeRatio},
 			deadlineEnv:    appconfig.ReadRunDeadlineEnv(),
 			policySnapshot: approvalSnapshot, translator: translator})
+		forkTool.SetModels(sortedModelRefs(modelSpecs))
 		if opts.Tasks != nil {
 			forkTool.SetTasks(opts.Tasks)
 		}

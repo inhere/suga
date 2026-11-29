@@ -28,6 +28,9 @@ const (
 // AgentRequest is one sub-agent run.
 type AgentRequest struct {
 	Type, Description, Prompt string
+	// Model is the per-call model ref ("" = the default sub-agent model); a
+	// fork never takes one.
+	Model string
 	// ParentSession, ParentTurn and CallID name the turn's tool call that
 	// started it (SubAgents.Scope fills the first two at the call).
 	ParentSession, ParentTurn, CallID string
@@ -59,6 +62,10 @@ type AgentReport struct {
 	Duration  time.Duration
 	// Tainted: the sub-agent read external content.
 	Tainted bool
+	// Model is the <provider>/<model> the sub-agent ran on; ModelChanged is
+	// true when it differs from the default sub-agent model.
+	Model        string
+	ModelChanged bool
 }
 
 // SubAgents runs sub-agents for the agent tool; the host implements it.
@@ -104,6 +111,9 @@ type AgentTool struct {
 	agents SubAgents
 	// tasks runs background: true sub-agents; nil hides the option.
 	tasks *tasks.Manager
+	// models are the refs the model argument may take (sorted by the host);
+	// the argument exists only with two or more.
+	models []string
 }
 
 // NewAgentTool returns the agent tool over agents.
@@ -111,6 +121,9 @@ func NewAgentTool(agents SubAgents) *AgentTool { return &AgentTool{agents: agent
 
 // SetTasks enables background: true (the host owns m).
 func (t *AgentTool) SetTasks(m *tasks.Manager) { t.tasks = m }
+
+// SetModels sets the refs the model argument accepts; fewer than two hides it.
+func (t *AgentTool) SetModels(refs []string) { t.models = slices.Clone(refs) }
 
 func (t *AgentTool) Name() string { return "agent" }
 
@@ -160,6 +173,16 @@ func (t *AgentTool) Schema() api.ToolSchema {
 			"; fork: carries this whole conversation's context, runs in the background, read-only"}
 		props["background"] = map[string]any{"type": "boolean", "description": "Run as a background task: return a task id at once, report when it ends"}
 	}
+	if len(t.models) >= 2 {
+		// []any like type's enum: the agentcore pre-validation then rejects a
+		// value outside the list before Execute runs.
+		enum := make([]any, len(t.models))
+		for i, ref := range t.models {
+			enum[i] = ref
+		}
+		props["model"] = map[string]any{"type": "string", "enum": enum,
+			"description": "Model for this sub-agent; omit for the default sub-agent model. Not for type fork."}
+	}
 	return api.ToolSchema{Name: t.Name(), Description: t.Description(), InputSchema: map[string]any{
 		"type": "object", "properties": props, "required": []any{"description", "prompt"},
 	}}
@@ -177,6 +200,17 @@ func (t *AgentTool) Execute(ctx context.Context, call api.ToolCall) (*api.ToolRe
 	}
 	if !slices.Contains([]string{AgentExplore, AgentResearch, AgentFork}, req.Type) {
 		return nil, fmt.Errorf("agent: type must be explore, research or fork, got %q", req.Type)
+	}
+	model, _ := args["model"].(string)
+	if req.Model = strings.TrimSpace(model); req.Model != "" {
+		// Before Scope(): a refused call must not touch the session.
+		if req.Type == AgentFork {
+			return nil, errors.New("agent: model cannot be used with type fork (a fork runs on this session's model to reuse its cache)")
+		}
+		// Fallback for direct calls; the pre-validation rejects it first.
+		if !slices.Contains(t.models, req.Model) {
+			return nil, fmt.Errorf("agent: model %q is not configured; choose one of: %s", req.Model, strings.Join(t.models, ", "))
+		}
 	}
 	if req.Prompt == "" {
 		return nil, errors.New("agent: prompt is required")
@@ -211,6 +245,9 @@ func agentResult(call api.ToolCall, req AgentRequest, rep AgentReport, err error
 	if rep.Tainted {
 		meta["external"] = true // the report carries what the sub-agent read
 	}
+	if rep.Model != "" {
+		meta["model"] = rep.Model
+	}
 	res := &api.ToolResult{CallID: call.CallID, Name: "agent", Metadata: meta}
 	if err != nil {
 		res.IsError = true
@@ -222,10 +259,16 @@ func agentResult(call api.ToolCall, req AgentRequest, rep AgentReport, err error
 }
 
 // agentFooter is the closing line of a report: where it ran and what it cost.
+// A run that left the default sub-agent model names that model too, so the
+// caller knows which one wrote the report; every other run keeps the old text.
 func agentFooter(rep AgentReport) string {
-	return fmt.Sprintf("[sub-agent %s · %d steps · in %s (cache %s) / out %s · %s · stop=%s]",
+	model := ""
+	if rep.ModelChanged {
+		model = " · " + rep.Model
+	}
+	return fmt.Sprintf("[sub-agent %s · %d steps · in %s (cache %s) / out %s · %s · stop=%s%s]",
 		orNone(rep.SessionID), rep.Steps, kTokens(rep.Usage.InputTokens), kTokens(rep.Usage.CacheReadTokens),
-		kTokens(rep.Usage.OutputTokens), rep.Duration.Round(time.Second), orNone(rep.Stop))
+		kTokens(rep.Usage.OutputTokens), rep.Duration.Round(time.Second), orNone(rep.Stop), model)
 }
 
 // startBackground runs req as an agent task: the report goes to the task's
@@ -286,6 +329,11 @@ func (t *AgentTool) startAgentTask(ctx context.Context, req AgentRequest) (tasks
 	req.Background = true
 	return t.tasks.Start(ctx, tasks.Spec{Kind: "agent", Summary: "agent: " + req.Description, NoEndNotice: true,
 		Run: func(ctx context.Context, out io.Writer, r tasks.Reporter) (int, error) {
+			if req.Model != "" {
+				// The requested ref is known before the run: the listing can show it
+				// while the task still runs; the model it really used comes at the end.
+				r.Label("model_param", req.Model)
+			}
 			rep, err := t.agents.RunAgent(ctx, req)
 			// What the sub-agent spent and where it ran go to the task's end
 			// event (trace, --analyze), as on a synchronous call's tool event.
@@ -297,6 +345,9 @@ func (t *AgentTool) startAgentTask(ctx context.Context, req AgentRequest) (tasks
 			r.Label("child_session_id", rep.SessionID)
 			r.Label("stop", rep.Stop)
 			r.Label("cost_usd", strconv.FormatFloat(rep.Usage.CostUSD, 'f', -1, 64))
+			if rep.Model != "" {
+				r.Label("model", rep.Model)
+			}
 			if req.Type == AgentFork {
 				// The kind stays "agent" (the consumers of Kind look for the
 				// "agent: " summary); the label is what tells a fork apart.
