@@ -24,6 +24,14 @@ func TestTraceAgentLines(t *testing.T) {
 		assert.Eq(t, 1, strings.Count(line, "calls="))
 	})
 
+	t.Run("a call on another model names it after its type", func(t *testing.T) {
+		line := traceLine(store.Event{Kind: store.EventTool, Name: "agent", Status: eventOK, DurationMs: 41300,
+			Attrs: map[string]any{"arg": "description=find Foo", "child_session_id": "sess_child",
+				"agent_type": "explore", "model": "other/m1", "steps": float64(12), "tool_calls": float64(5),
+				"stop": "final"}})
+		assert.StrContains(t, line, "tool agent ok 41300ms sub=sess_child type=explore model=other/m1 steps=12 calls=5 stop=final")
+	})
+
 	t.Run("a background call shows the type it started with", func(t *testing.T) {
 		line := traceLine(store.Event{Kind: store.EventTool, Name: "agent", Status: eventOK, DurationMs: 6,
 			Attrs: map[string]any{"arg": "background=true description=survey deps", "task_id": "t4", "agent_type": "research"}})

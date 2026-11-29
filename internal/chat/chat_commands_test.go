@@ -50,6 +50,27 @@ func taskInfo(id string, status tasks.Status, ended int) tasks.Info {
 	return info
 }
 
+// TestBuildChatTasksModel: a task told to run on a named model shows the ref
+// after its summary; a task that only recorded the model it used (a sub-agent
+// that stayed on the default one) keeps the plain summary.
+func TestBuildChatTasksModel(t *testing.T) {
+	now := time.Date(2026, 11, 29, 11, 0, 0, 0, time.Local)
+	line := func(labels map[string]string) string {
+		return BuildChatTasks(testTranslator, []tasks.Info{{ID: "t1", Kind: "agent", Summary: "agent: survey deps",
+			Status: tasks.Running, Started: now, Labels: labels}}, now, false)
+	}
+
+	t.Run("a per-call model shows the ref after the summary", func(t *testing.T) {
+		assert.StrContains(t, line(map[string]string{"model_param": "other/m1", "model": "other/m1"}),
+			"agent: survey deps [other/m1]")
+	})
+	t.Run("the used model alone adds nothing", func(t *testing.T) {
+		got := line(map[string]string{"model": "openai/gpt-4o"})
+		assert.StrContains(t, got, "agent: survey deps")
+		assert.NotContains(t, got, "openai/gpt-4o")
+	})
+}
+
 // TestBuildChatTasksRecent: the default listing is the running tasks plus the 10
 // most recently active finished ones and how many are left; -a lists every task.
 func TestBuildChatTasksRecent(t *testing.T) {

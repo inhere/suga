@@ -404,6 +404,10 @@ func agentTraceParts(e store.Event) []string {
 	if kind, _ := e.Attrs["agent_type"].(string); kind != "" {
 		parts = append(parts, "type="+kind)
 	}
+	// The model it actually ran on: set only when it was not the default one.
+	if model, _ := e.Attrs["model"].(string); model != "" {
+		parts = append(parts, "model="+model)
+	}
 	if _, ok := e.Attrs["steps"]; ok {
 		parts = append(parts, fmt.Sprintf("steps=%d calls=%d", attrInt(e.Attrs["steps"]), attrInt(e.Attrs["tool_calls"])))
 	}

@@ -259,10 +259,16 @@ func agentResult(call api.ToolCall, req AgentRequest, rep AgentReport, err error
 }
 
 // agentFooter is the closing line of a report: where it ran and what it cost.
+// A run that left the default sub-agent model names that model too, so the
+// caller knows which one wrote the report; every other run keeps the old text.
 func agentFooter(rep AgentReport) string {
-	return fmt.Sprintf("[sub-agent %s · %d steps · in %s (cache %s) / out %s · %s · stop=%s]",
+	model := ""
+	if rep.ModelChanged {
+		model = " · " + rep.Model
+	}
+	return fmt.Sprintf("[sub-agent %s · %d steps · in %s (cache %s) / out %s · %s · stop=%s%s]",
 		orNone(rep.SessionID), rep.Steps, kTokens(rep.Usage.InputTokens), kTokens(rep.Usage.CacheReadTokens),
-		kTokens(rep.Usage.OutputTokens), rep.Duration.Round(time.Second), orNone(rep.Stop))
+		kTokens(rep.Usage.OutputTokens), rep.Duration.Round(time.Second), orNone(rep.Stop), model)
 }
 
 // startBackground runs req as an agent task: the report goes to the task's
@@ -323,6 +329,11 @@ func (t *AgentTool) startAgentTask(ctx context.Context, req AgentRequest) (tasks
 	req.Background = true
 	return t.tasks.Start(ctx, tasks.Spec{Kind: "agent", Summary: "agent: " + req.Description, NoEndNotice: true,
 		Run: func(ctx context.Context, out io.Writer, r tasks.Reporter) (int, error) {
+			if req.Model != "" {
+				// The requested ref is known before the run: the listing can show it
+				// while the task still runs; the model it really used comes at the end.
+				r.Label("model_param", req.Model)
+			}
 			rep, err := t.agents.RunAgent(ctx, req)
 			// What the sub-agent spent and where it ran go to the task's end
 			// event (trace, --analyze), as on a synchronous call's tool event.
@@ -334,6 +345,9 @@ func (t *AgentTool) startAgentTask(ctx context.Context, req AgentRequest) (tasks
 			r.Label("child_session_id", rep.SessionID)
 			r.Label("stop", rep.Stop)
 			r.Label("cost_usd", strconv.FormatFloat(rep.Usage.CostUSD, 'f', -1, 64))
+			if rep.Model != "" {
+				r.Label("model", rep.Model)
+			}
 			if req.Type == AgentFork {
 				// The kind stays "agent" (the consumers of Kind look for the
 				// "agent: " summary); the label is what tells a fork apart.

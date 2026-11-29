@@ -167,6 +167,31 @@ func TestToolEventsRecordErrorAndDenial(t *testing.T) {
 	})
 }
 
+// TestObserveAgentModelAttr: the model an agent call reports is kept on its tool
+// event, next to the other sub-agent attrs, and the trace line renders it.
+func TestObserveAgentModelAttr(t *testing.T) {
+	repo := openObserveRepo(t)
+	registry := tools.NewRegistry()
+	registry.Register(fnTool{name: "agent", fn: func() (*agentcore.ToolResult, error) {
+		return &agentcore.ToolResult{Content: "report", Metadata: map[string]any{"child_session_id": "sess_c",
+			"agent_type": "explore", "model": "other/m1", "steps": 4, "tool_calls": 3, "stop": "final"}}, nil
+	}})
+	runner, err := New(Config{Repository: repo, Tools: registry, Provider: mock.NewProvider(
+		mock.ToolCall("c1", "agent", map[string]any{"description": "find Foo", "prompt": "where is Foo?"}),
+		mock.Final("done"),
+	)})
+	assert.NoErr(t, err)
+	res, err := runner.Run(context.Background(), RunRequest{Prompt: "find Foo"})
+	assert.NoErr(t, err)
+
+	events := eventsOf(t, repo, res.SessionID, store.EventTool)
+	assert.Require(t, assert.Len(t, events, 1))
+	assert.Eq(t, "other/m1", events[0].Attrs["model"])
+	var text bytes.Buffer
+	assert.NoErr(t, WriteTrace(&text, events, nil, false))
+	assert.StrContains(t, text.String(), "type=explore model=other/m1")
+}
+
 func TestStreamingProviderStaysStreamingAndRecordsTTFT(t *testing.T) {
 	repo := openObserveRepo(t)
 	delta := agentcore.StreamEvent{Kind: agentcore.StreamEventTextDelta, Delta: "he"}

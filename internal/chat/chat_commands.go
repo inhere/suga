@@ -87,12 +87,18 @@ func BuildChatTasks(tr i18n.Translator, items []tasks.Info, now time.Time, showA
 	return strings.Join(lines, "\n")
 }
 
-// chatTaskLine is one task of the :tasks listing.
+// chatTaskLine is one task of the :tasks listing. A task told to run on a
+// named model shows it after its summary (the model passed per call, not the
+// default one, so the line says which run costs what).
 func chatTaskLine(tr i18n.Translator, item tasks.Info, now time.Time) string {
+	summary := termtext.Clean(item.Summary)
+	if ref := termtext.Clean(item.Labels["model_param"]); ref != "" {
+		summary += " [" + ref + "]"
+	}
 	return tr.T("cmd.tasks.line", map[string]any{
 		"id":      termtext.Clean(item.ID),
 		"status":  termtext.Clean(string(item.Status)),
-		"summary": termtext.Clean(item.Summary),
+		"summary": summary,
 		"elapsed": formatElapsedAt(item.Duration(), now),
 		"last":    taskLastActivity(item).Local().Format("15:04:05"),
 		"kind":    termtext.Clean(item.Kind),

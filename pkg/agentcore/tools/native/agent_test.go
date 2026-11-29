@@ -202,6 +202,61 @@ func TestAgentTool(t *testing.T) {
 	})
 }
 
+// TestAgentFooter: the closing line names the model only when the run left the
+// default sub-agent model (every other run keeps the old text); a background
+// task records the requested ref and the model it really ran on as labels.
+func TestAgentFooter(t *testing.T) {
+	report := AgentReport{SessionID: "sess_c", Report: "ok", Stop: "final", Steps: 4, ToolCalls: 3,
+		Usage: api.Usage{InputTokens: 85000, CacheReadTokens: 60000, OutputTokens: 1200}, Duration: 41 * time.Second}
+	const plain = "[sub-agent sess_c · 4 steps · in 85k (cache 60k) / out 1k · 41s · stop=final]"
+
+	t.Run("the default model keeps the old footer", func(t *testing.T) {
+		// A model set but not changed is still the default one: the text stays.
+		unchanged := report
+		unchanged.Model = "openai/gpt-4o"
+		assert.Eq(t, plain, agentFooter(unchanged))
+	})
+	t.Run("a changed model is appended before the bracket", func(t *testing.T) {
+		changed := report
+		changed.Model, changed.ModelChanged = "other/m1", true
+		assert.Eq(t, "[sub-agent sess_c · 4 steps · in 85k (cache 60k) / out 1k · 41s · stop=final · other/m1]",
+			agentFooter(changed))
+	})
+	t.Run("a background run records the requested and the used model", func(t *testing.T) {
+		m := newAgentTaskManager(t, tasks.Limits{})
+		changed := report
+		changed.Model, changed.ModelChanged = "other/m1", true
+		tool := NewAgentTool(&fakeAgents{rep: changed})
+		tool.SetTasks(m)
+		tool.SetModels([]string{"openai/gpt-4o", "other/m1"})
+		_, err := tool.Execute(api.WithSessionID(context.Background(), "s1"), api.ToolCall{CallID: "c7", Name: "agent",
+			Arguments: map[string]any{"description": "survey", "prompt": "survey the api", "background": true, "model": "other/m1"}})
+		assert.Require(t, assert.NoErr(t, err))
+		info, how, err := m.Wait(api.WithSessionID(context.Background(), "s1"), "s1", "t1", 5*time.Second)
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, tasks.WaitEnded, how)
+		assert.Eq(t, "other/m1", info.Labels["model_param"])
+		assert.Eq(t, "other/m1", info.Labels["model"])
+		// The summary stays the description: the ref travels in the labels.
+		assert.Eq(t, "agent: survey", info.Summary)
+	})
+	t.Run("without a per-call model only the used one is recorded", func(t *testing.T) {
+		m := newAgentTaskManager(t, tasks.Limits{})
+		used := report
+		used.Model = "openai/gpt-4o"
+		tool := NewAgentTool(&fakeAgents{rep: used})
+		tool.SetTasks(m)
+		_, err := tool.Execute(api.WithSessionID(context.Background(), "s1"), api.ToolCall{CallID: "c7", Name: "agent",
+			Arguments: map[string]any{"description": "survey", "prompt": "survey the api", "background": true}})
+		assert.Require(t, assert.NoErr(t, err))
+		info, _, err := m.Wait(api.WithSessionID(context.Background(), "s1"), "s1", "t1", 5*time.Second)
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, "openai/gpt-4o", info.Labels["model"])
+		_, has := info.Labels["model_param"]
+		assert.False(t, has)
+	})
+}
+
 // newAgentTaskManager is a manager of one temp dir's task outputs.
 func newAgentTaskManager(t *testing.T, limits tasks.Limits) *tasks.Manager {
 	t.Helper()
