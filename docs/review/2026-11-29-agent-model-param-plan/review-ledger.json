@@ -1,0 +1,244 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "commit": "8f73bdcd70838ccef08b935862da39ae74e494b3",
+  "subject_path": "docs/plans/2026-11-29-agent-model-param-plan.md",
+  "document_revision": "0.1"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1
+ ],
+ "required_sections": [
+  "修订记录",
+  "背景与目标",
+  "名词",
+  "范围与非目标",
+  "已确认事实与规范",
+  "总体方案",
+  "架构",
+  "关键流程",
+  "安全、数据、运维与回滚",
+  "决策",
+  "待确认事项",
+  "结论与人工计划 Gate"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "8f73bdcd70838ccef08b935862da39ae74e494b3",
+    "subject_path": "docs/plans/2026-11-29-agent-model-param-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-11-29-agent-model-param-plan.md",
+    "docs/review/2026-11-29-agent-model-param-plan/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-29-agent-model-param-plan/standards-review.md",
+    "source_report_commit_oid": "729de6c1e44df2821f0ae50a0cbfa1261503b850",
+    "source_report_blob_oid": "b777002e288eb5bc24519a8f5f1b20384649910f",
+    "direct_repo_paths": [
+     "docs/plans/2026-11-29-agent-model-param-plan.md",
+     "docs/review/2026-11-29-agent-model-param-plan/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "已确认事实与规范",
+     "to": "总体方案"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "总体方案",
+     "to": "安全、数据、运维与回滚"
+    }
+   ],
+   "global_invariants": [
+    "只接受配置内模型",
+    "工具表在进程内稳定",
+    "fork 仍用主会话模型"
+   ],
+   "findings": [
+    {
+     "finding_id": "PKS1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "agents.model 跨 provider 无用例",
+     "impact": "agents.model 跨 provider 无用例",
+     "recommendation": "按报告建议修订设计，下一版复核"
+    },
+    {
+     "finding_id": "PKS2",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "缺未经真实模型验证披露",
+     "impact": "缺未经真实模型验证披露",
+     "recommendation": "按报告建议修订设计，下一版复核"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "8f73bdcd70838ccef08b935862da39ae74e494b3",
+    "subject_path": "docs/plans/2026-11-29-agent-model-param-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-11-29-agent-model-param-plan.md",
+    "docs/review/2026-11-29-agent-model-param-plan/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-29-agent-model-param-plan/spec-review.md",
+    "source_report_commit_oid": "729de6c1e44df2821f0ae50a0cbfa1261503b850",
+    "source_report_blob_oid": "461ad944ff312f6ede7473ff1b25c49086838621",
+    "direct_repo_paths": [
+     "docs/plans/2026-11-29-agent-model-param-plan.md",
+     "docs/review/2026-11-29-agent-model-param-plan/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "已确认事实与规范",
+     "to": "总体方案"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "总体方案",
+     "to": "安全、数据、运维与回滚"
+    }
+   ],
+   "global_invariants": [
+    "只接受配置内模型",
+    "工具表在进程内稳定",
+    "fork 仍用主会话模型"
+   ],
+   "findings": [
+    {
+     "finding_id": "PKF1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "裸 agents.model 解析的 provider 变了",
+     "impact": "裸 agents.model 解析的 provider 变了",
+     "recommendation": "按报告建议修订设计，下一版复核"
+    },
+    {
+     "finding_id": "PKF2",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "签名与测试输入",
+     "impact": "签名与测试输入",
+     "recommendation": "按报告建议修订设计，下一版复核"
+    },
+    {
+     "finding_id": "PKF3",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "enum 元素类型",
+     "impact": "enum 元素类型",
+     "recommendation": "按报告建议修订设计，下一版复核"
+    },
+    {
+     "finding_id": "PKF4",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "D2 三处无断言",
+     "impact": "D2 三处无断言",
+     "recommendation": "按报告建议修订设计，下一版复核"
+    },
+    {
+     "finding_id": "PKF5",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "fallback 覆盖移位未登记",
+     "impact": "fallback 覆盖移位未登记",
+     "recommendation": "按报告建议修订设计，下一版复核"
+    }
+   ],
+   "verdict": "PASS"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "已确认事实与规范",
+   "to": "总体方案"
+  },
+  {
+   "from": "总体方案",
+   "to": "关键流程"
+  },
+  {
+   "from": "总体方案",
+   "to": "安全、数据、运维与回滚"
+  }
+ ],
+ "global_invariants": [
+  "只接受配置内模型",
+  "工具表在进程内稳定",
+  "fork 仍用主会话模型"
+ ],
+ "open_core_blockers": [],
+ "status": "PASS"
+}
