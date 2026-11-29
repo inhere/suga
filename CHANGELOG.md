@@ -4,6 +4,8 @@
 
 ## [未发布]
 
+## [0.58.1] - 2026-11-29
+
 ### 变更
 
 - 公开 API：`pkg/agentcore/tools/native` 的 `AgentRequest` 新增 `FromCommand`，由宿主里以命令启动分身的入口（chat 的 `:bg`）设为 `true`，模型调用永远为 `false`。宿主据此选择分身种子：`true` 用“回合之间”的种子（可续写或重建），`false` 走模型调用路径（取不到当步请求时以 `no_request` 拒绝）。此前靠 `CallID` 是否为空区分这两个入口，模型侧任何一条 `CallID` 为空的新路径都会被误当成 `:bg` 重建。
