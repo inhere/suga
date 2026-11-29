@@ -611,7 +611,13 @@ func loadManifest(opts ManifestOptions) (Manifest, manifestParts, error) {
 	// chat and run add the task tool next to shell_exec (background tasks).
 	reg.Register(native.NewTaskTool(nil, 0))
 	if agents, err := appconfig.ReadAgentSettings(); err == nil && agents.Enabled {
-		reg.Register(native.NewAgentTool(nil))
+		agentTool := native.NewAgentTool(nil)
+		// The same model set as the runtime registration, so the manifest's
+		// schema shows the model argument too.
+		if _, specs, err := configuredModelOptions(opts.Model); err == nil {
+			agentTool.SetModels(sortedModelRefs(specs))
+		}
+		reg.Register(agentTool)
 	}
 	mem := newMemoryRuntime(st.memSetup, st.memPolicy, false, nil, &memoryHost{}, native.MemoryTexts{})
 	reg.Register(mem.tool)

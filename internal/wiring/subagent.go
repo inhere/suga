@@ -60,6 +60,9 @@ type subAgents struct {
 	translator i18n.Translator
 	// fork is the late-bound parent Runner that forks take their seed from.
 	fork *forkHost
+	// modelSpecs is the switchable model set (the same one as :model): the
+	// agent tool's per-call model must be one of its refs.
+	modelSpecs map[string]appconfig.ModelSpec
 	// extraTools are registered in every child next to the whitelisted catalog
 	// tools. Production leaves it empty (children only read); it is the seam
 	// that lets tests give a child a write tool to prove the origin guard.
@@ -86,7 +89,7 @@ func (s *subAgents) RunAgent(ctx context.Context, req native.AgentRequest) (nati
 			return native.AgentReport{Stop: "failed"}, err
 		}
 	}
-	child, closeChild, err := s.assemble(req.Type, seed)
+	child, used, closeChild, err := s.assemble(req.Type, seed, req.Model)
 	if err != nil {
 		return native.AgentReport{Stop: "failed"}, err
 	}
@@ -101,7 +104,8 @@ func (s *subAgents) RunAgent(ctx context.Context, req native.AgentRequest) (nati
 		Timeout: s.settings.Timeout, Emit: progress, Meta: forkMeta(seed),
 	})
 	rep := native.AgentReport{SessionID: res.SessionID, Report: res.Report, Stop: res.Stop, Steps: res.Steps,
-		ToolCalls: res.ToolCalls, Usage: res.Usage, Duration: res.Duration, Tainted: res.Tainted}
+		ToolCalls: res.ToolCalls, Usage: res.Usage, Duration: res.Duration, Tainted: res.Tainted,
+		Model: used.Ref, ModelChanged: used.Changed}
 	// A background report reaches the parent through a notice or the task
 	// tool, which carry no taint of their own: mark the parent here.
 	if req.Background && res.Tainted && req.ParentSession != "" {
@@ -155,36 +159,40 @@ func (s *subAgents) childPolicy() approvalPolicy {
 
 // build assembles the Runner of one sub-agent run; the func closes it.
 func (s *subAgents) build(kind string) (*personal.Runner, func(), error) {
-	return s.assemble(kind, nil)
+	runner, _, closeChild, err := s.assemble(kind, nil, "")
+	return runner, closeChild, err
 }
 
 // assemble is build with the optional fork seed. A fork runs on the seed's
 // model (the parent's current one), registers the explore whitelist, takes the
 // seed as Config.ForkSeed and wraps its tools in forkDenyTools (design F3, F9).
-func (s *subAgents) assemble(kind string, seed *personal.ForkSeed) (*personal.Runner, func(), error) {
-	model := s.settings.Model
-	if model == "" {
-		model = s.mainModel // the parent's model, --model included
-	}
+func (s *subAgents) assemble(kind string, seed *personal.ForkSeed, perCall string) (*personal.Runner, childModel, func(), error) {
+	var rs runtimeSettings
+	var used childModel
+	var err error
 	if seed != nil {
-		model = forkModel(seed)
 		kind = native.AgentExplore
-	}
-	rs, err := loadRuntimeSettings(s.workspace, model, "", s.projectMemoryKey)
-	if err != nil {
-		return nil, nil, fmt.Errorf("agents.model: %w", err)
+		rs, err = loadRuntimeSettings(s.workspace, forkModel(seed), "", s.projectMemoryKey)
+		if err != nil {
+			return nil, used, nil, fmt.Errorf("agents.model: %w", err)
+		}
+		used = childModel{Ref: rs.models.Main.Ref()}
+	} else if rs, used.Changed, err = s.childModels(perCall); err != nil {
+		return nil, used, nil, err
+	} else {
+		used.Ref = rs.models.Main.Ref()
 	}
 	provider, err := buildMainProviderWithEstimate(rs.models, estimateOptionsForBudget(s.budget.Tokens, s.budget.CostUSD, s.budget.Estimate, s.budget.EstimateFactor))
 	if err != nil {
-		return nil, nil, err
+		return nil, used, nil, err
 	}
 	images, err := appconfig.ReadImageSettings()
 	if err != nil {
-		return nil, nil, err
+		return nil, used, nil, err
 	}
 	registry, err := s.toolRegistry(kind)
 	if err != nil {
-		return nil, nil, err
+		return nil, used, nil, err
 	}
 	// Every tool here only reads; anything else is not there to call. The
 	// parent policy still applies explicit deny/ask rules, while an ask has no
@@ -201,11 +209,11 @@ func (s *subAgents) assemble(kind string, seed *personal.ForkSeed) (*personal.Ru
 	approval.SetDisabled(subAgentDisabledHints(registry))
 	dbPath, err := appconfig.ResolveCoreStorePath()
 	if err != nil {
-		return nil, nil, err
+		return nil, used, nil, err
 	}
 	repo, err := store.Open(dbPath)
 	if err != nil {
-		return nil, nil, err
+		return nil, used, nil, err
 	}
 	observer := &originObserver{inner: approval, origin: origin}
 	var childTools agentcore.ToolRegistry = observer
@@ -249,9 +257,51 @@ func (s *subAgents) assemble(kind string, seed *personal.ForkSeed) (*personal.Ru
 	})
 	if err != nil {
 		_ = repo.Close()
-		return nil, nil, err
+		return nil, used, nil, err
 	}
-	return runner, func() { _ = repo.Close() }, nil
+	return runner, used, func() { _ = repo.Close() }, nil
+}
+
+// childModel is the model a sub-agent ran on: Ref is its <provider>/<model>,
+// Changed is true when it differs from the default sub-agent model.
+type childModel struct {
+	Ref     string
+	Changed bool
+}
+
+// childModels loads the runtime settings of a non-fork sub-agent. Everything
+// (fallbacks, compact model) comes from the parent runtime, as with :model;
+// only Main is replaced: by the per-call model, else by agents.model (a bare
+// name resolves against the configured model's provider, as before), else it
+// stays the parent's model. changed reports whether Main differs from the
+// default sub-agent model (agents.model or the parent's).
+func (s *subAgents) childModels(perCall string) (runtimeSettings, bool, error) {
+	prefix := "agents.model"
+	if perCall != "" {
+		prefix = "agent model"
+	}
+	rs, err := loadRuntimeSettings(s.workspace, s.mainModel, "", s.projectMemoryKey)
+	if err != nil {
+		return rs, false, fmt.Errorf("%s: %w", prefix, err)
+	}
+	def := rs.models.Main
+	if s.settings.Model != "" {
+		agentModels, err := appconfig.ReadModelSettings(s.settings.Model)
+		if err != nil {
+			return rs, false, fmt.Errorf("agents.model: %w", err)
+		}
+		def = agentModels.Main
+	}
+	chosen := def
+	if perCall != "" {
+		spec, ok := s.modelSpecs[perCall]
+		if !ok {
+			return rs, false, fmt.Errorf("agent model: %q is not configured", perCall)
+		}
+		chosen = spec
+	}
+	rs.models.Main = chosen
+	return rs, chosen.Ref() != def.Ref(), nil
 }
 
 // toolRegistry builds a sub-agent's registry: the read-only tools of its kind's

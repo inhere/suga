@@ -7,9 +7,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
+	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
 
 	appconfig "github.com/inhere/suga/internal/config"
@@ -40,6 +42,128 @@ func TestSubAgentModel(t *testing.T) {
 	})
 	t.Run("agents.model wins; a bare id uses the main model's provider", func(t *testing.T) {
 		assert.Eq(t, "openai/gpt-4o-mini", build(t, "gpt-4o-mini", "openai/gpt-4.1"))
+	})
+}
+
+// TestSubAgentModelParam: the per-call model of the agent tool replaces only
+// the main model of a sub-agent (per-call > agents.model > the parent's); the
+// fallbacks and the compact model stay the parent runtime's resolved ones.
+func TestSubAgentModelParam(t *testing.T) {
+	t.Setenv("SUGA_HOME", t.TempDir())
+	t.Setenv("SUGA_SESSION_ID", "")
+	srvA := noUsageServer(t, 200, "a", nil)
+	srvOther := noUsageServer(t, 200, "other", nil)
+	srvP3 := noUsageServer(t, 200, "p3", nil)
+	setup := func(t *testing.T) (workspace string, specs map[string]appconfig.ModelSpec) {
+		t.Helper()
+		workspace = manifestConfig(t) // model openai/gpt-4o
+		setProviders(t, map[string]any{
+			"openai": map[string]any{"type": "openai", "api_key": "k1", "base_url": srvA.URL},
+			"other": map[string]any{"type": "openai", "api_key": "k2", "base_url": srvOther.URL,
+				"models": map[string]any{"m1": map[string]any{}, "gpt-4o-mini": map[string]any{}}},
+			"p3": map[string]any{"type": "openai", "api_key": "k3", "base_url": srvP3.URL},
+		})
+		assert.NoErr(t, gkconfig.Set("fallback_models", []string{"gpt-4o-mini"}))
+		assert.NoErr(t, gkconfig.Set("compact_model", "gpt-4o"))
+		var err error
+		_, specs, err = configuredModelOptions("")
+		assert.Require(t, assert.NoErr(t, err))
+		return workspace, specs
+	}
+	assemble := func(t *testing.T, s *subAgents, perCall string) (string, childModel, error) {
+		t.Helper()
+		runner, used, closeIt, err := s.assemble("explore", nil, perCall)
+		if err != nil {
+			return "", used, err
+		}
+		t.Cleanup(closeIt)
+		return runner.ProviderName() + "/" + runner.Model(), used, nil
+	}
+
+	t.Run("per-call beats agents.model beats the parent's model", func(t *testing.T) {
+		workspace, specs := setup(t)
+		s := &subAgents{workspace: workspace, ruleCWD: workspace, modelSpecs: specs,
+			settings: appconfig.AgentSettings{Model: "openai/gpt-4.1", MaxSteps: 5}}
+		got, used, err := assemble(t, s, "other/m1")
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, "other/m1", got)
+		assert.Eq(t, childModel{Ref: "other/m1", Changed: true}, used)
+
+		got, used, err = assemble(t, s, "")
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, "openai/gpt-4.1", got)
+		assert.Eq(t, childModel{Ref: "openai/gpt-4.1"}, used)
+
+		s.settings.Model = ""
+		got, used, err = assemble(t, s, "")
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, "openai/gpt-4o", got)
+		assert.Eq(t, childModel{Ref: "openai/gpt-4o"}, used)
+	})
+	t.Run("a bare agents.model resolves against the configured model's provider", func(t *testing.T) {
+		workspace, specs := setup(t)
+		// The parent runs p3/x, a provider without a models list.
+		s := &subAgents{workspace: workspace, ruleCWD: workspace, modelSpecs: specs, mainModel: "p3/x",
+			settings: appconfig.AgentSettings{Model: "gpt-4o-mini", MaxSteps: 5}}
+		rs, _, err := s.childModels("")
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, "openai/gpt-4o-mini", rs.models.Main.Ref())
+		assert.Eq(t, srvA.URL, rs.models.Main.Provider.BaseURL)
+		got, _, err := assemble(t, s, "")
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, "openai/gpt-4o-mini", got)
+	})
+	t.Run("fallbacks and compact stay the parent's with a per-call model", func(t *testing.T) {
+		workspace, specs := setup(t)
+		s := &subAgents{workspace: workspace, ruleCWD: workspace, modelSpecs: specs, settings: appconfig.AgentSettings{MaxSteps: 5}}
+		rs, changed, err := s.childModels("other/m1")
+		assert.Require(t, assert.NoErr(t, err))
+		assert.True(t, changed)
+		assert.Eq(t, "other/m1", rs.models.Main.Ref())
+		assert.Require(t, assert.Len(t, rs.models.Fallbacks, 1))
+		assert.Eq(t, "openai/gpt-4o-mini", rs.models.Fallbacks[0].Ref())
+		assert.Require(t, assert.NotNil(t, rs.models.Compact))
+		assert.Eq(t, "openai/gpt-4o", rs.models.Compact.Ref())
+	})
+	t.Run("agents.model on another provider leaves fallbacks and compact alone too", func(t *testing.T) {
+		workspace, specs := setup(t)
+		s := &subAgents{workspace: workspace, ruleCWD: workspace, modelSpecs: specs,
+			settings: appconfig.AgentSettings{Model: "other/m1", MaxSteps: 5}}
+		rs, changed, err := s.childModels("")
+		assert.Require(t, assert.NoErr(t, err))
+		assert.False(t, changed)
+		assert.Eq(t, "other/m1", rs.models.Main.Ref())
+		assert.Require(t, assert.Len(t, rs.models.Fallbacks, 1))
+		assert.Eq(t, "openai/gpt-4o-mini", rs.models.Fallbacks[0].Ref())
+		assert.Require(t, assert.NotNil(t, rs.models.Compact))
+		assert.Eq(t, "openai/gpt-4o", rs.models.Compact.Ref())
+	})
+	t.Run("error prefixes follow the source of the model", func(t *testing.T) {
+		workspace, specs := setup(t)
+		s := &subAgents{workspace: workspace, ruleCWD: workspace, modelSpecs: specs, settings: appconfig.AgentSettings{MaxSteps: 5}}
+		_, _, _, err := s.assemble("explore", nil, "nope/x")
+		assert.Require(t, assert.Err(t, err))
+		assert.StrContains(t, err.Error(), "agent model:")
+		assert.StrContains(t, err.Error(), "nope/x")
+
+		s.settings.Model = "openai/"
+		_, _, _, err = s.assemble("explore", nil, "")
+		assert.Require(t, assert.Err(t, err))
+		assert.True(t, strings.HasPrefix(err.Error(), "agents.model:"))
+	})
+	t.Run("changed is false when the choice is the default", func(t *testing.T) {
+		workspace, specs := setup(t)
+		s := &subAgents{workspace: workspace, ruleCWD: workspace, modelSpecs: specs, settings: appconfig.AgentSettings{MaxSteps: 5}}
+		_, changed, err := s.childModels("openai/gpt-4o")
+		assert.Require(t, assert.NoErr(t, err))
+		assert.False(t, changed)
+		s.settings.Model = "other/m1"
+		_, changed, err = s.childModels("other/m1")
+		assert.Require(t, assert.NoErr(t, err))
+		assert.False(t, changed)
+		_, changed, err = s.childModels("openai/gpt-4o")
+		assert.Require(t, assert.NoErr(t, err))
+		assert.True(t, changed)
 	})
 }
 
