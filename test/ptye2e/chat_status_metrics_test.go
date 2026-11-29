@@ -33,8 +33,9 @@ func TestChatStatusMetrics(t *testing.T) {
 			expect(t, s, `完成`, mark)
 			expect(t, s, `tokens · `, mark)
 		}
-		time.Sleep(300 * time.Millisecond)
-		metrics = s.Contains(`ctx 25% · cache 75%`, 0)
+		// 指标行在回合收尾后才画出：等它出现，而不是睡固定时间后只看一次（负载下
+		// 300ms 不够）。仍然要求该行出现，断言强度不变。
+		metrics = s.Expect(`ctx 25% · cache 75%`, 0, 15*time.Second)
 		ctrlCTwice(t, s)
 		return metrics
 	}
