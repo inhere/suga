@@ -4,6 +4,8 @@
 
 ## [未发布]
 
+## [0.59.0] - 2026-11-29
+
 ### 新增
 
 - `agent` 工具新增可选 `model` 参数（设计 `docs/design/2026-11-29-agent-model-param-design.md`，issue `suga-kdv1`）：配置了 2 个及以上可选模型（即 `:model` 能切换的集合）时，模型可以按次指定子 agent 跑在哪个模型上，取值只接受该集合里的规范 `<provider>/<model>`，未知值在预校验阶段被拒绝并列出全部可选名；不传时沿用现有优先级（`agents.model`，再退回启动模型）。子 agent 的 provider、凭据、窗口、价格与输出上限随所选模型，`fallback_models`/`compact_model` 仍按父 runtime 解析，`agents.*` 与 budget 不按模型区分；`type: fork` 带 `model` 直接报错（分身用本会话的模型以复用缓存）。观测：tool 结果 meta、`suga inspect trace` 的 tool 事件 attr（渲染为 `model=<ref>`）与后台任务的 label `model` 记实际模型，任务开始即记 label `model_param`（按次传入的引用），`:tasks` 只在按次传入时于摘要后显示 `[<ref>]`，摘要本身不变。与用户选择之外的可见差异：设置了 `agents.model` 且指向另一个 provider 时，`fallback_models` 里的裸引用不再改绑到该 provider（与 `:model` 一致）；所选模型与默认子 agent 模型不同时，结果页脚（`[sub-agent … stop=… · <ref>]`）会显示模型名。公开 API 变化：`pkg/agentcore/tools/native` 的 `AgentRequest` 新增 `Model`（本次调用传入的引用），`AgentReport` 新增 `Model`（实际使用的 `<provider>/<model>`）与 `ModelChanged`（与默认子 agent 模型不同时为 true，fork 恒为 false），`AgentTool` 新增 `SetModels([]string)`（宿主传入可选引用，少于 2 个时不暴露该参数）。
