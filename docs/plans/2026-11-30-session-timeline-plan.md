@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 会话时间线（session timeline）实施计划
 
-> 状态：Draft 0.3 / 第 2 轮两轴 PASS，其后按 PSF10–PSF14、PS9–PS11 做未复核修订；待用户批准；issue `suga-g6t1`
+> 状态：Draft 0.3 / 已批准实施（2026-11-30）；第 2 轮两轴 PASS，其后按 PSF10–PSF14、PS9–PS11 做未复核修订；issue `suga-g6t1`
 
 ## 修订记录
 
@@ -376,3 +376,5 @@ T2 与 T3 由同一个子 agent 依次做（先 T2 后 T3），避免并行改�
 - 完成条件：T1–T4 完成标准全部满足并合并到本地 main；在 issue `suga-g6t1` 评论附验证结果后关闭；gofer plan 的 todo 全部 done，plan 置为 done。
 - 进入 `COMPLETE` 时写一份不超过 8 行的完成总结（主旨、状态、自主决策、提交数与区间、耗时、剩余项）。
 - 剩余：发版与推送待你授权。
+
+批准记录：2026-11-30 用户原话“推送；开始实施”，回应包含 D4 两处细化、设计未复核修订、执行分工与仪式成本的批准请求。执行者：T1–T3 sonnet 子 agent（容器），T4 监督会话。授权本地实施与合并到本地 main；push、发版另行授权。
