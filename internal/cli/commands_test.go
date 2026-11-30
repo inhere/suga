@@ -29,7 +29,7 @@ func TestCLIRegistersPersonalCommands(t *testing.T) {
 		assert.Eq(t, true, strings.Contains(stdout.String(), name))
 	}
 	// The two groups name their subcommands in the one-line description.
-	assert.StrContains(t, stdout.String(), "trace / stats / export / manifest")
+	assert.StrContains(t, stdout.String(), "trace / stats / export / manifest / rules / timeline")
 	assert.StrContains(t, stdout.String(), "gc / bodies / vacuum / compress-spill / backup / restore")
 }
 

@@ -42,6 +42,7 @@ func New(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, build B
   suga models --json                   List configured models offline
   suga session undo <session> --list   List file checkpoints
   suga inspect trace <session> --json  Show the event timeline of a session
+  suga inspect timeline <session>      Show the key moments of a session
   suga data gc --older-than 30d        Remove idle sessions (dry run)
 
 <info>ENV for run/chat</>:
@@ -82,7 +83,7 @@ func New(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, build B
 // (trace, stats, export, manifest) that used to sit at the top level. The group
 // only holds subcommands, the leaves keep their own flags.
 func newInspectCommand(ctx context.Context, stdout, stderr io.Writer) *capp.Cmd {
-	inspect := capp.NewCmd("inspect", "Inspect sessions: trace / stats / export / manifest / rules")
+	inspect := capp.NewCmd("inspect", "Inspect sessions: trace / stats / export / manifest / rules / timeline")
 	inspect.SetOutput(stderr)
 	inspect.Add(
 		newTraceCommand(ctx, stdout, stderr),
@@ -90,6 +91,7 @@ func newInspectCommand(ctx context.Context, stdout, stderr io.Writer) *capp.Cmd 
 		newExportCommand(ctx, stdout, stderr),
 		newManifestCommand(ctx, stdout, stderr),
 		newInspectRulesCommand(ctx, stdout, stderr),
+		newTimelineCommand(ctx, stdout, stderr),
 	)
 	return inspect
 }
