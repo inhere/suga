@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 会话时间线（session timeline）实施计划
 
-> 状态：Draft 0.2 / 第 1 轮后修订，待第 2 轮 spec 轴复核；issue `suga-g6t1`
+> 状态：Draft 0.3 / 第 2 轮 spec 轴 PASS，其后按 PSF10–PSF14 做未复核修订；待用户批准；issue `suga-g6t1`
 
 ## 修订记录
 
@@ -9,6 +9,7 @@
 |---|---|---|---|
 | 0.1 | 2026-11-30 | Claude | 初稿：按已批准设计 0.5 拆为 T1–T4 |
 | 0.2 | 2026-11-30 | Claude | 第 1 轮后修订（standards PASS、spec FAIL，1 条 CORE_BLOCKING）：锚点与“最近请求”重复时不单列；去重改用 `recentRequests` 实际选中的 seq；取数用 `NoHydrate`；反向验证 RV6–RV8 改为能失败的写法；补全文件清单；deferred 与 schema 细节定死；`--json` 脱敏；删除 `timelineAnchor` |
+| 0.3 | 2026-11-30 | Claude | 第 2 轮（spec PASS）后的未复核修订：RV12 改为去掉短请求剔除；⑭ 只断言不 taint，守卫由 ⑩ 间接覆盖；RV7 改点写死在 `toolRegistry` 函数体内；⑳ 夹具请求数写明；T3 `-run` 更正 |
 
 第 1 轮处理（报告 `docs/review/2026-11-30-session-timeline-plan/`，提交 `a5861879`）：
 
@@ -29,6 +30,16 @@
 | PS6 | ① 加 memory 写被治理拒绝的子场景 |
 | PS7 | 授权句改为“执行请求（Gate 2）将覆盖” |
 | PS8 | worktree 用直接的 `git worktree add`，带完整输出与 `worktree list` 核对；合并命令不写邮箱与盘符路径，沿用主机 git 配置 |
+
+第 2 轮处理（spec 轴 PASS，未复核）：
+
+| 发现 | 处理 |
+|---|---|
+| PSF10 | RV12 改为去掉短请求剔除，⑱ 放一条不在 `shown` 里的较早短请求 |
+| PSF11 | ⑭ 只断言不 taint；守卫由 ⑩ 间接覆盖 |
+| PSF12 | RV7 改点写在 `toolRegistry` 函数体内；⑬ 对 explore/research 各调一次 |
+| PSF13 | ⑳ 夹具写明 ≥4 条非短请求（clear 之后也是） |
+| PSF14 | T3 `-run` 改为 `TestCLIRegistersPersonalCommands`，帮助文本末尾追加 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -202,14 +213,14 @@ T2 与 T3 由同一个子 agent 依次做（先 T2 后 T3），避免并行改�
     - ⑦ 回合中途换段：`segment` 节点位于该回合的 request 与 reply 之间。
     - ⑧ `Limit`/`Kinds`：取最新 N 个，顺序为旧→新。
   - `TestLedgerTimeline`：未绑定时报错；ctx 里没有当前会话时报错；只读 ctx 中的会话，另一个会话的节点不出现。
-  - `TestTimelineOrigin` ⑭：用真实回合（`Runner.Run` 加假 provider），模型调 `session_timeline`，结果里含第 1 回合原文。断言会话没有被 taint（`taintMarker` 为空）；同一回合里下一次 `file_write` 的参数带上时间线结果中不少于 `tools.OriginWindow` 长度的片段，也不被外部来源守卫拒绝。
+  - `TestTimelineOrigin` ⑭：用真实回合（`Runner.Run` 加假 provider），模型调 `session_timeline`，结果里含第 1 回合原文。断言会话没有被 taint（`taintMarker` 为空）。外部来源守卫只在 wiring 包，由 ⑩ 的“非 External”间接覆盖。
   - `go test -race ./pkg/agentcore/tools/native -run TestSessionTimelineTool -count=1`：
     - ⑨ 默认 limit 为 30；传 150 截到 100；非法 kind 经 `agentcore.PrepareToolCalls` 返回 `ArgumentsError`（参照 `internal/wiring/native_tool_args_test.go:51`）。
     - ⑩ Meta 为 ReadOnly，且不是 External。
     - ⑪ 输出经 `redact.Clean`：放一条假 key，输出里不出现。
     - ⑫ 结果为空时输出说明行。
   - 联动：`go test -race ./internal/wiring/... ./internal/acpserver/... ./internal/chat/... ./pkg/chatui/... ./pkg/agentcore/tools/... ./internal/personal/store/... -count=1`，联动测试更新后全部通过。另加：
-    - ⑬ 放在 `internal/wiring/native_tools_test.go`：主会话注册表含该工具；设 `tools.deferred_native: auto` 时它被延迟；manifest 列出它；子 agent 注册表不含它；`tools.disabled: [session_timeline]` 时不注册。
+    - ⑬ 放在 `internal/wiring/native_tools_test.go`：主会话注册表含该工具；设 `tools.deferred_native: auto` 时它被延迟；manifest 列出它；子 agent 注册表不含它（照 `extra_tools_test.go:166-178`，对 `AgentExplore`、`AgentResearch` 各调一次 `toolRegistry`）；`tools.disabled: [session_timeline]` 时不注册。
     - ⑮ 在 `fts_test.go` 的 `TestFTSSearchExcludesRetrievalToolTranscripts` 里加一行，用 `openLegacyLedger` 和 `t1NamedTool(t, "session_timeline", …)` 构造，断言检索不命中。
   - schema 预算：按实测把 `toolSchemaBudgetTotal` 调高到实测值加约 2%，测量值写进注释。
 - 反向验证：
@@ -218,8 +229,8 @@ T2 与 T3 由同一个子 agent 依次做（先 T2 后 T3），避免并行改�
   - RV3：去掉 `metaInjected` 排除，①失败。
   - RV4：去掉单行化，①失败。
   - RV5：去掉 `redact.Clean`，⑪失败。
-  - RV6：Meta 加 External，⑩⑭失败。
-  - RV7：在子 agent 的 `toolRegistry` 里经 `extraTools` 注入 `NewSessionTimelineTool`（模拟误注册），⑬的“子 agent 不含”失败。
+  - RV6：Meta 加 External，⑩失败。
+  - RV7：在 `subagent.go` 的 `toolRegistry` 函数体内、`applyDisabledTools` 之前临时加 `registry.Register(native.NewSessionTimelineTool(personal.NewLedger("")))`，⑬的“子 agent 不含”失败。
   - RV8：去掉 fts 排除，⑮失败。
   - RV8b：compaction 去掉采纳判断，①的“无失败回合段”失败。
 - 完成标准：新用例通过；现有用例判定不变；RV1–RV8b 记录在提交说明。可以拆成两个提交：派生加工具一个，注册加联动一个。
@@ -258,7 +269,7 @@ T2 与 T3 由同一个子 agent 依次做（先 T2 后 T3），避免并行改�
     - 锚点在 `shown` 里时不单列。
     - 取消回合（不在 `shown`）的请求即使位于最新 3 条之内，也出现。
   - ⑲ plan 不出现；本回合的 steer 不出现；其他回合的 steer 出现。
-  - ⑳ 两次换段后（假 summarizer），新包的锚点仍是第一条请求；clear 之后的锚点是 clear 之后的第一条请求。
+  - ⑳ 两次换段后（假 summarizer，夹具至少 4 条非短请求），新包的锚点仍是第一条请求；clear 子场景在 clear 之后至少 4 条非短请求，锚点行是 clear 之后的第一条请求，不是 clear 之前的。
   - ㉑ `foldPreviousPackage` 的输出不含 `timelineSectionTitle` 和它下面的行，其他节完整。
   - ㉒ 现有 `handoff_reuse=prefix` 断言照旧通过，且新包里有时间线节（夹具含 ≥4 条非短请求）。
   - ㉓ `--from` 来源夹具有 ≥4 条非短请求，交接包里有来源会话的锚点。
@@ -268,7 +279,7 @@ T2 与 T3 由同一个子 agent 依次做（先 T2 后 T3），避免并行改�
   - RV9：去掉 fold 跳过，㉑失败。
   - RV10：去掉 12/1600 的裁剪，⑯⑰失败。
   - RV11：改成自己数最新 3 个，不用 `shown`，⑱的取消回合子用例失败。
-  - RV12：先去掉 `shown` 里的再剔除短请求，或者让锚点也走短请求规则，⑱失败。
+  - RV12：去掉第 3 步的短请求剔除（⑱ 放一条不在 `shown` 里的较早短请求“继续”），或者让锚点也走短请求规则，⑱失败。
 - 完成标准：用例通过；现有交接包用例判定不变；RV9–RV12 记录在提交说明。
 - 依赖：T1。
 - 推荐执行者：sonnet 子 agent，与 T3 是同一个，先做 T2。
@@ -294,7 +305,7 @@ T2 与 T3 由同一个子 agent 依次做（先 T2 后 T3），避免并行改�
     - 结束后用 `suga inspect timeline <id> --json` 断言节点的 kind 序列。
     - 总结请求（不带 tools）由假模型返回文本。
 - 验证：
-  - `go test -race ./internal/cli -run 'TestInspectTimeline|TestCommands' -count=1`，走 `RunWithArgs`：文本、`--json`、`--limit`、`--kinds`、未知 kind、不存在的会话；文本与 `--json` 各有一条假 key，输出中不得出现。
+  - `go test -race ./internal/cli -run 'TestInspectTimeline|TestCLIRegistersPersonalCommands' -count=1`（inspect 描述在末尾追加 ` / timeline`，并同步该测试 `:32` 的期望），走 `RunWithArgs`：文本、`--json`、`--limit`、`--kinds`、未知 kind、不存在的会话；文本与 `--json` 各有一条假 key，输出中不得出现。
   - `go test -tags ptye2e ./test/ptye2e -run TestChatTimeline -count=1`。
   - RV13：临时让 `renderPackage` 不追加时间线节，ptye2e 的交接包断言失败，输出中没有 `[build failed]`。
   - RV14：去掉 `--json` 路径的 `redact.Clean`，对应断言失败。
@@ -329,7 +340,7 @@ T2 与 T3 由同一个子 agent 依次做（先 T2 后 T3），避免并行改�
 - 风险：
   - 最大风险：时间线节回灌给总结模型，导致包逐次膨胀，或复用前缀变化、缓存失效。由 ㉑㉒ 与 RV9 兜住，T4 亲自重跑 RV9。
   - 节点泄漏 rewind 内容或越过 `clear` 边界：③④ 与 RV1、RV2。
-  - 工具误标 External 后会拦写操作（suga-ihfl 的教训）：⑩⑭ 与 RV6。
+  - 工具误标 External 后会拦写操作（suga-ihfl 的教训）：⑩ 与 RV6（⑭ 守住不 taint）。
   - 新段常驻 token 增加（上限约 1600 rune）：CHANGELOG 写明。
   - 缓存命中（memory `suga-cache-hit-focus`）：默认配置不延迟时，新工具 schema 进入每个请求的工具表，升级后第一次请求前缀变一次，之后稳定；时间线节在新段的交接包里，同一段内不变。T4 真实一轮时看 trace 的命中率，写进 issue 评论。
   - 主线并发：其他会话会在 main 提交 tracker，T4 rebase 后跑全量。
@@ -339,7 +350,7 @@ T2 与 T3 由同一个子 agent 依次做（先 T2 后 T3），避免并行改�
 1. 计划批准（评审后）并确认执行者分配：建议 T1–T3 由 sonnet 子 agent（容器）完成，T4 由我执行。批准时一并披露：
    - 设计 0.5 在第 3 轮 PASS 之后有未复核修订 R3-1（manifest 与 runtime 都注册未绑定 Ledger，`Timeline` 由 `*personal.Ledger` 实现）与 R3-2（测试文件名更正、短请求与锚点规则写明）。
    - 计划对 D4 的两处细化（需你认可）：“最新 3 个人工请求”改为按 `recentRequests` 实际选中的 seq 排除（仍按 seq，不按文本；取消回合与 `PinFirstUser` 下两节口径一致）；锚点已在“最近的用户请求”里时不单列（避免重复）。
-   - 仪式成本：设计 197 行，3 轮评审 5 份报告 370 行；计划 0.2 约 360 行，第 1 轮两份报告 324 行，第 2 轮 spec 轴待跑。
+   - 仪式成本：设计 197 行，3 轮评审 5 份报告 370 行；计划 0.3 约 370 行，第 1 轮两份报告 324 行，第 2 轮 spec 报告覆盖写入；ledger 见评审目录。0.3 的 PSF10–PSF14 修订未复核（均为 LOW 纠正项）。
 2. 执行请求：由你指示开始实施，覆盖建 worktree 分支 `feat/session-timeline`、rebase 与合并到本地 main，不含 push。
 3. 外部动作 Gate：push、tag、发版、安装均需你另行逐项批准。
 
