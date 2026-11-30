@@ -167,6 +167,51 @@ func TestSubAgentModelParam(t *testing.T) {
 	})
 }
 
+// TestSubAgentModelFollowsSwitch: with agents.model empty a sub-agent runs on
+// the parent Runner's current model, so ":model" moves it too; agents.model
+// still wins over the switch (suga-qrfe).
+func TestSubAgentModelFollowsSwitch(t *testing.T) {
+	t.Setenv("SUGA_HOME", t.TempDir())
+	t.Setenv("SUGA_SESSION_ID", "")
+	resetConfig(t)
+	server := noUsageServer(t, 200, "fake", nil)
+	assert.NoErr(t, gkconfig.Set("model", "fake/m1"))
+	setProviders(t, map[string]any{"fake": map[string]any{"type": "openai", "api_key": "k", "base_url": server.URL,
+		"models": map[string]any{"m1": map[string]any{}, "m2": map[string]any{}, "m3": map[string]any{}}}})
+	workspace := t.TempDir()
+	rt, err := Open(context.Background(), Options{Workspace: workspace, RuleCWD: workspace})
+	assert.Require(t, assert.NoErr(t, err))
+	t.Cleanup(func() { _ = rt.Close() })
+	session, err := rt.Runner.NewSession(context.Background(), "qrfe", "test")
+	assert.Require(t, assert.NoErr(t, err))
+
+	s := &subAgents{workspace: workspace, ruleCWD: workspace, fork: &forkHost{},
+		settings: appconfig.AgentSettings{MaxSteps: 5}}
+	ref := func(t *testing.T) string {
+		t.Helper()
+		rs, _, err := s.childModels("")
+		assert.Require(t, assert.NoErr(t, err))
+		return rs.models.Main.Ref()
+	}
+	t.Run("an unbound host falls back to the startup model", func(t *testing.T) {
+		assert.Eq(t, "fake/m1", ref(t))
+	})
+	s.fork.bind(rt.Runner)
+	t.Run("the bound runner's model before a switch", func(t *testing.T) {
+		assert.Eq(t, "fake/m1", ref(t))
+	})
+	t.Run("follows a :model switch", func(t *testing.T) {
+		_, err := rt.SwitchModel(context.Background(), session.ID, "fake/m2")
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, "fake/m2", ref(t))
+	})
+	t.Run("agents.model still wins over the switch", func(t *testing.T) {
+		s.settings.Model = "fake/m3"
+		t.Cleanup(func() { s.settings.Model = "" })
+		assert.Eq(t, "fake/m3", ref(t))
+	})
+}
+
 func TestSubAgentBudgetProviderEstimatesUsage(t *testing.T) {
 	workspace := manifestConfig(t)
 	server := noUsageServer(t, 200, "child", nil)

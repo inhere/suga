@@ -152,7 +152,7 @@ Details: [references/tools.md#Â≠êagent](skills/suga-guide/references/tools.md#Â≠
 - The `agent` tool hands an independent task to a read-only sub-agent and brings back only its final report.
 - Three types: `explore` (default, workspace read tools), `research` (adds `web_fetch` and `web_search`) and `fork`.
 - `background: true` runs it as a task; `task wait` returns the report, and several can run in parallel.
-- Limits `agents.max_steps` (30), `agents.max_tokens` (400000), `agents.timeout` (10m); `agents.model` picks a cheaper model.
+- Limits `agents.max_steps` (30), `agents.max_tokens` (400000), `agents.timeout` (10m); `agents.model` picks a cheaper model; left empty, sub-agents use the session's current model (a `:model` switch included).
 - Per call: with two or more selectable models (the set `:model` switches between), the model may pass `model` to run this sub-agent on another one (never with `type: fork`); its provider, key and limits follow that model, and the report footer, the trace (`model=`) and the task label name it when it differs from the default sub-agent model.
 - Each call is a child session: `suga session list --agents` lists them, and their usage counts toward the parent.
 - **Fork** (`type: fork`, or `:bg <task>` in chat): the sub-agent starts from this conversation's last request instead - same system prompt and tools, its messages as a prefix - so it already knows what you read and the prompt cache hits; it runs in the background, always (no synchronous fork), in chat, `run` and ACP alike. Only its report comes back.

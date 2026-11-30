@@ -145,7 +145,7 @@ providers:
 - `agent` 工具把独立任务交给只读子 agent，只把最终报告带回父上下文。
 - `explore`（默认，工作区只读工具）、`research`（再加 `web_fetch`、`web_search`）与 `fork` 三种类型。
 - `background: true` 作为后台任务运行，用 `task wait` 取报告，可并行派多个。
-- 上限 `agents.max_steps`（30）、`agents.max_tokens`（400000）、`agents.timeout`（10m）；`agents.model` 可换便宜模型。
+- 上限 `agents.max_steps`（30）、`agents.max_tokens`（400000）、`agents.timeout`（10m）；`agents.model` 可换便宜模型；留空时子 agent 用会话当前模型（含 `:model` 切换后的）。
 - 每次调用是一个子会话：`suga session list --agents` 列出，用量计入父会话。
 - **分身（`type: fork`，或 chat 里的 `:bg <任务>`）**：不是从零探索，而是以本对话最近一次请求为起点——系统提示、工具表与之前的消息逐字节相同（只在末尾追加），因此已经知道你读过什么、能命中同一份缓存；总是后台运行（chat、`run`、ACP 都一样，没有同步分身），只把报告带回来。
 - 分身只读，执行白名单与 `explore` 相同（`file_read`、`file_list`、`file_grep`、`file_find`、`file_symbols`、`file_refs`）：不能写文件、执行命令或上网。拒绝按普通工具错误返回（“分身只读：<名字> 在分身中不可用”），不计入每回合拒绝上限，所以反复尝试也仍会以报告收尾。

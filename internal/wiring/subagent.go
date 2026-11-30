@@ -34,7 +34,8 @@ type subAgents struct {
 	// assembly from probing the repository the workspace sits in.
 	projectMemoryKey string
 	// mainModel is the parent runtime's --model override ("" = the config's
-	// model); sub-agents use it unless agents.model names their own.
+	// model); sub-agents use it unless agents.model names their own or the
+	// bound parent Runner reports its current model (see parentModel).
 	mainModel      string
 	noProjectRules bool
 	ruleFile       string
@@ -280,7 +281,7 @@ func (s *subAgents) childModels(perCall string) (runtimeSettings, bool, error) {
 	if perCall != "" {
 		prefix = "agent model"
 	}
-	rs, err := loadRuntimeSettings(s.workspace, s.mainModel, "", s.projectMemoryKey)
+	rs, err := loadRuntimeSettings(s.workspace, s.parentModel(), "", s.projectMemoryKey)
 	if err != nil {
 		return rs, false, fmt.Errorf("%s: %w", prefix, err)
 	}
@@ -302,6 +303,22 @@ func (s *subAgents) childModels(perCall string) (runtimeSettings, bool, error) {
 	}
 	rs.models.Main = chosen
 	return rs, chosen.Ref() != def.Ref(), nil
+}
+
+// parentModel is the model a sub-agent inherits when agents.model is empty:
+// the parent Runner's current one, so a ":model" switch in the session moves
+// the sub-agents along with it (suga-qrfe). Before the Runner is bound (or in
+// tests without one) it is the runtime's --model override ("" = config).
+func (s *subAgents) parentModel() string {
+	if runner := s.fork.get(); runner != nil {
+		if provider, model := runner.ProviderName(), runner.Model(); model != "" {
+			if provider == "" {
+				return model
+			}
+			return provider + "/" + model
+		}
+	}
+	return s.mainModel
 }
 
 // toolRegistry builds a sub-agent's registry: the read-only tools of its kind's
