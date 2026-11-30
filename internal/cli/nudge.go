@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"strings"
 
 	"github.com/inhere/suga/internal/output"
 	"github.com/inhere/suga/internal/personal"
@@ -19,11 +18,11 @@ import (
 const (
 	// maxNudgePromisePushes is the promise kinds' per-run limit: asking twice is
 	// enough, a model that keeps promising is not helped by a third request.
-	maxNudgePromisePushes = 2
+	maxNudgePromisePushes = personal.MaxNudgePromisePushes
 	// maxNudgeUnverifiedPushes is the per-run limit the unverified_write and
 	// plan_open kinds share: it points at a missing check or open step once;
 	// whether a change needs one is the model's call.
-	maxNudgeUnverifiedPushes = 1
+	maxNudgeUnverifiedPushes = personal.MaxNudgeUnverifiedPushes
 )
 
 // nudgeRunner is the slice of *personal.Runner the check needs: a push is an
@@ -49,7 +48,7 @@ func nudgeAfterTurn(ctx context.Context, nr nudgeRunner, sessionID string, resul
 	}
 	pushed := map[string]int{}
 	for {
-		hits := nudgePushes(nr.NudgeFindings(ctx, sessionID, result), pushed, skipUnverified)
+		hits := personal.NudgePushes(nr.NudgeFindings(ctx, sessionID, result), pushed, skipUnverified)
 		if len(hits) == 0 {
 			return result, nil
 		}
@@ -57,14 +56,14 @@ func nudgeAfterTurn(ctx context.Context, nr nudgeRunner, sessionID string, resul
 			live.Finish() // end the streamed answer line before the pushed turn starts
 		}
 		for _, finding := range hits {
-			pushed[nudgePushBucket(finding.Kind)]++
+			pushed[personal.NudgePushBucket(finding.Kind)]++
 			personal.RecordNudge(ctx, nr, sessionID, personal.NudgeActionPushed, finding)
 			if err := emitNudge(encoder, stderr, finding); err != nil {
 				return result, err
 			}
 		}
 		next, err := nr.Run(ctx, personal.RunRequest{
-			SessionID: sessionID, Prompt: nudgePrompt(hits), Injected: true, Emit: emit,
+			SessionID: sessionID, Prompt: personal.NudgePrompt(hits), Injected: true, Emit: emit,
 		})
 		result = next
 		if err != nil {
@@ -76,45 +75,6 @@ func nudgeAfterTurn(ctx context.Context, nr nudgeRunner, sessionID string, resul
 			return result, nil
 		}
 	}
-}
-
-// nudgePushes keeps the findings that may still be pushed: their kind's limit
-// is not reached and --verify does not cover their kind.
-func nudgePushes(findings []personal.NudgeFinding, pushed map[string]int, skipUnverified bool) []personal.NudgeFinding {
-	var hits []personal.NudgeFinding
-	for _, finding := range findings {
-		if finding.Kind != personal.NudgeKindPromise {
-			if skipUnverified || pushed[nudgePushBucket(finding.Kind)] >= maxNudgeUnverifiedPushes {
-				continue
-			}
-		} else if pushed[personal.NudgeKindPromise] >= maxNudgePromisePushes {
-			continue
-		}
-		hits = append(hits, finding)
-	}
-	return hits
-}
-
-// nudgePushBucket is the counter a kind's pushes are counted in: the
-// unverified_write and plan_open kinds share theirs, the promises have one of
-// their own.
-func nudgePushBucket(kind string) string {
-	if kind == personal.NudgeKindPromise {
-		return personal.NudgeKindPromise
-	}
-	return personal.NudgeKindUnverifiedWrite
-}
-
-// nudgePrompt is the injected turn: what the rules found, and the two ways out -
-// finish the work, or say why stopping is right.
-func nudgePrompt(hits []personal.NudgeFinding) string {
-	var b strings.Builder
-	b.WriteString("[收工检查] 上一回合看起来提前停下了，请继续完成，或说明为什么不需要继续/为什么必须停下。\n")
-	for _, finding := range hits {
-		fmt.Fprintf(&b, "- %s：%s\n", finding.Rule, finding.Evidence)
-	}
-	b.WriteString("不要重复已经完成的工作；确实交付完毕时，直接说明原因后结束。")
-	return b.String()
 }
 
 // emitNudge reports one push: text mode writes its one stderr line (stdout stays

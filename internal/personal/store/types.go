@@ -129,8 +129,8 @@ const (
 	EventVerify = "verify"
 	// EventNudge records a hit of the "stopped too early" rules
 	// (personal.CheckNudge): name "turn", attrs rule (N1/N2), action (pushed: an
-	// injected turn follows; hinted: chat only showed a line; recorded: ACP only
-	// wrote the trace) and evidence (what the rule found).
+	// injected turn follows - run, chat's :go and chat's auto mode; hinted: chat
+	// only showed a line; recorded: ACP only wrote the trace) and evidence (what the rule found).
 	EventNudge = "nudge"
 	// EventOutputSchema records one check of the output contract (suga run
 	// --output-schema): name "check", attrs round (1 = the first answer, 2 = the

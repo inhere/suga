@@ -18,7 +18,8 @@ import (
 // docs/design/2026-10-22-nudge-design.md). They are pure rules over what a
 // finished turn left behind: the order of its tool calls, the session plan and
 // the end of its answer. Each host decides what to do with a finding: run pushes
-// the model back, chat only hints, ACP records it in the trace.
+// the model back, chat hints by default and pushes on :go or in auto mode, ACP
+// records it in the trace.
 
 // The rule names a finding and the trace event carry; the kinds of those rules
 // are nudge_rules.go's NudgeKind* constants.
@@ -221,6 +222,16 @@ func (r *Runner) NudgeFindings(ctx context.Context, sessionID string, result Run
 		rules = builtinNudgeRuleFunc()
 	}
 	return CheckNudge(rules(), r.turnToolCalls(ctx, sessionID, result.TurnID), latestPlanModel(sessionID, r.latestPlan(ctx, sessionID)), result.Output, true)
+}
+
+// NudgeAsks reports a final answer that ends by asking: whether to continue is
+// then the person's decision, so chat's auto mode does not push it back.
+func NudgeAsks(finalText string) bool { return nudgeQuestionEnd(nudgeTail(finalText)) }
+
+// OpenPlanSteps names the session plan's steps that are not completed yet
+// (the :go command lists them); empty when there is no plan or it is unreadable.
+func (r *Runner) OpenPlanSteps(ctx context.Context, sessionID string) []string {
+	return openPlanSteps(latestPlanModel(sessionID, r.latestPlan(ctx, sessionID)))
 }
 
 // latestPlanModel decodes the session's latest plan entry; nil when the session
