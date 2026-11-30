@@ -1,10 +1,10 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 会话时间线（session timeline）设计
 
-> 状态：Draft 0.2 / 第 1 轮后未复核修订，待用户确认 Q1、Q2；issue `suga-g6t1`
+> 状态：Draft 0.3 / 第 1 轮后未复核修订，Q1/Q2 已确认，待第 2 轮评审；issue `suga-g6t1`
 
 - 思考模式：RIGOROUS；核心目标：把一个会话里“人说了什么、模型交付了什么、计划和记忆怎么变”整理成按时间排列的节点，模型能按需读取、在换段时带上，用来自查是否偏离用户要的事。
-- scope freeze：节点派生规则（只读 entries）、只读工具 `session_timeline`、交接包加“时间线”一节（自带预算、不回灌）、`suga inspect timeline`；周期性提醒与显式主题锚点按 Q1/Q2 决定；其余 deferred。
+- scope freeze：节点派生规则（只读 entries）、只读工具 `session_timeline`、交接包加“时间线”一节（自带预算、不回灌）、`suga inspect timeline`；不做周期性提醒与显式主题锚点（D6、D7）；其余 deferred。
 - 受影响项目：仅 suga；gofer / xhen 无需改动。`inspect timeline --json` 的字段在 0.x 期间不承诺稳定（与 `inspect trace --json` 相同）。
 - 暴露度：Full——新增模型可见工具、改变交接包（新段的提示词内容）；不改审批、不改存储格式、不改 `pkg/agentcore` 已有公开接口（只在 native 新增接口与工具）。review budget：两轴评审（standards / spec），报告与 ledger 在 `docs/review/2026-11-30-session-timeline/`；停止条件：无开放 `CORE_BLOCKING`；第 3 轮及以上需用户同意。
 
@@ -13,6 +13,7 @@
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
 | 0.1 | 2026-11-30 | Claude | 初稿 |
+| 0.3 | 2026-11-30 | Claude | 用户 2026-11-30“好，按推荐”：Q1、Q2 均选 A，转为 D6、D7，待确认清空 |
 | 0.2 | 2026-11-30 | Claude | 第 1 轮后的未复核修订（两轴均 FAIL，3 条 CORE_BLOCKING）：节点只从可见 entries 派生（rewind/fork 正确）；删去 D5（不改 agentcore memory 契约）；交接包新节自带预算、fold 时剥掉、与“最近请求/当前计划”去重；工具接口按 LedgerSearcher 模式声明在 native；External；列全注册面；删去 `before` 游标、`model` 节点；Q3 定为 `session_timeline` |
 
 第 1 轮处理：
@@ -76,7 +77,7 @@
 非目标（deferred）：
 
 - 用模型生成主题或判定偏题（判断留给读时间线的模型本身；产品层判断属 xhen，GR1）。
-- 新的存储表、entry 类型或 session meta 字段（Q1 B 若选，另立设计）。
+- 新的存储表、entry 类型或 session meta 字段（显式锚点若要做，另立设计，见 D6）。
 - `--web` 页面时间线、sugasdk 公开接口（等 xhen 提需求）。
 - 子 agent 会话的时间线（子 agent 不注册该工具；在父会话里只是一次 `agent` 工具调用，不成节点）。
 - 翻页游标（`limit` 最多 100 足够；以后需要再加）。
@@ -130,14 +131,17 @@
 
 与 `inspect trace` 并列，按 `internal/cli/trace.go` 的结构单独成文件 `internal/cli/timeline.go`，用 `inspect.Add` 注册：默认文本（D3 行格式加日期），`--json` 每行一个节点，`--limit`、`--kinds`；未知 kind 与不存在的会话报错。联动：帮助文本、命令注册测试、i18n 文案。
 
+### D6 不加显式主题锚点（原 Q1，用户选 A）
+
+锚点就是本会话第一条可见人工请求，不加 `:goal`、不新增 entry 类型。若以后需要显式锚点，另立设计（触及存储格式）。
+
+### D7 不做周期性提醒（原 Q2，用户选 A）
+
+自查只靠 `session_timeline`（按需）与交接包时间线节（换段时）；不在请求里附周期性临时消息，也不预留 `timeline.remind_every` 配置键。
+
 ## 待确认
 
-- **Q1 显式主题锚点**：除第一条人工请求外，是否加 `:goal <文字>`？
-  - A：本设计不加，先用第一条请求作锚，观察效果（推荐：零新概念；新增 entry 类型触及存储格式，若要做应另立设计）。
-  - B：另立设计做。
-- **Q2 周期性提醒**：是否每 N 个回合在请求里附一条临时消息（参照 `deadlineHook.BeforeModel`，不落库、回合内位置冻结），内容为锚点 + 最近 5 个节点？
-  - A：不做，只靠工具 + 交接包，也不预留配置键（推荐：先看按需读取与换段携带是否够用，附加消息会增加费用）。
-  - B：做，配置 `timeline.remind_every`（默认 0 = 关）。
+（无）
 
 ## 安全
 
