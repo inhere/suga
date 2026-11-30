@@ -1,0 +1,565 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "commit": "b58706766af03bc6840ee5d1a2201562317cd40d",
+  "subject_path": "docs/design/2026-11-30-chat-go-nudge-design.md",
+  "document_revision": "0.2"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1,
+  2
+ ],
+ "required_sections": [
+  "修订记录",
+  "背景与目标",
+  "名词",
+  "范围与非目标",
+  "已确认事实与规范",
+  "总体方案",
+  "架构",
+  "关键流程",
+  "安全、数据、运维与回滚",
+  "决策",
+  "待确认事项",
+  "结论与人工计划 Gate"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "94b0393271e8feb6b4d6ee3806d2f30946761345",
+    "subject_path": "docs/design/2026-11-30-chat-go-nudge-design.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-11-30-chat-go-nudge-design.md",
+    "docs/review/2026-11-30-chat-go-nudge/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-chat-go-nudge/standards-review.md",
+    "source_report_commit_oid": "b58706766af03bc6840ee5d1a2201562317cd40d",
+    "source_report_blob_oid": "94804266c4f5f1b288a45ef556d47c560169c82e",
+    "direct_repo_paths": [
+     "docs/design/2026-11-30-chat-go-nudge-design.md",
+     "docs/review/2026-11-30-chat-go-nudge/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "已确认事实与规范",
+     "to": "总体方案"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "总体方案",
+     "to": "安全、数据、运维与回滚"
+    }
+   ],
+   "global_invariants": [
+    "只有键盘能触发 :go 与 :nudge",
+    "auto 只续跑键盘开的回合链且有上限",
+    "run 的推回文字逐字不变"
+   ],
+   "findings": [
+    {
+     "finding_id": "SG1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "暴露度 Standard 不在 SR1409 档位",
+     "impact": "暴露度 Standard 不在 SR1409 档位",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "SG2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "auto 推回循环位置未定",
+     "impact": "auto 推回循环位置未定",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "SG3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "cli 测试不改即过不成立",
+     "impact": "cli 测试不改即过不成立",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "SG4",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "工作区规则名进入推回回合未披露",
+     "impact": "工作区规则名进入推回回合未披露",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "SG5",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "排队优先、Ctrl-C、模式保持缺验证",
+     "impact": "排队优先、Ctrl-C、模式保持缺验证",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "SG6",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "行号与同步面",
+     "impact": "行号与同步面",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "94b0393271e8feb6b4d6ee3806d2f30946761345",
+    "subject_path": "docs/design/2026-11-30-chat-go-nudge-design.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-11-30-chat-go-nudge-design.md",
+    "docs/review/2026-11-30-chat-go-nudge/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-chat-go-nudge/spec-review.md",
+    "source_report_commit_oid": "b58706766af03bc6840ee5d1a2201562317cd40d",
+    "source_report_blob_oid": "bb62534e90d67e71e42a5fc27474d9c72ebc8fdc",
+    "direct_repo_paths": [
+     "docs/design/2026-11-30-chat-go-nudge-design.md",
+     "docs/review/2026-11-30-chat-go-nudge/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "已确认事实与规范",
+     "to": "总体方案"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "总体方案",
+     "to": "安全、数据、运维与回滚"
+    }
+   ],
+   "global_invariants": [
+    "只有键盘能触发 :go 与 :nudge",
+    "auto 只续跑键盘开的回合链且有上限",
+    "run 的推回文字逐字不变"
+   ],
+   "findings": [
+    {
+     "finding_id": "SF1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "回合中 :nudge/:go 被当作插话",
+     "impact": "[BUG] 回合中 :nudge/:go 被当作插话",
+     "recommendation": "按报告建议修订计划",
+     "core_acceptance": "auto 与 :go 的核心行为",
+     "necessary_causal_chain": [
+      "不修→auto 关不掉"
+     ],
+     "minimal_owner": [
+      "设计 D1/D2"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "SF2",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "auto 与 Stop hook、投递的先后未定",
+     "impact": "[BUG] auto 与 Stop hook、投递的先后未定",
+     "recommendation": "按报告建议修订计划",
+     "core_acceptance": "auto 与 :go 的核心行为",
+     "necessary_causal_chain": [
+      "不修→用户可见结果不确定"
+     ],
+     "minimal_owner": [
+      "设计 D1/D2"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "SF3",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "计数重置与 hops 继承未定，可形成循环",
+     "impact": "[BUG] 计数重置与 hops 继承未定，可形成循环",
+     "recommendation": "按报告建议修订计划",
+     "core_acceptance": "auto 与 :go 的核心行为",
+     "necessary_causal_chain": [
+      "不修→两会话互推无限循环"
+     ],
+     "minimal_owner": [
+      "设计 D1/D2"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "SF4",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "auto 越过模型的批准提问",
+     "impact": "[BUG] auto 越过模型的批准提问",
+     "recommendation": "按报告建议修订计划",
+     "core_acceptance": "auto 与 :go 的核心行为",
+     "necessary_causal_chain": [
+      "不修→人工批准点被绕过"
+     ],
+     "minimal_owner": [
+      "设计 D1/D2"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "SF5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "附注污染请求原文",
+     "impact": "附注污染请求原文",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "SF6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "characterization 与反向验证不成立",
+     "impact": "characterization 与反向验证不成立",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "SF7",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "证据失效点不全",
+     "impact": "证据失效点不全",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "SF8",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "事件规则名等未写",
+     "impact": "事件规则名等未写",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "SF9",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "行号与小处",
+     "impact": "行号与小处",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "b58706766af03bc6840ee5d1a2201562317cd40d",
+    "subject_path": "docs/design/2026-11-30-chat-go-nudge-design.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r2",
+   "session_id": "reviewer-standards-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-11-30-chat-go-nudge-design.md",
+    "docs/review/2026-11-30-chat-go-nudge/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-chat-go-nudge/standards-review.md",
+    "source_report_commit_oid": "3baeb129fd4e4fac107c26b86a11df05bde73068",
+    "source_report_blob_oid": "9da8ea6e9930fbe54fb6d655ae12b2d03a6f2efc",
+    "direct_repo_paths": [
+     "docs/design/2026-11-30-chat-go-nudge-design.md",
+     "docs/review/2026-11-30-chat-go-nudge/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "已确认事实与规范",
+     "to": "总体方案"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "总体方案",
+     "to": "安全、数据、运维与回滚"
+    }
+   ],
+   "global_invariants": [
+    "只有键盘能触发 :go 与 :nudge",
+    "auto 只续跑键盘开的回合链且有上限",
+    "run 的推回文字逐字不变"
+   ],
+   "findings": [
+    {
+     "finding_id": "SG7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "规则名清洗改变 run 推回文字",
+     "impact": "规则名清洗改变 run 推回文字",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "SG8",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "⑦⑧ 无反向验证",
+     "impact": "⑦⑧ 无反向验证",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "SG9",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Full 档缺 ledger 与 Gate 披露",
+     "impact": "Full 档缺 ledger 与 Gate 披露",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "b58706766af03bc6840ee5d1a2201562317cd40d",
+    "subject_path": "docs/design/2026-11-30-chat-go-nudge-design.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r2",
+   "session_id": "reviewer-spec-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-11-30-chat-go-nudge-design.md",
+    "docs/review/2026-11-30-chat-go-nudge/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-chat-go-nudge/spec-review.md",
+    "source_report_commit_oid": "3baeb129fd4e4fac107c26b86a11df05bde73068",
+    "source_report_blob_oid": "21d75f85acfa72e3da28c3b8d480454375ba5066",
+    "direct_repo_paths": [
+     "docs/design/2026-11-30-chat-go-nudge-design.md",
+     "docs/review/2026-11-30-chat-go-nudge/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "已确认事实与规范",
+     "to": "总体方案"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "总体方案",
+     "to": "安全、数据、运维与回滚"
+    }
+   ],
+   "global_invariants": [
+    "只有键盘能触发 :go 与 :nudge",
+    "auto 只续跑键盘开的回合链且有上限",
+    "run 的推回文字逐字不变"
+   ],
+   "findings": [
+    {
+     "finding_id": "SF10",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "有 Stop hook 时 auto 永不生效",
+     "impact": "[BUG] 有 Stop hook 时 auto 永不生效",
+     "recommendation": "按报告建议修订计划",
+     "core_acceptance": "auto 与 :go 的核心行为",
+     "necessary_causal_chain": [
+      "不修→用户环境配了 hook，auto 不可用"
+     ],
+     "minimal_owner": [
+      "设计 D1/D2"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "SF11",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "不带文字 :go 是否开始键盘链",
+     "impact": "不带文字 :go 是否开始键盘链",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "SF12",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "推回回合取走扣下的 session 消息",
+     "impact": "推回回合取走扣下的 session 消息",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "SF13",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "回合中 :nudge 的同步与校验",
+     "impact": "回合中 :nudge 的同步与校验",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "SF14",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "附注覆盖 SystemContext",
+     "impact": "附注覆盖 SystemContext",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "SF15",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "规则名清洗位置",
+     "impact": "规则名清洗位置",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "BLOCKED"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "已确认事实与规范",
+   "to": "总体方案"
+  },
+  {
+   "from": "总体方案",
+   "to": "关键流程"
+  },
+  {
+   "from": "总体方案",
+   "to": "安全、数据、运维与回滚"
+  }
+ ],
+ "global_invariants": [
+  "只有键盘能触发 :go 与 :nudge",
+  "auto 只续跑键盘开的回合链且有上限",
+  "run 的推回文字逐字不变"
+ ],
+ "open_core_blockers": [
+  "SF10"
+ ],
+ "status": "BLOCKED"
+}
