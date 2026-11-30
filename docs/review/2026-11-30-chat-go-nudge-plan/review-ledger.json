@@ -1,0 +1,563 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "commit": "960b72eb44a20a0f3061fc104a4ccc557346d3b1",
+  "subject_path": "docs/plans/2026-11-30-chat-go-nudge-plan.md",
+  "document_revision": "0.2"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1,
+  2
+ ],
+ "required_sections": [
+  "修订记录",
+  "目标与完成定义",
+  "范围、排除项与授权",
+  "输入与批准证据",
+  "Capability Discovery",
+  "前置检查与 fail-closed 条件",
+  "波次与依赖",
+  "任务",
+  "回滚与恢复",
+  "人工 Gate",
+  "可追溯性",
+  "完成 Gate 与剩余工作"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "a3225c6af6f7487737632e60e84b6d946aefcad5",
+    "subject_path": "docs/plans/2026-11-30-chat-go-nudge-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-11-30-chat-go-nudge-plan.md",
+    "docs/review/2026-11-30-chat-go-nudge-plan/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-chat-go-nudge-plan/standards-review.md",
+    "source_report_commit_oid": "960b72eb44a20a0f3061fc104a4ccc557346d3b1",
+    "source_report_blob_oid": "33eeb6b5691d5bcf3e864ad87abdbba05ce29c35",
+    "direct_repo_paths": [
+     "docs/plans/2026-11-30-chat-go-nudge-plan.md",
+     "docs/review/2026-11-30-chat-go-nudge-plan/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "Capability Discovery",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "任务",
+     "to": "回滚与恢复"
+    }
+   ],
+   "global_invariants": [
+    "只有键盘能触发 :go 与 :nudge",
+    "auto 只续跑键盘开的回合链且有上限",
+    "run 的推回文字逐字不变"
+   ],
+   "findings": [
+    {
+     "finding_id": "PS1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "push 参数改签名波及未列文件",
+     "impact": "push 参数改签名波及未列文件",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "characterization 不可回放",
+     "impact": "characterization 不可回放",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "同步面漏内置 guide 与 README 命令列表",
+     "impact": "同步面漏内置 guide 与 README 命令列表",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "显示清洗口径含糊",
+     "impact": "显示清洗口径含糊",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS5",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "记录与计数分散三处",
+     "impact": "记录与计数分散三处",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS6",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "CAP 引用不精确",
+     "impact": "CAP 引用不精确",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS7",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "ledger 偏离、Gate 分支、未复核修订落点",
+     "impact": "ledger 偏离、Gate 分支、未复核修订落点",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS8",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "git 纪律与非离线清单",
+     "impact": "git 纪律与非离线清单",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "a3225c6af6f7487737632e60e84b6d946aefcad5",
+    "subject_path": "docs/plans/2026-11-30-chat-go-nudge-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-11-30-chat-go-nudge-plan.md",
+    "docs/review/2026-11-30-chat-go-nudge-plan/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-chat-go-nudge-plan/spec-review.md",
+    "source_report_commit_oid": "960b72eb44a20a0f3061fc104a4ccc557346d3b1",
+    "source_report_blob_oid": "34a3628539438fb58a9b30bd4cae8c6c0ef5413e",
+    "direct_repo_paths": [
+     "docs/plans/2026-11-30-chat-go-nudge-plan.md",
+     "docs/review/2026-11-30-chat-go-nudge-plan/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "Capability Discovery",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "任务",
+     "to": "回滚与恢复"
+    }
+   ],
+   "global_invariants": [
+    "只有键盘能触发 :go 与 :nudge",
+    "auto 只续跑键盘开的回合链且有上限",
+    "run 的推回文字逐字不变"
+   ],
+   "findings": [
+    {
+     "finding_id": "PSF1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "跨回合 pending 在失败/取消后残留导致无限推回",
+     "impact": "[BUG] 跨回合 pending 在失败/取消后残留导致无限推回",
+     "recommendation": "按报告建议修订计划",
+     "core_acceptance": "auto 推回有上限且只续跑正常完成的回合",
+     "necessary_causal_chain": [
+      "不修→推回回合失败后无限循环"
+     ],
+     "minimal_owner": [
+      "计划 T3"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "PSF2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "改签名破坏测试调用",
+     "impact": "改签名破坏测试调用",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "⑦⑧ 断言恒真、RV10 不可失败",
+     "impact": "⑦⑧ 断言恒真、RV10 不可失败",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "ptye2e 同步点未写",
+     "impact": "ptye2e 同步点未写",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "配置写入前不校验、分类表漏改",
+     "impact": "配置写入前不校验、分类表漏改",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF6",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "commandUsageReply 不校验选项",
+     "impact": "commandUsageReply 不校验选项",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "后台 Stop 行为未写",
+     "impact": "后台 Stop 行为未写",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF8",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "同步面漏内置 guide",
+     "impact": "同步面漏内置 guide",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF9",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Hops 继承测试不可失败",
+     "impact": "Hops 继承测试不可失败",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF10",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "假 runner 不可计数",
+     "impact": "假 runner 不可计数",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF11",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "端到端反向验证缺失",
+     "impact": "端到端反向验证缺失",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF12",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "规则名截断无落点",
+     "impact": "规则名截断无落点",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF13",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "pushed 记录时机",
+     "impact": "pushed 记录时机",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF14",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "CAP-06 漏一处",
+     "impact": "CAP-06 漏一处",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF15",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "回合中 Tab 排队的 : 命令当作消息（suga-pdtx）",
+     "impact": "回合中 Tab 排队的 : 命令当作消息（suga-pdtx）",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "960b72eb44a20a0f3061fc104a4ccc557346d3b1",
+    "subject_path": "docs/plans/2026-11-30-chat-go-nudge-plan.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r2",
+   "session_id": "reviewer-standards-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-11-30-chat-go-nudge-plan.md",
+    "docs/review/2026-11-30-chat-go-nudge-plan/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-chat-go-nudge-plan/standards-review.md",
+    "source_report_commit_oid": "d53fc15236687cfc0cf35bbbffd3c3316610dd6f",
+    "source_report_blob_oid": "a13bede35cf17bddd307933563cd01e7fbe836d4",
+    "direct_repo_paths": [
+     "docs/plans/2026-11-30-chat-go-nudge-plan.md",
+     "docs/review/2026-11-30-chat-go-nudge-plan/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "Capability Discovery",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "任务",
+     "to": "回滚与恢复"
+    }
+   ],
+   "global_invariants": [
+    "只有键盘能触发 :go 与 :nudge",
+    "auto 只续跑键盘开的回合链且有上限",
+    "run 的推回文字逐字不变"
+   ],
+   "findings": [
+    {
+     "finding_id": "PS9",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Gate 1 未请用户认可对设计的细化",
+     "impact": "Gate 1 未请用户认可对设计的细化",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS10",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Gate 1 阻断分支与规则三选一不符",
+     "impact": "Gate 1 阻断分支与规则三选一不符",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "960b72eb44a20a0f3061fc104a4ccc557346d3b1",
+    "subject_path": "docs/plans/2026-11-30-chat-go-nudge-plan.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r2",
+   "session_id": "reviewer-spec-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-11-30-chat-go-nudge-plan.md",
+    "docs/review/2026-11-30-chat-go-nudge-plan/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-chat-go-nudge-plan/spec-review.md",
+    "source_report_commit_oid": "d53fc15236687cfc0cf35bbbffd3c3316610dd6f",
+    "source_report_blob_oid": "35f74b983bc95cc1dbd6fa5d9e12be97414fe350",
+    "direct_repo_paths": [
+     "docs/plans/2026-11-30-chat-go-nudge-plan.md",
+     "docs/review/2026-11-30-chat-go-nudge-plan/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "Capability Discovery",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "任务",
+     "to": "回滚与恢复"
+    }
+   ],
+   "global_invariants": [
+    "只有键盘能触发 :go 与 :nudge",
+    "auto 只续跑键盘开的回合链且有上限",
+    "run 的推回文字逐字不变"
+   ],
+   "findings": [
+    {
+     "finding_id": "PSF3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "RV10 仍不可失败（残留）",
+     "impact": "RV10 仍不可失败（残留）",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF16",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "truncateRunes 追加 ... 致断言失败",
+     "impact": "truncateRunes 追加 ... 致断言失败",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF17",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "pushed 条数按证据计",
+     "impact": "pushed 条数按证据计",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF18",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "自动继续行早于出口门控",
+     "impact": "自动继续行早于出口门控",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "Capability Discovery",
+   "to": "任务"
+  },
+  {
+   "from": "任务",
+   "to": "可追溯性"
+  },
+  {
+   "from": "任务",
+   "to": "回滚与恢复"
+  }
+ ],
+ "global_invariants": [
+  "只有键盘能触发 :go 与 :nudge",
+  "auto 只续跑键盘开的回合链且有上限",
+  "run 的推回文字逐字不变"
+ ],
+ "open_core_blockers": [],
+ "status": "PASS"
+}
