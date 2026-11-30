@@ -8,6 +8,10 @@
 
 - 会话时间线：只读工具 `session_timeline` 按时间顺序列出本会话的关键时刻（请求、回答、plan 与 memory 变化、换段），新增 `suga inspect timeline <session> [--limit N] [--kinds ...] [--json]`（文本与 JSON 的 `text` 都经 `redact.Clean`）。换段与 `--from` 交接包在“当前计划”之后追加“## 时间线（精简）”一节：第一条人工请求作锚点，加上最近的 request/steer/memory/segment 节点（至多 12 个、1600 rune），不重复“最近的用户请求”已列出的请求；上下文窗口小于 32k token 时不出该节，`foldPreviousPackage` 回灌上一包时剥掉它。
 
+### 修复
+
+- 收工检查 `unverified-write` 不再对只改文档的回合提示：规则新增 `ignore_paths`（内置默认 `*.md`、`*.markdown`、`*.txt`、`*.rst`、`*.adoc`、`docs/**`，`nudge-rules.yaml` 可整条替换），判定改看最后一次改了非忽略文件的写入之后有没有验证；证据文案由“没有运行 shell_exec”改为“没有运行测试/构建等检查命令”（suga-n03u）。
+
 ## [0.59.0] - 2026-11-29
 
 ### 新增

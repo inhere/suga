@@ -195,7 +195,7 @@ func TestRunNudgeEndToEnd(t *testing.T) {
 	t.Run("a write without a following command is pushed once", func(t *testing.T) {
 		workspace := verifyRunDir(t)
 		assert.NoErr(t, gkconfig.Set("tools.allow_write", true))
-		path := filepath.Join(workspace, "a.txt")
+		path := filepath.Join(workspace, "a.py")
 		var calls int
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			calls++
@@ -230,12 +230,12 @@ func TestRunNudgeEndToEnd(t *testing.T) {
 		assert.Require(t, assert.Len(t, nudges, 1))
 		assert.Eq(t, personal.NudgeRuleUnverifiedWrite, nudges[0]["rule"])
 		assert.Eq(t, personal.NudgeKindUnverifiedWrite, nudges[0]["kind"])
-		assert.StrContains(t, nudges[0]["evidence"].(string), "没有运行 shell_exec")
+		assert.StrContains(t, nudges[0]["evidence"].(string), "没有运行测试/构建等检查命令")
 	})
 	t.Run("--verify skips unverified-write", func(t *testing.T) {
 		workspace := verifyRunDir(t)
 		assert.NoErr(t, gkconfig.Set("tools.allow_write", true))
-		path := filepath.Join(workspace, "a.txt")
+		path := filepath.Join(workspace, "a.py")
 		var calls int
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			calls++

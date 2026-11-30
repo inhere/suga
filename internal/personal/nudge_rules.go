@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"regexp"
+	"strings"
 	"sync"
 
 	"github.com/goccy/go-yaml"
@@ -41,7 +43,7 @@ const (
 const RuleSourceBuiltin = "builtin"
 
 // defaultCheckTool is the tool that validates a change when a write rule does
-// not name check_tools of its own; it also fills the evidence line.
+// not name check_tools of its own.
 const defaultCheckTool = "shell_exec"
 
 // defaultWriteTools are the tools whose successful call changed the workspace
@@ -52,6 +54,14 @@ var defaultWriteTools = map[string]bool{"file_edit": true, "file_write": true, "
 // does not name check_tools of its own.
 var defaultCheckTools = map[string]bool{defaultCheckTool: true}
 
+// defaultIgnorePaths are the files a write rule does not ask a check for when
+// it names no ignore_paths of its own: documents and plain text, which no test
+// or build command verifies (suga-n03u - a turn that only edited a design doc
+// was told it ran no check). A pattern without "/" matches the file name
+// (path.Match); "<dir>/**" matches any file under a directory of that name at
+// any depth.
+var defaultIgnorePaths = []string{"*.md", "*.markdown", "*.txt", "*.rst", "*.adoc", "docs/**"}
+
 // builtinScriptRunCommand is the script-run half of the built-in check_command.
 // Running an interpreter over a script inside the workspace counts as having
 // verified a change: that is the way the 2026-10-22 long-session run checked
@@ -61,7 +71,8 @@ var defaultCheckTools = map[string]bool{defaultCheckTool: true}
 // Windows shells: python3?/py, go run, node, deno run, bun, bash|sh|zsh,
 // pwsh|powershell, ruby. Each needs a script-file argument (the extension its
 // runner accepts), so a bare viewer (ls/dir/Get-ChildItem/cat/Get-Content)
-// still does not count - the notes_index.md hit of that run was real. The
+// still does not count - the notes_index.md hit of that run was real for
+// viewers (documents themselves need no check since suga-n03u, defaultIgnorePaths). The
 // match stays by command text: the rule cannot open files, so it cannot confirm
 // the script existed or that it is the file the write touched, and it credits
 // an interpreter line that only mentions such a path (e.g. python -c reading
@@ -108,6 +119,9 @@ type NudgeRule struct {
 	// CheckCommand, when set, is the regexp a check call's command must match
 	// to count as a verification; empty = any call of a check tool counts.
 	CheckCommand string `yaml:"check_command"`
+	// IgnorePaths lists the files whose writes need no check (see
+	// defaultIgnorePaths for the pattern forms); empty = the default list.
+	IgnorePaths []string `yaml:"ignore_paths"`
 
 	// Source is where the rule came from (builtin, or the loaded file's path);
 	// LoadNudgeRules fills it.
@@ -118,6 +132,7 @@ type NudgeRule struct {
 	checkCmd   *regexp.Regexp
 	writeTools map[string]bool
 	checkTools map[string]bool
+	ignore     []string
 }
 
 type nudgeRuleFile struct {
@@ -154,7 +169,7 @@ func builtinNudgeRules() []NudgeRule {
 		},
 		{
 			Name: NudgeRuleUnverifiedWrite, Kind: NudgeKindUnverifiedWrite, Source: RuleSourceBuiltin,
-			CheckCommand: builtinCheckCommand,
+			CheckCommand: builtinCheckCommand, IgnorePaths: defaultIgnorePaths,
 		},
 		{Name: NudgeRulePlanOpen, Kind: NudgeKindPlanOpen, Source: RuleSourceBuiltin},
 	}
@@ -209,6 +224,15 @@ func (r *NudgeRule) compile() error {
 		for _, name := range r.CheckTools {
 			r.checkTools[name] = true
 		}
+	}
+	r.ignore = defaultIgnorePaths
+	if len(r.IgnorePaths) > 0 {
+		for _, pattern := range r.IgnorePaths {
+			if _, err := path.Match(strings.TrimSuffix(pattern, "/**"), ""); err != nil {
+				return fmt.Errorf("ignore_paths %q: %w", pattern, err)
+			}
+		}
+		r.ignore = r.IgnorePaths
 	}
 	if r.CheckCommand != "" {
 		re, err := regexp.Compile(r.CheckCommand)
@@ -335,4 +359,42 @@ func mergeNudgeRules(base, extra []NudgeRule) []NudgeRule {
 		}
 	}
 	return base
+}
+
+// ignoredWrite reports whether every target of a write is a file the rule
+// needs no check for (its ignore_paths). A write that names no target is
+// never ignored: the rule cannot tell what it changed.
+func (r *NudgeRule) ignoredWrite(targets []string) bool {
+	if len(targets) == 0 {
+		return false
+	}
+	for _, target := range targets {
+		if !matchIgnorePath(r.ignore, target) {
+			return false
+		}
+	}
+	return true
+}
+
+// matchIgnorePath matches one target (absolute or relative, either slash)
+// against the ignore patterns: "<dir>/**" by a directory segment of that name,
+// any other pattern by the file name.
+func matchIgnorePath(patterns []string, target string) bool {
+	clean := strings.ReplaceAll(target, "\\", "/")
+	segments := strings.Split(clean, "/")
+	name := segments[len(segments)-1]
+	for _, pattern := range patterns {
+		if dir, ok := strings.CutSuffix(pattern, "/**"); ok {
+			for _, segment := range segments[:len(segments)-1] {
+				if matched, _ := path.Match(dir, segment); matched {
+					return true
+				}
+			}
+			continue
+		}
+		if matched, _ := path.Match(pattern, name); matched {
+			return true
+		}
+	}
+	return false
 }

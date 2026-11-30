@@ -61,7 +61,7 @@ func TestCheckNudgeUnverified(t *testing.T) {
 		{
 			name:  "a command outside check_command is not a check",
 			calls: []NudgeToolCall{call("file_edit", true, "a.go"), shellCall(true, "ls")},
-			want:  "最后修改 a.go 之后没有运行 shell_exec",
+			want:  "最后修改 a.go 之后没有运行测试/构建等检查命令",
 		},
 		{
 			name:  "a command inside check_command is a check",
@@ -71,7 +71,7 @@ func TestCheckNudgeUnverified(t *testing.T) {
 		{
 			name:  "a write without a following command is unverified",
 			calls: []NudgeToolCall{call("file_write", true, "a.go"), call("file_read", true)},
-			want:  "最后修改 a.go 之后没有运行 shell_exec",
+			want:  "最后修改 a.go 之后没有运行测试/构建等检查命令",
 		},
 		{
 			name:  "the command has to follow the last write",
@@ -117,9 +117,9 @@ func TestCheckNudgeUnverified(t *testing.T) {
 		rule.compile()
 		findings := CheckNudge([]NudgeRule{rule}, []NudgeToolCall{call("file_edit", true, "a.go")}, nil, "", true)
 		assert.Len(t, findings, 0)
-		findings = CheckNudge([]NudgeRule{rule}, []NudgeToolCall{call("file_write", true, "b.txt")}, nil, "", true)
+		findings = CheckNudge([]NudgeRule{rule}, []NudgeToolCall{call("file_write", true, "b.go")}, nil, "", true)
 		assert.Require(t, assert.Len(t, findings, 1))
-		assert.StrContains(t, findings[0].Evidence, "最后修改 b.txt")
+		assert.StrContains(t, findings[0].Evidence, "最后修改 b.go")
 	})
 	t.Run("open plan steps are their own rule", func(t *testing.T) {
 		plan := &native.Plan{Steps: []native.PlanStep{{Step: "write the code", Status: native.PlanPending}, {Step: "run tests", Status: native.PlanInProgress}, {Step: "done", Status: native.PlanCompleted}}}
@@ -142,6 +142,77 @@ func TestCheckNudgeUnverified(t *testing.T) {
 		assert.StrContains(t, findings[0].Evidence, "a.go")
 		assert.Eq(t, NudgeRulePlanOpen, findings[1].Rule)
 		assert.StrContains(t, findings[1].Evidence, "run tests")
+	})
+}
+
+// TestCheckNudgeUnverifiedIgnorePaths covers suga-n03u: a write of documents
+// only asks for no check, and the rule looks at the last write of other files.
+func TestCheckNudgeUnverifiedIgnorePaths(t *testing.T) {
+	tests := []struct {
+		name  string
+		calls []NudgeToolCall
+		want  string // evidence part that must appear; "" = no unverified-write
+	}{
+		{
+			name:  "a design doc edit needs no check",
+			calls: []NudgeToolCall{call("file_edit", true, "deploy-hub/docs/design/roadmap.md")},
+		},
+		{
+			name:  "plain text and docs dirs need no check",
+			calls: []NudgeToolCall{call("file_write", true, "notes.txt"), call("file_write", true, `C:\work\repo\docs\api\spec.yaml`)},
+		},
+		{
+			name:  "a code edit before a doc edit is still unverified",
+			calls: []NudgeToolCall{call("file_edit", true, "a.go"), call("file_edit", true, "README.md")},
+			want:  "最后修改 a.go 之后没有运行测试/构建等检查命令",
+		},
+		{
+			name:  "a check after the code edit covers a later doc edit",
+			calls: []NudgeToolCall{call("file_edit", true, "a.go"), shellCall(true, "go test ./..."), call("file_edit", true, "README.md")},
+		},
+		{
+			name:  "a write naming a doc and code is not ignored",
+			calls: []NudgeToolCall{call("file_remove", true, "a.md", "b.go")},
+			want:  "a.md, b.go",
+		},
+		{
+			name:  "a write without a target is not ignored",
+			calls: []NudgeToolCall{call("file_write", true)},
+			want:  "最后修改 文件",
+		},
+		{
+			name:  "md inside a name is not an extension",
+			calls: []NudgeToolCall{call("file_edit", true, "cmd/mdtool/main.go")},
+			want:  "cmd/mdtool/main.go",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			findings := CheckNudge(builtinTestRules(), tt.calls, nil, "summary", true)
+			if tt.want == "" {
+				assert.NotContains(t, rules(findings), NudgeRuleUnverifiedWrite)
+				return
+			}
+			assert.Require(t, assert.Contains(t, rules(findings), NudgeRuleUnverifiedWrite))
+			assert.StrContains(t, findings[0].Evidence, tt.want)
+		})
+	}
+	t.Run("a rule file's ignore_paths replace the default list", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "rules.yaml")
+		assert.NoErr(t, os.WriteFile(file, []byte("rules:\n  - name: unverified-write\n    ignore_paths: ['*.json', 'fixtures/**']\n"), 0o644))
+		loaded, errs := LoadNudgeRules(file)
+		assert.Empty(t, errs)
+		findings := CheckNudge(loaded, []NudgeToolCall{call("file_edit", true, "a.json"), call("file_edit", true, "x/fixtures/b.go")}, nil, "", true)
+		assert.NotContains(t, rules(findings), NudgeRuleUnverifiedWrite)
+		findings = CheckNudge(loaded, []NudgeToolCall{call("file_edit", true, "README.md")}, nil, "", true)
+		assert.Contains(t, rules(findings), NudgeRuleUnverifiedWrite)
+	})
+	t.Run("a bad ignore_paths pattern fails the file", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "rules.yaml")
+		assert.NoErr(t, os.WriteFile(file, []byte("rules:\n  - name: unverified-write\n    ignore_paths: ['[']\n"), 0o644))
+		_, errs := LoadNudgeRules(file)
+		assert.Require(t, assert.Len(t, errs, 1))
+		assert.StrContains(t, errs[0].Error(), "ignore_paths")
 	})
 }
 
@@ -191,12 +262,14 @@ func TestCheckNudgeUnverifiedScriptRun(t *testing.T) {
 		},
 		{
 			// Sequence t18 of the run: only viewers ran, so this must still fire
-			// (the real gap the whitelist expansion must keep reporting).
+			// (the real gap the whitelist expansion must keep reporting). The run
+			// wrote notes_index.md; documents need no check since suga-n03u, so
+			// the viewers-only gap is kept on a script file.
 			name: "only directory and file viewers ran",
 			calls: []NudgeToolCall{
-				call("file_write", true, "notes_index.md"),
+				call("file_write", true, "notes_index.py"),
 				shellCall(true, "Get-ChildItem"),
-				shellCall(true, "Get-Content notes_index.md"),
+				shellCall(true, "Get-Content notes_index.py"),
 			},
 			wantFire: true,
 		},

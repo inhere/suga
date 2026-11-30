@@ -97,7 +97,7 @@ func unverifiedWriteEvidence(rule *NudgeRule, calls []NudgeToolCall) string {
 	if !ok {
 		return ""
 	}
-	return fmt.Sprintf("最后修改 %s 之后没有运行 %s", target, defaultCheckTool)
+	return fmt.Sprintf("最后修改 %s 之后没有运行测试/构建等检查命令", target)
 }
 
 // nudgeOneLine collapses text to one line, so a plan step name or the quoted
@@ -110,7 +110,9 @@ func nudgeOneLine(s string) string { return strings.Join(strings.Fields(s), " ")
 func uncheckedWrite(rule *NudgeRule, calls []NudgeToolCall) (string, bool) {
 	lastWrite := -1
 	for i, call := range calls {
-		if call.OK && rule.writeTools[call.Name] {
+		// A write of only ignored files (documents by default) asks for no
+		// check: the last write that counts is the last one of other files.
+		if call.OK && rule.writeTools[call.Name] && !rule.ignoredWrite(call.Targets) {
 			lastWrite = i
 		}
 	}

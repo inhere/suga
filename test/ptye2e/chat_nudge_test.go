@@ -35,19 +35,19 @@ const nudgeReply = "文件已写入。接下来我去跑测试。"
 //
 //	prompt                                             until(❯ )
 //	turn completes                                     until(tokens ·)
-//	hint line is shown / names the unchecked change     Contains(⚠ 最后修改 a.txt 之后没有运行 shell_exec)
+//	hint line is shown / names the unchecked change     Contains(⚠ 最后修改 a.py 之后没有运行测试/构建等检查命令)
 //	hint quotes the promised continuation              Contains(结尾说接下来我去跑测试)
 //	one turn only: the write and the answer            WaitArrived(2) then len(Requests()) == 2
 //	no turn started on its own                         noTurnAfter(f, 2, 1.5s)
 //	exit: resume command / session id                  exitChat + sessionFromText != ""
 //	trace records both rules / kinds / hinted          attrs.rule set, kind in promise|unverified_write, action=hinted
-//	rules file: (the second chat's checks)             until(❯ ), tokens ·, ⚠ 最后修改 b.txt …, promise off, resume line
+//	rules file: (the second chat's checks)             until(❯ ), tokens ·, ⚠ 最后修改 b.py …, promise off, resume line
 //	trace: workspace rules file applied                attrs.rule set == [unverified-write]
 func TestChatNudge(t *testing.T) {
 	binary := buildSuga(t)
 	ws := t.TempDir()
 
-	fake := &fakeLLM{Mode: "nudge", Delay: 200 * time.Millisecond, WritePath: "a.txt", WriteBody: "alpha", Reply: nudgeReply}
+	fake := &fakeLLM{Mode: "nudge", Delay: 200 * time.Millisecond, WritePath: "a.py", WriteBody: "alpha", Reply: nudgeReply}
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)
 	s, env := startChatOpts(t, binary, chatOpts{Home: t.TempDir(), Work: ws, URL: server.URL,
@@ -59,7 +59,7 @@ func TestChatNudge(t *testing.T) {
 	s.SendLine("写个文件")
 	until(t, s, "turn completes", `tokens · `, m)
 	check(t, "hint line is shown", s.Contains(`⚠ `, m))
-	check(t, "hint names the unchecked change", s.Contains(`最后修改 a.txt 之后没有运行 shell_exec`, m))
+	check(t, "hint names the unchecked change", s.Contains(`最后修改 a.py 之后没有运行测试/构建等检查命令`, m))
 	check(t, "hint quotes the promised continuation", s.Contains(`结尾说接下来我去跑测试`, m))
 	// No push in chat: the hint is all that happens, so the fake got exactly the
 	// two requests of the one turn (write, final answer) and no third one arrives.
@@ -87,7 +87,7 @@ func TestChatNudge(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(ws, ".suga", "nudge-rules.yaml"), []byte(rules), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	fake2 := &fakeLLM{Mode: "nudge", Delay: 200 * time.Millisecond, WritePath: "b.txt", WriteBody: "alpha", Reply: nudgeReply}
+	fake2 := &fakeLLM{Mode: "nudge", Delay: 200 * time.Millisecond, WritePath: "b.py", WriteBody: "alpha", Reply: nudgeReply}
 	server2 := httptest.NewServer(fake2)
 	t.Cleanup(server2.Close)
 	s2, env2 := startChatOpts(t, binary, chatOpts{Home: t.TempDir(), Work: ws, URL: server2.URL,
@@ -99,7 +99,7 @@ func TestChatNudge(t *testing.T) {
 	s2.SendLine("写个文件")
 	until(t, s2, "rules file: turn completes", `tokens · `, m)
 	check(t, "rules file: hint line is shown", s2.Contains(`⚠ `, m))
-	check(t, "rules file: hint names the unchecked change", s2.Contains(`最后修改 b.txt 之后没有运行 shell_exec`, m))
+	check(t, "rules file: hint names the unchecked change", s2.Contains(`最后修改 b.py 之后没有运行测试/构建等检查命令`, m))
 	check(t, "rules file: promise check is switched off", !s2.Contains(`结尾说接下来我去跑测试`, m))
 	exit = s2.Mark()
 	exitChat(t, s2)

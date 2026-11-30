@@ -144,7 +144,7 @@ rules:
 **语义**：
 
 - 同名条目**整条替换**；配置省略 `kind` 时沿用同名内置规则的种类；新规则必须写 `kind`。
-- 新规则（或替换条目）里空字段回落到该 kind 的默认：`unverified_write` 的 `write_tools` 默认 `file_edit/file_write/file_remove`（省略即三者都算改了工作区）、`check_tools` 默认 `shell_exec`（省略即任何 shell 调用都算验证，除非写了 `check_command`）。
+- 新规则（或替换条目）里空字段回落到该 kind 的默认：`unverified_write` 的 `write_tools` 默认 `file_edit/file_write/file_remove`（省略即三者都算改了工作区）、`check_tools` 默认 `shell_exec`（省略即任何 shell 调用都算验证，除非写了 `check_command`）、`ignore_paths` 默认文档与纯文本（只改文档的回合不提示）。
 - 一个文件出错（坏正则、未知 kind、新规则缺 kind、解析失败）整份跳过并按文件路径报错。
 - `kind: promise` 的 `patterns` 匹配回答的**最后一个段落**的 Go 正则，多式其一即可。
 
@@ -159,6 +159,7 @@ rules:
 | `write_tools` | `unverified_write` 用：成功调用即视为改动了工作区的工具；空 = 默认三个文件工具 |
 | `check_tools` | `unverified_write` 用：能验证改动的工具；空 = 默认 `shell_exec` |
 | `check_command` | 可选正则：check 工具的命令命中它才算验证；省略 = 任何 check 工具调用都算 |
+| `ignore_paths` | `unverified_write` 用：改了这些文件不要求验证；不含 `/` 的模式按文件名匹配（`*.md`），`<目录>/**` 匹配任意层级该目录下的文件；空 = 默认 `*.md`、`*.markdown`、`*.txt`、`*.rst`、`*.adoc`、`docs/**`。判定看最后一次改了非忽略文件的写入之后有没有验证 |
 
 **完整示例**（加一条句式、关掉一条内置、另加一条只认测试命令的写规则）：
 
