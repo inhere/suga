@@ -66,7 +66,17 @@ func seedSessions(t *testing.T) context.Context {
 
 func listed(t *testing.T, ctx context.Context, args ...string) []string {
 	t.Helper()
-	out, _, err := runCLIAll(t, ctx, append([]string{"session", "list", "--json"}, args...)...)
+	full := append([]string{"session", "list", "--json"}, args...)
+	out, errOut, err := runCLIAll(t, ctx, full...)
+	// suga-3tip: a Windows full run once got the unfiltered default list back
+	// for filtered args; on any failure of the calling subtest, log what this
+	// call actually ran and printed so the next occurrence can be diagnosed.
+	t.Cleanup(func() {
+		if t.Failed() {
+			wd, _ := os.Getwd()
+			t.Logf("listed args=%q cwd=%s stderr=%q stdout=%q", full, wd, errOut, out)
+		}
+	})
 	assert.Require(t, assert.NoErr(t, err))
 	var rows []sessionRow
 	assert.Require(t, assert.NoErr(t, json.Unmarshal([]byte(out), &rows)))
