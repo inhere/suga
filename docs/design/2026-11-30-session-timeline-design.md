@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 会话时间线（session timeline）设计
 
-> 状态：Draft 0.4 / 第 2 轮后未复核修订（两轴各 1 条 CORE_BLOCKING，同一处）；Q1/Q2 已确认；批准后再写实施计划；issue `suga-g6t1`
+> 状态：Draft 0.5 / 第 3 轮复核 PASS（用户同意第 3 轮），其后按 R3-1/R3-2 做未复核修订；待用户批准后写实施计划；issue `suga-g6t1`
 
 - 思考模式：RIGOROUS；核心目标：把一个会话里“人说了什么、模型交付了什么、计划和记忆怎么变”整理成按时间排列的节点，模型能按需读取、在换段时带上，用来自查是否偏离用户要的事。
 - scope freeze：节点派生规则（只读 entries）、只读工具 `session_timeline`、交接包加“时间线”一节（自带预算、不回灌）、`suga inspect timeline`；不做周期性提醒与显式主题锚点（D6、D7）；其余 deferred。
@@ -16,6 +16,7 @@
 | 0.2 | 2026-11-30 | Claude | 第 1 轮后的未复核修订（两轴均 FAIL，3 条 CORE_BLOCKING）：节点只从可见 entries 派生（rewind/fork 正确）；删去 D5（不改 agentcore memory 契约）；交接包新节自带预算、fold 时剥掉、与“最近请求/当前计划”去重；工具接口按 LedgerSearcher 模式声明在 native；External；列全注册面；删去 `before` 游标、`model` 节点；Q3 定为 `session_timeline` |
 | 0.3 | 2026-11-30 | Claude | 用户 2026-11-30“好，按推荐”：Q1、Q2 均选 A，转为 D6、D7，待确认清空 |
 | 0.4 | 2026-11-30 | Claude | 第 2 轮后的未复核修订：工具不标 External（更正 F6，KS11/KF11）；查询不带会话 ID、只留一份节点类型；deferred；节点压成单行；`clear` 边界；交接包节去重改为按 seq；memory 节点用 `ParseMemoryResult`；规范改为本地编号 L1–L5 |
+| 0.5 | 2026-11-30 | Claude | 第 3 轮（PASS）后的未复核修订：manifest 与 runtime 都注册，由 `*personal.Ledger` 实现 `Timeline`（R3-1）；`approval_table_test` 名称更正、schema 预算加行、D4 短请求与锚点规则写明（R3-2） |
 
 第 1 轮处理：
 
@@ -49,6 +50,13 @@
 | KF15 | 自编 SR/GR 编号改为本地编号 L1–L5，注明出处为 AGENTS.md，避免与规范库编号混淆 |
 | KF16 | 验证补 `layering_test`（预期不改表）、ptye2e 场景的反向验证、去掉 `redact.Clean` 的反向验证、fork 构造方式 |
 | KF17 | “待确认”改为“待确认事项”并引用用户原话；修订记录行序更正；补“总体方案与回滚”；`inspect timeline` 帮助文本写“key moments”与 trace 的调用时间线区分 |
+
+第 3 轮处理（`review-r3.md`，PASS）：
+
+| 发现 | 处理 |
+|---|---|
+| R3-1 | D3：manifest（`manifest.go:624-625`）与 runtime（`runtime.go:584-585`）都用未绑定的 `NewLedger` 注册，绑定在 `personal.New`；`Timeline` 由 `*personal.Ledger` 直接实现，复用其 bind 与 masked 读取；未绑定实例只用于展示 schema，调用时返回明确错误 |
+| R3-2 | 联动清单 `policy_table_test` 更正为 `approval_table_test.go`，并在 `tool_schema_budget_test.go` 加一行；D4 写明先剔除短请求再取最新 3 个，锚点不受短请求规则影响（第一条人工请求即使很短也是锚点） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -129,18 +137,18 @@
 
 ### D3 只读工具 `session_timeline`
 
-- 接口：`pkg/agentcore/tools/native/timeline.go` 声明 `TimelineReader`（`Timeline(ctx, TimelineQuery) ([]TimelineEntry, error)`）与值类型（`TimelineQuery{Limit, Kinds}`、`TimelineEntry`），注释同 LedgerSearcher（“声明在消费方”）；查询不带会话，`internal/personal` 的实现从 ctx 的 `observeScopeFrom` 取当前会话（同 `internal/personal/ledger.go:126`），并 `var _ native.TimelineReader = ...` 断言；`internal/wiring` 注入；manifest 未绑定 ledger 时不注册（同 `session_search`，`manifest.go:624`）。
+- 接口：`pkg/agentcore/tools/native/timeline.go` 声明 `TimelineReader`（`Timeline(ctx, TimelineQuery) ([]TimelineEntry, error)`）与值类型（`TimelineQuery{Limit, Kinds}`、`TimelineEntry`），注释同 LedgerSearcher（“声明在消费方”）；查询不带会话，由 `*personal.Ledger` 直接实现（复用其 bind 与 masked 读取），从 ctx 的 `observeScopeFrom` 取当前会话（同 `internal/personal/ledger.go:126`），并 `var _ native.TimelineReader = (*Ledger)(nil)` 断言；manifest（`manifest.go:624-625`）与 runtime（`runtime.go:584-585`）与 `session_search` 一样用未绑定的 `NewLedger` 注册、在 `personal.New` 里绑定；未绑定实例只用于展示 schema，调用时返回明确错误。
 - 参数：`limit`（默认 30，最多 100）、`kinds`（可选）。只读当前会话。
 - 返回：纯文本，每节点一行 `<ref>  <HH:MM>  <kind>  <text>`，经 `redact.Clean`；为空时一行说明。
 - Meta：`Category: CategorySearch, ReadOnly: true`，不标 External（与 `session_search` / `recall` 相同，F6）；deferred 工具。
 - 工具描述写明用途：“开始新的大步骤前，或不确定当前做的事是否仍是用户要的时，读时间线对照最初与最近的请求。”
-- 注册与联动面（实施时逐项处理，计划里列为检查清单）：`internal/wiring/runtime.go:585`（与 `session_search` 同处、所有模式）、`internal/wiring/manifest.go:625`、`internal/wiring/capabilities.go:158` 的 late 工具名、`pkg/agentcore/tools/deferred_native.go` 的名单/用途/`knownNativeToolNames`、`store/fts.go:287` 的检索排除、审批策略表与 `policy_table_test`（ACP kind）、`tool_schema_budget`、`pkg/chatui/toolline.go` 与 `palette.go:54`、测试 `internal/chat/tool_summary_test.go`、`internal/chat/colors_test.go`、`internal/wiring/native_tools_test.go`、`internal/wiring/origin_guard_test.go`、`internal/wiring/extra_tools_test.go:175`、`tools.disabled`。子 agent 走白名单（`internal/wiring/subagent.go:78`），不加入即不注册。顺手更正 `ledger.go:90-92` 过时的 External 注释。
+- 注册与联动面（实施时逐项处理，计划里列为检查清单）：`internal/wiring/runtime.go:585`（与 `session_search` 同处、所有模式）、`internal/wiring/manifest.go:625`、`internal/wiring/capabilities.go:158` 的 late 工具名、`pkg/agentcore/tools/deferred_native.go` 的名单/用途/`knownNativeToolNames`、`store/fts.go:287` 的检索排除、审批策略表与 `approval_table_test.go`（ACP kind）、`tool_schema_budget_test.go`（加一行预算）、`pkg/chatui/toolline.go` 与 `palette.go:54`、测试 `internal/chat/tool_summary_test.go`、`internal/chat/colors_test.go`、`internal/wiring/native_tools_test.go`、`internal/wiring/origin_guard_test.go`、`internal/wiring/extra_tools_test.go:175`、`tools.disabled`。子 agent 走白名单（`internal/wiring/subagent.go:78`），不加入即不注册。顺手更正 `ledger.go:90-92` 过时的 External 注释。
 
 ### D4 交接包加“## 时间线（精简）”
 
 `renderPackage` 在“当前计划（原文）”之后追加一节，渲染逻辑放新文件 `internal/personal/segment_timeline.go`：
 
-- 内容：锚点（D1 范围内第一条人工请求，多次换段后仍是它）+ 最近的 `request` / `steer` / `memory` / `segment` 节点。去重按 seq：不收最新 3 个人工请求节点（“最近的用户请求”节已有；`KeepUserWordsBudget` 下可能与该节少量重叠，接受）、不收 `plan`（“当前计划”节已有）、不收本回合的 `steer`（“本回合插话”节已有）、不收短请求（从 `recentRequests` 抽出的短请求判定函数，两处共用）。
+- 内容：锚点（D1 范围内第一条人工请求，多次换段后仍是它）+ 最近的 `request` / `steer` / `memory` / `segment` 节点。去重按 seq：不收最新 3 个人工请求节点（“最近的用户请求”节已有；`KeepUserWordsBudget` 下可能与该节少量重叠，接受）、不收 `plan`（“当前计划”节已有）、不收本回合的 `steer`（“本回合插话”节已有）、不收短请求（从 `recentRequests` 抽出的短请求判定函数，两处共用）。顺序：先剔除短请求，再去掉最新 3 个人工请求；锚点不受短请求规则影响（第一条人工请求即使很短也是锚点）。
 - 预算：最多 12 个节点、总计 1600 rune；超出从最旧节点开始丢，锚点保留。
 - 回灌：新增节标题常量，`foldPreviousPackage`（`handoff_budget.go:420`）跳过该节（它是派生内容，下次换段从账本重建），总结模型不会看到它；节点已压成单行（D2），剥离不会残留。
 - 复用：渲染在 summarize 之后（F5），不影响复用前缀。
