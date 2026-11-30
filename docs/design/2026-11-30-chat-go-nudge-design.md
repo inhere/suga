@@ -1,13 +1,13 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # chat `:go` 与 `:nudge`：让模型继续的命令与会话级收工检查模式 设计
 
-> 状态：Draft 0.1 / 待评审；issue `suga-cx70`
+> 状态：Draft 0.2 / 第 1 轮后修订（standards PASS、spec FAIL：4 条 CORE_BLOCKING），待第 2 轮复核；issue `suga-cx70`
 
 - 思考模式：RIGOROUS。
 - 核心目标：在 chat 里，用户输入一个命令就能让模型把没做完的事做完。不带文字时，suga 用 run 模式同一段 `[收工检查]` 提问去问模型；带文字时（如 `:go 批准实施`），把文字作为用户自己的请求发出，并附上计划未完成的步骤。另外提供会话级开关，可以让 chat 像 run 一样在命中后自动问一次。
 - scope freeze：`:go [文字]`、`:nudge [auto|hint|off]`、配置 `agents.nudge_chat`、提示行加 `:go` 提示，以及把 run 的推回提示与次数上限移到 `internal/personal` 共用。不改 ACP，不改规则本身（promise 规则的短句识别见 Q1）。
 - 受影响项目：仅 suga。gofer 派的 job 走 run，xhen 走 SDK，两者都不受影响。
-- 暴露度：Standard。新增两个本机交互命令和一个配置键；模型可见的变化只有用户主动触发或主动开启 auto 后插入的回合，提示文字与 run 现有的相同。不改审批、存储格式和公开包接口。
+- 暴露度：Full（SR1409 只有 Full / 低暴露 / 本机工具三档；suga 是公开仓库、已发 tag，且 auto 会改变模型可见内容）。不改审批、存储格式和公开包接口。
 - review budget：两轴评审（standards / spec），第 1 轮全 PASS 即止，封顶两轮（memory `governance-weight-proportional`）。报告与 ledger 放在 `docs/review/2026-11-30-chat-go-nudge/`。停止条件：无开放 `CORE_BLOCKING`。
 
 ## 修订记录
@@ -15,6 +15,25 @@
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
 | 0.1 | 2026-11-30 | Claude | 初稿 |
+| 0.2 | 2026-11-30 | Claude | 第 1 轮后修订：回合中 `:nudge` 就地执行、`:go` 退回输入行；auto 只续跑键盘开的回合链、问句结尾不推、配了 Stop hook 时退为提示，推回经 `runTurn` 的续跑出口；附注改走 `SystemContext`；cli 保留常量别名，文案用 personal golden 测试；暴露度改 Full；证据失效点、事件规则名、文案同步面补齐 |
+
+第 1 轮处理（报告 `docs/review/2026-11-30-chat-go-nudge/`）：
+
+| 发现 | 处理 |
+|---|---|
+| SF1（CORE） | D2：回合进行中 `:nudge …` 像 `:queue` 一样就地执行（只改模式）；`:go …` 像 `:undo` 一样退回输入行并提示“回合结束后再发”（`steering.go` 的同类分支） |
+| SF2（CORE）、SG2 | D2：推回只在 `runOneTurn` 判定、经 `runTurn` 已有的续跑出口（返回 `steerTurn`）执行，不另写循环；配置了 Stop hook 时 auto 退为提示（`:nudge` 显示原因）；排队/插话留下的回合优先；主循环里待处理的投递与任务通知等 auto 链结束后再处理（链长受上限约束，最多 3 个推回回合） |
+| SF3（CORE，安全） | D2：auto 只对键盘开的回合链生效——由 `injected=false` 的回合（键盘输入、Tab 排队、带文字 `:go`）开始计数并重置；投递、Stop 回复、session 消息开的回合只提示；推回回合继承被续跑回合的 `Hops`；安全第 1 条改写 |
+| SF4（CORE） | D2：最终答复以问句结尾（复用 `nudgeQuestionEnd`，personal 导出 `NudgeAsks`）时 auto 不推，只提示——模型在等批准时由用户 `:go 批准实施` |
+| SF5 | D1：带文字时 `Prompt` 只放原文，附注走 `RunRequest.SystemContext`（与 hook 上下文同一通道）；`:go 继续` 仍按填充请求处理 |
+| SF6、SG3 | D5：cli 保留常量别名指向 personal；提示文案逐字断言放 personal 的 golden 测试；反向验证改为改 personal 文案一个字 |
+| SF7 | D1：`:rewind`、`:undo`、`:compact` 与任何新回合开始都清空上一回合证据；删去 `:session` 一句 |
+| SF8 | D1：只有计划的推回写事件 rule=`go-plan`、kind=`plan_open`；`agents.nudge off` 时 `:go` 只走计划分支；键盘 `:go` 不带文字标 injected 是有意与 run 对齐 |
+| SF9、SG6 | 行号更正（`nudgePrompt` 在 `:110`）；`:go`、`:nudge` 均 `TakesArgs: true`，`:nudge` 参数由 `commandUsageReply` 校验；`agents.nudge_chat` 在 settings reader 校验，chat 启动时报错一次并退回 hint；同步面列出 README.md:76、README.zh-CN 对应行、`chat_nudge.go:10` 与 `chat_turn.go:386` 的注释 |
+| SG1 | 暴露度改 Full |
+| SG4 | 安全：工作区 `nudge-rules.yaml` 的规则名会进推回提示（run 现状相同）；auto 只续跑键盘链，规则名经 `termtext.Clean` 并截到 40 rune |
+| SG5 | 验证补：Tab 排队优先、推回回合 Ctrl-C 后不再推、回合中 `:nudge hint` |
+
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -36,16 +55,19 @@
 
 事实（2026-11-30 摸底）：
 
-- F1 run 的推回逻辑在 `internal/cli/nudge.go`：
+- F1 run 的推回逻辑在 `internal/cli/nudge.go`（推回回合标 injected；chat 键盘 `:go` 不带文字时同样标 injected，有意与 run 对齐）：
   - 次数上限在 `:20-26`，promise 每次 run 最多 2 次，unverified_write 与 plan_open 合计 1 次。
   - `nudgeAfterTurn`（`:43`）：yielded、WrapUp、Truncated 的回合不推；推回回合是 `Injected: true` 的普通回合。
-  - `nudgePrompt`（`:113`）开头固定为“[收工检查] 上一回合看起来提前停下了，请继续完成，或说明为什么不需要继续/为什么必须停下。”，后面逐条列出证据。
+  - `nudgePrompt`（`:110`）开头固定为“[收工检查] 上一回合看起来提前停下了，请继续完成，或说明为什么不需要继续/为什么必须停下。”，后面逐条列出证据。
 - F2 chat 的检查在 `internal/chat/chat_nudge.go:13`：回合正常结束后（`chat_turn.go:388`）取 `NudgeFindings`，记 `hinted` 事件，显示一行 `⚠ …`。原设计 `docs/design/2026-10-22-nudge-design.md:31` 定的是“chat 只提示不推回，绝不自动开回合”，本设计在用户明确开启时修订这一条。
 - F3 ACP 只记 `recorded`（`internal/acpserver/server.go:371-377`），由客户端决定下一步。本设计不改。
 - F4 chat 的回合入口是 `chatState.runTurn(line, injected, images)`（`chat_turn.go:155`）。`injected` 决定 transcript 与 UserPromptSubmit hook 的标记。另外，Tab 排队的消息（`followup.go:115` `takeFollowUp`）和回合中插话留下的回合会在本回合结束后先跑。
 - F5 本地命令由主循环分发（`chat.go:640-700`）。投递进来的文本（`injected`）永远不当命令处理。命令说明集中在 `chat_usage.go` 的 `chatCommandSpec` 表，`:help`、`-h` 与补全都读这张表。
 - F6 计划未完成步骤由 `openPlanSteps`（`internal/personal/nudge.go:137`）给出，最新计划由 `latestPlanModel`（`:226`）解码。两者都不导出。
 - F7 配置开关 `agents.nudge`（on/off）在 `internal/config/agents.go:30`，注册在 `settings_registry.go:200`。
+- F8 回合进行中（steering 默认开）输入的行默认作为插话发给模型；`:queue` 就地执行，`:undo` 等退回输入行（`internal/chat/steering.go` 的 `:undo`/`:queue` 分支）。
+- F9 `RunRequest.SystemContext`（`internal/personal/runner.go:347`）作为本回合的一条 user 消息进入请求，并以 injected 记入 transcript（`:781`），不是用户请求；`RunRequest.Hops`（`:359`）是自动回复深度。
+- F10 `plan_open` 不看答复是否问句（`nudge.go:76-79`）；问句判断 `nudgeQuestionEnd` 在 `:191`。
 
 规范（本地编号，出处为仓库 AGENTS.md）：
 
@@ -68,7 +90,7 @@
 - ACP 的行为（F3）。
 - 修改规则判定，包括 promise 规则的短句识别（Q1）。
 - 跨会话持久化 `:nudge` 模式（只在本次 chat 进程内有效；默认值由配置决定）。
-- 回合进行中的 `:go`：回合中的输入照现有规则处理（插话或排队），本设计不新增。
+- 在 `:go` 之外改变回合中输入的其他规则。
 
 ## 总体方案
 
@@ -92,8 +114,8 @@
 ## 关键流程
 
 1. hint 模式：回合正常结束 → `nudgeHint` 取证据，存入 `chatState.lastNudge`，显示 `⚠ … · :go 让模型继续` → 用户输入 `:go` → 按 D1 组装 → `runTurn` → 新回合开始时清空 `lastNudge`。
-2. `:go 批准实施`：读 `OpenPlanSteps` 与 `lastNudge` → 原文加附注 → `runTurn(injected=false)`。
-3. auto 模式：回合正常结束 → 取证据 → 没有排队或插话留下的回合，且 `NudgePushes` 仍有余量 → 显示“自动继续”行，记 `pushed` → `runTurn(NudgePrompt, injected=true)` → 回到 3；余量用完或没有证据就停。
+2. `:go 批准实施`：读 `OpenPlanSteps` 与 `lastNudge` → `Prompt`=原文、`SystemContext`=附注 → `runTurn(injected=false)`，计数重置。
+3. auto 模式：`runOneTurn` 结束处 → 回合正常结束、链由键盘开始、未配置 Stop hook、答复不是问句、没有排队或插话留下的回合、`NudgePushes` 仍有余量 → 显示“自动继续”行，记 `pushed` → 返回 `steerTurn{line: NudgePrompt, injected: true}`，由 `runTurn` 的续跑出口执行（继承 `Hops`）→ 回到 3；任一条件不满足就只提示并停。
 
 ## 决策
 
@@ -106,11 +128,13 @@
 | 不带文字，上一回合有收工证据 | `NudgePrompt(证据)`，与 run 的推回逐字相同 | true |
 | 不带文字，无证据，但计划有未完成步骤 | `[继续] 计划还有 N 步未完成：` 加逐行步骤，结尾为“请继续完成，或说明为什么不需要继续。” | true |
 | 不带文字，两者都没有 | 不发；显示一行“没有可继续的内容：上一回合未命中收工检查，计划也没有未完成步骤。” | — |
-| 带文字 | 原文；有未完成步骤或证据时，在原文后空一行，附 `[suga 附] 计划未完成：…；上一回合收工检查：…`（各最多 8 项，每项截到 120 rune） | false |
+| 带文字 | `Prompt` 为原文；有未完成步骤或证据时，`SystemContext` 为 `[suga 附] 计划未完成：…；上一回合收工检查：…`（各最多 8 项，每项截到 120 rune） | false |
 
-- “上一回合”指本次 chat 进程里最近一个正常结束、做过检查的回合；之后任何新回合开始都会清掉它。证据来自 `nudgeHint` 已计算的结果，不重新计算。
-- 带文字时 injected=false：它是用户的原话，与时间线（g6t1 D2）和“最近的用户请求”的口径一致。附注是 suga 生成的，为了让模型知道“继续什么”，长度有上限。
-- 推回回合（不带文字的前两种）在 trace 里写一个 `nudge` 事件，`action=pushed`，与 run 相同；带文字的回合不写。
+- “上一回合”指本次 chat 进程里最近一个正常结束、做过检查的回合。任何新回合开始，以及 `:rewind`、`:undo`、`:compact`，都会清掉它。证据来自 `nudgeHint` 已计算的结果，不重新计算。
+- 回合进行中输入 `:go …`：不作插话，退回输入行并提示“回合结束后再发”（F8，同 `:undo`）。
+- `agents.nudge off` 时没有证据，`:go` 只走计划分支。
+- 带文字时 injected=false：它是用户的原话，时间线（g6t1 D2）和“最近的用户请求”只看到原文；附注走 `SystemContext`（F9），以 injected 记入，不污染原文，`:go 继续` 仍按填充请求处理。
+- 推回回合（不带文字的前两种）在 trace 里写 `nudge` 事件，`action=pushed`：有证据时逐条照写；只有计划时写一条 rule=`go-plan`、kind=`plan_open`。带文字的回合不写。
 - 未完成步骤由新导出的 `(*Runner).OpenPlanSteps(ctx, sessionID) []string` 提供，内部复用 `latestPlan`、`latestPlanModel` 与 `openPlanSteps`。
 
 ### D2 `:nudge [auto|hint|off]`
@@ -118,18 +142,21 @@
 - 不带参数：显示当前模式和来源（`配置` 或 `本会话`）。
 - `hint`：现行为（F2）。
 - `off`：本会话不检查，不显示提示，也不写 trace。
-- `auto`：回合正常结束且命中证据时，自动开一个推回回合。规则如下：
-  - 跳过条件与 run 相同（yielded、WrapUp、Truncated、失败、被取消的回合不推）。
-  - 次数上限与 run 相同，从最近一个用户输入的回合开始计数（推回回合不重置计数）。
-  - 有排队或插话留下的回合（F4）时不推：用户的输入优先。
+- `auto`：回合正常结束且命中证据时，自动开一个推回回合。规则：
+  - 只续跑键盘开的回合链：链从一个 `injected=false` 的回合开始（键盘输入、Tab 排队、带文字 `:go`），计数在此重置；由投递、Stop 回复、session 消息开的回合只提示不推，推回回合不重置计数。
+  - 跳过条件与 run 相同（yielded、WrapUp、Truncated、失败、被取消的回合不推）；另外，最终答复以问句结尾时不推（F10：模型在等批准，由用户 `:go 批准实施`）。
+  - 次数上限与 run 相同（promise 2 次，unverified_write 与 plan_open 合计 1 次）。
+  - 位置：在 `runOneTurn` 结束处判定，结果作为 `runTurn` 已有的续跑出口（`steerTurn{injected: true}`）返回，不另写循环。排队或插话留下的回合优先，此时不推；主循环里待处理的投递与任务通知等这条链结束后再处理（最多 3 个推回回合）。推回回合继承被续跑回合的 `Hops`。
+  - 配置了 Stop hook 时 auto 退为提示（避免与 Stop 等待、`StopHookActive` 的语义冲突），`:nudge` 会显示这个原因。
   - 推回前显示一行 `⚠ <证据> · 自动继续（:nudge hint 可关闭）`，trace 记 `pushed`；到达上限后照常显示 hint。
   - 推回回合里按 Ctrl-C 与普通回合相同，取消后不再继续推。
-- 模式只存在于本次 chat 进程，`:session` 切换会话时保持。
+- 回合进行中输入 `:nudge …` 就地执行，只改模式，不作插话（F8，同 `:queue`）；因此推回回合中输入 `:nudge hint` 会让下一次不再推。
+- 模式只在本次 chat 进程内有效。
 - `agents.nudge off` 优先于一切，此时 `:nudge auto` 提示“已被配置关闭”，不生效。
 
 ### D3 配置 `agents.nudge_chat: hint|auto`
 
-新会话 chat 的默认模式，默认 `hint`，非法值报错（同 `ReadNudgeSetting` 的写法）。在设置注册表注册，README 加一句。不提供 `off` 值，关闭用已有的 `agents.nudge off`。
+chat 启动时的默认模式，默认 `hint`。在 settings reader 校验，非法值让 `suga config set` 报错；chat 启动读到非法值时报错一次并退回 hint。在设置注册表注册，README 加一句。不提供 `off` 值，关闭用已有的 `agents.nudge off`。
 
 ### D4 提示行
 
@@ -138,8 +165,10 @@ hint 模式下，提示行末尾加 ` · :go 让模型继续`（i18n 中英各�
 ### D5 共用代码
 
 - `internal/personal/nudge_push.go` 导出 `NudgePrompt(hits []NudgeFinding) string` 与 `NudgePushes(findings, pushed map[string]int, skipUnverified bool) []NudgeFinding`。
-- 上限常量与分桶函数一起移过来，`internal/cli/nudge.go` 改为调用它们。
-- 文案与上限都不变。
+- 另导出 `NudgeAsks(finalText string) bool`（复用 `nudgeQuestionEnd` 与 `nudgeTail`）。
+- 上限常量与分桶函数一起移过来；`internal/cli/nudge.go` 改为调用它们，并保留同名常量别名（`const maxNudgePromisePushes = personal.MaxNudgePromisePushes` 等），cli 现有测试不改即过。
+- 文案与上限都不变；逐字断言放在 personal 的 golden 测试里（cli 测试原本不断言文案）。
+- 同步面：README.md:76 与 README.zh-CN 对应行、`chat_nudge.go:10` 与 `chat_turn.go:386` 中“chat 绝不自动开回合”的注释。
 
 ## 待确认事项
 
@@ -149,28 +178,32 @@ hint 模式下，提示行末尾加 ` · :go 让模型继续`（i18n 中英各�
 
 ## 安全、数据、运维与回滚
 
-1. `:go` 与 `:nudge` 只能从键盘输入；投递文本、Stop hook 回复与任务通知都不能触发（F5），外部来源无法借此让模型自动继续。
-2. auto 有次数上限，且被用户输入抢先，不会无限循环；推回回合可以 Ctrl-C。
+1. `:go` 与 `:nudge` 只能从键盘输入；投递文本、Stop hook 回复与任务通知都不能触发（F5）。
+2. auto 只续跑键盘开的回合链（D2），外部来源开的回合不会被自动续跑，两个开了 auto 的会话互发消息也不会形成无人值守的循环；链内有次数上限，问句结尾不推，用户输入优先，推回回合可以 Ctrl-C；推回回合继承 `Hops`，不绕过 session 消息的深度上限。
+2a. 推回提示含规则名，规则可能来自工作区 `.suga/nudge-rules.yaml`（不可信的仓库内容，run 现状相同）；规则名经 `termtext.Clean` 并截到 40 rune。
 3. 不改审批、权限和存储格式；trace 新增的只是已有的 `pushed` 动作。
 4. 回滚：删除新文件，撤回注册点和配置键；`agents.nudge_chat` 删除后会被当作未知键，CHANGELOG 写明。
 
 ## 验证
 
 - 单测：
-  - `internal/personal`：`NudgePrompt` 与移动前逐字相同；`NudgePushes` 的上限与分桶；`OpenPlanSteps`。
-  - `internal/cli`：现有 nudge 测试不改即过（characterization）。
-  - `internal/chat`：`:go` 组装的四种情形（逐字断言提示）；附注的截断；`:nudge` 的解析、显示与配置来源；`agents.nudge off` 的优先级；命令表、`:help` 与补全。
+  - `internal/personal`：`NudgePrompt` 的 golden 测试（与移动前逐字相同）；`NudgePushes` 的上限与分桶；`NudgeAsks`；`OpenPlanSteps`。
+  - `internal/cli`：现有 nudge 测试不改即过（依赖常量别名）。
+  - `internal/chat`：`:go` 组装的四种情形（逐字断言提示，带文字时 `Prompt` 等于原文、附注在 `SystemContext`）；附注截断；证据在 `:rewind`/`:undo`/`:compact` 后失效；auto 的判定——排队优先、问句不推、injected 开的链不推、计数不被推回回合重置、`Hops` 继承、有 Stop hook 时退为提示；`:nudge` 的解析、显示与配置来源；`agents.nudge off` 的优先级；命令表、`:help` 与补全。
   - `internal/config`：`agents.nudge_chat` 的读取与非法值。
 - 端到端（`test/ptye2e`，扩展 `chat_nudge_test.go` 的假模型）：
   - ① hint 行含 `:go`。
   - ② `:go` 之后假模型收到 `[收工检查]` 回合，trace 里有 `pushed`。
-  - ③ 有计划时 `:go 批准实施`：请求原文在前、附注在后，`suga inspect timeline` 的 request 节点以“批准实施”开头，该回合未标 injected。
+  - ③ 有计划时 `:go 批准实施`：`suga inspect timeline` 的 request 节点文本等于“批准实施”，假模型请求里附注作为单独的 user 消息出现。
   - ④ 两者都没有时 `:go` 不开回合，假模型请求数不变。
   - ⑤ `:nudge auto` 后命中证据自动推回一次，到上限后只显示提示。
   - ⑥ `:nudge off` 不显示提示，也不写 trace。
+  - ⑦ 推回回合中输入 `:nudge hint`：假模型没收到这行，之后不再推；回合中输入 `:go`：退回输入行。
+  - ⑧ 推回回合中 Ctrl-C：之后不再推。
 - 反向验证（确认对应断言失败，输出无 `[build failed]`）：
-  - 把推回提示改回 cli 本地副本并改一个字，cli 测试失败。
-  - 带文字的 `:go` 改为 injected，③失败。
+  - 改 personal 推回文案一个字，golden 测试失败。
+  - 附注拼回 `Prompt`，③失败。
+  - 去掉问句不推、去掉“只续跑键盘链”，对应单测失败。
   - auto 去掉次数上限，⑤失败。
   - 去掉“排队输入优先”，对应单测失败。
   - off 仍写 trace，⑥失败。
