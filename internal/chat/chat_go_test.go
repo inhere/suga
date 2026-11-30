@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -12,6 +13,7 @@ import (
 
 	gkconfig "github.com/gookit/config/v2"
 
+	sugahooks "github.com/inhere/suga/internal/hooks"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/pkg/agentcore"
@@ -25,11 +27,16 @@ type scriptProv struct {
 	mu      sync.Mutex
 	replies []string
 	calls   [][]string
+	// hops is the automatic-reply depth of each request's turn.
+	hops []int
+	// onCall, when set, runs at the start of request i (0-based); an error it
+	// returns is the request's failure, and it may block or cancel the turn.
+	onCall func(ctx context.Context, i int) error
 }
 
 func (p *scriptProv) Name() string { return "script" }
 
-func (p *scriptProv) Generate(_ context.Context, req *agentcore.GenerateRequest) (*agentcore.GenerateResult, error) {
+func (p *scriptProv) Generate(ctx context.Context, req *agentcore.GenerateRequest) (*agentcore.GenerateResult, error) {
 	var users []string
 	for _, m := range req.Messages {
 		if m.Role == "user" {
@@ -37,9 +44,17 @@ func (p *scriptProv) Generate(_ context.Context, req *agentcore.GenerateRequest)
 		}
 	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	p.calls = append(p.calls, users)
-	reply := p.replies[min(len(p.calls)-1, len(p.replies)-1)]
+	p.hops = append(p.hops, personal.TurnHops(ctx))
+	i := len(p.calls) - 1
+	reply := p.replies[min(i, len(p.replies)-1)]
+	onCall := p.onCall
+	p.mu.Unlock()
+	if onCall != nil {
+		if err := onCall(ctx, i); err != nil {
+			return nil, err
+		}
+	}
 	return &agentcore.GenerateResult{Content: reply, FinishReason: agentcore.FinishFinal}, nil
 }
 
@@ -384,4 +399,276 @@ func TestGoInRunningTurn(t *testing.T) {
 	assert.NoErr(t, <-done)
 	// none of the three lines reached the model as a steering message
 	assert.Eq(t, []string{"干活"}, h.cast.prompts())
+}
+
+// TestDecideAutoPush: auto pushes only for a keyboard chain, a non-question
+// answer, nothing inserted or queued, and findings below their limits.
+func TestDecideAutoPush(t *testing.T) {
+	promise := personal.NudgeFinding{Rule: personal.NudgeRulePromiseZh, Kind: personal.NudgeKindPromise, Evidence: "p"}
+	base := autoPushInput{mode: nudgeModeAuto, keyboardChain: true, findings: []personal.NudgeFinding{promise}}
+	t.Run("everything satisfied pushes", func(t *testing.T) {
+		assert.Eq(t, []personal.NudgeFinding{promise}, decideAutoPush(base))
+	})
+	for name, mutate := range map[string]func(*autoPushInput){
+		"hint mode":            func(in *autoPushInput) { in.mode = nudgeModeHint },
+		"off mode":             func(in *autoPushInput) { in.mode = nudgeModeOff },
+		"not a keyboard chain": func(in *autoPushInput) { in.keyboardChain = false },
+		"answer asks":          func(in *autoPushInput) { in.asks = true },
+		"inserted messages":    func(in *autoPushInput) { in.hasBacks = true },
+		"queued follow-up":     func(in *autoPushInput) { in.hasFollowUp = true },
+		"over the limit":       func(in *autoPushInput) { in.pushed = map[string]int{personal.NudgeKindPromise: 2} },
+		"no findings":          func(in *autoPushInput) { in.findings = nil },
+	} {
+		t.Run(name+" does not push", func(t *testing.T) {
+			in := base
+			mutate(&in)
+			assert.Empty(t, decideAutoPush(in))
+		})
+	}
+}
+
+// stopHooks is a hook client whose Stop wait never ends by itself: Interrupt is
+// counted and reports a reply that had already arrived.
+type stopHooks struct {
+	mu         sync.Mutex
+	interrupts int
+	released   chan sugahooks.Result
+}
+
+// release ends every Stop wait started so far (a background Stop task is
+// waited for when its task manager closes).
+func (h *stopHooks) release() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.released != nil {
+		close(h.released)
+		h.released = nil
+	}
+}
+
+func (h *stopHooks) Call(context.Context, sugahooks.Event) sugahooks.Response {
+	return sugahooks.Response{}
+}
+
+func (h *stopHooks) StartStop(ctx context.Context, _ sugahooks.Event) sugahooks.Wait {
+	h.mu.Lock()
+	if h.released == nil {
+		h.released = make(chan sugahooks.Result)
+	}
+	released := h.released
+	h.mu.Unlock()
+	done := make(chan sugahooks.Result, 1)
+	// The wait ends with its context (a killed background Stop) or on release.
+	go func() {
+		select {
+		case <-released:
+		case <-ctx.Done():
+		}
+		done <- sugahooks.Result{}
+		close(done)
+	}()
+	return &fakeStopWait{done: done, interrupt: func() {
+		h.mu.Lock()
+		h.interrupts++
+		h.mu.Unlock()
+	}, lost: "hook 回复"}
+}
+
+func (h *stopHooks) PostToolName(string) (string, bool) { return "", false }
+
+func (h *stopHooks) count() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.interrupts
+}
+
+// autoHarness is a goHarness in auto mode whose model always promises (unless
+// replies say otherwise).
+func newAutoHarness(t *testing.T, prov *scriptProv) *goHarness {
+	t.Helper()
+	h := newGoHarness(t, prov)
+	h.state.nudge.mode.Store(int32(nudgeModeAuto))
+	return h
+}
+
+// pushedEvidence is the count of "pushed" trace events.
+func (h *goHarness) pushedCount(t *testing.T) int {
+	t.Helper()
+	n := 0
+	for _, ev := range h.nudgeEvents(t) {
+		if ev.Attrs["action"] == "pushed" {
+			n++
+		}
+	}
+	return n
+}
+
+// TestRunTurnAutoPush drives runTurn in auto mode with a real runner and a
+// scripted provider (design D2).
+func TestRunTurnAutoPush(t *testing.T) {
+	const promise = "接下来我去写 T5 单测。"
+	t.Run("promise is pushed twice, then only a hint", func(t *testing.T) {
+		prov := &scriptProv{replies: []string{promise}}
+		h := newAutoHarness(t, prov)
+		assert.NoErr(t, h.state.runTurn("干活", false, nil))
+		assert.Eq(t, 3, prov.requests())
+		first := h.nudgeEvents(t)[0]
+		want := personal.NudgePrompt([]personal.NudgeFinding{{
+			Rule: first.Attrs["rule"].(string), Kind: personal.NudgeKindPromise, Evidence: first.Attrs["evidence"].(string),
+		}})
+		assert.Eq(t, want, prov.last(1))
+		assert.Eq(t, want, prov.last(2))
+		assert.Eq(t, 2, h.pushedCount(t))
+		assert.StrContains(t, h.out.String(), "自动继续")
+		// the push turns do not reset the count and carry no hop depth
+		assert.Eq(t, []int{0, 0, 0}, prov.hops)
+		// at the limit the evidence is a plain hint again
+		assert.StrContains(t, h.out.String(), ":go 让模型继续")
+	})
+	t.Run("promise and open plan: two evidence then one", func(t *testing.T) {
+		prov := &scriptProv{replies: []string{promise}}
+		h := newAutoHarness(t, prov)
+		h.addPlan(t, "pending:写 T5 单测")
+		assert.NoErr(t, h.state.runTurn("干活", false, nil))
+		assert.Eq(t, 3, prov.requests())
+		assert.Eq(t, 3, h.pushedCount(t))
+	})
+	t.Run("an injected turn is only hinted", func(t *testing.T) {
+		prov := &scriptProv{replies: []string{promise}}
+		h := newAutoHarness(t, prov)
+		assert.NoErr(t, h.state.runTurn("来自投递", true, nil))
+		assert.Eq(t, 1, prov.requests())
+		assert.Eq(t, 0, h.pushedCount(t))
+		assert.StrContains(t, h.out.String(), ":go 让模型继续")
+	})
+	t.Run("a question is not pushed", func(t *testing.T) {
+		prov := &scriptProv{replies: []string{"接下来我去写 T5 单测，要我继续吗？"}}
+		h := newAutoHarness(t, prov)
+		h.addPlan(t, "pending:写 T5 单测")
+		assert.NoErr(t, h.state.runTurn("干活", false, nil))
+		assert.Eq(t, 1, prov.requests())
+		assert.Eq(t, 0, h.pushedCount(t))
+	})
+	t.Run("held session messages wait for the person's own turn", func(t *testing.T) {
+		prov := &scriptProv{replies: []string{promise}}
+		h := newAutoHarness(t, prov)
+		prov.onCall = func(_ context.Context, i int) error {
+			if i == 0 {
+				h.state.sessionMu.Lock()
+				h.state.sessionHeld = append(h.state.sessionHeld, "HELD-MSG")
+				h.state.sessionMu.Unlock()
+			}
+			return nil
+		}
+		assert.NoErr(t, h.state.runTurn("干活", false, nil))
+		for i := 1; i <= 2; i++ {
+			assert.StrNotContains(t, strings.Join(prov.calls[i], "\n"), "HELD-MSG")
+		}
+		assert.Eq(t, 1, h.state.heldSessionCount())
+		assert.NoErr(t, h.state.runTurn("再来", false, nil))
+		assert.StrContains(t, prov.last(3), "HELD-MSG")
+	})
+	t.Run("a Stop hook wait is interrupted and its reply joins the push", func(t *testing.T) {
+		prov := &scriptProv{replies: []string{promise, "好了。"}}
+		h := newAutoHarness(t, prov)
+		hooks := &stopHooks{}
+		h.state.hooks = hooks
+		h.state.baseEvent = func(name string) sugahooks.Event { return sugahooks.Event{Name: name} }
+		assert.NoErr(t, h.state.runTurn("干活", false, nil))
+		assert.Eq(t, 2, prov.requests())
+		assert.Eq(t, 1, hooks.count())
+		assert.StrContains(t, strings.Join(prov.calls[1], "\n"), "hook 回复")
+	})
+	t.Run("a background Stop has no wait to interrupt, the push still happens", func(t *testing.T) {
+		prov := &scriptProv{replies: []string{promise, "好了。"}}
+		h := newAutoHarness(t, prov)
+		hooks := &stopHooks{}
+		h.state.hooks = hooks
+		h.state.baseEvent = func(name string) sugahooks.Event { return sugahooks.Event{Name: name} }
+		h.state.bgStop, _ = newBackgroundStop(t)
+		h.state.bgStop.hooks = hooks
+		t.Cleanup(hooks.release)
+		assert.NoErr(t, h.state.runTurn("干活", false, nil))
+		hooks.release()
+		assert.Eq(t, 2, prov.requests())
+		assert.Eq(t, 0, hooks.count())
+	})
+	t.Run("a failed push turn is not followed by another", func(t *testing.T) {
+		prov := &scriptProv{replies: []string{promise}}
+		prov.onCall = func(_ context.Context, i int) error {
+			if i == 1 {
+				return errors.New("boom")
+			}
+			return nil
+		}
+		h := newAutoHarness(t, prov)
+		assert.NoErr(t, h.state.runTurn("干活", false, nil))
+		assert.Eq(t, 2, prov.requests())
+		assert.Eq(t, 1, h.pushedCount(t))
+	})
+	t.Run("a cancelled push turn is not followed by another", func(t *testing.T) {
+		prov := &scriptProv{replies: []string{promise}}
+		var h *goHarness
+		prov.onCall = func(ctx context.Context, i int) error {
+			if i == 1 {
+				// the person presses Esc during the push turn
+				h.state.currentTurn().endTurn(false)
+				<-ctx.Done()
+				return ctx.Err()
+			}
+			return nil
+		}
+		h = newAutoHarness(t, prov)
+		assert.NoErr(t, h.state.runTurn("干活", false, nil))
+		assert.Eq(t, 2, prov.requests())
+		assert.Eq(t, 1, h.pushedCount(t))
+	})
+	t.Run("leaving chat during the turn pushes nothing", func(t *testing.T) {
+		prov := &scriptProv{replies: []string{promise}}
+		var h *goHarness
+		prov.onCall = func(_ context.Context, i int) error {
+			if i == 0 {
+				// a second Ctrl-C while the turn runs
+				h.state.currentTurn().endTurn(true)
+			}
+			return nil
+		}
+		h = newAutoHarness(t, prov)
+		err := h.state.runTurn("干活", false, nil)
+		assert.ErrIs(t, err, errExitChat)
+		assert.Eq(t, 1, prov.requests())
+		assert.Eq(t, 0, h.pushedCount(t))
+		assert.StrNotContains(t, h.out.String(), "自动继续")
+	})
+	t.Run("a bare :go counts as the chain's first push", func(t *testing.T) {
+		prov := &scriptProv{replies: []string{promise}}
+		h := newAutoHarness(t, prov)
+		h.state.nudge.last = []personal.NudgeFinding{{Rule: personal.NudgeRulePromiseZh, Kind: personal.NudgeKindPromise, Evidence: "结尾说接下来"}}
+		line, injected, ok := h.state.goTurn("")
+		assert.Require(t, assert.True(t, ok))
+		assert.NoErr(t, h.state.runTurn(line, injected, nil))
+		// :go used one of the two promise pushes: one more is left
+		assert.Eq(t, 2, prov.requests())
+		assert.Eq(t, 2, h.pushedCount(t))
+	})
+}
+
+// TestAutoPushGate: the exit of runOneTurn pushes only after a normal, complete
+// turn with nothing inserted and chat not being left. A turn whose evidence a
+// cancel or an exit raced with becomes a hint (runOneTurn), never a push.
+func TestAutoPushGate(t *testing.T) {
+	t.Run("all conditions", func(t *testing.T) {
+		assert.True(t, autoPushGate(true, false, true, false, false))
+	})
+	for name, args := range map[string][5]bool{
+		"nothing decided":   {false, false, true, false, false},
+		"inserted messages": {true, true, true, false, false},
+		"not completed":     {true, false, false, false, false},
+		"cancelled":         {true, false, true, true, false},
+		"exited":            {true, false, true, false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.False(t, autoPushGate(args[0], args[1], args[2], args[3], args[4]))
+		})
+	}
 }

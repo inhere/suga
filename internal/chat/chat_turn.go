@@ -179,6 +179,9 @@ func (s *chatState) runTurn(line string, injected bool, images []agentcore.Image
 		// (design "--wait" 完成点 "作为下一回合运行").
 		s.settleSendSteers(next.ids, nil)
 		line, injected = next.line, next.injected
+		// An auto push turn tells the next runOneTurn that it is one (chat_go.go):
+		// it continues the chain and leaves the held session messages alone.
+		s.nudge.nextPush = next.push
 		// The pictures of the delivery reached the first turn; a turn made of
 		// inserted messages carries only their own (a steer keeps its images).
 		images = nil
@@ -196,6 +199,9 @@ type steerTurn struct {
 	// ids are the messages that became this turn, by id: a sender waiting for one
 	// of them is told it is running now (steer_send.go).
 	ids []string
+	// push marks the auto-mode "[收工检查]" push turn (chat_go.go): the finished
+	// turn's own evidence asked for it, not any message of the person's.
+	push bool
 }
 
 // runOneTurn executes one turn of the chat: from pausing the idle consolidation
@@ -207,14 +213,14 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// The check's own bookkeeping of a turn start: a push turn (`:go`, auto)
 	// continues its chain, a keyboard turn starts one, and the evidence of the
 	// turn before is gone (chat_go.go). The `:go 文字` note is for this turn only.
-	push := s.beginNudgeTurn(injected)
+	pushTurn := s.beginNudgeTurn(injected)
 	nudgeNote := s.takeNudgeNote()
 	// Session messages that arrived at the automatic-reply limit run with this turn
 	// as its context (design session_message D3): the person's own next input is
 	// what continues them.
 	// A push turn leaves them to the person's own next turn.
 	var heldIDs []string
-	if !push {
+	if !pushTurn {
 		if held := s.takeHeldSessionMessages(); len(held) > 0 {
 			line = appendContext(strings.Join(held, "\n\n"), line)
 		}
@@ -358,6 +364,9 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// Every turn end (success, error or yield) must send Stop: the hook contract defines it as
 	// "turn finished, back to waiting for input", otherwise a hook-side session stays "running" forever.
 	stopMessage := ""
+	// What this turn's check decided to push (auto mode, chat_go.go) and all of
+	// its evidence; both stay nil for a failed, yielded or cancelled turn.
+	var autoPush, allEvidence []personal.NudgeFinding
 	if runErr != nil {
 		s.render.Finish()
 		switch {
@@ -398,7 +407,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 		}
 		// A turn that looks finished too early gets a gray line by default; `:go`
 		// or `:nudge auto` makes chat push the model back (personal.CheckNudge).
-		s.nudgeCheck(result)
+		autoPush, allEvidence = s.nudgeCheck(result, len(backs) > 0)
 		s.render.Status(result, time.Since(turnStart), turnEnd.deliveredCount())
 		stopMessage = result.Output
 	}
@@ -421,11 +430,22 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	}
 	// The turn is over (Stop sent): the idle clock runs from now.
 	s.idle.EndTurn(result)
+	// The auto push needs a turn that ended normally with nothing else to run: a
+	// second Ctrl-C, a cancel race, or messages the person inserted (their own
+	// turn comes first) make the evidence a plain hint instead.
+	pushNow := autoPushGate(len(autoPush) > 0, len(backs) > 0, completed, cancelled, turnEnd.exited)
+	if len(autoPush) > 0 && !pushNow {
+		s.recordNudge(nil, allEvidence)
+		s.showNudgeHint(allEvidence)
+	}
 	if turnEnd.exited {
 		// A second Ctrl-C during the turn: leave chat, the way the second Ctrl-C at
 		// the prompt does. Nothing of the turn's inserted messages is run.
 		s.steersDropped += len(backs)
 		return nil, errExitChat
+	}
+	if pushNow {
+		return s.autoPushTurn(autoPush, allEvidence), nil
 	}
 	if len(backs) == 0 {
 		return nil, nil
@@ -442,10 +462,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// A completed turn's undelivered messages run at once, as the next turn
 	// (design D3), before any queued delivery or task notice. A Stop hook wait is
 	// cut short like typing at the prompt does: its reply joins that turn.
-	if s.waiting != nil {
-		s.lostReply = appendContext(s.lostReply, s.waiting.Interrupt(context.Background()))
-		s.waiting = nil
-	}
+	s.interruptStopWait()
 	return &steerTurn{line: strings.Join(steerLines(backs), "\n"), injected: !typedHere(backs),
 		ids: steerIDs(backs)}, nil
 }

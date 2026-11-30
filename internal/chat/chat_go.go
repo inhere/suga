@@ -2,6 +2,7 @@ package chat
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"sync/atomic"
 
@@ -284,4 +285,60 @@ func (s *chatState) runNudgeCommand(line string) {
 	s.nudge.mode.Store(int32(mode))
 	s.nudge.modeSource.Store(nudgeSourceSession)
 	fmt.Fprintln(s.source, s.tr().T("status.nudge.set", map[string]any{"mode": mode.String()}))
+}
+
+// autoPushInput is everything the auto push decision reads.
+type autoPushInput struct {
+	mode nudgeMode
+	// keyboardChain: the turn chain was started by something typed here.
+	keyboardChain bool
+	// asks: the final answer ends with a question (personal.NudgeAsks).
+	asks bool
+	// hasBacks: messages inserted into the turn run next.
+	hasBacks bool
+	// hasFollowUp: a message queued with Tab runs next.
+	hasFollowUp bool
+	// findings are the evidence of a normally finished turn (empty when
+	// agents.nudge is off).
+	findings []personal.NudgeFinding
+	pushed   map[string]int
+}
+
+// decideAutoPush returns the findings auto mode pushes back now; empty means no
+// push. Auto only continues a chain the person started at the keyboard: a turn a
+// delivery, a Stop hook reply or a session message started must never be
+// continued without a person (two sessions on auto could otherwise feed each
+// other). A question at the end means the model waits for an answer, and anything
+// the person queued or inserted goes first. The limits are run's.
+func decideAutoPush(in autoPushInput) []personal.NudgeFinding {
+	if in.mode != nudgeModeAuto || !in.keyboardChain || in.asks || in.hasBacks || in.hasFollowUp {
+		return nil
+	}
+	return personal.NudgePushes(in.findings, in.pushed, false)
+}
+
+// autoPushTurn is the turn that follows a checked one in auto mode: it shows the
+// "auto continue" line, traces the pushed evidence (the rest of the turn's
+// evidence only as a hint), and cuts a Stop hook wait short so its reply joins
+// the push turn, the way typing the next line would. With hooks.stop_background
+// there is no wait to cut: the push turn's own Stop ends the running one.
+func (s *chatState) autoPushTurn(push, all []personal.NudgeFinding) *steerTurn {
+	var rest []personal.NudgeFinding
+	for _, finding := range all {
+		if !slices.Contains(push, finding) {
+			rest = append(rest, finding)
+		}
+	}
+	s.render.Hint("⚠ " + nudgeHintText(push) + " " + s.tr().T("status.nudge.auto"))
+	s.recordNudge(push, rest)
+	s.interruptStopWait()
+	return &steerTurn{line: personal.NudgePrompt(push), injected: true, push: true}
+}
+
+// autoPushGate is the exit condition of an auto push, checked once the turn is
+// over: something was decided to push, nothing the person inserted runs first,
+// the turn completed normally (a failed or cancelled push turn must not leave a
+// push behind), and chat is not being left.
+func autoPushGate(hasPush, hasBacks, completed, cancelled, exited bool) bool {
+	return hasPush && !hasBacks && completed && !cancelled && !exited
 }
