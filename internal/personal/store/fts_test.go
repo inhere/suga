@@ -593,6 +593,7 @@ func TestFTSSearchExcludesRetrievalToolTranscripts(t *testing.T) {
 		t1NamedTool(t, "shell", "searchpollution"),
 		t1NamedTool(t, "session_search", "searchpollution"),
 		t1NamedTool(t, "recall", "searchpollution"),
+		t1NamedTool(t, "session_timeline", "searchpollution"),
 	}})
 
 	hits := search(t, s, EntrySearch{Query: "searchpollution"})

@@ -155,7 +155,7 @@ func (c defaultCapabilities) Close() error {
 // (tool_search) or panic at registration, so Options.ExtraTools rejects them
 // up front instead of failing halfway through a runtime.
 var lateToolNames = []string{
-	"agent", "memory", "recall", "session_search", "skill", "suga_manifest", "task", "tool_search", "update_plan",
+	"agent", "memory", "recall", "session_search", "session_timeline", "skill", "suga_manifest", "task", "tool_search", "update_plan",
 }
 
 // validateExtraToolNames rejects a host tool whose name the runtime registers

@@ -84,6 +84,9 @@ func policyRows() []policyRow {
 		wired("session_search", acp.ToolKindSearch, func(*testing.T, string) agentcore.Tool {
 			return native.NewSessionSearchTool(personal.NewLedger(""))
 		}),
+		wired("session_timeline", acp.ToolKindSearch, func(*testing.T, string) agentcore.Tool {
+			return native.NewSessionTimelineTool(personal.NewLedger(""))
+		}),
 		wired("recall", acp.ToolKindSearch, func(*testing.T, string) agentcore.Tool {
 			return native.NewRecallTool(personal.NewLedger(""), 0)
 		}),

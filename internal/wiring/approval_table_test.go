@@ -88,6 +88,7 @@ func approvalRows() []approvalRow {
 		}),
 		wired("skill", func(*testing.T) agentcore.Tool { return native.NewSkillTool(skills.NewRegistry(), 0) }),
 		wired("session_search", func(*testing.T) agentcore.Tool { return native.NewSessionSearchTool(personal.NewLedger("")) }),
+		wired("session_timeline", func(*testing.T) agentcore.Tool { return native.NewSessionTimelineTool(personal.NewLedger("")) }),
 		wired("recall", func(*testing.T) agentcore.Tool { return native.NewRecallTool(personal.NewLedger(""), 0) }),
 		wired("suga_manifest", func(*testing.T) agentcore.Tool { return NewManifestTool(nil) }),
 		// A native tool added later is asked about by default.

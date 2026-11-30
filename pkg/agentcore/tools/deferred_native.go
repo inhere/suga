@@ -17,6 +17,7 @@ var DefaultNativeDeferredTools = []string{
 	"memory",
 	"recall",
 	"session_search",
+	"session_timeline",
 	"session_message",
 	"skill",
 	"suga_manifest",
@@ -28,15 +29,16 @@ var DefaultNativeDeferredTools = []string{
 // deferring memory/recall/session_search is that the model does not know they
 // exist, so every line says what the tool is for.
 var nativeToolPurposes = map[string]string{
-	"agent":           "交给子 agent 做只读探索/研究，省上下文",
-	"file_symbols":    "按文件列出声明（函数/类型/方法）轮廓，替代整文件读完",
-	"memory":          "写入或查询长期记忆（跨会话，长会话里要记住结论时用）",
-	"recall":          "展开工具输出里被省略的大段内容（out: 引用），找回早前的大输出",
-	"session_search":  "检索历史会话的消息，长会话里找回前文说过的话",
-	"session_message": "给同机上的其它 chat 会话发消息并取回复",
-	"skill":           "按名字加载 skills 指令",
-	"suga_manifest":   "查看当前配置、工具、记忆与审批快照",
-	"web_fetch":       "抓取网页正文",
+	"agent":            "交给子 agent 做只读探索/研究，省上下文",
+	"file_symbols":     "按文件列出声明（函数/类型/方法）轮廓，替代整文件读完",
+	"memory":           "写入或查询长期记忆（跨会话，长会话里要记住结论时用）",
+	"recall":           "展开工具输出里被省略的大段内容（out: 引用），找回早前的大输出",
+	"session_search":   "检索历史会话的消息，长会话里找回前文说过的话",
+	"session_timeline": "读本会话时间线：用户请求、交付、计划与记忆变化，自查是否偏离",
+	"session_message":  "给同机上的其它 chat 会话发消息并取回复",
+	"skill":            "按名字加载 skills 指令",
+	"suga_manifest":    "查看当前配置、工具、记忆与审批快照",
+	"web_fetch":        "抓取网页正文",
 }
 
 // knownNativeToolNames are the native tool names a deferred_native list may
@@ -47,7 +49,7 @@ var knownNativeToolNames = map[string]bool{
 	"agent": true, "file_find": true, "file_grep": true, "file_edit": true,
 	"file_list": true, "file_read": true, "file_refs": true, "file_remove": true,
 	"file_symbols": true, "file_write": true, "memory": true, "recall": true,
-	"session_message": true, "session_search": true, "shell_exec": true,
+	"session_message": true, "session_search": true, "session_timeline": true, "shell_exec": true,
 	"skill": true, "suga_manifest": true, "task": true, "tool_search": true,
 	"update_plan": true, "view_image": true, "web_fetch": true, "web_search": true,
 }

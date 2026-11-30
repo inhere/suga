@@ -30,27 +30,31 @@ import (
 // 2026-10-29: file_grep says exclude takes a file wildcard too: a `*_test.go`
 // written there failed the whole search and cost a model round trip each time
 // (24 of 101 file_grep calls in one session, issue my-tools-2s5k).
+// 2026-11-30: session_timeline added (measured 873 chars, cap rounded up to 900).
+// The wire total with it is 23141, still under toolSchemaBudgetTotal (24800), so
+// the total is left as it was.
 var toolSchemaBudget = map[string]int{
-	"memory":          2600,
-	"session_search":  1950,
-	"shell_exec":      1750,
-	"file_read":       1700,
-	"file_refs":       1700,
-	"file_grep":       1700,
-	"agent":           1600,
-	"file_edit":       1350,
-	"file_symbols":    1350,
-	"session_message": 1250,
-	"task":            1150,
-	"recall":          1150,
-	"web_fetch":       900,
-	"file_find":       880,
-	"skill":           800,
-	"file_remove":     750,
-	"file_list":       800,
-	"update_plan":     700,
-	"file_write":      600,
-	"suga_manifest":   500,
+	"memory":           2600,
+	"session_search":   1950,
+	"session_timeline": 900,
+	"shell_exec":       1750,
+	"file_read":        1700,
+	"file_refs":        1700,
+	"file_grep":        1700,
+	"agent":            1600,
+	"file_edit":        1350,
+	"file_symbols":     1350,
+	"session_message":  1250,
+	"task":             1150,
+	"recall":           1150,
+	"web_fetch":        900,
+	"file_find":        880,
+	"skill":            800,
+	"file_remove":      750,
+	"file_list":        800,
+	"update_plan":      700,
+	"file_write":       600,
+	"suga_manifest":    500,
 }
 
 // toolSchemaBudgetTotal is ~2 % above the wire sum the trim landed at (the

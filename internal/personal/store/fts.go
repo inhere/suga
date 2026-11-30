@@ -282,9 +282,9 @@ func buildEntrySearch(q EntrySearch, requestedLimit int) (sqlText string, args [
 		args = append(args, exArgs...)
 	}
 	// Search results must not recursively contain the two retrieval tools'
-	// own transcripts, while other tool results remain searchable.
-	where = joinWhere(where, `NOT (f.role = ? AND COALESCE(json_extract(e.json, '$.ToolCall.Name'), '') IN (?, ?))`)
-	args = append(args, EntryTool, "session_search", "recall")
+	// own transcripts (session_timeline included), while other tool results remain searchable.
+	where = joinWhere(where, `NOT (f.role = ? AND COALESCE(json_extract(e.json, '$.ToolCall.Name'), '') IN (?, ?, ?))`)
+	args = append(args, EntryTool, "session_search", "recall", "session_timeline")
 	// MATCH, snippet() and bm25() take the FTS hidden column, which is named
 	// after the table (entries_fts) and resolves through the alias f.
 	sqlText = `SELECT f.session_id, f.seq, f.role, ` + cols + `, e.created_at
