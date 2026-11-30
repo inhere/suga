@@ -2,6 +2,7 @@ package wiring
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -52,8 +53,9 @@ func TestCompactKnobsReachTheRunner(t *testing.T) {
 
 	t.Run("defaults keep the three latest and set no cap", func(t *testing.T) {
 		summary, bodies := run(t, nil)
-		assert.NotContains(t, summary, "first task: port")
-		assert.NotContains(t, summary, "second request")
+		// the timeline section lists earlier requests by design: only the rest of the package is checked
+		assert.NotContains(t, withoutTimelineSection(summary), "first task: port")
+		assert.NotContains(t, withoutTimelineSection(summary), "second request")
 		assert.StrContains(t, summary, "third request")
 		last := bodies[len(bodies)-1]
 		assert.NotContains(t, last, "max_tokens")
@@ -68,7 +70,8 @@ func TestCompactKnobsReachTheRunner(t *testing.T) {
 		assert.StrContains(t, summary, "first task: port")
 		assert.StrContains(t, summary, "fifth request")
 		assert.StrContains(t, summary, "fourth request")
-		assert.NotContains(t, summary, "third request")
+		// the timeline section lists earlier requests by design
+		assert.NotContains(t, withoutTimelineSection(summary), "third request")
 		last := bodies[len(bodies)-1]
 		assert.True(t, strings.Contains(last, `"max_tokens":3000`) || strings.Contains(last, `"max_completion_tokens":3000`), last)
 	})
@@ -78,4 +81,29 @@ func TestCompactKnobsReachTheRunner(t *testing.T) {
 		_, err := Open(context.Background(), Options{Workspace: workspace, RuleCWD: workspace})
 		assert.ErrMsgContains(t, err, "context.keep_user_words_budget")
 	})
+}
+
+// withoutTimelineSection takes the package out of a compaction record's JSON and
+// drops the lines from the timeline heading (personal's timelineSectionTitle) up
+// to the next "## " heading.
+func withoutTimelineSection(recordJSON string) string {
+	const timelineHeading = "## 时间线（精简）"
+	var rec struct {
+		Summary string `json:"summary"`
+	}
+	text := recordJSON
+	if json.Unmarshal([]byte(recordJSON), &rec) == nil {
+		text = rec.Summary
+	}
+	var kept []string
+	skip := false
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(line, "## ") {
+			skip = strings.TrimSpace(line) == timelineHeading
+		}
+		if !skip {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, "\n")
 }
