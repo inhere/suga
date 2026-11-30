@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # chat `:go` 与 `:nudge` 实施计划
 
-> 状态：Draft 0.2 / 第 1 轮（standards PASS、spec BLOCKED：PSF1）后修订，待第 2 轮复核；issue `suga-cx70`
+> 状态：Draft 0.3 / 第 2 轮两轴 PASS，其后按 PSF3、PSF16–PSF18、PS9、PS10 做未复核修订，待用户批准；issue `suga-cx70`
 
 ## 修订记录
 
@@ -9,6 +9,7 @@
 |---|---|---|---|
 | 0.1 | 2026-11-30 | Claude | 初稿：按已批准设计 0.3 拆为 T1–T5 |
 | 0.2 | 2026-11-30 | Claude | 第 1 轮后修订：推回证据改为回合内局部值、出口要求正常完成；不改 `runTurn` 签名；推回回合不再带 `hops`；配置写入前校验；`:nudge` 专用参数校验；后台 Stop 的行为；同步面补内置 guide 与 README 命令列表；ptye2e 改用 promise 命中与请求数断言、写明同步点；run 等价改为基线可回放的 cli 用例；trace 记录集中到一个 helper；治理缺口补齐 |
+| 0.3 | 2026-11-30 | Claude | 第 2 轮（两轴 PASS）后的未复核修订：RV10 改由跨回合变异承担；截断改为 117+`...`；trace 条数断言按证据条数；“自动继续”行移到出口确认后显示；基线提交改为 worktree 创建时记录；Gate 1 点名计划对设计的细化并改正第 2 轮阻断分支 |
 
 第 1 轮处理（报告 `docs/review/2026-11-30-chat-go-nudge-plan/`，candidate `a3225c6a`）：
 
@@ -33,6 +34,18 @@
 | PS6 | CAP-03 的 `latestPlan` 在 `segment_handoff.go:134`；CAP-11 写明 `truncateRunes`（`chat_rewind.go:181`） |
 | PS7 | review budget 声明 ledger 在最后一轮后一次生成的偏离；Gate 1 写明第 2 轮仍阻断时交用户选择；风险一节把设计 0.3 的未复核修订逐项对到任务与验证 |
 | PS8 | T5：issue 评论在合并后写；合并后经主机 job 清理 worktree 与分支；非离线动作补 staticcheck 模块下载 |
+
+第 2 轮处理（报告同目录，candidate `960b72eb`，两轴 PASS；以下修订未复核）：
+
+| 发现 | 处理 |
+|---|---|
+| PSF3（残留） | 取消的回合 `push` 恒为 nil，“去掉 `!cancelled`”杀不死 ⑧。RV10 改为“`push` 改回跨回合字段且出口不查完成状态”，⑧失败 |
+| PSF16 | `truncateRunes` 追加 ASCII `...`（总长 limit+3）。证据与附注项改为 `truncateRunes(…, 117)`，总长 ≤120；ⓔⓝ 按 ≤120 rune 断言；CAP-11 口径更正 |
+| PSF17 | `recordNudge` 按证据逐条写 trace：⑤ 的 `pushed` 为 3 条（第 1 次 2 条 + 第 2 次 1 条），`[收工检查]` 请求数为 2；⑦⑧ 的 `pushed` 为 2 条、请求数为 1 |
+| PSF18 | “自动继续”行移到出口：确认返回推回回合时才显示并记 `pushed`；出口门控不通过（退出、取消竞态）时这些证据记 `hinted` 并显示 hint 行 |
+| PS2（附注） | 基线不写死提交，用 worktree 创建时记录的 main HEAD |
+| PS9 | Gate 1 逐项点名计划对设计 0.3 的细化，请用户认可 |
+| PS10 | Gate 1 的阻断分支改为规则的三选一，并写明如何记入 ledger |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -92,7 +105,7 @@
 | CAP-08 | 命令表、用法与补全 | `chatCommandSpecs`（`chat_usage.go:41`）、`commandUsageReply` | 是 | 加两项；`:nudge` 参数另由 `nudgeArgError` 校验 | OWNER_EXTENSION | `commandUsageReply` 不按选项校验 | 无 |
 | CAP-09 | 附注拼接 | `appendContext`、`localSystemContext`（`chat_turn.go:147`） | 是 | `localSystemContext` 增加中间段 | OWNER_EXTENSION | none | 无 |
 | CAP-10 | 配置键 | `ReadNudgeSetting`（`agents.go:33`）、注册表 `settings_registry.go:200`、读取 `settings_registry_readers.go:310`、写入前校验 `dispatchConfigReader`（`settings_registry.go:725`） | 是 | 同构加 `ReadNudgeChatSetting`，并进 `agents` 校验 | OWNER_EXTENSION | none | 无 |
-| CAP-11 | 显示清洗与截断 | `termtext.Clean`、`truncateRunes`（`chat_rewind.go:181`，按 rune，总长含 `…`） | 是 | — | DIRECT_REUSE | none | 无 |
+| CAP-11 | 显示清洗与截断 | `termtext.Clean`、`truncateRunes`（`chat_rewind.go:181`，按 rune 截到 limit 后追加 ASCII `...`，总长 limit+3） | 是 | — | DIRECT_REUSE | none | 无 |
 
 ### New module candidates
 
@@ -108,7 +121,7 @@
 |---|---|---|
 | NONE | none | none |
 
-characterization：run 的推回声称等价。基线用例 `TestNudgeAfterTurnPromptText` 加在 `internal/cli/nudge_test.go`，经基线已有入口 `nudgeAfterTurn`（假 `nudgeRunner` 返回固定证据 F，记录 `Run` 收到的 `Prompt`）逐字断言推回请求。T1 先在基线 `92e351a7` 的 `git archive` 副本上跑通该用例并把输出写进提交说明，再移动代码；移动后同一用例不改即过。personal 的 golden ⓐ 用同一期望字符串。
+characterization：run 的推回声称等价。基线用例 `TestNudgeAfterTurnPromptText` 加在 `internal/cli/nudge_test.go`，经基线已有入口 `nudgeAfterTurn`（假 `nudgeRunner` 返回固定证据 F，记录 `Run` 收到的 `Prompt`）逐字断言推回请求。T1 先在基线（worktree 创建时记录的 main HEAD）的 `git archive` 副本上跑通该用例并把输出写进提交说明，再移动代码；移动后同一用例不改即过。personal 的 golden ⓐ 用同一期望字符串。
 
 ## 前置检查与 fail-closed 条件
 
@@ -141,7 +154,7 @@ T1–T4 由同一个子 agent 依次做，不并行改同一棵 worktree。
 
 - 文件：`internal/personal/nudge_push.go`（新）、`nudge_push_test.go`（新）、`nudge.go`、`store/types.go`（只改 `:130-132` 注释）；`internal/cli/nudge.go`、`nudge_test.go`（只追加）。
 - 动作（签名为合同）：
-  1. 基线：在 `nudge_test.go` 追加 `TestNudgeAfterTurnPromptText`——假 `nudgeRunner` 第一次 `NudgeFindings` 返回夹具 F（promise + plan_open 两条，规则名含中文、证据含“；”），之后返回空；记录 `Run` 收到的 `RunRequest`；断言 `Prompt` 逐字等于期望字符串 `wantNudgePromptF`、`Injected=true`。期望字符串先由基线代码产生：在 `git archive 92e351a7` 的临时副本里加入该用例跑通（输出写进提交说明），再在 worktree 提交。
+  1. 基线：在 `nudge_test.go` 追加 `TestNudgeAfterTurnPromptText`——假 `nudgeRunner` 第一次 `NudgeFindings` 返回夹具 F（promise + plan_open 两条，规则名含中文、证据含“；”），之后返回空；记录 `Run` 收到的 `RunRequest`；断言 `Prompt` 逐字等于期望字符串 `wantNudgePromptF`、`Injected=true`。期望字符串先由基线代码产生：在 `git archive <基线 HEAD>` 的临时副本里加入该用例跑通（输出写进提交说明），再在 worktree 提交。
   2. `nudge_push.go`：
      - `const MaxNudgePromisePushes = 2`、`MaxNudgeUnverifiedPushes = 1`，注释照搬。
      - `func NudgePrompt(hits []NudgeFinding) string`、`func NudgePushes(findings []NudgeFinding, pushed map[string]int, skipUnverified bool) []NudgeFinding`、`func NudgePushBucket(kind string) string`，实现原样移入。
@@ -180,7 +193,7 @@ T1–T4 由同一个子 agent 依次做，不并行改同一棵 worktree。
   - `nudgeHint` 改为 `nudgeCheck(result) (push []personal.NudgeFinding)`（T2 中恒返回 nil）：
     - mode=off 时直接返回（不取证据、不写 trace、不显示）。
     - 取 `NudgeFindings`，存入 `s.nudge.last`；hint 模式 `recordNudge(nil, findings)`，显示 `⚠ <证据> · :go 让模型继续`（i18n `status.nudge.hint_go`，中英各一条）。
-    - 显示清洗：提示行只显示证据；每条证据先 `termtext.Clean` 再 `truncateRunes(…, 120)`，用“；”连接（`nudgeHintText` 改为做这两步）。规则名不显示。
+    - 显示清洗：提示行只显示证据；每条证据先 `termtext.Clean` 再 `truncateRunes(…, 117)`（总长 ≤120），用“；”连接（`nudgeHintText` 改为做这两步）。规则名不显示。
   - 证据失效：`runOneTurn` 开头清空 `s.nudge.last`；`chat.go` 的 `:compact` case、`runRewind`、`runUndo` 成功路径各调一次 `s.clearNudgeEvidence()`。
   - `localSystemContext(local, note, hook string)`：`appendContext(appendContext(local, note), hook)`；`runOneTurn` 取走 `s.nudge.note`。
   - `:go`（`isGoCommand`：`line == ":go" || strings.HasPrefix(line, ":go ")`）：
@@ -189,7 +202,7 @@ T1–T4 由同一个子 agent 依次做，不并行改同一棵 worktree。
       - 不带文字、有证据：line=`personal.NudgePrompt(last)`，injected=true；`recordNudge(last, nil)`；`chainKeyboard=true`，计数不清零；`nextPush=true`。
       - 不带文字、无证据、有未完成步骤：line=`[继续] 计划还有 N 步未完成：` + 每步一行 `- <步骤>` + `请继续完成，或说明为什么不需要继续。`，injected=true；`recordNudge` 一条 rule=`go-plan`、kind=`plan_open`、证据为“计划还有 N 项未完成”；链与 `nextPush` 同上。
       - 两者都没有：显示 `status.go.nothing`，不开回合。
-      - 带文字：line=原文，injected=false；有步骤或证据时 `s.nudge.note = "[suga 附] 计划未完成：…；上一回合收工检查：…"`（各最多 8 项，每项 `truncateRunes(…, 120)`）；不写 trace。
+      - 带文字：line=原文，injected=false；有步骤或证据时 `s.nudge.note = "[suga 附] 计划未完成：…；上一回合收工检查：…"`（各最多 8 项，每项 `truncateRunes(…, 117)`，总长 ≤120）；不写 trace。
     - `agents.nudge off` 时 `NudgeFindings` 为空，自然只走计划分支。
   - `:nudge`（`isNudgeCommand`）：
     - `func nudgeArgError(line string) string`：参数只能为空或 `hint|auto|off`（`-h` 由 `commandUsageReply` 处理），否则返回用法文本。主循环与回合中都先调它，非空只显示、不改模式。
@@ -198,7 +211,7 @@ T1–T4 由同一个子 agent 依次做，不并行改同一棵 worktree。
   - 命令表：`{Names: [":go"], TakesArgs: true, Options: ["-h"]}`、`{Names: [":nudge"], TakesArgs: true, Options: ["auto","hint","off","-h"]}`，摘要与用法写进 `cmd.ini`（用法含 `:go 批准实施`、`:go 继续`）；`chat_usage_test.go` 的命令清单期望同步。
   - 注释同步：`chat_nudge.go:10`、`chat_turn.go:386` 的“chat 绝不自动开回合”改为“默认只提示；`:go` 或 `:nudge auto` 时推回”。
 - 验证：`go test -race ./internal/chat ./internal/config -run 'TestGo|TestNudgeCommand|TestNudgeArg|TestNudgeCheck|TestNudgeHintText|TestLocalSystemContext|TestReadNudgeChatSetting|TestChatCommand|TestSettings|TestProtected|TestConfigSet' -count=1`：
-  - ⓔ `goTurn` 四种情形：逐字断言 line、injected、`nextPush`；带文字时 line 等于原文、`note` 含步骤与证据；附注截断（9 项只留 8 项，121 rune 截到 120）。
+  - ⓔ `goTurn` 四种情形：逐字断言 line、injected、`nextPush`；带文字时 line 等于原文、`note` 含步骤与证据；附注截断（9 项只留 8 项，200 rune 的项总长 ≤120 且以 `...` 结尾）。
   - ⓕ 证据失效：新回合开始、`:compact`、`:rewind`、`:undo` 后 `:go` 走计划分支或“没有可继续的内容”。
   - ⓖ `localSystemContext` 三段同时出现，顺序为 `!!` 结果、附注、hook。
   - ⓗ `:nudge` 显示（来源配置/本会话）；`nudgeArgError` 对 `foo` 非空、模式不变；`agents.nudge off` 时 auto 不生效。
@@ -236,12 +249,13 @@ T1–T4 由同一个子 agent 依次做，不并行改同一棵 worktree。
     ```
 
     mode=auto、键盘链、非问句、无插话、无排队时返回 `personal.NudgePushes(findings, pushed, false)`，否则空。
-  - `nudgeCheck` 的 auto 分支（只在正常完成的分支里被调用，`chat_turn.go:378-391`）：算出 `push := decideAutoPush(…)`；`push` 非空时显示 `⚠ <证据> · 自动继续（:nudge hint 可关闭）`（i18n `status.nudge.auto`，证据清洗同 T2），返回 `push`，不在此写 trace；`push` 为空时按 hint 记录与显示（到上限后照常显示 hint）。`hasBacks` 由调用处传入（`backs` 已在其前算出）；`hasFollowUp` 新增只读方法 `s.hasFollowUp()`（`followup.go`）。
+  - `nudgeCheck` 的 auto 分支（只在正常完成的分支里被调用，`chat_turn.go:378-391`）：算出 `push := decideAutoPush(…)`；`push` 非空时返回 `push` 与本回合全部证据，此处不显示、不写 trace；`push` 为空时按 hint 记录与显示（到上限后照常显示 hint）。`hasBacks` 由调用处传入（`backs` 已在其前算出）；`hasFollowUp` 新增只读方法 `s.hasFollowUp()`（`followup.go`）。
   - `runOneTurn` 用局部变量 `push` 接住 `nudgeCheck` 的返回值；失败、yielded、取消的分支不调用它，`push` 保持 nil。
   - 出口：在 `turnEnd.exited` 判断之后、`len(backs)==0` 返回之前，若 `len(push) > 0 && len(backs) == 0 && completed && !cancelled`：
-    - `s.recordNudge(push, rest)`，`rest` 为本回合其余证据（只推一部分时，其余记 hinted）；
+    - 显示 `⚠ <证据> · 自动继续（:nudge hint 可关闭）`（i18n `status.nudge.auto`，证据清洗同 T2），再 `s.recordNudge(push, rest)`，`rest` 为本回合其余证据（只推一部分时，其余记 hinted）；
     - `s.interruptStopWait()`：有等待型 Stop 时打断，回复进入 `s.lostReply`，下一回合开头已有逻辑并入 `pendingContext`；开了 `hooks.stop_background` 时 `s.waiting` 为 nil，不打断——推回回合结束时它自己的 Stop 会结束上一回合仍在跑的后台 Stop（`stop_background.go:36`），与用户立刻输入下一条相同；
     - 返回 `&steerTurn{line: personal.NudgePrompt(push), injected: true, push: true}`。
+  - 出口门控不通过而 `push` 非空（回合内第二次 Ctrl-C 退出、取消竞态、有插话留下的回合）：这些证据 `recordNudge(nil, all)` 记 hinted 并显示 hint 行，不显示“自动继续”。
   - `interruptStopWait()` 抽自 `chat_turn.go:432-435`，该处与 `followup.go:122-125` 改用它（逻辑等价）；`chat.go:562` 的退出变体不动。
   - 注释写明链只对键盘起点生效的理由（设计安全第 2 条）。
 - 验证：`go test -race ./internal/chat -run 'TestDecideAutoPush|TestRunTurnAutoPush|TestSteer|TestFollowUp|TestChatHooks|TestDelivery|TestSessionMessage' -count=1`：
@@ -256,6 +270,7 @@ T1–T4 由同一个子 agent 依次做，不并行改同一棵 worktree。
     - 后台 Stop（`hooks.stop_background` 开）：推回照常发生，不调用 `Interrupt`。
     - 推回回合 provider 返回错误：不再推，trace 的 `pushed` 不增加。
     - 推回回合被取消（cancel turn ctx）：不再推。
+    - 正常完成但出口前 `turnEnd.exited`：屏幕无“自动继续”，trace 记 `hinted`。
     - 不带文字 `:go` 之后的回合命中 promise → 只能再自动推 1 次（`:go` 已用 1 次）。
   - 插话、排队、hook 的既有用例不改即过（`interruptStopWait` 抽取等价）。
 - 反向验证：RV5 去掉问句不推，ⓛ失败；RV6 去掉“只续跑键盘链”，ⓛ与ⓜ投递子用例失败；RV7 推回时不打断 Stop 等待，ⓜ等待型 Stop 子用例失败；RV8 去掉排队优先，ⓛ失败；RV12 出口去掉 `completed && !cancelled`（并把 `push` 改回跨回合字段），ⓜ失败子用例失败。
@@ -272,17 +287,17 @@ T1–T4 由同一个子 agent 依次做，不并行改同一棵 worktree。
     - ② `:go` 后 `[收工检查]` 计数为 1；`suga inspect trace --json` 有 `nudge` 事件 `action=pushed`。
     - ③ `:go 批准实施`：`suga inspect timeline <id> --json` 中最后一个 request 节点文本等于“批准实施”；假模型该次请求里附注是独立的 user 消息，以 `[suga 附]` 开头。
     - ④ 新会话无计划、无证据：`:go` 显示“没有可继续的内容”，假模型请求数不变。
-    - ⑤ `:nudge auto` 后：推回回合继续以 promise 结束，`[收工检查]` 计数停在 2（第 1 次同时推 promise 与 plan_open，第 2 次只剩 promise），之后只显示 hint；trace 的 `pushed` 条数与计数一致。
+    - ⑤ `:nudge auto` 后：推回回合继续以 promise 结束，`[收工检查]` 计数停在 2（第 1 次同时推 promise 与 plan_open，第 2 次只剩 promise），之后只显示 hint；trace 的 `pushed` 为 3 条（2+1）。
     - ⑥ `:nudge off`：不显示 hint，trace 无 `nudge` 事件。
-    - ⑦ auto 下第 1 个推回回合（延迟回复）中输入 `:nudge hint`：假模型从未收到这一行；回合结束后 `[收工检查]` 计数保持 1（不再推）。另一进程中回合进行时输入 `:go`：屏幕出现“回合结束后再发”，回合结束后输入行仍是 `:go`。
-    - ⑧ auto 下第 1 个推回回合（延迟回复）中 Ctrl-C：`[收工检查]` 计数保持 1，trace 的 `pushed` 为 1。
+    - ⑦ auto 下第 1 个推回回合（延迟回复）中输入 `:nudge hint`：假模型从未收到这一行；回合结束后 `[收工检查]` 计数保持 1（不再推），trace 的 `pushed` 为 2 条。另一进程中回合进行时输入 `:go`：屏幕出现“回合结束后再发”，回合结束后输入行仍是 `:go`。
+    - ⑧ auto 下第 1 个推回回合（延迟回复）中 Ctrl-C：`[收工检查]` 计数保持 1，trace 的 `pushed` 为 2 条（第 1 次推回的两条证据）。
   - 文档：
     - README.md `:76` 的 chat 句改为“chat 默认显示灰色 `⚠ … · :go` 提示；`:go` 推回一次，`:nudge auto`（或 `agents.nudge_chat: auto`）在键盘发起的回合链上像 run 一样自动推回”；`:83` 本地命令列表加 `:go`、`:nudge`；`:88` 插话说明加“`:nudge` 回合中就地生效，`:go` 退回输入行”；`:119` 加 `agents.nudge_chat`。
     - README.zh-CN.md `:91/:93` 同 `:83/:88`。
     - `skills/suga-guide/references/chat.md` 收工提示一节改写（不再写“只提示不推回”），命令表加两项；`config.md:167` 同步 chat 行为，配置表加 `agents.nudge_chat`。
     - CHANGELOG「未发布」追加。
 - 验证：`go test -tags ptye2e ./test/ptye2e -run 'TestChatGoNudge|TestChatNudge' -count=1`；`go test -race ./skills/... ./internal/... -run 'Guide|Skill' -count=1`（如有校验 guide 的用例）。
-- 反向验证：RV2b 附注拼回 `Prompt`，③失败；RV3b off 仍写 trace，⑥失败；RV9 auto 去掉次数上限，⑤失败；RV10 推回回合被取消后仍按完成处理（出口去掉 `!cancelled`），⑧失败；RV11 回合中 `:nudge` 作为插话，⑦失败。
+- 反向验证：RV2b 附注拼回 `Prompt`，③失败；RV3b off 仍写 trace，⑥失败；RV9 auto 去掉次数上限，⑤失败；RV10 `push` 改回跨回合字段且出口不查完成状态（取消的推回回合留下旧证据再推），⑧失败；RV11 回合中 `:nudge` 作为插话，⑦失败。
 - 完成标准：场景通过；RV2b、RV3b、RV9–RV11 记录在提交说明；文档只在「未发布」内追加 CHANGELOG。
 - 依赖：T3。
 
@@ -324,7 +339,13 @@ T1–T4 由同一个子 agent 依次做，不并行改同一棵 worktree。
 
 ## 人工 Gate
 
-1. 计划批准（评审后）并确认执行者：T1–T4 sonnet 子 agent（容器），T5 我执行。批准时披露：设计 0.3 的修订未复核；计划评审轮次、行数与 ledger 状态；第 2 轮若仍有 `CORE_BLOCKING`，按封顶规则不再开轮，交你在“按发现修订后直接批准 / 开第 3 轮 / 退回设计”中选择。
+1. 计划批准（评审后）并确认执行者：T1–T4 sonnet 子 agent（容器），T5 我执行。批准时披露：设计 0.3 的修订未复核；计划评审轮次、行数与 ledger 状态；计划 0.3 的修订未复核。并请你逐项认可计划对设计 0.3 的细化：
+   - 后台 Stop（`hooks.stop_background`）：没有可打断的等待，推回照常；推回回合的 Stop 会结束上一回合仍在运行的后台 Stop（`stop_background.go:36-37`），与你立刻输入下一条相同。设计没有覆盖这一点。
+   - 安全 2a：chat 提示行只显示证据，清洗落在证据上（`termtext.Clean` + 总长 ≤120 rune）；设计说的“规则名截到 40 rune”在 chat 没有显示点。
+   - Hops：键盘链上恒为 0，推回回合不另带深度，与设计的“继承”等价。
+   - 同步面扩到内置 guide 与 README 命令列表（设计 D5 漏列）。
+
+   第 2 轮若仍有 `CORE_BLOCKING`：按规则交你三选一——再评一轮（记入 ledger `continuation_approvals`）、scope-reset、接受风险（ledger 置 `RISK_ACCEPTED` 并列出被接受的 ID）。本计划第 2 轮两轴 PASS，未触发。
 2. 执行请求：由你指示开始实施，覆盖建 worktree 分支 `feat/chat-go-nudge`、rebase、合并到本地 main 与清理，不含 push。
 3. 外部动作 Gate：push、tag、发版、安装均需你另行逐项批准。
 
