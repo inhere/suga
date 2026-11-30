@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+## [0.60.0] - 2026-11-30
+
+本版新增 chat 的 `:go`/`:nudge`（让模型继续，auto 模式按 run 的上限自动推回）与会话时间线（`session_timeline`、`suga inspect timeline`、交接包时间线节），并修复收工检查对文档改动的误报、回合中 `:` 命令被当作插话、顶层 `-p` 只认第一个参数。
+
 ### 新增
 
 - chat 新增 `:go [文字]` 与 `:nudge [auto|hint|off]`（设计 `docs/design/2026-11-30-chat-go-nudge-design.md`，issue `suga-cx70`）：`:go` 不带文字时把上一回合的收工检查证据（与 `run` 推回逐字相同的 `[收工检查]`）或计划未完成的步骤作为一回合推给模型，带文字时你的话原样作为请求、计划与证据作为 `[suga 附]` 附注随附；`:nudge` 显示或切换本会话的检查模式，`auto` 在键盘开的回合链上像 `run` 一样自动推回（同样的次数上限；问句结尾、有插话或排队、投递/Stop 回复开的回合不推；推回前打断 Stop hook 等待并并入回复）。灰色提示行带 `:go 让模型继续`，证据经控制序列清洗并截到 120 字符。新增配置 `agents.nudge_chat`（`hint`/`auto`，默认 `hint`，写入前校验）；`agents.nudge off` 仍优先。推回文案与次数上限移到 `internal/personal`（`NudgePrompt`、`NudgePushes`，另导出 `NudgeAsks`、`(*Runner).OpenPlanSteps`），`run` 的行为逐字不变。回滚时 `agents.nudge_chat` 会成为未知键。
@@ -1499,7 +1503,25 @@ OpenAI Responses API provider 与网关适配层、`suag trace --web` 时间线�
 
 - 首个标记版本（旧控制面，代码保留在此 tag）。
 
-[未发布]: https://github.com/inhere/suga/compare/v0.54.2...HEAD
+[未发布]: https://github.com/inhere/suga/compare/v0.60.0...HEAD
+[0.60.0]: https://github.com/inhere/suga/compare/v0.59.0...v0.60.0
+[0.59.0]: https://github.com/inhere/suga/compare/v0.58.1...v0.59.0
+[0.58.1]: https://github.com/inhere/suga/compare/v0.58.0...v0.58.1
+[0.58.0]: https://github.com/inhere/suga/compare/v0.57.1...v0.58.0
+[0.57.1]: https://github.com/inhere/suga/compare/v0.57.0...v0.57.1
+[0.57.0]: https://github.com/inhere/suga/compare/v0.56.3...v0.57.0
+[0.56.3]: https://github.com/inhere/suga/compare/v0.56.2...v0.56.3
+[0.56.1]: https://github.com/inhere/suga/compare/v0.56.0...v0.56.1
+[0.56.0]: https://github.com/inhere/suga/compare/v0.55.0...v0.56.0
+[0.55.0]: https://github.com/inhere/suga/compare/v0.54.10...v0.55.0
+[0.54.10]: https://github.com/inhere/suga/compare/v0.54.9...v0.54.10
+[0.54.9]: https://github.com/inhere/suga/compare/v0.54.8...v0.54.9
+[0.54.8]: https://github.com/inhere/suga/compare/v0.54.7...v0.54.8
+[0.54.7]: https://github.com/inhere/suga/compare/v0.54.6...v0.54.7
+[0.54.6]: https://github.com/inhere/suga/compare/v0.54.5...v0.54.6
+[0.54.5]: https://github.com/inhere/suga/compare/v0.54.4...v0.54.5
+[0.54.4]: https://github.com/inhere/suga/compare/v0.54.3...v0.54.4
+[0.54.3]: https://github.com/inhere/suga/compare/v0.54.2...v0.54.3
 [0.54.2]: https://github.com/inhere/suga/compare/v0.54.1...v0.54.2
 [0.54.1]: https://github.com/inhere/suga/compare/v0.54.0...v0.54.1
 [0.54.0]: https://github.com/inhere/suga/compare/v0.53.0...v0.54.0
