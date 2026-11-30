@@ -130,6 +130,9 @@ type chatState struct {
 	// (personal.RunRequest.Hops): 0 for a turn the person started, h for a turn a
 	// hops-h session message started.
 	turnHops int
+	// nudge is the state of the "stopped too early" check: its mode, the last
+	// evidence and what `:go` and auto pushes hand to the next turn (chat_go.go).
+	nudge nudgeState
 }
 
 // errWriter is where chat writes what must not land on the input line: the
@@ -142,10 +145,11 @@ func (s *chatState) errWriter() io.Writer {
 }
 
 // localSystemContext is the extra context of one turn: what the person's local
-// commands ("!!") produced, then the hook context. Both go to the model as a
-// user message right before the turn's own input (personal.RunRequest.SystemContext).
-func localSystemContext(local, hook string) string {
-	return appendContext(local, hook)
+// commands ("!!") produced, then the note of a `:go 文字` (chat_go.go), then the
+// hook context. All go to the model as a user message right before the turn's
+// own input (personal.RunRequest.SystemContext); none replaces another.
+func localSystemContext(local, note, hook string) string {
+	return appendContext(appendContext(local, note), hook)
 }
 
 // runTurn executes one turn of the chat, and the turns the messages inserted
@@ -200,15 +204,24 @@ type steerTurn struct {
 // left behind (nil: none). A turn that merely failed, yielded or answered
 // reports itself through the renderer and the stats.
 func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.ImagePart) (*steerTurn, error) {
+	// The check's own bookkeeping of a turn start: a push turn (`:go`, auto)
+	// continues its chain, a keyboard turn starts one, and the evidence of the
+	// turn before is gone (chat_go.go). The `:go 文字` note is for this turn only.
+	push := s.beginNudgeTurn(injected)
+	nudgeNote := s.takeNudgeNote()
 	// Session messages that arrived at the automatic-reply limit run with this turn
 	// as its context (design session_message D3): the person's own next input is
 	// what continues them.
-	if held := s.takeHeldSessionMessages(); len(held) > 0 {
-		line = appendContext(strings.Join(held, "\n\n"), line)
+	// A push turn leaves them to the person's own next turn.
+	var heldIDs []string
+	if !push {
+		if held := s.takeHeldSessionMessages(); len(held) > 0 {
+			line = appendContext(strings.Join(held, "\n\n"), line)
+		}
+		// The IDs of those held messages and the queue deliveries this turn carries get
+		// their receipt at its end (chat_delivery.go).
+		heldIDs = s.takeHeldSessionMessageIDs()
 	}
-	// The IDs of those held messages and the queue deliveries this turn carries get
-	// their receipt at its end (chat_delivery.go).
-	heldIDs := s.takeHeldSessionMessageIDs()
 	deliveries := s.takeTurnDeliveries()
 	// A turn that ends before its own receipt (a setup failure, an error that ends
 	// the chat) would leave its senders waiting: for them it is a failed turn, which
@@ -273,7 +286,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 		Images: append(s.takePendingImages(), images...),
 		// What the person's own local commands ("!!") produced comes first, so the
 		// model reads it as context of this message; the hook context follows.
-		SystemContext: localSystemContext(s.localContext, s.pendingContext),
+		SystemContext: localSystemContext(s.localContext, nudgeNote, s.pendingContext),
 		Injected:      injected,
 		// The automatic-reply depth of this turn: a session message sent by its
 		// tools carries hops+1 (design session_message D3).
@@ -383,9 +396,9 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 		if len(result.DeniedTools) > 0 {
 			s.render.Notice(s.tr().T("status.turn.denied_tools", map[string]any{"tools": strings.Join(result.DeniedTools, ", ")}))
 		}
-		// A turn that looks finished too early only gets a gray line: chat never
-		// starts a turn on its own (personal.CheckNudge).
-		s.nudgeHint(result)
+		// A turn that looks finished too early gets a gray line by default; `:go`
+		// or `:nudge auto` makes chat push the model back (personal.CheckNudge).
+		s.nudgeCheck(result)
 		s.render.Status(result, time.Since(turnStart), turnEnd.deliveredCount())
 		stopMessage = result.Output
 	}

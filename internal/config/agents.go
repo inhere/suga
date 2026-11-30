@@ -45,6 +45,24 @@ func ReadNudgeSetting() (bool, error) {
 	return true, fmt.Errorf("%s must be on or off, got %q", key, raw)
 }
 
+// ReadNudgeChatSetting reads agents.nudge_chat (default "hint"): what chat does
+// with a hit of the "stopped too early" check at startup - "hint" only shows a
+// line, "auto" pushes the model back like run does (keyboard-started turns
+// only). Switching it off is agents.nudge's job. An invalid value returns
+// "hint" and an error, so chat can report it once and carry on.
+func ReadNudgeChatSetting() (string, error) {
+	const key = "agents.nudge_chat"
+	if gkconfig.Get(key) == nil {
+		return "hint", nil
+	}
+	raw := strings.TrimSpace(gkconfig.String(key))
+	switch mode := strings.ToLower(raw); mode {
+	case "hint", "auto":
+		return mode, nil
+	}
+	return "hint", fmt.Errorf("%s must be hint or auto, got %q", key, raw)
+}
+
 // ReadAgentSettings reads agents.*; unset keys take DefaultAgentSettings.
 func ReadAgentSettings() (AgentSettings, error) {
 	out := DefaultAgentSettings

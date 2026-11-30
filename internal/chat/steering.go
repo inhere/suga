@@ -211,6 +211,19 @@ func (t *turnInput) insert(line string) {
 		t.state.source.putBackLine(line)
 		return
 	}
+	// :go starts a turn, which this one is not: back to the input line too, with
+	// its own hint (chat_go.go).
+	if isGoCommand(text) {
+		t.state.render.Hint(t.state.tr().T("status.go.busy"))
+		t.state.source.putBackLine(line)
+		return
+	}
+	// :nudge only changes the check mode (an atomic): it runs right here as well,
+	// and a bad argument leaves the mode as it is (chat_go.go).
+	if isNudgeCommand(text) {
+		t.state.runNudgeCommand(text)
+		return
+	}
 	// :queue reads and clears this chat's own follow-up queue, which a turn is
 	// what fills: it changes no session state, so it runs right here instead of
 	// going back to the input line (followup.go).

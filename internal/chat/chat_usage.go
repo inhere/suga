@@ -122,6 +122,20 @@ var chatCommandSpecs = []chatCommandSpec{
 		Options:    []string{"files", "conversation", "both", "-h"},
 	},
 	{
+		Names:      []string{":go"},
+		SummaryKey: "cmd.summary.go",
+		UsageKey:   "cmd.usage.go",
+		TakesArgs:  true,
+		Options:    []string{"-h"},
+	},
+	{
+		Names:      []string{":nudge"},
+		SummaryKey: "cmd.summary.nudge",
+		UsageKey:   "cmd.usage.nudge",
+		TakesArgs:  true,
+		Options:    []string{"auto", "hint", "off", "-h"},
+	},
+	{
 		Names:      []string{":fork"},
 		SummaryKey: "cmd.summary.fork",
 		UsageKey:   "cmd.usage.fork",
