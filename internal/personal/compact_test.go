@@ -360,7 +360,8 @@ func TestCompactedTurnCancelledIsNotAdopted(t *testing.T) {
 			var doomed compactionRecord
 			assert.Require(t, assert.NoErr(t, json.Unmarshal(es[0].JSON, &doomed)))
 			assert.Eq(t, false, strings.Contains(joined, doomed.Summary))
-			assert.Eq(t, false, strings.Contains(joined, "doomed question"))
+			// the timeline section lists earlier requests by design (a failed turn's too)
+			assert.Eq(t, false, strings.Contains(withoutTimelineSection(joined), "doomed question"))
 			assert.Eq(t, true, strings.Contains(joined, "first question"))
 			assertWellFormed(t, req.Messages)
 		})

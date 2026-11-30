@@ -48,7 +48,8 @@ var knobPrompts = []string{
 func TestCompactPinFirstUser(t *testing.T) {
 	t.Run("default keeps the three latest", func(t *testing.T) {
 		summary, _ := knobSession(t, knobPrompts, false, nil)
-		assert.NotContains(t, summary, "first task: port")
+		// the timeline section lists earlier requests by design: only the rest of the package is checked
+		assert.NotContains(t, withoutTimelineSection(summary), "first task: port")
 		assert.StrContains(t, summary, "fifth request")
 	})
 	t.Run("pinned first request stays in the package", func(t *testing.T) {
@@ -69,7 +70,8 @@ func TestCompactPinFirstUser(t *testing.T) {
 func TestCompactKeepUserWordsBudget(t *testing.T) {
 	t.Run("default is the fixed three", func(t *testing.T) {
 		summary, _ := knobSession(t, knobPrompts, false, nil)
-		assert.NotContains(t, summary, "second request")
+		// the timeline section lists earlier requests by design: only the rest of the package is checked
+		assert.NotContains(t, withoutTimelineSection(summary), "second request")
 		assert.StrContains(t, summary, "third request")
 	})
 	t.Run("a large budget keeps all of them", func(t *testing.T) {
@@ -83,11 +85,13 @@ func TestCompactKeepUserWordsBudget(t *testing.T) {
 		summary, _ := knobSession(t, knobPrompts, false, func(c *Config) { c.KeepUserWordsBudget = 80 })
 		assert.StrContains(t, summary, "fifth request")
 		assert.StrContains(t, summary, "fourth request")
-		assert.NotContains(t, summary, "third request")
+		// the timeline section lists earlier requests by design: only the rest of the package is checked
+		assert.NotContains(t, withoutTimelineSection(summary), "third request")
 	})
 	t.Run("the newest is kept even when it alone exceeds the budget", func(t *testing.T) {
 		summary, _ := knobSession(t, knobPrompts, false, func(c *Config) { c.KeepUserWordsBudget = 10 })
-		assert.NotContains(t, summary, "fourth request")
+		// the timeline section lists earlier requests by design: only the rest of the package is checked
+		assert.NotContains(t, withoutTimelineSection(summary), "fourth request")
 		assert.StrContains(t, summary, "fifth")
 	})
 }

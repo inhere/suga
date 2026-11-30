@@ -107,16 +107,17 @@ func (r *Runner) buildHandoff(ctx context.Context, src Session) (handoffRecord, 
 	// a manual :compact); a kept tail must be folded in, so build a package
 	// the same way a segment break does (the plan stays in rec.Plan).
 	if len(view.items) > 0 {
-		requests, err := r.recentRequests(ctx, src.ID, "", recentRequestCount)
+		reqItems, err := r.recentRequestItems(ctx, src.ID, "", recentRequestCount)
 		if err != nil {
 			return handoffRecord{}, err
 		}
+		requests := requestTexts(reqItems)
 		body, err := r.summarize(ctx, scenarioHandoff, packageInput{previous: view.summary, dropped: view.items, plan: r.latestPlan(ctx, src.ID),
 			requests: requests, candidates: refCandidates(src.ID, view.items, len(view.items))}, r.threshold())
 		if err != nil {
 			return handoffRecord{}, err
 		}
-		rec.Summary = renderPackage(body, requests, nil, "")
+		rec.Summary = renderPackage(body, requests, nil, "", r.packageTimeline(ctx, src.ID, "", reqItems))
 	}
 	if strings.TrimSpace(rec.Summary) == "" {
 		return handoffRecord{}, errors.New("source session has no content to hand off")
