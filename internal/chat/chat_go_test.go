@@ -392,7 +392,7 @@ func TestGoInRunningTurn(t *testing.T) {
 	h.kb.Type(":nudge auto\r")
 	waitUntil(t, "the mode is set", func() bool { return h.state.nudge.getMode() == nudgeModeAuto })
 	h.kb.Type(":go\r")
-	waitUntil(t, "the busy hint", func() bool { return strings.Contains(h.out.String(), "等它结束再发 :go") })
+	waitUntil(t, "the busy hint", func() bool { return strings.Contains(h.out.String(), "回合结束后再发 :go") })
 	assert.Eq(t, ":go", h.turnInputLine(t))
 
 	h.cast.letGo()

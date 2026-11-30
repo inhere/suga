@@ -6,6 +6,7 @@
 
 ### 新增
 
+- chat 新增 `:go [文字]` 与 `:nudge [auto|hint|off]`（设计 `docs/design/2026-11-30-chat-go-nudge-design.md`，issue `suga-cx70`）：`:go` 不带文字时把上一回合的收工检查证据（与 `run` 推回逐字相同的 `[收工检查]`）或计划未完成的步骤作为一回合推给模型，带文字时你的话原样作为请求、计划与证据作为 `[suga 附]` 附注随附；`:nudge` 显示或切换本会话的检查模式，`auto` 在键盘开的回合链上像 `run` 一样自动推回（同样的次数上限；问句结尾、有插话或排队、投递/Stop 回复开的回合不推；推回前打断 Stop hook 等待并并入回复）。灰色提示行带 `:go 让模型继续`，证据经控制序列清洗并截到 120 字符。新增配置 `agents.nudge_chat`（`hint`/`auto`，默认 `hint`，写入前校验）；`agents.nudge off` 仍优先。推回文案与次数上限移到 `internal/personal`（`NudgePrompt`、`NudgePushes`，另导出 `NudgeAsks`、`(*Runner).OpenPlanSteps`），`run` 的行为逐字不变。回滚时 `agents.nudge_chat` 会成为未知键。
 - 会话时间线：只读工具 `session_timeline` 按时间顺序列出本会话的关键时刻（请求、回答、plan 与 memory 变化、换段），新增 `suga inspect timeline <session> [--limit N] [--kinds ...] [--json]`（文本与 JSON 的 `text` 都经 `redact.Clean`）。换段与 `--from` 交接包在“当前计划”之后追加“## 时间线（精简）”一节：第一条人工请求作锚点，加上最近的 request/steer/memory/segment 节点（至多 12 个、1600 rune），不重复“最近的用户请求”已列出的请求；上下文窗口小于 32k token 时不出该节，`foldPreviousPackage` 回灌上一包时剥掉它。
 
 ### 修复
