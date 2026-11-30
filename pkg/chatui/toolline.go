@@ -125,26 +125,27 @@ type toolSummaryFunc func(t Translator, args map[string]any, workspace string) s
 // own), a call whose arguments do not decode and a summary that comes out empty
 // all keep the compact JSON of the arguments.
 var toolSummaries = map[string]toolSummaryFunc{
-	"file_read":       summaryFileRead,
-	"file_write":      summaryFileWrite,
-	"file_edit":       summaryFileEdit,
-	"file_remove":     summaryFileRemove,
-	"file_list":       summaryFileList,
-	"file_find":       summaryFileFind,
-	"file_grep":       summaryFileGrep,
-	"file_symbols":    summaryFileSymbols,
-	"file_refs":       summaryFileRefs,
-	"view_image":      summaryPathOnly,
-	"shell_exec":      summaryShell,
-	"web_fetch":       summaryURL,
-	"web_search":      summaryQuery,
-	"agent":           summaryAgent,
-	"session_message": summarySessionMessage,
-	"session_search":  summaryLedger,
-	"recall":          summaryRecall,
-	"skill":           summarySkill,
-	"tool_search":     summaryQuery,
-	"memory":          summaryMemory,
+	"file_read":        summaryFileRead,
+	"file_write":       summaryFileWrite,
+	"file_edit":        summaryFileEdit,
+	"file_remove":      summaryFileRemove,
+	"file_list":        summaryFileList,
+	"file_find":        summaryFileFind,
+	"file_grep":        summaryFileGrep,
+	"file_symbols":     summaryFileSymbols,
+	"file_refs":        summaryFileRefs,
+	"view_image":       summaryPathOnly,
+	"shell_exec":       summaryShell,
+	"web_fetch":        summaryURL,
+	"web_search":       summaryQuery,
+	"agent":            summaryAgent,
+	"session_message":  summarySessionMessage,
+	"session_search":   summaryLedger,
+	"session_timeline": summaryTimeline,
+	"recall":           summaryRecall,
+	"skill":            summarySkill,
+	"tool_search":      summaryQuery,
+	"memory":           summaryMemory,
 }
 
 // ToolCallArgs returns what a tool line shows after "▸ <name>": the tool's own
@@ -510,6 +511,19 @@ func summaryLedger(_ Translator, args map[string]any, _ string) string {
 		return q
 	}
 	return argText(args, "ref")
+}
+
+// summaryTimeline: the node kinds session_timeline is restricted to; empty (the
+// whole timeline) when there is no kinds argument.
+func summaryTimeline(_ Translator, args map[string]any, _ string) string {
+	list, _ := args["kinds"].([]any)
+	kinds := make([]string, 0, len(list))
+	for _, item := range list {
+		if kind, ok := item.(string); ok && kind != "" {
+			kinds = append(kinds, kind)
+		}
+	}
+	return strings.Join(kinds, ",")
 }
 
 // summaryRecall: the ref whose messages or output lines it reads.

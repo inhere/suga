@@ -51,7 +51,7 @@ var toolFamilies = map[string]ToolFamily{
 	"shell_exec": FamilyShell,
 	"web_fetch":  FamilyNet, "web_search": FamilyNet,
 	"agent":           FamilyAgent,
-	"session_message": FamilyMeta, "session_search": FamilyMeta, "recall": FamilyMeta,
+	"session_message": FamilyMeta, "session_search": FamilyMeta, "session_timeline": FamilyMeta, "recall": FamilyMeta,
 	"skill": FamilyMeta, "tool_search": FamilyMeta, "memory": FamilyMeta,
 	"update_plan": FamilyMeta,
 }

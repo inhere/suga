@@ -623,6 +623,7 @@ func loadManifest(opts ManifestOptions) (Manifest, manifestParts, error) {
 	reg.Register(mem.tool)
 	ledger := personal.NewLedger(st.sessionsDir)
 	reg.Register(native.NewSessionSearchTool(ledger))
+	reg.Register(native.NewSessionTimelineTool(ledger))
 	reg.Register(native.NewRecallTool(ledger, st.inlineBytes))
 	// Read-only diagnose: the built-in skills are enumerated from the embedded
 	// resources instead of being released into <SUGA_HOME>/skills.

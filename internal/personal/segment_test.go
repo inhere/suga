@@ -175,7 +175,8 @@ func TestSegmentRecordAdoptedWithTurn(t *testing.T) {
 	seg := segmentText(prov.reqs[nextReq])
 	assert.StrContains(t, seg, "long job")
 	assert.StrContains(t, seg, "mem-two") // the fresh snapshot re-read the sources
-	assert.NotContains(t, seg, "doomed question")
+	// the timeline section lists earlier requests by design (a failed turn's too)
+	assert.NotContains(t, withoutTimelineSection(seg), "doomed question")
 	es, err = repo.ListEntries(ctx, sid, store.EntryFilter{TurnID: good.TurnID, Types: []string{store.EntryCompaction}})
 	assert.NoErr(t, err)
 	assert.Require(t, assert.True(t, len(es) >= 1))

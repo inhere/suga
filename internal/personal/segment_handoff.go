@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"sort"
 	"strings"
@@ -68,10 +69,11 @@ type segmentPackage struct {
 // the last request of the session rebuilt from the persisted view (a break
 // between turns); rebuiltWhy names why that rebuild was refused.
 func (r *Runner) buildPackage(ctx context.Context, sessionID, turnID, previous string, items []ctxItem, cut, threshold int, scenario string, rebuilt *agentcore.GenerateRequest, rebuiltWhy string) (segmentPackage, error) {
-	requests, err := r.recentRequests(ctx, sessionID, turnID, recentRequestCount)
+	reqItems, err := r.recentRequestItems(ctx, sessionID, turnID, recentRequestCount)
 	if err != nil {
 		return segmentPackage{}, err
 	}
+	requests := requestTexts(reqItems)
 	steers, err := r.turnSteers(ctx, sessionID, turnID)
 	if err != nil {
 		return segmentPackage{}, err
@@ -89,8 +91,43 @@ func (r *Runner) buildPackage(ctx context.Context, sessionID, turnID, previous s
 	return segmentPackage{
 		requests: requests,
 		refs:     parseRefs(body, sessionID, cands),
-		rendered: renderPackage(body, requests, steers, plan),
+		rendered: renderPackage(body, requests, steers, plan, r.packageTimeline(ctx, sessionID, turnID, reqItems)),
 	}, nil
+}
+
+// packageTimeline renders the handoff package's timeline section of a session
+// (design D4; none for a window under timelineMinWindow); shown are the requests the package lists verbatim already. The
+// timeline is derived, auxiliary content: a failure is logged and the section
+// left out, so the package (and the segment break) still completes.
+func (r *Runner) packageTimeline(ctx context.Context, sessionID, turnID string, shown []request) string {
+	if window, _ := r.compactLimits(); window < timelineMinWindow {
+		return "" // a small window cannot spare the section
+	}
+	nodes, err := timelineNodes(ctx, r.cfg.Repository, sessionID, TimelineOptions{})
+	if err != nil {
+		slog.Warn("build handoff timeline", "session_id", sessionID, "err", err)
+		return ""
+	}
+	seqs := make(map[int64]bool, len(shown))
+	for _, req := range shown {
+		seqs[req.seq] = true
+	}
+	return handoffTimeline(nodes, seqs, turnID)
+}
+
+// request is one user request picked for a package: its entry seq and text.
+type request struct {
+	seq  int64
+	text string
+}
+
+// requestTexts returns the texts of requests in order.
+func requestTexts(reqs []request) []string {
+	out := make([]string, len(reqs))
+	for i, req := range reqs {
+		out[i] = req.text
+	}
+	return out
 }
 
 // latestPlan returns the session's latest plan entry JSON ("" = none).
@@ -128,6 +165,17 @@ func userRequestMessage(e store.Entry) (agentcore.Message, bool) {
 // running turn (task notices, later steers) are never requests: they are part
 // of the turn's history, not something a person asked for.
 func (r *Runner) recentRequests(ctx context.Context, sessionID, turnID string, n int) ([]string, error) {
+	items, err := r.recentRequestItems(ctx, sessionID, turnID, n)
+	if err != nil {
+		return nil, err
+	}
+	return requestTexts(items), nil
+}
+
+// recentRequestItems is the selection behind recentRequests, with the entry
+// seq of every picked request kept (the timeline section needs to know which
+// requests the package shows already).
+func (r *Runner) recentRequestItems(ctx context.Context, sessionID, turnID string, n int) ([]request, error) {
 	turns, err := r.cfg.Repository.ListTurns(ctx, sessionID, store.TurnCompleted)
 	if err != nil {
 		return nil, fmt.Errorf("list completed turns: %w", err)
@@ -148,10 +196,6 @@ func (r *Runner) recentRequests(ctx context.Context, sessionID, turnID string, n
 		return nil, err
 	}
 	entries = dropMasked(entries, masked)
-	type request struct {
-		seq  int64
-		text string
-	}
 	// context.keep_user_words_budget: the user's words have a byte budget of their
 	// own instead of the fixed count; the budget is applied below, newest first.
 	budget := r.cfg.KeepUserWordsBudget
@@ -227,11 +271,7 @@ func (r *Runner) recentRequests(ctx context.Context, sessionID, turnID string, n
 			break
 		}
 	}
-	out := make([]string, len(typed))
-	for i, req := range typed {
-		out[i] = req.text
-	}
-	return out, nil
+	return typed, nil
 }
 
 // isFillerRequest reports a request that carries no task content: under
@@ -351,8 +391,9 @@ func renderRequests(requests []string) string {
 
 // renderPackage renders the full handoff package: the model-written body, the
 // recent requests verbatim, the steering messages of the turn being cut
-// (design D10) and the plan verbatim (when there is one).
-func renderPackage(body string, requests, steers []string, plan string) string {
+// (design D10), the plan verbatim (when there is one) and the timeline section
+// (when it has content, see handoffTimeline).
+func renderPackage(body string, requests, steers []string, plan, timeline string) string {
 	parts := []string{strings.TrimSpace(body)}
 	if len(requests) > 0 {
 		parts = append(parts, recentRequestsHeading+"\n"+strings.TrimRight(renderRequests(requests), "\n"))
@@ -362,6 +403,9 @@ func renderPackage(body string, requests, steers []string, plan string) string {
 	}
 	if p := renderPlan(plan); p != "" {
 		parts = append(parts, packagePlanHeading+"\n"+p)
+	}
+	if timeline != "" {
+		parts = append(parts, timelineSectionTitle+"\n"+timeline)
 	}
 	return strings.Join(parts, "\n\n")
 }

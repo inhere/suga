@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+### 新增
+
+- 会话时间线：只读工具 `session_timeline` 按时间顺序列出本会话的关键时刻（请求、回答、plan 与 memory 变化、换段），新增 `suga inspect timeline <session> [--limit N] [--kinds ...] [--json]`（文本与 JSON 的 `text` 都经 `redact.Clean`）。换段与 `--from` 交接包在“当前计划”之后追加“## 时间线（精简）”一节：第一条人工请求作锚点，加上最近的 request/steer/memory/segment 节点（至多 12 个、1600 rune），不重复“最近的用户请求”已列出的请求；上下文窗口小于 32k token 时不出该节，`foldPreviousPackage` 回灌上一包时剥掉它。
+
 ## [0.59.0] - 2026-11-29
 
 ### 新增

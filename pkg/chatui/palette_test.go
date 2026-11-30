@@ -31,7 +31,7 @@ func TestToolFamilySymbols(t *testing.T) {
 		{"shell_exec", "$"},
 		{"web_fetch", "⇄"}, {"web_search", "⇄"},
 		{"agent", "◆"},
-		{"session_message", "✦"}, {"session_search", "✦"}, {"recall", "✦"},
+		{"session_message", "✦"}, {"session_search", "✦"}, {"session_timeline", "✦"}, {"recall", "✦"},
 		{"skill", "✦"}, {"tool_search", "✦"}, {"memory", "✦"}, {"update_plan", "✦"},
 		// A tool chat does not know (an MCP tool) keeps the neutral family.
 		{"mcp__github__create_issue", "✦"},

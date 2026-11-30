@@ -9,11 +9,13 @@ import (
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
 
+	"github.com/inhere/suga/pkg/agentcore"
 	agentcoreapi "github.com/inhere/suga/pkg/agentcore/api"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 	"github.com/inhere/suga/pkg/agentcore/tools/native"
 
 	appconfig "github.com/inhere/suga/internal/config"
+	"github.com/inhere/suga/internal/personal"
 )
 
 // catalogNames returns the native catalog tool names, read tools only unless
@@ -71,7 +73,7 @@ func TestWebFetchUserAgentWiring(t *testing.T) {
 }
 
 // TestRegisteredToolsFollowTheCatalog pins the run/chat/ACP tool sets to the
-// one native catalog plus update_plan, session_search, recall, memory,
+// one native catalog plus update_plan, session_search, session_timeline, recall, memory,
 // suga_manifest, agent and skill, which Open registers in every mode (skill is
 // always there: the built-in guide is released into SUGA_HOME/skills).
 func TestRegisteredToolsFollowTheCatalog(t *testing.T) {
@@ -88,7 +90,7 @@ func TestRegisteredToolsFollowTheCatalog(t *testing.T) {
 		return got
 	}
 	want := func(write bool) []string {
-		w := append(catalogNames(write), "update_plan", "session_search", "recall", "memory", "suga_manifest", "agent", "skill")
+		w := append(catalogNames(write), "update_plan", "session_search", "session_timeline", "recall", "memory", "suga_manifest", "agent", "skill")
 		slices.Sort(w)
 		return w
 	}
@@ -215,5 +217,78 @@ func TestDisabledToolHints(t *testing.T) {
 		assert.Err(t, execErr)
 		assert.False(t, errors.Is(execErr, tools.ErrDenied))
 		assert.StrContains(t, execErr.Error(), "available tools:")
+	})
+}
+
+// TestSessionTimelineRegistration covers where session_timeline is (and is not)
+// registered: the main session in every mode, the manifest, the deferred native
+// list, never a sub-agent, and tools.disabled removes it.
+func TestSessionTimelineRegistration(t *testing.T) {
+	const name = "session_timeline"
+
+	t.Run("main session registry", func(t *testing.T) {
+		resetConfig(t)
+		setProviders(t, map[string]any{"openai": map[string]any{"api_key": "k"}})
+		assert.NoErr(t, gkconfig.Set("model", "openai/gpt-4o"))
+		rt, err := OpenCLI(context.Background(), Options{})
+		assert.Require(t, assert.NoErr(t, err))
+		t.Cleanup(func() { _ = rt.Close() })
+		assert.Contains(t, rt.Registry.List(), name)
+		meta := tools.MetaOf(mustGetTool(t, rt.Registry, name))
+		assert.True(t, meta.ReadOnly)
+		assert.False(t, meta.External)
+	})
+
+	t.Run("deferred with tools.deferred_native auto", func(t *testing.T) {
+		resetConfig(t)
+		assert.NoErr(t, gkconfig.Set("tools.deferred_native", "auto"))
+		reg := tools.NewRegistry()
+		reg.Register(&nativeStubTool{name: "file_read"})
+		reg.Register(&nativeStubTool{name: name})
+		vis, err := newToolVisibility(reg, tools.NewApproval(reg, &recordApprover{}), 128000, nil)
+		assert.Require(t, assert.NoErr(t, err))
+		got, _ := vis.ListTools(context.Background())
+		assert.NotContains(t, schemaNames(got), name)
+	})
+
+	t.Run("manifest lists it", func(t *testing.T) {
+		manifestConfig(t)
+		m, err := LoadManifest(ManifestOptions{})
+		assert.Require(t, assert.NoErr(t, err))
+		_, ok := toolByName(m, name)
+		assert.True(t, ok)
+	})
+
+	t.Run("sub-agents never get it", func(t *testing.T) {
+		resetConfig(t)
+		for _, kind := range []string{native.AgentExplore, native.AgentResearch} {
+			reg, err := (&subAgents{workspace: t.TempDir()}).toolRegistry(kind)
+			assert.Require(t, assert.NoErr(t, err))
+			assert.NotContains(t, reg.List(), name, kind)
+		}
+	})
+
+	// Like every tool Open registers after the first applyDisabledTools pass
+	// (session_search, recall, memory ...), the name is refused by that pass's
+	// validation at startup (existing behavior, outside T1's files); the second
+	// pass (removeDisabledTools, after the last registration) is what removes it.
+	t.Run("tools.disabled removes it in the post-registration pass", func(t *testing.T) {
+		resetConfig(t)
+		disabledToolsConfig(t, name)
+		reg := tools.NewRegistry()
+		reg.Register(native.NewSessionTimelineTool(personal.NewLedger("")))
+		assert.Contains(t, reg.List(), name)
+		removeDisabledTools(reg)
+		assert.NotContains(t, reg.List(), name)
+	})
+
+	t.Run("kinds enum is checked before the call runs", func(t *testing.T) {
+		schema := native.NewSessionTimelineTool(nil).Schema()
+		calls := []agentcore.ToolCall{{Name: name, Arguments: map[string]any{"kinds": []any{"bogus"}}}}
+		agentcore.PrepareToolCalls([]agentcore.ToolSchema{schema}, calls)
+		assert.StrContains(t, calls[0].ArgumentsError, `"kinds[0]" must be one of`)
+		ok := []agentcore.ToolCall{{Name: name, Arguments: map[string]any{"kinds": []any{"request", "plan"}, "limit": float64(150)}}}
+		agentcore.PrepareToolCalls([]agentcore.ToolSchema{schema}, ok)
+		assert.Eq(t, "", ok[0].ArgumentsError)
 	})
 }

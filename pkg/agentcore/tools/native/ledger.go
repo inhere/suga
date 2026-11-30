@@ -88,8 +88,8 @@ type LedgerSearcher interface {
 }
 
 // SessionSearchTool searches earlier conversation history and externalised
-// outputs. Results are old, possibly external content: the tool is External
-// so the session is flagged as tainted when it is used.
+// outputs. The results are this agent's own history, so the tool is read-only
+// and not External (see ToolMeta).
 type SessionSearchTool struct {
 	searcher LedgerSearcher
 }

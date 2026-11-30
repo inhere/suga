@@ -583,6 +583,7 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 	// bound to the runner's store in personal.New.
 	ledger := personal.NewLedger(sessionsDir)
 	capabilities.Registry.Register(native.NewSessionSearchTool(ledger))
+	capabilities.Registry.Register(native.NewSessionTimelineTool(ledger))
 	capabilities.Registry.Register(native.NewRecallTool(ledger, inlineOutputBytes()))
 	// Skills are scanned once per process (the built-in ones are released into
 	// <SUGA_HOME>/skills first); the skill tool (read-only, every mode) and the

@@ -126,7 +126,7 @@ providers:
 
 详细说明：[references/tools.md](skills/suga-guide/references/tools.md)
 
-- **工具**：`file_read`/`file_list`/`file_grep`/`file_find`、`web_fetch`/`web_search`、`skill`、`session_search`/`recall`、`agent`、`memory`、`file_write`/`file_edit`/`file_remove`、`shell_exec`、`task`。
+- **工具**：`file_read`/`file_list`/`file_grep`/`file_find`、`web_fetch`/`web_search`、`skill`、`session_search`/`recall`、`session_timeline`（只读：按时间顺序列出本会话的关键时刻）、`agent`、`memory`、`file_write`/`file_edit`/`file_remove`、`shell_exec`、`task`。
 - **默认只读**：写工具需 `run --allow-write`、chat 的 `tools.allow_write: true` 或 ACP `default` 模式；`--read-only` 永远优先。
 - **审批**：`tools.approval: ask` 时写/shell 前询问：`y` 一次，`a`/`d` 对同一范围（命令前缀、目录、路径）本会话允许或拒绝，可选写回规则文件；递归删除根目录、工作区等危险命令总要手动输入 `yes`。
 - **回滚改动**：`file_write`/`file_edit`/`file_remove` 改文件前自动快照；chat 里 `:checkpoints` 查看、`:undo [N] [force]` 回滚，CLI 用 `suga session undo <session>`；`shell_exec` 的改动只列出、不回滚（`tools.snapshots.*`）。
@@ -181,7 +181,7 @@ providers:
 
 - `--session-id` 创建或复用，`--resume` 要求已存在（不存在退出码 4），`run --from` 继承摘要与计划开新会话。
 - 换目录续接会先询问（切回原目录 / 在当前目录继续 / 取消）；非终端用 `--allow-cwd-change`。
-- 上下文接近窗口或 `:compact` 时开启新段，带交接摘要（固定小节）；旧段可用 `session_search` / `recall` 取回，`session_search` 传 `kind: handoff` 可直接搜到摘要本身。
+- 上下文接近窗口或 `:compact` 时开启新段，带交接摘要（固定小节；上下文窗口不小于 32k 时另附“时间线（精简）”一节）；旧段可用 `session_search` / `recall` 取回，`session_search` 传 `kind: handoff` 可直接搜到摘要本身。
 - 中断的回合回放到最后一个完整的工具调用，并附小结。
 - 可选历史折叠（`context.fold_every`）；chat 空闲时后台整理（`context.idle_after`）。
 - 系统提示词只含稳定内容；环境、规则（`AGENTS.md`）、记忆索引、skills 列表放在每段的上下文消息里。
@@ -199,6 +199,7 @@ providers:
 
 ```text
 suga inspect trace <session> [--turn <id>] [--json]            # 时间线：模型调用、工具、拒绝、计划
+suga inspect timeline <session> [--limit N] [--kinds request,reply,...] [--json]  # 关键时刻：请求、回答、计划与记忆变化、换段
 suga inspect trace <session> --analyze | --web                 # 循环分析 / 本机网页
 suga session list [关键词] [--since 7d] [--agents]              # 会话列表
 suga session compact <session> [--json]                        # 立即开新段（相当于 chat 的 :compact）

@@ -419,6 +419,22 @@ func normalizeHandoffBody(body string) string {
 // requests, steers, plan) stay verbatim.
 func foldPreviousPackage(previous, fresh string) string {
 	secs := splitHandoffSections(previous)
+	// The timeline section is derived from the session and rebuilt fresh by
+	// every package, so a carried-over copy would only go stale and double.
+	kept := secs[:0:0]
+	for _, s := range secs {
+		if strings.TrimSpace(s.heading) == timelineSectionTitle {
+			continue
+		}
+		kept = append(kept, s)
+	}
+	if len(kept) < len(secs) {
+		lastDropped := strings.TrimSpace(secs[len(secs)-1].heading) == timelineSectionTitle
+		secs = kept
+		if n := len(secs); n > 0 && lastDropped { // no dangling blank lines
+			secs[n-1].body = strings.TrimRight(secs[n-1].body, "\n")
+		}
+	}
 	for i, s := range secs {
 		name, ok := handoffSectionName(s.heading)
 		if !ok {
