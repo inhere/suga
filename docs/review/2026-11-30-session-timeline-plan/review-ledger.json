@@ -1,0 +1,531 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "commit": "bf4cba3136665d76d77ebb2a2f824ab690c77c31",
+  "subject_path": "docs/plans/2026-11-30-session-timeline-plan.md",
+  "document_revision": "0.2"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1,
+  2
+ ],
+ "required_sections": [
+  "修订记录",
+  "背景与目标",
+  "名词",
+  "范围与非目标",
+  "已确认事实与规范",
+  "总体方案",
+  "架构",
+  "关键流程",
+  "安全、数据、运维与回滚",
+  "决策",
+  "待确认事项",
+  "结论与人工计划 Gate"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "288ad8d22d36a03261a1c1881716cdf5cd1b9dcd",
+    "subject_path": "docs/plans/2026-11-30-session-timeline-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-11-30-session-timeline-plan.md",
+    "docs/review/2026-11-30-session-timeline-plan/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-session-timeline-plan/standards-review.md",
+    "source_report_commit_oid": "a5861879a6ff1c8184478df07664392ea2535e6c",
+    "source_report_blob_oid": "b75d79c0eb0d7b0eb3d54818a90a39822c9ac6d8",
+    "direct_repo_paths": [
+     "docs/plans/2026-11-30-session-timeline-plan.md",
+     "docs/review/2026-11-30-session-timeline-plan/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "已确认事实与规范",
+     "to": "总体方案"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "总体方案",
+     "to": "安全、数据、运维与回滚"
+    }
+   ],
+   "global_invariants": [
+    "只读可见 entries",
+    "工具只读且不标 External",
+    "交接包时间线节不回灌总结模型"
+   ],
+   "findings": [
+    {
+     "finding_id": "PS1",
+     "severity": "HIGH",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "sentinel 行带说明文字，validator 不过",
+     "impact": "sentinel 行带说明文字，validator 不过",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "文件归属不全或指向不存在的审批表",
+     "impact": "文件归属不全或指向不存在的审批表",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "锚点两份实现",
+     "impact": "锚点两份实现",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "可当场核实的事实留到实施",
+     "impact": "可当场核实的事实留到实施",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Full 档缺 ledger 与 Gate 披露",
+     "impact": "Full 档缺 ledger 与 Gate 披露",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS6",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "memory 被拒用例缺失",
+     "impact": "memory 被拒用例缺失",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS7",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "授权句歧义",
+     "impact": "授权句歧义",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS8",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "worktree 脚本吞输出、公开仓库写邮箱路径",
+     "impact": "worktree 脚本吞输出、公开仓库写邮箱路径",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "288ad8d22d36a03261a1c1881716cdf5cd1b9dcd",
+    "subject_path": "docs/plans/2026-11-30-session-timeline-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-11-30-session-timeline-plan.md",
+    "docs/review/2026-11-30-session-timeline-plan/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-session-timeline-plan/spec-review.md",
+    "source_report_commit_oid": "a5861879a6ff1c8184478df07664392ea2535e6c",
+    "source_report_blob_oid": "262b917cdbc8f63817f3bf453a1f6132b7bc04ef",
+    "direct_repo_paths": [
+     "docs/plans/2026-11-30-session-timeline-plan.md",
+     "docs/review/2026-11-30-session-timeline-plan/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "已确认事实与规范",
+     "to": "总体方案"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "总体方案",
+     "to": "安全、数据、运维与回滚"
+    }
+   ],
+   "global_invariants": [
+    "只读可见 entries",
+    "工具只读且不标 External",
+    "交接包时间线节不回灌总结模型"
+   ],
+   "findings": [
+    {
+     "finding_id": "PSF1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "锚点落在最新 3 个请求内时规则未定，现有精确断言会失败",
+     "impact": "[BUG] 锚点落在最新 3 个请求内时规则未定，现有精确断言会失败",
+     "recommendation": "按报告建议修订计划",
+     "core_acceptance": "T2 完成标准：现有交接包用例判定不变",
+     "necessary_causal_chain": [
+      "照写实施→handoff_test.go:76 失败→T2 停止或改断言致重复"
+     ],
+     "minimal_owner": [
+      "计划 T2 动作与 ㉓ 夹具"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "PSF2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "最新 3 个与 recentRequests 口径不同",
+     "impact": "最新 3 个与 recentRequests 口径不同",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "fork 用例只去 Ref 会误失败",
+     "impact": "fork 用例只去 Ref 会误失败",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "RV6/RV7/RV8 无效",
+     "impact": "RV6/RV7/RV8 无效",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "取数方式与 masked 来源未定",
+     "impact": "取数方式与 masked 来源未定",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF6",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "联动面与测试清单遗漏",
+     "impact": "联动面与测试清单遗漏",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF7",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "deferred 机制与 schema 细节未定",
+     "impact": "deferred 机制与 schema 细节未定",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF8",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "inspect --json 未脱敏",
+     "impact": "inspect --json 未脱敏",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF9",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "D2/D4 细则缺断言",
+     "impact": "D2/D4 细则缺断言",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "bf4cba3136665d76d77ebb2a2f824ab690c77c31",
+    "subject_path": "docs/plans/2026-11-30-session-timeline-plan.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r2",
+   "session_id": "reviewer-standards-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-11-30-session-timeline-plan.md",
+    "docs/review/2026-11-30-session-timeline-plan/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-session-timeline-plan/standards-review.md",
+    "source_report_commit_oid": "cf24dfc64743a3ba980970e8f9ee74aa5fda69ac",
+    "source_report_blob_oid": "4d6c081c522787195e5d2508e4d53edcc651b355",
+    "direct_repo_paths": [
+     "docs/plans/2026-11-30-session-timeline-plan.md",
+     "docs/review/2026-11-30-session-timeline-plan/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "已确认事实与规范",
+     "to": "总体方案"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "总体方案",
+     "to": "安全、数据、运维与回滚"
+    }
+   ],
+   "global_invariants": [
+    "只读可见 entries",
+    "工具只读且不标 External",
+    "交接包时间线节不回灌总结模型"
+   ],
+   "findings": [
+    {
+     "finding_id": "PS9",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "TimelineClock 导出无使用方",
+     "impact": "TimelineClock 导出无使用方",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS10",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "timelineLine 截断口径与 truncateRunes 不一致",
+     "impact": "timelineLine 截断口径与 truncateRunes 不一致",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS11",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "评审预算与 ledger 时机的偏离未披露",
+     "impact": "评审预算与 ledger 时机的偏离未披露",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "bf4cba3136665d76d77ebb2a2f824ab690c77c31",
+    "subject_path": "docs/plans/2026-11-30-session-timeline-plan.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r2",
+   "session_id": "reviewer-spec-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-11-30-session-timeline-plan.md",
+    "docs/review/2026-11-30-session-timeline-plan/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-session-timeline-plan/spec-review.md",
+    "source_report_commit_oid": "8770d24149c93d2b327d618d77dcab9b9a30e7a3",
+    "source_report_blob_oid": "ea8c121b068c489a79ae798521983773ca8dc4e6",
+    "direct_repo_paths": [
+     "docs/plans/2026-11-30-session-timeline-plan.md",
+     "docs/review/2026-11-30-session-timeline-plan/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "已确认事实与规范",
+     "to": "总体方案"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "总体方案",
+     "to": "安全、数据、运维与回滚"
+    }
+   ],
+   "global_invariants": [
+    "只读可见 entries",
+    "工具只读且不标 External",
+    "交接包时间线节不回灌总结模型"
+   ],
+   "findings": [
+    {
+     "finding_id": "PSF10",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "RV12 第一种写法不会失败",
+     "impact": "RV12 第一种写法不会失败",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF11",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "⑭ 守卫断言在 personal 构造不出",
+     "impact": "⑭ 守卫断言在 personal 构造不出",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF12",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "RV7 改点需在 toolRegistry 内",
+     "impact": "RV7 改点需在 toolRegistry 内",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF13",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "⑳ 夹具请求数未写",
+     "impact": "⑳ 夹具请求数未写",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PSF14",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "T3 -run 名称匹配不到",
+     "impact": "T3 -run 名称匹配不到",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "已确认事实与规范",
+   "to": "总体方案"
+  },
+  {
+   "from": "总体方案",
+   "to": "关键流程"
+  },
+  {
+   "from": "总体方案",
+   "to": "安全、数据、运维与回滚"
+  }
+ ],
+ "global_invariants": [
+  "只读可见 entries",
+  "工具只读且不标 External",
+  "交接包时间线节不回灌总结模型"
+ ],
+ "open_core_blockers": [],
+ "status": "PASS"
+}

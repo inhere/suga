@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 会话时间线（session timeline）实施计划
 
-> 状态：Draft 0.3 / 第 2 轮 spec 轴 PASS，其后按 PSF10–PSF14 做未复核修订；待用户批准；issue `suga-g6t1`
+> 状态：Draft 0.3 / 第 2 轮两轴 PASS，其后按 PSF10–PSF14、PS9–PS11 做未复核修订；待用户批准；issue `suga-g6t1`
 
 ## 修订记录
 
@@ -9,7 +9,7 @@
 |---|---|---|---|
 | 0.1 | 2026-11-30 | Claude | 初稿：按已批准设计 0.5 拆为 T1–T4 |
 | 0.2 | 2026-11-30 | Claude | 第 1 轮后修订（standards PASS、spec FAIL，1 条 CORE_BLOCKING）：锚点与“最近请求”重复时不单列；去重改用 `recentRequests` 实际选中的 seq；取数用 `NoHydrate`；反向验证 RV6–RV8 改为能失败的写法；补全文件清单；deferred 与 schema 细节定死；`--json` 脱敏；删除 `timelineAnchor` |
-| 0.3 | 2026-11-30 | Claude | 第 2 轮（spec PASS）后的未复核修订：RV12 改为去掉短请求剔除；⑭ 只断言不 taint，守卫由 ⑩ 间接覆盖；RV7 改点写死在 `toolRegistry` 函数体内；⑳ 夹具请求数写明；T3 `-run` 更正 |
+| 0.3 | 2026-11-30 | Claude | 第 2 轮（两轴 PASS）后的未复核修订：PS9–PS11（时间格式使用方、复用 `truncateRunes`、预算偏离披露）；RV12 改为去掉短请求剔除；⑭ 只断言不 taint，守卫由 ⑩ 间接覆盖；RV7 改点写死在 `toolRegistry` 函数体内；⑳ 夹具请求数写明；T3 `-run` 更正 |
 
 第 1 轮处理（报告 `docs/review/2026-11-30-session-timeline-plan/`，提交 `a5861879`）：
 
@@ -31,7 +31,7 @@
 | PS7 | 授权句改为“执行请求（Gate 2）将覆盖” |
 | PS8 | worktree 用直接的 `git worktree add`，带完整输出与 `worktree list` 核对；合并命令不写邮箱与盘符路径，沿用主机 git 配置 |
 
-第 2 轮处理（spec 轴 PASS，未复核）：
+第 2 轮处理（两轴 PASS，未复核）：
 
 | 发现 | 处理 |
 |---|---|
@@ -40,6 +40,9 @@
 | PSF12 | RV7 改点写在 `toolRegistry` 函数体内；⑬ 对 explore/research 各调一次 |
 | PSF13 | ⑳ 夹具写明 ≥4 条非短请求（clear 之后也是） |
 | PSF14 | T3 `-run` 改为 `TestCLIRegistersPersonalCommands`，帮助文本末尾追加 |
+| PS9（standards 第 2 轮） | `TimelineClock` 写明使用方（工具与 `handoffTimeline`），CLI 用自己的带日期格式 |
+| PS10 | `timelineLine` 复用 `truncateRunes`，② 改为总长 400 |
+| PS11 | review budget 写明两轮两轴实跑与 ledger 一次生成，作为偏离披露 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -47,7 +50,7 @@
 - 思考模式：`RIGOROUS`。
 - 核心目标：落实设计 0.5。一个派生函数 `BuildTimeline` 只读可见 entries，供三处使用：只读 deferred 工具 `session_timeline`、交接包的“## 时间线（精简）”一节、`suga inspect timeline`。
 - scope freeze：设计 0.5 的 D1–D5 与“验证”；不含 D6/D7（不加 `:goal`、不做周期性提醒），也不含设计非目标（新存储、`--web`、sugasdk、子 agent 时间线、翻页）。
-- 扩围策略：`DEFER_OR_REQUEST`。review budget：Full 档两轴计划评审，封顶两轮（第 1 轮 spec FAIL，第 2 轮只复核 spec 轴；standards 轴第 1 轮 PASS，0.2 的修改对它属未复核修订）。停止条件：无开放 `CORE_BLOCKING`。报告固定为 `docs/review/2026-11-30-session-timeline-plan/standards-review.md`、`spec-review.md`（第 2 轮覆盖），第 2 轮后生成 `review-ledger.json`。
+- 扩围策略：`DEFER_OR_REQUEST`。review budget：Full 档两轴计划评审，封顶两轮；实际两轮两轴都跑了（第 1 轮 spec BLOCKED，第 2 轮两轴 PASS；standards 第 2 轮是为满足 ledger 每轮两轴覆盖而补跑，原计划只复核 spec 轴，属披露的偏离）。停止条件：无开放 `CORE_BLOCKING`。报告固定为 `docs/review/2026-11-30-session-timeline-plan/standards-review.md`、`spec-review.md`（第 2 轮覆盖）；`review-ledger.json` 在第 2 轮后一次生成（各轮提交冻结在生成脚本里），不是逐轮写入，同为披露的偏离。
 - 暴露度：Full（同设计）。
 
 ## 目标与完成定义
@@ -93,6 +96,7 @@
 |---|---|---|---|---|---|---|---|
 | CAP-01 | 可见 entries 与 rewind 屏蔽 | `maskedRangesOf`、`dropMasked`（`visible.go:47/57`） | 是 | — | DIRECT_REUSE | none | 无 |
 | CAP-02 | 人工请求与短请求判定 | `userRequestMessage`（`segment_handoff.go:114`）、`isFillerRequest`（`:239`）、`metaInjected`、`metaSteer`（`steer.go:50`） | 是 | — | DIRECT_REUSE | none | 共用同一判定函数，不复制。设计说的“抽出短请求判定”现状已是独立函数，无需改动 |
+| CAP-08 | 按 rune 截断 | `truncateRunes`（`transcript.go:168`） | 是 | — | DIRECT_REUSE | none | 截断口径与 trace 一致 |
 | CAP-07 | “最近的用户请求”实际选中了哪些 entry | `recentRequests`（`segment_handoff.go:130`） | 部分 | 拆出内部 `recentRequestItems` 返回 seq+text，`recentRequests` 包一层 | OWNER_EXTENSION | 现有函数只返回文本，拿不到 seq | 同一选择逻辑只有一份 |
 | CAP-03 | plan 摘要 | `latestPlanModel`（`nudge.go:226`）、`planSymbol`（`trace.go:46`） | 是 | 计数自写 | OWNER_EXTENSION | none | 无 |
 | CAP-04 | memory 结果解析 | `native.ParseMemoryResult`（`memory.go:401`） | 是 | — | DIRECT_REUSE | none | 无 |
@@ -173,7 +177,7 @@ T2 与 T3 由同一个子 agent 依次做（先 T2 后 T3），避免并行改�
     - Schema：`limit` 为 integer，不加 `maximum`（与 `session_search` 一样，只在描述里写默认 30、最多 100），超过 100 由 Execute 截断；`kinds` 为 string 数组，items 是 enum（`[]any`）。
     - Meta：`Category: CategorySearch, ReadOnly: true`，不设 External。
     - 输出每个节点一行：`<ref>  <HH:MM>  <kind>  <text>`，`plan` 节点的 ref 显示 `-`；结果为空时输出一行说明；整个输出经 `redact.Clean`。
-    - 时间统一用包内的 `TimelineClock(t time.Time) string`（`t.Local().Format("15:04")`）格式化，测试用同一个函数计算期望值。
+    - 时间统一用导出函数 `TimelineClock(t time.Time) string`（`t.Local().Format("15:04")`）格式化；使用方为本工具、T2 的 `handoffTimeline`，测试用同一个函数计算期望值。T3 的 CLI 要带日期，用自己的 `2006-01-02 15:04` 格式。
     - 描述写明设计 D3 的用途句。
   - personal：
     - `BuildTimeline(ctx, repo *store.Store, sessionID string, opts TimelineOptions) ([]native.TimelineEntry, error)`，`TimelineOptions{Limit int; Kinds []string}`。
@@ -183,7 +187,7 @@ T2 与 T3 由同一个子 agent 依次做（先 T2 后 T3），避免并行改�
     - compaction 的采纳口径与 `loadHistory`（`context.go:184`）相同：`TurnID==""` 或该回合已完成才出 `segment` 节点。
     - `request`：用 `userRequestMessage` 判定，再排除 `metaInjected` 与 `metaSteer`；`steer` 按 `metaSteer` 判定。
     - `reply`：每个 TurnID 取最后一条带文本的 assistant entry，取首段（第一个空行之前），按 rune 截到 300，节点位置放在该 entry 的 seq。
-    - 文本统一经 `timelineLine`：换行替换为空格，行首 `#` 转义为 `\#`，按 rune 截断，截断处加 `…`。
+    - 文本统一经 `timelineLine`：换行替换为空格，行首 `#` 转义为 `\#`，再复用同包的 `truncateRunes`（`transcript.go:168`，总长等于 limit，含 `…`），不另写截断。
     - `Limit>0` 时取最新 N 个，输出顺序为旧→新。
   - Ledger：
     - `func (l *Ledger) Timeline(ctx, q native.TimelineQuery) ([]native.TimelineEntry, error)`，直接调用 `BuildTimeline(ctx, repo, current, …)`，并加 `var _ native.TimelineReader = (*Ledger)(nil)`。
@@ -205,7 +209,7 @@ T2 与 T3 由同一个子 agent 依次做（先 T2 后 T3），避免并行改�
       - segment 文本为 `换段（threshold）` 或 `换段`；没有 start 段，也没有失败回合的段。
       - 注入、失败写、被拒写、get 都不出节点。
       - 文本已单行化，行首 `#` 转义为 `\#`，reply 只取首段。
-    - ② 截断：request 401 rune 截成 400 加 `…`；reply 截到 300；memory 截到 120；中文按 rune 计。
+    - ② 截断：request 401 rune 截成总长 400（399 + `…`）；reply 截到 300；memory 截到 120；中文按 rune 计。
     - ③ rewind 之后，被屏蔽回合的 request 与 reply 消失。
     - ④ clear 之前的节点不出现；clear 记录本身出 `换段（clear）`；clear 之后的第一条请求是第一个 request。
     - ⑤ 用 `Runner.Fork` 在第 2 回合 fork：节点比较 `(At, Kind, Text)`，与源会话取到 fork 目标回合为止的节点一致（fork 会换 TurnID、重编 seq）。
@@ -252,7 +256,7 @@ T2 与 T3 由同一个子 agent 依次做（先 T2 后 T3），避免并行改�
     4. 去掉 seq 在 `shown` 里的 request。
     5. 去掉 `Turn==turnID` 的 steer。
     6. 从最新往旧收集，直到 12 个节点（含锚点）或 1600 rune 为止，锚点保留。
-    7. 每行渲染为 `- <HH:MM> <kind> <text>`。
+    7. 每行渲染为 `- <HH:MM> <kind> <text>`，时间用 `native.TimelineClock`。
     8. 没有任何内容时返回空串，不出节。
   - `renderPackage` 改为 `renderPackage(body string, requests, steers []string, plan, timeline string) string`，`timeline` 非空时追加在“当前计划（原文）”之后。所有调用点都要改，包括测试（用 grep 找全）：
     - `segment_handoff.go:92`：`timelineNodes(当前会话, TimelineOptions{})` 加当前回合 ID，`shown` 取自同一次 `recentRequestItems`。
@@ -350,7 +354,7 @@ T2 与 T3 由同一个子 agent 依次做（先 T2 后 T3），避免并行改�
 1. 计划批准（评审后）并确认执行者分配：建议 T1–T3 由 sonnet 子 agent（容器）完成，T4 由我执行。批准时一并披露：
    - 设计 0.5 在第 3 轮 PASS 之后有未复核修订 R3-1（manifest 与 runtime 都注册未绑定 Ledger，`Timeline` 由 `*personal.Ledger` 实现）与 R3-2（测试文件名更正、短请求与锚点规则写明）。
    - 计划对 D4 的两处细化（需你认可）：“最新 3 个人工请求”改为按 `recentRequests` 实际选中的 seq 排除（仍按 seq，不按文本；取消回合与 `PinFirstUser` 下两节口径一致）；锚点已在“最近的用户请求”里时不单列（避免重复）。
-   - 仪式成本：设计 197 行，3 轮评审 5 份报告 370 行；计划 0.3 约 370 行，第 1 轮两份报告 324 行，第 2 轮 spec 报告覆盖写入；ledger 见评审目录。0.3 的 PSF10–PSF14 修订未复核（均为 LOW 纠正项）。
+   - 仪式成本：设计 197 行，3 轮评审 5 份报告 370 行；计划评审 2 轮两轴（validator 统计：被评计划 363 行，报告 523 行，发现 CORE_BLOCKING 1、CORE_CORRECTIVE 23、DEFERRED 1），ledger `review-ledger.json` 校验 ok。0.3 的 PSF10–PSF14、PS9–PS11 修订未复核（均为 LOW 纠正项）。
 2. 执行请求：由你指示开始实施，覆盖建 worktree 分支 `feat/session-timeline`、rebase 与合并到本地 main，不含 push。
 3. 外部动作 Gate：push、tag、发版、安装均需你另行逐项批准。
 
