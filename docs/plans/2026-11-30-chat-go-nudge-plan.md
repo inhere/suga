@@ -367,3 +367,5 @@ T1–T4 由同一个子 agent 依次做，不并行改同一棵 worktree。
 - 完成条件：T1–T5 完成标准全部满足，合并到本地 main 并清理；issue `suga-cx70` 评论附验证结果后关闭；gofer plan 的 todo 全部 done，plan 置为 done。
 - 进入 `COMPLETE` 时写一份不超过 8 行的完成总结（主旨、状态、自主决策、提交数与区间、耗时、剩余项）。
 - 剩余：发版与推送待你授权；`suga-anus`（不依赖措辞的中断识别）合并后另出设计；回合中 Tab 排队的 `:` 命令（PSF15）（`suga-pdtx`）与 `agents.nudge` 写入前校验（`suga-tyab`）已另开 issue。
+
+批准记录：2026-11-30 用户原话“批准，先修 n03u，再开始实施”，回应包含计划 0.3 未复核修订、对设计 0.3 的四处细化（后台 Stop、显示清洗落在证据、Hops 恒 0、同步面扩充）、执行分工与仪式成本的批准请求。执行者：T1–T4 sonnet 子 agent（容器），T5 监督会话。授权本地实施、合并到本地 main 与清理；push、发版另行授权。实施前先在 main 修 `suga-n03u`（unverified_write 忽略文档路径），worktree 基线取修完后的 main HEAD。
