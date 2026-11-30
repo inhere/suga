@@ -226,7 +226,9 @@ func TestTableCommandInRunningTurn(t *testing.T) {
 		done := h.startTurn()
 		<-h.cast.started()
 		h.kb.Type(":quit\r")
-		waitUntil(t, "the busy hint", func() bool { return strings.Contains(h.out.String(), "回合进行中，等它结束再执行本地命令") })
+		waitUntil(t, "the busy hint", func() bool {
+			return strings.Contains(h.out.String(), "回合进行中，等它结束再执行本地命令")
+		})
 		assert.Eq(t, ":quit", h.turnInputLine(t))
 		h.cast.letGo()
 		assert.NoErr(t, <-done)
