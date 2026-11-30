@@ -307,12 +307,18 @@ func effectiveConfigValue(key string) (any, bool, error) {
 		default:
 			return settings.WakeOnExit, true, nil
 		}
-	case "agents.enabled", "agents.model", "agents.max_steps", "agents.max_tokens", "agents.timeout", "agents.nudge":
+	case "agents.enabled", "agents.model", "agents.max_steps", "agents.max_tokens", "agents.timeout", "agents.nudge", "agents.nudge_chat":
 		settings, err := ReadAgentSettings()
 		if err != nil {
 			return nil, false, err
 		}
 		switch key {
+		case "agents.nudge_chat":
+			mode, err := ReadNudgeChatSetting()
+			if err != nil {
+				return nil, false, err
+			}
+			return mode, gkconfig.Get(key) != nil, nil
 		case "agents.nudge":
 			on, err := ReadNudgeSetting()
 			if err != nil {

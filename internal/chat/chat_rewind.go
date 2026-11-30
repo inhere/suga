@@ -110,6 +110,7 @@ func (s *chatState) runRewind(command rewindCommand) {
 		fmt.Fprintln(s.errWriter(), rewindCmd+": "+rewindErrorText(s.tr(), err))
 		return
 	}
+	s.clearNudgeEvidence() // the history it described is rewound
 	fmt.Fprintln(s.source, BuildRewindResult(s.tr(), plan, result))
 }
 

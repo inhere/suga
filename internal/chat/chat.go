@@ -492,6 +492,7 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		readImage: opts.ReadImage, vision: opts.Vision, readClip: opts.PasteImage, startFork: opts.StartFork,
 		steering: steering, local: opts.Local, tasks: opts.Tasks, notifier: newChatNotifier(opts.Notify, opts.NotifyAfter, stdout, inputSource.terminal != nil),
 	}
+	state.initNudgeMode()
 	if inputSource.terminal != nil && opts.PasteImage != nil {
 		// Alt+V reads the clipboard's picture into the pending queue (design 0.3);
 		// without a reader the key stays without meaning.
@@ -677,9 +678,20 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 				fmt.Fprintln(stderr, formatCommandError(state.tr(), "Compact", err))
 			} else {
 				idle.Compacted()
+				state.clearNudgeEvidence() // the evidence described context that is gone
 				fmt.Fprintf(inputSource, "Compacted context: ~%d -> ~%d tokens (estimate)\n", out.TokensBefore, out.TokensAfter)
 			}
 			idle.Resume()
+			continue
+		case isGoCommand(line):
+			// :go [文字]: ask the model to carry on (chat_go.go); a turn only
+			// starts when there is something to say, otherwise back to the prompt.
+			var ok bool
+			if line, injected, ok = state.goTurn(strings.TrimSpace(strings.TrimPrefix(line, goCmd))); !ok {
+				continue
+			}
+		case isNudgeCommand(line):
+			state.runNudgeCommand(line)
 			continue
 		case isDiffCommand(line):
 			// Show a file change of this session again, in full (:diff [N]).

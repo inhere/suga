@@ -318,3 +318,36 @@ func TestRunNudgeEndToEnd(t *testing.T) {
 		assert.Len(t, nudgeEvents(t, "nudge-off"), 0)
 	})
 }
+
+// TestNudgeAfterTurnPromptText pins the exact text of the pushed request (the
+// shared personal.NudgePrompt must keep producing it byte for byte).
+func TestNudgeAfterTurnPromptText(t *testing.T) {
+	const wantNudgePromptF = "[收工检查] 上一回合看起来提前停下了，请继续完成，或说明为什么不需要继续/为什么必须停下。\n" +
+		"- 承诺未兑现：结尾说接下来我去写 T5 单测；还没动手\n" +
+		"- 计划未完成：计划还有 2 项未完成：写 T5 单测；跑回归\n" +
+		"不要重复已经完成的工作；确实交付完毕时，直接说明原因后结束。"
+	fixture := []personal.NudgeFinding{
+		{Rule: "承诺未兑现", Kind: personal.NudgeKindPromise, Evidence: "结尾说接下来我去写 T5 单测；还没动手"},
+		{Rule: "计划未完成", Kind: personal.NudgeKindPlanOpen, Evidence: "计划还有 2 项未完成：写 T5 单测；跑回归"},
+	}
+	t.Run("pushed request is verbatim", func(t *testing.T) {
+		f := &promptRecordingRunner{fakeNudgeRunner: &fakeNudgeRunner{findings: [][]personal.NudgeFinding{fixture}}}
+		_, err := nudgeAfterTurn(context.Background(), f, "s1", personal.RunResult{State: personal.RunCompleted},
+			false, nil, nil, nil, io.Discard)
+		assert.NoErr(t, err)
+		assert.Require(t, assert.Len(t, f.reqs, 1))
+		assert.Eq(t, wantNudgePromptF, f.reqs[0].Prompt)
+		assert.True(t, f.reqs[0].Injected)
+	})
+}
+
+// promptRecordingRunner keeps the RunRequests the pushes sent.
+type promptRecordingRunner struct {
+	*fakeNudgeRunner
+	reqs []personal.RunRequest
+}
+
+func (p *promptRecordingRunner) Run(ctx context.Context, req personal.RunRequest) (personal.RunResult, error) {
+	p.reqs = append(p.reqs, req)
+	return p.fakeNudgeRunner.Run(ctx, req)
+}

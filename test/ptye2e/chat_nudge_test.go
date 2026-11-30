@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gookit/gopty/ptytest"
 )
 
 // nudgeReply is the answer of the nudge fake: a change was made, then the answer
@@ -154,4 +156,265 @@ func allHinted(nudges []map[string]any) bool {
 		}
 	}
 	return len(nudges) > 0
+}
+
+// goNudgeReply is the answer of the gonudge fake: it promises to continue, and the
+// fake's plan has an open step, so promise-zh and plan-open hit on every answer.
+const goNudgeReply = "接下来我去写 T5 单测。"
+
+// pushRequests is how many requests the fake got whose user message starts with
+// "[收工检查]": the push turns of :go and auto mode (counted when they arrive, so
+// a delayed answer is already counted).
+func (f *fakeLLM) pushRequests() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.pushArrived
+}
+
+// waitPushRequests waits until n push requests have arrived.
+func waitPushRequests(f *fakeLLM, n int, timeout time.Duration) bool {
+	end := time.Now().Add(timeout)
+	for time.Now().Before(end) {
+		if f.pushRequests() >= n {
+			return true
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return false
+}
+
+// noMorePushes waits settle and reports that no further push request arrived
+// beyond n (a turn also makes other requests, e.g. the plan call, so the count of
+// "[收工检查]" requests is what says whether a chain went on).
+func noMorePushes(f *fakeLLM, n int, settle time.Duration) bool {
+	time.Sleep(settle)
+	return f.pushRequests() == n
+}
+
+// waitStatusLines waits until n turn status lines ("tokens · ") appeared after
+// mark. A chain of auto pushes starts its turns by itself, so the prompt cannot
+// tell when it is over (expect "❯" would match the echo of the line that started
+// it); the count of status lines does.
+func waitStatusLines(s *ptytest.Session, mark, n int, timeout time.Duration) bool {
+	end := time.Now().Add(timeout)
+	for time.Now().Before(end) {
+		if strings.Count(s.Since(mark), "tokens · ") >= n {
+			time.Sleep(300 * time.Millisecond) // let the next prompt's read start
+			return true
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return false
+}
+
+// pushedEvents are the trace's nudge events with action=pushed.
+func pushedEvents(events []map[string]any) []map[string]any {
+	var out []map[string]any
+	for _, e := range nudgeEvents(events) {
+		if str(attrs(e)["action"]) == "pushed" {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// startGoNudge starts a chat against a gonudge fake and returns it with the
+// pieces a scenario needs to read the trace afterwards.
+func startGoNudge(t *testing.T, binary string, fake *fakeLLM) (s *ptytest.Session, env []string, ws string) {
+	t.Helper()
+	server := httptest.NewServer(fake)
+	t.Cleanup(server.Close)
+	ws = t.TempDir()
+	s, env = startChatOpts(t, binary, chatOpts{Home: t.TempDir(), Work: ws, URL: server.URL})
+	mark := s.Mark()
+	until(t, s, "prompt", `❯ `, mark)
+	return s, env, ws
+}
+
+// firstTurn runs the ordinary first turn of a gonudge scenario ("干活"): the fake
+// writes the plan and answers with the promise, so the hint line is shown.
+func firstTurn(t *testing.T, s *ptytest.Session) {
+	t.Helper()
+	mark := s.Mark()
+	s.SendLine("干活")
+	waitTurnEnd(t, s, mark)
+}
+
+// TestChatGoNudge covers chat :go, :nudge and auto mode end to end (design
+// docs/design/2026-11-30-chat-go-nudge-design.md ①-⑧). Every sub-scenario is its own
+// chat process against a gonudge fake. The turns of an auto chain start by
+// themselves, so they are followed by the fake's count of "[收工检查]" requests
+// and by the status lines on the screen, never by the "❯" prompt.
+func TestChatGoNudge(t *testing.T) {
+	binary := buildSuga(t)
+
+	t.Run("hint shows :go", func(t *testing.T) { // ①
+		fake := &fakeLLM{Mode: "gonudge", Delay: 200 * time.Millisecond, Reply: goNudgeReply}
+		s, _, _ := startGoNudge(t, binary, fake)
+		firstTurn(t, s)
+		untilScreen(t, s, chatCols, "hint line carries the :go tip", `⚠ .*:go 让模型继续`)
+		check(t, "no push without :go", noMorePushes(fake, 0, 1200*time.Millisecond))
+		exitChat(t, s)
+	})
+
+	t.Run(":go pushes the evidence", func(t *testing.T) { // ②
+		fake := &fakeLLM{Mode: "gonudge", Delay: 200 * time.Millisecond, Reply: goNudgeReply}
+		s, env, ws := startGoNudge(t, binary, fake)
+		firstTurn(t, s)
+		mark := s.Mark()
+		s.SendLine(":go")
+		check(t, "the fake got one [收工检查] request", waitPushRequests(fake, 1, 15*time.Second))
+		check(t, "the push turn ended", waitStatusLines(s, mark, 1, 15*time.Second))
+		check(t, "still one push request", fake.pushRequests() == 1)
+		exit := s.Mark()
+		exitChat(t, s)
+		if session := sessionFromText(s.Since(exit)); check2(t, "session id", session != "") {
+			check(t, "trace: the evidence is pushed", len(pushedEvents(traceEvents(t, binary, ws, env, session))) == 2)
+		}
+	})
+
+	t.Run(":go with words is the person's request", func(t *testing.T) { // ③
+		fake := &fakeLLM{Mode: "gonudge", Delay: 200 * time.Millisecond, Reply: goNudgeReply}
+		s, env, ws := startGoNudge(t, binary, fake)
+		firstTurn(t, s)
+		mark := s.Mark()
+		s.SendLine(":go 批准实施")
+		waitTurnEnd(t, s, mark)
+		var note, request bool
+		for _, req := range fake.Requests() {
+			if req.User != "批准实施" {
+				continue
+			}
+			request = true
+			// the note is a user message of its own, before the request
+			for i, m := range req.Msgs {
+				if m.Role == "user" && strings.HasPrefix(m.Text, "[suga 附]") && i < len(req.Msgs)-1 {
+					note = true
+				}
+			}
+		}
+		check(t, "the model got the words as the last user message", request)
+		check(t, "the note rides as its own [suga 附] message", note)
+		check(t, "no [收工检查] request", fake.pushRequests() == 0)
+		exit := s.Mark()
+		exitChat(t, s)
+		if session := sessionFromText(s.Since(exit)); check2(t, "session id", session != "") {
+			var last string
+			for _, n := range timelineNodes(t, binary, ws, env, session) {
+				if str(n["kind"]) == "request" {
+					last = str(n["text"])
+				}
+			}
+			check(t, "timeline: the last request is the typed words", last == "批准实施")
+		}
+	})
+
+	t.Run(":go with nothing to continue", func(t *testing.T) { // ④
+		fake := &fakeLLM{Mode: "text", Delay: 200 * time.Millisecond}
+		s, _, _ := startGoNudge(t, binary, fake)
+		s.SendLine(":go")
+		untilScreen(t, s, chatCols, "nothing to continue is said", `没有可继续的内容`)
+		check(t, "no request was made", noTurnAfter(fake, 0, 1200*time.Millisecond) && fake.Arrived() == 0)
+		exitChat(t, s)
+	})
+
+	t.Run(":nudge auto pushes up to the limit", func(t *testing.T) { // ⑤
+		fake := &fakeLLM{Mode: "gonudge", Delay: 200 * time.Millisecond, Reply: goNudgeReply}
+		s, env, ws := startGoNudge(t, binary, fake)
+		mark := s.Mark()
+		s.SendLine(":nudge auto")
+		until(t, s, "mode is set", `已设为 auto`, mark)
+		time.Sleep(300 * time.Millisecond)
+		mark = s.Mark()
+		s.SendLine("干活")
+		// the turn itself, push 1 (promise + plan-open), push 2 (promise only)
+		check(t, "the chain ended after three turns", waitStatusLines(s, mark, 3, 30*time.Second))
+		check(t, "two [收工检查] requests", fake.pushRequests() == 2)
+		check(t, "no third push", noMorePushes(fake, 2, 1500*time.Millisecond))
+		untilScreen(t, s, chatCols, "the auto line is shown", `自动继续`)
+		untilScreen(t, s, chatCols, "at the limit only a hint is left", `⚠ .*:go 让模型继续`)
+		exit := s.Mark()
+		exitChat(t, s)
+		if session := sessionFromText(s.Since(exit)); check2(t, "session id", session != "") {
+			check(t, "trace: three evidence were pushed (2 + 1)", len(pushedEvents(traceEvents(t, binary, ws, env, session))) == 3)
+		}
+	})
+
+	t.Run(":nudge off is silent", func(t *testing.T) { // ⑥
+		fake := &fakeLLM{Mode: "gonudge", Delay: 200 * time.Millisecond, Reply: goNudgeReply}
+		s, env, ws := startGoNudge(t, binary, fake)
+		mark := s.Mark()
+		s.SendLine(":nudge off")
+		until(t, s, "mode is set", `已设为 off`, mark)
+		time.Sleep(300 * time.Millisecond)
+		mark = s.Mark()
+		s.SendLine("干活")
+		waitTurnEnd(t, s, mark)
+		check(t, "no hint line", !s.Contains(`⚠ `, mark))
+		exit := s.Mark()
+		exitChat(t, s)
+		if session := sessionFromText(s.Since(exit)); check2(t, "session id", session != "") {
+			check(t, "trace: no nudge event", len(nudgeEvents(traceEvents(t, binary, ws, env, session))) == 0)
+		}
+	})
+
+	t.Run("commands during a push turn", func(t *testing.T) { // ⑦
+		fake := &fakeLLM{Mode: "gonudge", Delay: 200 * time.Millisecond, PushDelay: 3 * time.Second, Reply: goNudgeReply}
+		s, env, ws := startGoNudge(t, binary, fake)
+		mark := s.Mark()
+		s.SendLine(":nudge auto")
+		until(t, s, "mode is set", `已设为 auto`, mark)
+		time.Sleep(300 * time.Millisecond)
+		mark = s.Mark()
+		s.SendLine("干活")
+		// the first push turn is waiting for its (delayed) answer
+		check(t, "the first push arrived", waitPushRequests(fake, 1, 15*time.Second))
+		s.SendLine(":nudge hint")
+		untilScreen(t, s, chatCols, "the mode changed in place", `已设为 hint`)
+		check(t, "the chain ended after two turns", waitStatusLines(s, mark, 2, 30*time.Second))
+		check(t, "no further push", noMorePushes(fake, 1, 1500*time.Millisecond))
+		for _, req := range fake.Requests() {
+			check(t, ":nudge hint never reached the model", !strings.Contains(req.Messages, ":nudge hint"))
+		}
+		exit := s.Mark()
+		exitChat(t, s)
+		if session := sessionFromText(s.Since(exit)); check2(t, "session id", session != "") {
+			check(t, "trace: the first push's two evidence", len(pushedEvents(traceEvents(t, binary, ws, env, session))) == 2)
+		}
+	})
+
+	t.Run(":go during a turn goes back to the input line", func(t *testing.T) { // ⑦
+		fake := &fakeLLM{Mode: "gonudge", Delay: 200 * time.Millisecond, PushDelay: 3 * time.Second, Reply: goNudgeReply}
+		s, _, _ := startGoNudge(t, binary, fake)
+		firstTurn(t, s)
+		mark := s.Mark()
+		s.SendLine(":go")
+		check(t, "the push turn arrived", waitPushRequests(fake, 1, 15*time.Second))
+		s.SendLine(":go")
+		untilScreen(t, s, chatCols, "the busy hint", `回合结束后再发`)
+		check(t, "the push turn ended", waitStatusLines(s, mark, 1, 30*time.Second))
+		check(t, "the line is back in the input row", waitInputRow(t, s, chatCols, approvalPrompt+" :go", 15*time.Second))
+		check(t, "it started no turn", fake.pushRequests() == 1)
+		exitChat(t, s)
+	})
+
+	t.Run("Ctrl-C in a push turn ends the chain", func(t *testing.T) { // ⑧
+		fake := &fakeLLM{Mode: "gonudge", Delay: 200 * time.Millisecond, PushDelay: 3 * time.Second, Reply: goNudgeReply}
+		s, env, ws := startGoNudge(t, binary, fake)
+		mark := s.Mark()
+		s.SendLine(":nudge auto")
+		until(t, s, "mode is set", `已设为 auto`, mark)
+		time.Sleep(300 * time.Millisecond)
+		s.SendLine("干活")
+		check(t, "the first push arrived", waitPushRequests(fake, 1, 15*time.Second))
+		mark = s.Mark()
+		s.SendCtrlC()
+		until(t, s, "the push turn was cancelled", `已中断本轮`, mark)
+		check(t, "no further push", noMorePushes(fake, 1, 1500*time.Millisecond))
+		exit := s.Mark()
+		exitChat(t, s)
+		if session := sessionFromText(s.Since(exit)); check2(t, "session id", session != "") {
+			check(t, "trace: only the first push's two evidence", len(pushedEvents(traceEvents(t, binary, ws, env, session))) == 2)
+		}
+	})
 }

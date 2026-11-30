@@ -235,3 +235,21 @@ func TestChatCheckpointsCountArg(t *testing.T) {
 	assert.StrContains(t, stderr.String(), commandUsageText(testTranslator, checkpointsCmd))
 	assert.StrNotContains(t, stdout.String(), "MODEL_ANSWER")
 }
+
+// TestChatCommandGoAndNudge: :go and :nudge are table commands that take
+// arguments; :nudge offers its three modes to Tab completion and both answer -h.
+func TestChatCommandGoAndNudge(t *testing.T) {
+	goSpec, ok := lookupCommand(":go")
+	assert.Require(t, assert.True(t, ok))
+	assert.True(t, goSpec.TakesArgs)
+	nudgeSpec, ok := lookupCommand(":nudge")
+	assert.Require(t, assert.True(t, ok))
+	assert.True(t, nudgeSpec.TakesArgs)
+	assert.Eq(t, []string{"auto", "hint", "off", "-h"}, commandOptions(":nudge"))
+	for _, name := range []string{":go", ":nudge"} {
+		assert.Eq(t, commandUsageText(testTranslator, name), commandUsageReply(testTranslator, name+" -h", false))
+		// an ordinary argument is no usage reply: the command runs it
+		assert.Eq(t, "", commandUsageReply(testTranslator, name+" auto", false))
+	}
+	assert.Eq(t, "", unknownCommandHint(testTranslator, ":go"))
+}

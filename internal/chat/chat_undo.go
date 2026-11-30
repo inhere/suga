@@ -172,6 +172,7 @@ func (s *chatState) runUndo(command undoCommand) {
 		fmt.Fprintln(s.errWriter(), formatCommandError(s.tr(), undoCmd, err))
 		return
 	}
+	s.clearNudgeEvidence() // the files it described are changed back
 	fmt.Fprintln(s.source, BuildUndoResult(s.tr(), result, rows))
 }
 

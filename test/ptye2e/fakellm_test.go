@@ -147,11 +147,18 @@ type fakeLLM struct {
 	// SessionText is the text a session mode session_message send carries
 	// (fakellm.py --session-text).
 	SessionText string
+	// PushDelay (gonudge mode) replaces Delay for a request whose user message
+	// starts with "[收工检查]", so a scenario can type or cancel during a push turn.
+	PushDelay time.Duration
 
 	mu       sync.Mutex
 	served   int
 	arrived  int // requests received, counted before the delay (served counts after it)
 	requests []fakeRequest
+
+	// pushArrived counts the arrived requests whose user message starts with
+	// "[收工检查]" (chat's :go / auto push turns), also before the delay.
+	pushArrived int
 }
 
 // fakeRequest is what a scenario can check the model received.
@@ -427,6 +434,14 @@ func (f *fakeLLM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	delay := f.delay()
+	if strings.HasPrefix(user, "[收工检查]") {
+		f.mu.Lock()
+		f.pushArrived++
+		f.mu.Unlock()
+		if f.PushDelay > 0 {
+			delay = f.PushDelay
+		}
+	}
 	if sub && f.ChildDelay > 0 && body.Messages[len(body.Messages)-1].Role == "tool" {
 		// ChildDelay slows the sub-agent's report (after its grep).
 		delay += f.ChildDelay
@@ -533,6 +548,18 @@ func (f *fakeLLM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// to continue, so both rules of personal.CheckNudge hit.
 		if !toolDone {
 			call = &toolCall{"file_write", map[string]any{"path": f.WritePath, "content": f.WriteBody}}
+		}
+	case "gonudge":
+		// gonudge mode (chat :go / :nudge scenarios): the first step of an
+		// ordinary turn writes a plan (one step done, two open), then the answer is
+		// Reply (a promise to continue), so plan-open and promise-zh hit. A push
+		// request ("[收工检查]...") only ever gets the answer.
+		if step < 1 && !strings.HasPrefix(user, "[收工检查]") && len(req.Tools) > 0 {
+			call = &toolCall{"update_plan", map[string]any{"plan": []any{
+				map[string]any{"step": "写 T4", "status": "completed"},
+				map[string]any{"step": "写 T5 单测", "status": "in_progress"},
+				map[string]any{"step": "跑回归", "status": "pending"},
+			}}}
 		}
 	case "edit":
 		if calls := f.editCalls(user); step < len(calls) {

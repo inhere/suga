@@ -76,3 +76,39 @@ func TestReadNudgeSetting(t *testing.T) {
 		assert.ErrMsgContains(t, err, "agents.nudge must be on or off")
 	})
 }
+
+func TestReadNudgeChatSetting(t *testing.T) {
+	reset := func(t *testing.T) {
+		t.Helper()
+		gkconfig.Reset()
+		t.Cleanup(gkconfig.Reset)
+	}
+	t.Run("default hint", func(t *testing.T) {
+		reset(t)
+		mode, err := ReadNudgeChatSetting()
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, "hint", mode)
+	})
+	t.Run("values", func(t *testing.T) {
+		for raw, want := range map[string]string{"hint": "hint", "auto": "auto", " AUTO ": "auto"} {
+			reset(t)
+			assert.NoErr(t, gkconfig.Set("agents.nudge_chat", raw))
+			mode, err := ReadNudgeChatSetting()
+			assert.Require(t, assert.NoErr(t, err))
+			assert.Eq(t, want, mode)
+		}
+	})
+	t.Run("invalid value falls back to hint with an error", func(t *testing.T) {
+		reset(t)
+		assert.NoErr(t, gkconfig.Set("agents.nudge_chat", "off"))
+		mode, err := ReadNudgeChatSetting()
+		assert.ErrMsgContains(t, err, "agents.nudge_chat must be hint or auto")
+		assert.Eq(t, "hint", mode)
+	})
+	t.Run("config set validates before writing", func(t *testing.T) {
+		loadYAML(t, "agents:\n  nudge_chat: bad\n")
+		assert.ErrMsgContains(t, ValidateConfigKey("agents.nudge_chat"), "must be hint or auto")
+		loadYAML(t, "agents:\n  nudge_chat: auto\n")
+		assert.NoErr(t, ValidateConfigKey("agents.nudge_chat"))
+	})
+}

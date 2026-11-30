@@ -117,13 +117,25 @@ func (s *chatState) takeFollowUp() (string, bool) {
 	if !ok {
 		return "", false
 	}
+	s.interruptStopWait()
+	s.render.FollowUpSent(line)
+	return line, true
+}
+
+// interruptStopWait cuts a Stop hook wait short because a turn follows at once
+// (a queued message, the messages inserted into the turn, an auto push): the reply
+// the wait had already received joins that turn as context (s.lostReply). With
+// hooks.stop_background there is no wait (s.waiting is nil) and nothing happens.
+func (s *chatState) interruptStopWait() {
 	if s.waiting != nil {
 		s.lostReply = appendContext(s.lostReply, s.waiting.Interrupt(context.Background()))
 		s.waiting = nil
 	}
-	s.render.FollowUpSent(line)
-	return line, true
 }
+
+// hasFollowUp reports whether a message queued with Tab waits to run after the
+// current turn; it only reads the queue, unlike takeFollowUp.
+func (s *chatState) hasFollowUp() bool { return len(s.followUps.pending()) > 0 }
 
 // runQueueCommand answers :queue (list what waits), :queue -d <N> (drop the Nth
 // message) and :queue clear (drop them all). It is the one local command a
