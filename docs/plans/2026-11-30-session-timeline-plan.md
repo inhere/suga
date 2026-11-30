@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 会话时间线（session timeline）实施计划
 
-> 状态：Draft 0.3 / 已批准实施（2026-11-30）；第 2 轮两轴 PASS，其后按 PSF10–PSF14、PS9–PS11 做未复核修订；issue `suga-g6t1`
+> 状态：Draft 0.4 / 已批准实施（2026-11-30），0.4 为实施发现的监督决定；第 2 轮两轴 PASS，其后按 PSF10–PSF14、PS9–PS11 做未复核修订；issue `suga-g6t1`
 
 ## 修订记录
 
@@ -10,6 +10,7 @@
 | 0.1 | 2026-11-30 | Claude | 初稿：按已批准设计 0.5 拆为 T1–T4 |
 | 0.2 | 2026-11-30 | Claude | 第 1 轮后修订（standards PASS、spec FAIL，1 条 CORE_BLOCKING）：锚点与“最近请求”重复时不单列；去重改用 `recentRequests` 实际选中的 seq；取数用 `NoHydrate`；反向验证 RV6–RV8 改为能失败的写法；补全文件清单；deferred 与 schema 细节定死；`--json` 脱敏；删除 `timelineAnchor` |
 | 0.3 | 2026-11-30 | Claude | 第 2 轮（两轴 PASS）后的未复核修订：PS9–PS11（时间格式使用方、复用 `truncateRunes`、预算偏离披露）；RV12 改为去掉短请求剔除；⑭ 只断言不 taint，守卫由 ⑩ 间接覆盖；RV7 改点写死在 `toolRegistry` 函数体内；⑳ 夹具请求数写明；T3 `-run` 更正 |
+| 0.4 | 2026-11-30 | Claude | 实施发现（T2，监督决定，未复核）：既有 compact/segment 用例断言整包不含较早请求，改为只检查去掉时间线节后的包；上下文窗口 < 32k token 时不出时间线节；失败/取消回合的请求按 D1 可见规则照收 |
 
 第 1 轮处理（报告 `docs/review/2026-11-30-session-timeline-plan/`，提交 `a5861879`）：
 
@@ -141,6 +142,14 @@ characterization：只新增行为，不声称等价，不做基线回放。交�
   - 断言用 `github.com/gookit/goutil/x/assert`，同一方法的多个用例包在 `t.Run` 里。
 - 反向验证写法：临时改动必须能编译；输出要含对应断言的失败，且不含 `[build failed]`；恢复后把结果写进提交说明。
 - fail-closed：`go build ./...`、focused 测试或反向验证不符合预期时立即停止，按实施发现的四类记录；遇到他人改动也停止。不新增第三方依赖。
+
+实施发现（T2，2026-11-30，监督决定）：
+
+| 现象 | 决定 |
+|---|---|
+| `compact_knobs_test.go`（`TestCompactPinFirstUser`、`TestCompactKeepUserWordsBudget`）断言整包 `NotContains` 较早请求；时间线节按 D4 本就会列出锚点与较早请求 | 断言意图是“最近的用户请求”节的选取，改为对去掉时间线节后的包断言（加测试辅助 `withoutTimelineSection`）；这些测试文件加入 T2 文件清单 |
+| `segment_test.go:178`（`TestCompactedTurnCancelledIsNotAdopted`、`TestSegmentRecordAdoptedWithTurn`）断言新包不含失败回合的请求，用来证明用的是本回合的记录 | 失败/取消回合的条目按 D1 仍可见并被重放（suga-y0sk），时间线照收；断言改为对去掉时间线节后的包，原意（不是失败回合的记录）不变 |
+| `compact_test.go:713` 窗口 3000 时时间线节（≤1600 rune）挤占余量 | `context_window` < 32k token 时不出时间线节（真实模型窗口均 ≥32k；小窗口留给对话本身）；新增用例覆盖阈值两侧，加 RV15（去掉窗口判断，该用例失败） |
 
 ## 波次与依赖
 
