@@ -216,3 +216,30 @@ func TestQueueCommandDuringTurn(t *testing.T) {
 	// Nothing was queued any more: the turn after it never ran.
 	assert.Eq(t, []string{"干活"}, h.cast.prompts())
 }
+
+// TestTableCommandInRunningTurn covers suga-pdtx: a command of the table typed
+// into a running turn (Enter) or queued with Tab never reaches the model as a
+// message; it stays in the input line and runs at the next prompt.
+func TestTableCommandInRunningTurn(t *testing.T) {
+	t.Run("enter puts :quit back to the input line", func(t *testing.T) {
+		h := newSteerHarness(t, newGateProv())
+		done := h.startTurn()
+		<-h.cast.started()
+		h.kb.Type(":quit\r")
+		waitUntil(t, "the busy hint", func() bool { return strings.Contains(h.out.String(), "回合进行中，等它结束再执行本地命令") })
+		assert.Eq(t, ":quit", h.turnInputLine(t))
+		h.cast.letGo()
+		assert.NoErr(t, <-done)
+		assert.Eq(t, []string{"干活"}, h.cast.prompts())
+	})
+	t.Run("tab does not queue a command", func(t *testing.T) {
+		h := newSteerHarness(t, newGateProv())
+		for _, line := range []string{":quit", " :session --pin x ", ":help model"} {
+			assert.False(t, h.state.queueFollowUp(line))
+		}
+		assert.Eq(t, 0, len(h.state.followUps.pending()))
+		// Text that only starts with a colon is still a message.
+		assert.True(t, h.state.queueFollowUp(":) 好的"))
+		assert.Eq(t, []string{":) 好的"}, h.state.followUps.pending())
+	})
+}

@@ -231,6 +231,14 @@ func (t *turnInput) insert(line string) {
 		t.state.runQueueCommand(text)
 		return
 	}
+	// Any other command of the table (:quit, :session, :help, :compact …) is not
+	// a message either: it goes back to the input line and runs at the next
+	// prompt, after the turn (suga-pdtx: :quit used to reach the model).
+	if isTableCommand(text) {
+		t.state.render.Hint(t.state.tr().T("status.undo.busy"))
+		t.state.source.putBackLine(line)
+		return
+	}
 	// A local command cannot run while the turn does (the prompt belongs to the
 	// turn): the line is not inserted as a message either, it goes back to the
 	// input line for the next prompt (the way a message the turn refused does).

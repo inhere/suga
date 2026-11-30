@@ -320,6 +320,19 @@ func chatCommandNames() []string {
 	return names
 }
 
+// isTableCommand reports a line that names a command of the table (":quit",
+// ":session --pin", ":help model"). Ordinary text that starts with a colon
+// (":)", ": 说明") names none. A running turn uses it so that no command typed
+// into it ends up as a message to the model (suga-pdtx).
+func isTableCommand(line string) bool {
+	if !strings.HasPrefix(line, ":") {
+		return false
+	}
+	name, _ := splitCommand(line)
+	_, ok := lookupCommand(name)
+	return ok
+}
+
 // lookupCommand finds the table entry of a command name; ":queue" and "queue"
 // name the same command.
 func lookupCommand(name string) (chatCommandSpec, bool) {

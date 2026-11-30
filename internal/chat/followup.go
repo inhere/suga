@@ -100,7 +100,10 @@ func (q *followUpQueue) clear() int {
 // a local command starts is not a message and cannot run during a turn, so it
 // stays in the input line for the next prompt (the refusal Enter gets, steering.go).
 func (s *chatState) queueFollowUp(text string) bool {
-	if _, isLocal := parseLocalCommand(text); isLocal {
+	// A ":" command of the table is not a message either: a queued line runs as a
+	// turn of its own, so it would reach the model as text (suga-pdtx). It stays
+	// in the input line like a local command and runs at the next prompt.
+	if _, isLocal := parseLocalCommand(text); isLocal || isTableCommand(strings.TrimSpace(text)) {
 		s.render.Hint(s.tr().T("status.local.command_busy"))
 		return false
 	}

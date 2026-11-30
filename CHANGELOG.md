@@ -11,6 +11,7 @@
 
 ### 修复
 
+- chat 回合进行中输入的 `:` 命令（如 `:quit`、`:session`、`:help`）不再作为插话发给模型：除就地执行的 `:nudge`、`:queue` 外都退回输入行，回合结束后在提示符执行；`Tab` 也不再把命令排进队列（suga-pdtx）。
 - 顶层 prompt：不写子命令时，选项中任意位置出现 `-p`/`--prompt` 即按 `suga run` 执行（如 `suga --yolo -m x -p "..."`），此前只认第一个参数；`--` 之后不算（suga-4aro）。
 - 收工检查 `unverified-write` 不再对只改文档的回合提示：规则新增 `ignore_paths`（内置默认 `*.md`、`*.markdown`、`*.txt`、`*.rst`、`*.adoc`、`docs/**`，`nudge-rules.yaml` 可整条替换），判定改看最后一次改了非忽略文件的写入之后有没有验证；证据文案由“没有运行 shell_exec”改为“没有运行测试/构建等检查命令”（suga-n03u）。
 
