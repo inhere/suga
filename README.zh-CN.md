@@ -81,7 +81,7 @@ providers:
     # headers: {x-session: "{{session_id}}"}
 ```
 
-- 单轮：`suga run --prompt "概括一下这个项目"`（只读）、`suga run --allow-write --prompt "修好失败的测试"`、`suga run --resume <session-id> --prompt "继续"`；`--max-steps` 限制本轮步数（默认 240）。
+- 单轮：`suga run --prompt "概括一下这个项目"`（只读）、`suga run --allow-write --prompt "修好失败的测试"`、`suga run --resume <session-id> --prompt "继续"`；`--max-steps` 限制本轮步数（默认 240）。不写子命令时带 prompt 即为 `run`：`suga -p "..."`、`suga --yolo -m <模型> -p "..."` 等价 `suga run …`（选项中任意位置出现 `-p`/`--prompt`；没有 prompt 的前置选项仍是 `chat`）。
 - 完整字段样例见 [config/config.yaml](config/config.yaml)；`suga inspect manifest` 显示完整的生效能力。
 
 ## Chat

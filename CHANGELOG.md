@@ -11,6 +11,7 @@
 
 ### 修复
 
+- 顶层 prompt：不写子命令时，选项中任意位置出现 `-p`/`--prompt` 即按 `suga run` 执行（如 `suga --yolo -m x -p "..."`），此前只认第一个参数；`--` 之后不算（suga-4aro）。
 - 收工检查 `unverified-write` 不再对只改文档的回合提示：规则新增 `ignore_paths`（内置默认 `*.md`、`*.markdown`、`*.txt`、`*.rst`、`*.adoc`、`docs/**`，`nudge-rules.yaml` 可整条替换），判定改看最后一次改了非忽略文件的写入之后有没有验证；证据文案由“没有运行 shell_exec”改为“没有运行测试/构建等检查命令”（suga-n03u）。
 
 ## [0.59.0] - 2026-11-29

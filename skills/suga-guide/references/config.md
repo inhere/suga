@@ -417,6 +417,7 @@ suga chat [--resume <id>|--session-id <id>] [--model <p/m>] [--thinking <level>]
                           # 换目录续接时：有终端就问三选一（切到原目录 / 当前目录 / 取消）；
                           # 非终端默认失败，--allow-cwd-change 直接在当前目录继续
 suga run --prompt "..."   # 单轮；[--allow-write] [--read-only] [--model] [--thinking]
+suga -p "..."             # 同上：不写子命令、选项里有 -p/--prompt 即为 run（如 suga --yolo -m x -p "..."）
                           # [--session-id <id>] [--resume <id>] [--from <id>]
                           # [--output-format text|stream-json] [--mcp-config <file>]
                           # [--append-system-prompt <text>] [--clear-append-system-prompt]

@@ -97,12 +97,13 @@ func NormalizeArgs(args []string) []string {
 	if len(args) == 0 {
 		return args
 	}
-	// A top-level prompt is a one-shot run, not a chat option.
-	if isTopLevelPrompt(args[0]) {
-		return append([]string{"run"}, args...)
-	}
-	// No subcommand: an option in front is a chat option (design D6).
+	// No subcommand: an option in front is a chat option (design D6), unless the
+	// options carry a prompt anywhere (`suga -p "..."`, `suga -m x -p "..."`):
+	// a prompt makes the invocation a one-shot run (suga-4aro).
 	if strings.HasPrefix(args[0], "-") && !rootOnlyFlags[args[0]] {
+		if hasTopLevelPrompt(args) {
+			return append([]string{"run"}, args...)
+		}
 		return append([]string{"chat"}, args...)
 	}
 	// A session command typed at the top level runs as its `session` form; the
@@ -114,6 +115,22 @@ func NormalizeArgs(args []string) []string {
 		return append(append([]string{}, moved...), args[1:]...)
 	}
 	return args
+}
+
+// hasTopLevelPrompt reports a -p/--prompt among the options of an invocation
+// without a subcommand; "--" ends the options, so a prompt-looking word after it
+// does not count. A -p without a value still means run: run's own parser then
+// reports the missing value instead of chat silently ignoring it.
+func hasTopLevelPrompt(args []string) bool {
+	for _, arg := range args {
+		if arg == "--" {
+			return false
+		}
+		if isTopLevelPrompt(arg) {
+			return true
+		}
+	}
+	return false
 }
 
 func isTopLevelPrompt(arg string) bool {
