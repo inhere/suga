@@ -418,3 +418,157 @@ func TestChatGoNudge(t *testing.T) {
 		}
 	})
 }
+
+// stallReply is the answer of the stall scenarios: a plain statement that
+// neither the promise rules nor any other rule matches, so only the stall judge
+// can tell the turn stopped half way.
+const stallReply = "已完成 T4。写 T5 单测。"
+
+// startStall starts a chat in auto mode against a tool-mode fake (one shell_exec,
+// then stallReply) whose stall judge answers with replies, and returns the pieces
+// a scenario needs. chat.steering is on by default; the scenarios rely on it.
+func startStall(t *testing.T, binary string, delay time.Duration, replies ...string) (s *ptytest.Session, env []string, ws string, fake *fakeLLM) {
+	t.Helper()
+	fake = &fakeLLM{Mode: "tool", Command: osCommand("echo ok", "Write-Output ok"), Delay: 200 * time.Millisecond,
+		Reply: stallReply, StallJudgeReplies: replies, StallJudgeDelay: delay}
+	server := httptest.NewServer(fake)
+	t.Cleanup(server.Close)
+	ws = t.TempDir()
+	s, env = startChatOpts(t, binary, chatOpts{Home: t.TempDir(), Work: ws, URL: server.URL, ToolsExtra: "  approval: auto\n"})
+	mark := s.Mark()
+	until(t, s, "prompt", `❯ `, mark)
+	mark = s.Mark()
+	s.SendLine(":nudge auto")
+	until(t, s, "mode is set", `已设为 auto`, mark)
+	time.Sleep(300 * time.Millisecond)
+	return s, env, ws, fake
+}
+
+// judgeDecisions are the decisions of the trace's kind=nudge,name=judge events,
+// in order.
+func judgeDecisions(events []map[string]any) []string {
+	var out []string
+	for _, e := range events {
+		if e["kind"] == "nudge" && e["name"] == "judge" {
+			out = append(out, str(attrs(e)["decision"]))
+		}
+	}
+	return out
+}
+
+// TestChatStallJudge covers the stall judge of chat's auto mode and the generic
+// :go (design docs/design/2026-11-30-stall-judge-design.md): ⑨ a continue is
+// pushed, ⑩ Esc cancels the judgement, ⑪ a message queued meanwhile wins, ⑫ :go
+// without evidence continues. The fake answers the judge requests itself
+// (stalljudge.Marker), apart from the turn requests it scripts as usual.
+func TestChatStallJudge(t *testing.T) {
+	binary := buildSuga(t)
+	const cont = `{"decision":"continue","reason":"还有 T5 单测没写"}`
+	const done = `{"decision":"done","reason":"已交付"}`
+
+	t.Run("a continue is pushed", func(t *testing.T) { // ⑨
+		s, env, ws, fake := startStall(t, binary, 0, cont, done)
+		mark := s.Mark()
+		s.SendLine("干活")
+		check(t, "the fake got one [收工检查] request", waitPushRequests(fake, 1, 20*time.Second))
+		check(t, "the pushed turn ended", waitStatusLines(s, mark, 2, 30*time.Second))
+		// the push turn also runs the tool, so it makes two "[收工检查]" requests; the
+		// trace below counts the pushes themselves.
+		time.Sleep(1500 * time.Millisecond)
+		untilScreen(t, s, chatCols, "the auto line is shown", `自动继续`)
+		check(t, "the judge was asked after each turn", fake.stallJudgeArrived() == 2)
+		exit := s.Mark()
+		exitChat(t, s)
+		if session := sessionFromText(s.Since(exit)); check2(t, "session id", session != "") {
+			events := traceEvents(t, binary, ws, env, session)
+			check(t, "trace: judge continue then done", strings.Join(judgeDecisions(events), ",") == "continue,done")
+			pushed := pushedEvents(events)
+			if check2(t, "trace: one stall push", len(pushed) == 1) {
+				check(t, "trace: the push is the judge's finding",
+					str(attrs(pushed[0])["rule"]) == "stall-judge" && str(attrs(pushed[0])["kind"]) == "stall")
+			}
+		}
+	})
+
+	t.Run("Esc cancels the judgement", func(t *testing.T) { // ⑩
+		s, env, ws, fake := startStall(t, binary, 2*time.Second, cont)
+		mark := s.Mark()
+		s.SendLine("干活")
+		check(t, "the judge request arrived", waitCond(func() bool { return fake.stallJudgeArrived() >= 1 }, 20*time.Second))
+		time.Sleep(300 * time.Millisecond)
+		s.Send("\x1b") // Esc: the lone-Esc decision waits 50ms, so send nothing right after
+		check(t, "the judge request was hung up on", waitCond(func() bool { return fake.stallJudgeCanceled() >= 1 }, 10*time.Second))
+		check(t, "the turn ended", waitStatusLines(s, mark, 1, 15*time.Second))
+		check(t, "no push", noMorePushes(fake, 0, 2500*time.Millisecond))
+		// chat is still there and answers a command
+		mark = s.Mark()
+		s.SendLine(":nudge")
+		until(t, s, "chat still answers", `收工检查：auto`, mark)
+		exit := s.Mark()
+		exitChat(t, s)
+		if session := sessionFromText(s.Since(exit)); check2(t, "session id", session != "") {
+			events := traceEvents(t, binary, ws, env, session)
+			check(t, "trace: judge canceled", strings.Join(judgeDecisions(events), ",") == "canceled")
+			check(t, "trace: nothing pushed", len(pushedEvents(events)) == 0)
+		}
+	})
+
+	t.Run("a message queued meanwhile runs first", func(t *testing.T) { // ⑪
+		s, env, ws, fake := startStall(t, binary, 2*time.Second, cont, done)
+		mark := s.Mark()
+		s.SendLine("干活")
+		check(t, "the judge request arrived", waitCond(func() bool { return fake.stallJudgeArrived() >= 1 }, 20*time.Second))
+		s.Send("次条\t")
+		until(t, s, "the message is queued", `\[排队\] 次条`, mark)
+		check(t, "both turns ended", waitStatusLines(s, mark, 2, 40*time.Second))
+		check(t, "no push", noMorePushes(fake, 0, 1500*time.Millisecond))
+		var queuedRan bool
+		for _, req := range fake.Requests() {
+			queuedRan = queuedRan || req.User == "次条"
+		}
+		check(t, "the queued message ran as the next turn", queuedRan)
+		exit := s.Mark()
+		exitChat(t, s)
+		if session := sessionFromText(s.Since(exit)); check2(t, "session id", session != "") {
+			events := traceEvents(t, binary, ws, env, session)
+			check(t, "trace: the continue was not pushed", len(pushedEvents(events)) == 0)
+			check(t, "trace: the continue was judged", strings.HasPrefix(strings.Join(judgeDecisions(events), ","), "continue"))
+		}
+	})
+
+	t.Run(":go without evidence continues", func(t *testing.T) { // ⑫
+		fake := &fakeLLM{Mode: "text", Delay: 200 * time.Millisecond, Reply: "好了。"}
+		s, env, ws := startGoNudge(t, binary, fake)
+		firstTurn(t, s)
+		mark := s.Mark()
+		s.SendLine(":go")
+		waitTurnEnd(t, s, mark)
+		var got bool
+		for _, req := range fake.Requests() {
+			got = got || strings.HasPrefix(req.User, "[继续] 请接着上一回合没做完的工作继续")
+		}
+		check(t, "the model got the generic continue text", got)
+		check(t, "no judge request", fake.stallJudgeArrived() == 0)
+		exit := s.Mark()
+		exitChat(t, s)
+		if session := sessionFromText(s.Since(exit)); check2(t, "session id", session != "") {
+			pushed := pushedEvents(traceEvents(t, binary, ws, env, session))
+			if check2(t, "trace: one push", len(pushed) == 1) {
+				check(t, "trace: rule go-continue, kind stall",
+					str(attrs(pushed[0])["rule"]) == "go-continue" && str(attrs(pushed[0])["kind"]) == "stall")
+			}
+		}
+	})
+}
+
+// waitCond polls cond until it holds or timeout passes.
+func waitCond(cond func() bool, timeout time.Duration) bool {
+	end := time.Now().Add(timeout)
+	for time.Now().Before(end) {
+		if cond() {
+			return true
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return false
+}

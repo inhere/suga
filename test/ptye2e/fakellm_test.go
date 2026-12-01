@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/inhere/suga/internal/stalljudge"
 )
 
 // fakeLLM is the Go port of scripts/ptysmoke/fakellm.py: an OpenAI-compatible
@@ -159,6 +161,16 @@ type fakeLLM struct {
 	// pushArrived counts the arrived requests whose user message starts with
 	// "[收工检查]" (chat's :go / auto push turns), also before the delay.
 	pushArrived int
+
+	// StallJudgeReplies are the verdict texts the stall judge gets, one per judge
+	// request in order (the last repeats); a judge request is one whose system
+	// prompt starts with stalljudge.Marker, answered whatever the mode and kept
+	// out of Requests/Arrived so the turn counts of other checks stay as they
+	// are. StallJudgeDelay slows the answer (a cancelled request is counted).
+	StallJudgeReplies []string
+	StallJudgeDelay   time.Duration
+	stallArrived      int
+	stallCanceled     int
 }
 
 // fakeRequest is what a scenario can check the model received.
@@ -350,6 +362,10 @@ func (f *fakeLLM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if isStallJudgeRequest(body.Messages) {
+		f.serveStallJudge(w, r, body.Stream)
+		return
+	}
 	f.countArrival()
 
 	// A sub-agent's request names itself in its system prompt; a fork's request
@@ -770,4 +786,68 @@ func (f *fakeLLM) overload(w http.ResponseWriter, stream bool) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(payload)
+}
+
+// isStallJudgeRequest reports a request of the stall judge: the first line of
+// its system prompt is stalljudge.Marker.
+func isStallJudgeRequest(messages []fakeMessage) bool {
+	for _, m := range messages {
+		if m.Role == "system" {
+			first, _, _ := strings.Cut(m.text(), "\n")
+			return first == stalljudge.Marker
+		}
+	}
+	return false
+}
+
+// serveStallJudge answers one stall judge request with the next scripted verdict
+// after StallJudgeDelay; a client that hangs up first (Esc in chat) is counted.
+func (f *fakeLLM) serveStallJudge(w http.ResponseWriter, r *http.Request, stream bool) {
+	f.mu.Lock()
+	idx := f.stallArrived
+	f.stallArrived++
+	f.mu.Unlock()
+	select {
+	case <-time.After(f.StallJudgeDelay):
+	case <-r.Context().Done():
+		f.mu.Lock()
+		f.stallCanceled++
+		f.mu.Unlock()
+		return
+	}
+	reply := `{"decision":"done","reason":"没有脚本化的判定"}`
+	if n := len(f.StallJudgeReplies); n > 0 {
+		reply = f.StallJudgeReplies[min(idx, n-1)]
+	}
+	usage := map[string]any{"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12}
+	if !stream {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": "fake", "object": "chat.completion", "usage": usage,
+			"choices": []any{map[string]any{"index": 0, "finish_reason": "stop",
+				"message": map[string]any{"role": "assistant", "content": reply}}}})
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	for _, chunk := range []any{
+		map[string]any{"choices": []any{map[string]any{"delta": map[string]any{"content": reply}}}},
+		map[string]any{"choices": []any{}, "usage": usage},
+	} {
+		data, _ := json.Marshal(chunk)
+		_, _ = fmt.Fprintf(w, "data: %s\n\n", data)
+	}
+	_, _ = fmt.Fprint(w, "data: [DONE]\n\n")
+}
+
+// stallJudgeArrived is how many stall judge requests reached the server (before
+// their delay); stallJudgeCanceled how many were hung up on before an answer.
+func (f *fakeLLM) stallJudgeArrived() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.stallArrived
+}
+
+func (f *fakeLLM) stallJudgeCanceled() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.stallCanceled
 }
