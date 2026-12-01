@@ -2,6 +2,7 @@
 # 中途停下判定（stall judge）实施计划
 
 > 状态：Draft 0.3 / 已批准（2026-12-01），实施中
+> issue：suga-anus
 
 - 思考模式：RIGOROUS。
 - 核心目标：按已批准设计 0.3 落地 stall 判定。run 与 chat auto 在过滤后没有可推证据时调用小模型判定，判 `continue` 就推回；`:go` 兜底；判定事件可观测；外部来源裁决行为不变。
