@@ -27,6 +27,11 @@ func applyDisabledTools(reg *tools.Registry) error {
 	for _, spec := range native.Catalog() {
 		known[spec.Name] = true
 	}
+	// Tools Open registers after this validation (memory, session_search, ...)
+	// are valid names too; removeDisabledTools drops them once registered.
+	for _, name := range lateToolNames {
+		known[name] = true
+	}
 	registered := reg.List()
 	for _, name := range registered {
 		known[name] = true

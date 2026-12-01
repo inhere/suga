@@ -150,7 +150,6 @@ var protectedClassification = map[string]string{
 	// a request goes.
 	"providers.<id>.context_window":                  "provider_tuning",
 	"providers.<id>.max_output_tokens":               "provider_tuning",
-	"providers.<id>.thinking":                        "provider_tuning",
 	"providers.<id>.thinking_style":                  "provider_tuning",
 	"providers.<id>.stream_required":                 "provider_tuning",
 	"providers.<id>.vision":                          "provider_tuning",
@@ -168,7 +167,6 @@ var protectedClassification = map[string]string{
 	"providers.<id>.models.<name>.model_id":          "provider_tuning",
 	"providers.<id>.models.<name>.context_window":    "provider_tuning",
 	"providers.<id>.models.<name>.max_output_tokens": "provider_tuning",
-	"providers.<id>.models.<name>.thinking":          "provider_tuning",
 	"providers.<id>.models.<name>.thinking_style":    "provider_tuning",
 	"providers.<id>.models.<name>.stream_required":   "provider_tuning",
 	"providers.<id>.models.<name>.vision":            "provider_tuning",
@@ -253,6 +251,10 @@ var protectedClassification = map[string]string{
 	// judge: which model decides a flagged external-origin call.
 	"models.judge":          "judge",
 	"models.judge_thinking": "judge",
+	// The judge's level comes from the provider/model thinking, so those two
+	// are as protected as models.judge_thinking.
+	"providers.<id>.thinking":               "judge",
+	"providers.<id>.models.<name>.thinking": "judge",
 
 	// other_protected: protected keys that fit none of the groups above.
 	"log.file": "other_protected",

@@ -81,6 +81,21 @@ func TestDisabledToolsMainRegistry(t *testing.T) {
 		assert.StrContains(t, err.Error(), "web_fetch")
 		assert.StrContains(t, err.Error(), "file_read")
 	})
+
+	// Tools Open registers after the first pass (lateToolNames) are legal names:
+	// startup validation accepts them and the post-registration pass removes them.
+	t.Run("late tools pass validation and are removed once registered", func(t *testing.T) {
+		resetConfig(t)
+		disabledToolsConfig(t, lateToolNames...)
+		caps, err := buildPersonalCapabilities(workspace, nil, true)
+		assert.Require(t, assert.NoErr(t, err))
+		t.Cleanup(func() { _ = caps.Close() })
+		reg := caps.Registry
+		reg.Register(native.NewSessionTimelineTool(nil))
+		assert.Contains(t, reg.List(), "session_timeline")
+		removeDisabledTools(reg)
+		assert.NotContains(t, reg.List(), "session_timeline")
+	})
 }
 
 // TestDisabledToolsSubAgentRegistry: the read-only sub-agent tools go through
