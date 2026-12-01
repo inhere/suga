@@ -575,7 +575,7 @@ func parseConfigEnum(key, raw string) (string, error) {
 	case key == "chat.agent_progress":
 		allowed = []string{ChatAgentProgressSummary, ChatAgentProgressFull, ChatAgentProgressOff}
 	case key == "chat.history_scope":
-		allowed = []string{ChatHistoryScopeProject, ChatHistoryScopeAll}
+		allowed = []string{ChatHistoryScopeSession, ChatHistoryScopeProject, ChatHistoryScopeAll}
 	case key == "chat.notify":
 		allowed = []string{"auto", "bell", "osc9", "off"}
 	case key == "chat.win32_input_mode":

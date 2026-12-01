@@ -17,6 +17,15 @@ type stRingBuffer struct {
 	size int
 }
 
+// newRingBuffer returns an empty ring that holds up to capacity entries
+// (local addition; the zero value keeps the 100-entry default).
+func newRingBuffer(capacity int) stRingBuffer {
+	if capacity < 1 {
+		return stRingBuffer{}
+	}
+	return stRingBuffer{entries: make([]string, capacity), max: capacity}
+}
+
 func (s *stRingBuffer) Add(a string) {
 	if s.entries == nil {
 		const defaultNumEntries = 100

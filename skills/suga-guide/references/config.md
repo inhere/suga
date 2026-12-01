@@ -119,7 +119,7 @@ SUGA_LANGUAGE=zh suga inspect manifest
 | `chat.status_metrics` | `true` | 回合结束时在状态行下多一行灰色常驻指标：`cache 82% · ctx 41% · 折叠余量 37% · 后台 2`（本回合 cache 命中率 = 缓存读 / 输入 token；上一次请求占上下文窗口的比例；离触发折叠（段阈值）还剩的比例；运行中的后台任务数）。没有数据的项不显示，全无数据则整行不出现；`false` / `"off"` 关闭 |
 | `chat.history` | `true` | 本地 chat 输入历史保存在 `$SUGA_HOME/history.jsonl`；只记录键盘输入并先脱敏（`!` 本地命令也记录，投递消息不记录） |
 | `chat.history_size` | `1000` | 输入历史最多保存的条数（对整个 history.jsonl 计；按项目过滤后当前项目可用条目可能少一些） |
-| `chat.history_scope` | `project` | 上下翻动取哪些条目：`project` 只取当前项目的（项目即启动目录所在 git 仓库根，无 git 时为启动目录，子目录启动算同一项目，比较与记录都用仓库根）；`all` 恢复旧行为（当前项目优先，翻完再继续翻其他项目）。旧记录里存的启动目录会按同一规则向上套到仓库根后再比对，历史文件不用迁移 |
+| `chat.history_scope` | `session` | 上下翻动取哪些条目：`session`（默认）只取当前会话的输入，Ctrl-R 仍搜整个项目，无会话字段的旧记录只进 Ctrl-R；`project` 上下翻动与 Ctrl-R 都只取当前项目的（项目即启动目录所在 git 仓库根，无 git 时为启动目录，子目录启动算同一项目，比较与记录都用仓库根）；`all` 恢复旧行为（当前项目优先，翻完再继续翻其他项目）。旧记录里存的启动目录会按同一规则向上套到仓库根后再比对，历史文件不用迁移 |
 | `chat.diff` | `true` | 文件改动预览；`false` 关闭（`:diff` / `:diff N` 查看完整改动） |
 | `chat.diff_lines` | `20` | 改动预览最多显示的行数（超出时提示用 `:diff` 查看全部） |
 | `chat.code_highlight` | `true` | 代码块按围栏语言逐行着色（注译、字符串、数字、关键字四类，16 色 ANSI）；`false`、未知语言、非终端或 `NO_COLOR` 时按原文显示 |

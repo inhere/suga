@@ -20,6 +20,9 @@ type historyEntry struct {
 	TS        time.Time `json:"ts"`
 	Workspace string    `json:"workspace"`
 	Text      string    `json:"text"`
+	// Session is the chat session that typed the line. Old files have none; such
+	// entries only feed Ctrl-R search under the session scope.
+	Session string `json:"session,omitempty"`
 }
 
 // inputHistory keeps a local view for the editor and appends each submitted line.
@@ -32,16 +35,19 @@ type inputHistory struct {
 	entries    []historyEntry
 	enabled    bool
 	maxEntries int
-	// projectScoped is chat.history_scope: project makes Up/Down only recall the
-	// current project's lines, all keeps the old cross-project recall.
-	projectScoped bool
+	// scope is chat.history_scope: session (default) makes Up/Down recall only
+	// this session's lines while Ctrl-R still searches the whole project;
+	// project recalls the project's lines for both; all keeps the cross-project
+	// recall.
+	scope     string
+	sessionID string
 	// resolved maps stored workspace strings to their project root, so old
 	// entries are compared with the same normalization as the current one
 	// without walking the filesystem again per line.
 	resolved map[string]string
 }
 
-func newInputHistory(workspace, scope string, enabled bool, maxEntries int) (*inputHistory, error) {
+func newInputHistory(workspace, scope, sessionID string, enabled bool, maxEntries int) (*inputHistory, error) {
 	if maxEntries < 1 {
 		maxEntries = defaultHistorySize
 	}
@@ -49,11 +55,12 @@ func newInputHistory(workspace, scope string, enabled bool, maxEntries int) (*in
 	// from a subdirectory of a git repository counts as the same project.
 	root := projectRoot(workspace)
 	h := &inputHistory{
-		workspace:     root,
-		projectScoped: scope != appconfig.ChatHistoryScopeAll,
-		resolved:      map[string]string{root: root},
-		enabled:       enabled,
-		maxEntries:    maxEntries,
+		workspace:  root,
+		scope:      scope,
+		sessionID:  sessionID,
+		resolved:   map[string]string{root: root},
+		enabled:    enabled,
+		maxEntries: maxEntries,
 	}
 	if !enabled {
 		return h, nil
@@ -101,7 +108,7 @@ func (h *inputHistory) add(text string) error {
 	if h == nil || !h.enabled || strings.TrimSpace(text) == "" {
 		return nil
 	}
-	e := historyEntry{TS: time.Now().UTC(), Workspace: h.workspace, Text: redact.Secrets(text)}
+	e := historyEntry{TS: time.Now().UTC(), Workspace: h.workspace, Text: redact.Secrets(text), Session: h.sessionID}
 	data, err := json.Marshal(e)
 	if err != nil {
 		return err
@@ -258,23 +265,41 @@ func (h *inputHistory) entryRoot(workspace string) string {
 	return root
 }
 
+// lines is the Up/Down history, oldest to newest.
 func (h *inputHistory) lines() []string {
+	return h.collect(h.scope == appconfig.ChatHistoryScopeSession)
+}
+
+// searchLines is the Ctrl-R history. It differs from lines only under the
+// session scope, where Up/Down is narrowed to one session but a search still
+// covers the whole project (old entries without a session included).
+func (h *inputHistory) searchLines() []string {
+	return h.collect(false)
+}
+
+// collect lists the entries for a scope; sessionOnly further keeps only the
+// current session's lines (entries with no session never match).
+func (h *inputHistory) collect(sessionOnly bool) []string {
 	if h == nil {
 		return nil
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	out := make([]string, 0, len(h.entries))
-	// The editor expects oldest-to-newest entries. Under project scope, only the
-	// current project's lines are recalled — a project can keep few entries in
-	// the shared, globally capped history file (chat.history_size applies to the
-	// whole file). Under all scope, the current project's group comes first so
-	// Up reaches it before entries from other projects.
-	if h.projectScoped {
+	// The editor expects oldest-to-newest entries. Under project and session
+	// scope, only the current project's lines are recalled — a project can keep
+	// few entries in the shared, globally capped history file (chat.history_size
+	// applies to the whole file). Under all scope, the current project's group
+	// comes first so Up reaches it before entries from other projects.
+	if h.scope != appconfig.ChatHistoryScopeAll {
 		for _, entry := range h.entries {
-			if sameProject(h.entryRoot(entry.Workspace), h.workspace) {
-				out = append(out, entry.Text)
+			if !sameProject(h.entryRoot(entry.Workspace), h.workspace) {
+				continue
 			}
+			if sessionOnly && (entry.Session == "" || entry.Session != h.sessionID) {
+				continue
+			}
+			out = append(out, entry.Text)
 		}
 		return out
 	}

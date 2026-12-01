@@ -116,6 +116,10 @@ type Terminal struct {
 	// history contains previously entered commands so that they can be
 	// accessed with the up and down keys.
 	history stRingBuffer
+	// searchHistory is the optional separate list Ctrl-R searches (see
+	// SetSearchHistory); hasSearchHistory false means Ctrl-R uses history.
+	searchHistory    stRingBuffer
+	hasSearchHistory bool
 	// historyIndex stores the currently accessed history entry, where zero
 	// means the immediately previous entry.
 	historyIndex int
@@ -364,6 +368,9 @@ func (t *Terminal) readLine() (line string, err error) {
 				t.historyIndex = -1
 				if !t.noHistory {
 					t.history.Add(line)
+					if t.hasSearchHistory {
+						t.searchHistory.Add(line)
+					}
 				}
 			}
 			return
@@ -415,6 +422,33 @@ func (t *Terminal) SetHistory(entries []string) {
 	t.historyIndex = -1
 }
 
+// minSearchHistoryCap is the smallest capacity of the Ctrl-R search list, so
+// a short initial list still has room for the lines typed in this session.
+const minSearchHistoryCap = 1000
+
+// SetSearchHistory gives Ctrl-R its own list (oldest to newest), separate from
+// the Up/Down history. Once set, lines read by ReadLine join both lists. The
+// search list is sized to hold all entries (not cut to the Up/Down capacity).
+// Without a call, Ctrl-R searches the Up/Down history.
+func (t *Terminal) SetSearchHistory(entries []string) {
+	t.lock.Lock()
+	defer t.lock.Unlock()
+	capacity := len(entries) + minSearchHistoryCap
+	t.searchHistory = newRingBuffer(capacity)
+	t.hasSearchHistory = true
+	for _, entry := range entries {
+		t.searchHistory.Add(entry)
+	}
+}
+
+// searchRing is the list Ctrl-R walks.
+func (t *Terminal) searchRing() *stRingBuffer {
+	if t.hasSearchHistory {
+		return &t.searchHistory
+	}
+	return &t.history
+}
+
 // reverseSearch implements bash-like incremental search over the loaded history.
 func (t *Terminal) reverseSearch() {
 	if !t.reverseActive {
@@ -442,7 +476,7 @@ func (t *Terminal) reversePromptForState() {
 // matched line stay in sync, including when a status line is present.
 func (t *Terminal) findReverseMatch() {
 	for i := t.reverseIndex; ; i++ {
-		entry, ok := t.history.NthPreviousEntry(i)
+		entry, ok := t.searchRing().NthPreviousEntry(i)
 		if !ok {
 			break
 		}
