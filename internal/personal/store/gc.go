@@ -179,6 +179,12 @@ func (s *Store) deleteSessionsBatched(ctx context.Context, ids []string) error {
 		}
 		end := min(start+gcBatchSessions, len(ids))
 		if err := s.deleteSessionBatch(ctx, ids[start:end], hasFTS); err != nil {
+			// A cancel that lands inside a batch surfaces as the driver's own
+			// error (e.g. sqlite "interrupted"); the batch rolled back, so it is
+			// the same resumable stop as above and is reported as such.
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return ctxErr
+			}
 			return err
 		}
 	}

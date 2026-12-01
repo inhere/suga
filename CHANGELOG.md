@@ -20,6 +20,7 @@
 - `providers.<id>.thinking` 与 `providers.<id>.models.<name>.thinking` 改为受保护键：判定模型没有单独档位时取它们，会话内的模型原可经此改判定的思考档位；只能在 suga 之外的终端用 `suga config set` 改（suga-7jbc）。
 - `tools.disabled` 启动校验接受 Open 之后才注册的工具（`session_search`、`memory`、`session_timeline` 等），不再报 unknown tool，注册后照常移除（suga-1iyf）。
 - `suga config set agents.nudge <非法值>` 写入前报错，不再落盘（suga-tyab）。
+- `suga gc` 被中断（Ctrl-C）时，取消若落在某一批删除内部，现在也报告为取消（之前报 SQLite 驱动自己的错误）；已提交的批次照旧保留（suga-e50m）。
 - 测试：`TestCachedInterpretersProbesOnce` 每次复位包级解释器缓存，`-count=3` 通过（suga-b1o5）。
 
 ## [0.60.0] - 2026-11-30
