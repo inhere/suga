@@ -132,6 +132,7 @@ var protectedClassification = map[string]string{
 	"agents.enabled":             "tool_pref",
 	"agents.nudge":               "tool_pref",
 	"agents.nudge_chat":          "tool_pref",
+	"agents.nudge_judge":         "tool_pref",
 
 	// log: everything about logging except log.file, which chooses the path.
 	"log.level":    "log",

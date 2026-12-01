@@ -12,6 +12,7 @@ import (
 	gkconfig "github.com/gookit/config/v2"
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/personal"
+	"github.com/inhere/suga/internal/stalljudge"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/api"
 	"github.com/inhere/suga/pkg/agentcore/llm"
@@ -98,7 +99,7 @@ func newOriginJudge(settings appconfig.ModelSettings, main agentcore.Provider, e
 	if !cfg.Enabled {
 		return nil, nil
 	}
-	spec, ok := originJudgeSpec(settings)
+	spec, ok := judgeModelSpec(settings)
 	var (
 		once     sync.Once
 		built    agentcore.Provider
@@ -113,6 +114,35 @@ func newOriginJudge(settings appconfig.ModelSettings, main agentcore.Provider, e
 	}}, nil
 }
 
+// newStallJudge returns the stall judge personal.Runner calls (nil Runner
+// config = no judging). It shares judgeModelSpec with the origin judge but not
+// its switch: tools.origin_judge.* is not read, agents.nudge_judge is checked by
+// the Runner. The provider is built on first use, so a judge that never fires
+// costs nothing; a broken judge model makes each call fail, which the Runner
+// records as decision=error and does not push.
+func newStallJudge(settings appconfig.ModelSettings, main agentcore.Provider, estimate personal.EstimateOptions) func(context.Context, stalljudge.Input) (stalljudge.Verdict, error) {
+	spec, ok := judgeModelSpec(settings)
+	var (
+		once     sync.Once
+		built    agentcore.Provider
+		buildErr error
+	)
+	provider := func() (agentcore.Provider, error) {
+		if !ok {
+			return main, nil
+		}
+		once.Do(func() { built, buildErr = buildProviderWithEstimate(spec, estimate) })
+		return built, buildErr
+	}
+	return func(ctx context.Context, in stalljudge.Input) (stalljudge.Verdict, error) {
+		p, err := provider()
+		if err != nil {
+			return stalljudge.Verdict{}, err
+		}
+		return stalljudge.Judge(ctx, p, in)
+	}
+}
+
 // originJudgeThinking is the thinking level of the judge when models.judge is
 // not set and it falls back to models.compact or the main model: a reasoning
 // main model at its own level took 10-60s per verdict in the 2026-11-11 eval,
@@ -120,11 +150,11 @@ func newOriginJudge(settings appconfig.ModelSettings, main agentcore.Provider, e
 // (user 2026-11-11: “裁决回退用 minimal、超时 45 秒”).
 const originJudgeThinking = "minimal"
 
-// originJudgeSpec picks the judge model: models.judge as configured, else
+// judgeModelSpec picks the judge model: models.judge as configured, else
 // models.compact, else the main model, the fallbacks at originJudgeThinking.
 // ok is false only when the main spec names no model (settings built without
 // one, as in some tests); the caller then uses the main provider as it is.
-func originJudgeSpec(settings appconfig.ModelSettings) (appconfig.ModelSpec, bool) {
+func judgeModelSpec(settings appconfig.ModelSettings) (appconfig.ModelSpec, bool) {
 	if settings.Judge != nil {
 		return *settings.Judge, true
 	}

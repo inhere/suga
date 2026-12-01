@@ -63,6 +63,25 @@ func ReadNudgeChatSetting() (string, error) {
 	return "hint", fmt.Errorf("%s must be hint or auto, got %q", key, raw)
 }
 
+// ReadNudgeJudgeSetting reads agents.nudge_judge (default on): whether run and
+// chat's auto mode may ask the judge model if a turn without rule evidence
+// stopped half way (personal.Runner.StallFinding). It has no effect while
+// agents.nudge is off. An invalid value returns true and an error.
+func ReadNudgeJudgeSetting() (bool, error) {
+	const key = "agents.nudge_judge"
+	if gkconfig.Get(key) == nil {
+		return true, nil
+	}
+	raw := strings.TrimSpace(gkconfig.String(key))
+	switch strings.ToLower(raw) {
+	case "on", "true", "yes", "1":
+		return true, nil
+	case "off", "false", "no", "0":
+		return false, nil
+	}
+	return true, fmt.Errorf("%s must be on or off, got %q", key, raw)
+}
+
 // ReadAgentSettings reads agents.*; unset keys take DefaultAgentSettings.
 func ReadAgentSettings() (AgentSettings, error) {
 	out := DefaultAgentSettings

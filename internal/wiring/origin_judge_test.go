@@ -243,7 +243,7 @@ func TestNewOriginJudge(t *testing.T) {
 		p, err := j.provider()
 		assert.NoErr(t, err)
 		assert.False(t, p == api.Provider(main))
-		js, ok := originJudgeSpec(s)
+		js, ok := judgeModelSpec(s)
 		assert.True(t, ok)
 		assert.Eq(t, s.Main.Model, js.Model)
 		assert.Eq(t, "minimal", js.Thinking)
@@ -282,26 +282,26 @@ func TestOriginJudgeSpec(t *testing.T) {
 	compact := appconfig.ModelSpec{Model: "small", Thinking: "medium"}
 	judge := appconfig.ModelSpec{Model: "judge", Thinking: "low"}
 	t.Run("main model at minimal", func(t *testing.T) {
-		s, ok := originJudgeSpec(appconfig.ModelSettings{Main: mainSpec})
+		s, ok := judgeModelSpec(appconfig.ModelSettings{Main: mainSpec})
 		assert.True(t, ok)
 		assert.Eq(t, "big", s.Model)
 		assert.Eq(t, "minimal", s.Thinking)
 	})
 	t.Run("compact at minimal", func(t *testing.T) {
-		s, ok := originJudgeSpec(appconfig.ModelSettings{Main: mainSpec, Compact: &compact})
+		s, ok := judgeModelSpec(appconfig.ModelSettings{Main: mainSpec, Compact: &compact})
 		assert.True(t, ok)
 		assert.Eq(t, "small", s.Model)
 		assert.Eq(t, "minimal", s.Thinking)
 		assert.Eq(t, "medium", compact.Thinking) // the configured spec is not changed
 	})
 	t.Run("models.judge as configured", func(t *testing.T) {
-		s, ok := originJudgeSpec(appconfig.ModelSettings{Main: mainSpec, Compact: &compact, Judge: &judge})
+		s, ok := judgeModelSpec(appconfig.ModelSettings{Main: mainSpec, Compact: &compact, Judge: &judge})
 		assert.True(t, ok)
 		assert.Eq(t, "judge", s.Model)
 		assert.Eq(t, "low", s.Thinking)
 	})
 	t.Run("no main model", func(t *testing.T) {
-		_, ok := originJudgeSpec(appconfig.ModelSettings{})
+		_, ok := judgeModelSpec(appconfig.ModelSettings{})
 		assert.False(t, ok)
 	})
 }

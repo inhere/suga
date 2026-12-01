@@ -19,7 +19,10 @@ import (
 // finished turn left behind: the order of its tool calls, the session plan and
 // the end of its answer. Each host decides what to do with a finding: run pushes
 // the model back, chat hints by default and pushes on :go or in auto mode, ACP
-// records it in the trace.
+// records it in the trace. When no rule leaves a pushable finding, run and
+// chat's auto mode may also ask the stall judge (nudge_stall.go): a small model
+// that reads the request and the answer's end and says whether the turn stopped
+// half way; its "continue" is a finding of kind stall.
 
 // The rule names a finding and the trace event carry; the kinds of those rules
 // are nudge_rules.go's NudgeKind* constants.

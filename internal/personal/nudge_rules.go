@@ -27,6 +27,10 @@ const (
 	// NudgeKindPlanOpen marks the plan rule: the session plan still has open
 	// steps (it reads no field of its own).
 	NudgeKindPlanOpen = "plan_open"
+	// NudgeKindStall marks a finding of the stall judge (stalljudge): a small
+	// model decided the turn stopped half way. It is not a rule-file kind
+	// (knownNudgeKind does not accept it); agents.nudge_judge switches it.
+	NudgeKindStall = "stall"
 )
 
 // The built-in rule names; a rule file replaces them by name or switches them
@@ -36,6 +40,10 @@ const (
 	NudgeRulePromiseEn       = "promise-en"
 	NudgeRuleUnverifiedWrite = "unverified-write"
 	NudgeRulePlanOpen        = "plan-open"
+	// NudgeRuleStallJudge names the stall judge's finding; NudgeRuleGoContinue
+	// the generic continue turn chat's :go sends when there is no evidence.
+	NudgeRuleStallJudge = "stall-judge"
+	NudgeRuleGoContinue = "go-continue"
 )
 
 // RuleSourceBuiltin marks a rule that ships with the binary; a user or

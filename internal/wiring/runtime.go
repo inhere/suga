@@ -792,6 +792,7 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 		OutputTexts:   resolveToolTexts(translator),
 		Translator:    translator,
 		NudgeRules:    nudgeRuleSource(workspace),
+		StallJudge:    newStallJudge(settings, provider, estimateOptionsForBudget(budget.Tokens, budget.CostUSD, budget.Estimate, budget.EstimateFactor)),
 		PrefetchTools: prefetchTools(capabilities.Registry),
 		// The loop guard is on unless tools.loop_guard says otherwise.
 		LoopGuard:     gkconfig.Bool("tools.loop_guard", true),

@@ -131,6 +131,10 @@ const (
 	// (personal.CheckNudge): name "turn", attrs rule (N1/N2), action (pushed: an
 	// injected turn follows - run, chat's :go and chat's auto mode; hinted: chat
 	// only showed a line; recorded: ACP only wrote the trace) and evidence (what the rule found).
+	// Name "judge" records one stall-judge call instead: attrs decision
+	// (continue/done/wait/error/canceled), reason (redacted, at most 200
+	// runes), in_tokens, out_tokens and ms; a "continue" that is pushed also
+	// writes the "turn" event above (rule stall-judge, kind stall).
 	EventNudge = "nudge"
 	// EventOutputSchema records one check of the output contract (suga run
 	// --output-schema): name "check", attrs round (1 = the first answer, 2 = the
