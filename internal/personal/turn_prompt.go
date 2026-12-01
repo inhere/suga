@@ -31,6 +31,13 @@ func (r *Runner) turnPrompt(ctx context.Context, sessionID string, req RunReques
 	if !req.Injected {
 		return req.Prompt
 	}
+	return r.LatestTypedRequest(ctx, sessionID)
+}
+
+// LatestTypedRequest is the latest request a person typed in the session (the
+// injected branch of turnPrompt, shared with the hosts that judge a turn): it
+// skips injected entries and rewound ones. "" without one or on a failed read.
+func (r *Runner) LatestTypedRequest(ctx context.Context, sessionID string) string {
 	entries, err := r.cfg.Repository.ListEntries(ctx, sessionID, store.EntryFilter{Types: []string{store.EntryUser}})
 	if err != nil {
 		slog.Warn("turn prompt: list user entries", "session_id", sessionID, "err", err)

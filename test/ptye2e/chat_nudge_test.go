@@ -265,11 +265,15 @@ func TestChatGoNudge(t *testing.T) {
 		s.SendLine(":go")
 		check(t, "the fake got one [收工检查] request", waitPushRequests(fake, 1, 15*time.Second))
 		check(t, "the push turn ended", waitStatusLines(s, mark, 1, 15*time.Second))
-		check(t, "still one push request", fake.pushRequests() == 1)
+		// :go opens a go chain (2026-12-01): the first push turn is unchanged, and
+		// the chain then ends by itself - the plan never moves, so it stops for
+		// no progress (the stop line is on the screen).
+		untilScreen(t, s, chatCols, "the chain ends with a stop line", `⏹ :go 已停止：`)
 		exit := s.Mark()
 		exitChat(t, s)
 		if session := sessionFromText(s.Since(exit)); check2(t, "session id", session != "") {
-			check(t, "trace: the evidence is pushed", len(pushedEvents(traceEvents(t, binary, ws, env, session))) == 2)
+			// the first push's two evidence (the chain's own pushes follow them)
+			check(t, "trace: the evidence is pushed", len(pushedEvents(traceEvents(t, binary, ws, env, session))) >= 2)
 		}
 	})
 
@@ -295,7 +299,10 @@ func TestChatGoNudge(t *testing.T) {
 		}
 		check(t, "the model got the words as the last user message", request)
 		check(t, "the note rides as its own [suga 附] message", note)
-		check(t, "no [收工检查] request", fake.pushRequests() == 0)
+		// The words are the first turn of a go chain (2026-12-01): it is not a push
+		// itself, the pushes that follow it are the chain's.
+		check(t, "the chain pushed after the typed turn", waitPushRequests(fake, 1, 15*time.Second))
+		untilScreen(t, s, chatCols, "the chain ends with a stop line", `⏹ :go 已停止：`)
 		exit := s.Mark()
 		exitChat(t, s)
 		if session := sessionFromText(s.Since(exit)); check2(t, "session id", session != "") {
@@ -394,7 +401,14 @@ func TestChatGoNudge(t *testing.T) {
 		untilScreen(t, s, chatCols, "the busy hint", `回合结束后再发`)
 		check(t, "the push turn ended", waitStatusLines(s, mark, 1, 30*time.Second))
 		check(t, "the line is back in the input row", waitInputRow(t, s, chatCols, approvalPrompt+" :go", 15*time.Second))
-		check(t, "it started no turn", fake.pushRequests() == 1)
+		// The typed :go is not a turn of its own; the go chain of the first :go ends
+		// by itself with a stop line (2026-12-01).
+		untilScreen(t, s, chatCols, "the chain ends with a stop line", `⏹ :go 已停止：`)
+		var typedAsTurn bool
+		for _, req := range fake.Requests() {
+			typedAsTurn = typedAsTurn || req.User == ":go"
+		}
+		check(t, "it started no turn", !typedAsTurn)
 		exitChat(t, s)
 	})
 

@@ -37,8 +37,10 @@ const (
 	maxRequestBytes = 2 << 10
 	// maxArgValueBytes caps every string value of the call arguments.
 	maxArgValueBytes = 1 << 10
-	// maxOutputTokens is plenty for the one-line JSON verdict.
-	maxOutputTokens = 300
+	// maxOutputTokens leaves room for the one-line JSON verdict after a judge
+	// model's thinking: with thinking on, 300 was spent on thinking alone and
+	// the reply came back empty (same reasoning as stalljudge's constant).
+	maxOutputTokens = 2048
 )
 
 // ErrParse marks a reply that is not exactly the verdict JSON.

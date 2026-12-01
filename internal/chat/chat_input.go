@@ -175,11 +175,15 @@ type chatInputSource struct {
 	// turn ("" when the running turn already took them).
 	taskWake   <-chan struct{}
 	taskNotice func() string
-	done       chan struct{}
-	mu         sync.Mutex
-	pending    bool
-	busy       bool
-	reader     *chatActivityReader
+	// taskPending reports a task notice waiting without taking it (the go chain's
+	// exit); set only with taskWake, since without wake_on_exit chat starts no
+	// turn for a notice.
+	taskPending func() bool
+	done        chan struct{}
+	mu          sync.Mutex
+	pending     bool
+	busy        bool
+	reader      *chatActivityReader
 
 	// Approval questions (ask.go). flushInput drops terminal input that was
 	// typed but not read yet; injectable, nil when input is not a terminal.

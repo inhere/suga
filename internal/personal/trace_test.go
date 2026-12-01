@@ -119,6 +119,11 @@ func TestNudgeTraceParts(t *testing.T) {
 		parts := nudgeTraceParts(store.Event{Kind: store.EventNudge, Name: "judge", Attrs: map[string]any{"decision": "error"}})
 		assert.Eq(t, []string{"judge error"}, parts)
 	})
+	t.Run("a go_stopped event shows the reason and the pushes", func(t *testing.T) {
+		parts := nudgeTraceParts(store.Event{Kind: store.EventNudge, Name: "go",
+			Attrs: map[string]any{"action": "go_stopped", "reason": "plan_done", "pushes": 3}})
+		assert.Eq(t, []string{"action=go_stopped", "reason=plan_done", "pushes=3"}, parts)
+	})
 }
 
 // TestTraceTaskLines: a task end event line shows the task's kind — a watch

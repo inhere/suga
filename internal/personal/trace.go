@@ -570,6 +570,18 @@ func nudgeTraceParts(e store.Event) []string {
 		}
 		return append(parts, part)
 	}
+	if e.Name == "go" {
+		// A go chain's end: "action=go_stopped reason=<code> pushes=<n>".
+		action, _ := e.Attrs["action"].(string)
+		parts = append(parts, "action="+action)
+		if reason, _ := e.Attrs["reason"].(string); reason != "" {
+			parts = append(parts, "reason="+reason)
+		}
+		if n, ok := e.Attrs["pushes"]; ok {
+			parts = append(parts, fmt.Sprintf("pushes=%v", n))
+		}
+		return parts
+	}
 	if rule, _ := e.Attrs["rule"].(string); rule != "" {
 		parts = append(parts, "rule="+rule)
 	}

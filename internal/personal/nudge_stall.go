@@ -30,6 +30,16 @@ const (
 type StallInput struct {
 	UserRequest string         // the request of this turn, passed by the host
 	Pushed      map[string]int // the host's push counters (read only)
+	// IgnoreQuota skips only the promise bucket condition of stallScreen (the go
+	// chain is not limited by auto's buckets); every other screen stays.
+	IgnoreQuota bool
+}
+
+// StallVerdict is the judge's outcome for the host: Decision is one of
+// continue, done, wait, error, canceled, skipped (screen failed or judge off).
+type StallVerdict struct {
+	Decision string
+	Finding  *NudgeFinding // non-nil only for continue
 }
 
 // StallFinding screens the finished turn, asks the injected judge and records
@@ -38,8 +48,16 @@ type StallInput struct {
 // canceled). The call's usage is only in the event: it does not enter
 // RunResult, the session budget or turn_usage.
 func (r *Runner) StallFinding(ctx context.Context, sessionID string, result RunResult, in StallInput) (*NudgeFinding, bool) {
-	if r.cfg.StallJudge == nil || !r.stallEnabled() || !stallScreen(result, in.Pushed) {
-		return nil, false
+	v := r.StallJudge(ctx, sessionID, result, in)
+	return v.Finding, v.Decision == stalljudge.DecisionContinue
+}
+
+// StallJudge is StallFinding with the outcome classified: it screens, asks the
+// judge and records the event, and tells the host which way it went.
+func (r *Runner) StallJudge(ctx context.Context, sessionID string, result RunResult, in StallInput) StallVerdict {
+	skipped := StallVerdict{Decision: "skipped"}
+	if r.cfg.StallJudge == nil || !r.stallEnabled() || !stallScreen(result, in.Pushed, in.IgnoreQuota) {
+		return skipped
 	}
 	calls := r.turnToolCalls(ctx, sessionID, result.TurnID)
 	okCalls := false
@@ -49,7 +67,7 @@ func (r *Runner) StallFinding(ctx context.Context, sessionID string, result RunR
 		last = append(last, stalljudge.ToolCall{Name: c.Name, OK: c.OK})
 	}
 	if !okCalls || NudgeAsks(result.Output) {
-		return nil, false
+		return skipped
 	}
 
 	jctx, cancel := context.WithTimeout(ctx, stallJudgeTimeout)
@@ -80,13 +98,13 @@ func (r *Runner) StallFinding(ctx context.Context, sessionID string, result RunR
 		},
 	})
 	if err != nil || decision != stalljudge.DecisionContinue {
-		return nil, false
+		return StallVerdict{Decision: decision}
 	}
 	// The reason comes from a model that read untrusted text: scrub it, strip
 	// terminal controls and keep it to one short line, so it cannot fake a
 	// rule line of its own.
 	reason := truncateRunes(nudgeOneLine(termtext.Clean(redact.Secrets(verdict.Reason))), stallEvidenceRunes)
-	return &NudgeFinding{Rule: NudgeRuleStallJudge, Kind: NudgeKindStall, Evidence: "判定模型认为没做完：" + reason}, true
+	return StallVerdict{Decision: decision, Finding: &NudgeFinding{Rule: NudgeRuleStallJudge, Kind: NudgeKindStall, Evidence: "判定模型认为没做完：" + reason}}
 }
 
 // stallAnswerTail is the last stallTailRunes runes of the answer; the judge
@@ -118,12 +136,12 @@ func (r *Runner) stallEnabled() bool {
 // stallScreen is the structural part of the screen that needs only the result
 // and the host's counters: a normally completed, untruncated, non-empty plain
 // answer and a promise bucket with room left.
-func stallScreen(result RunResult, pushed map[string]int) bool {
+func stallScreen(result RunResult, pushed map[string]int, ignoreQuota bool) bool {
 	if result.State != RunCompleted || result.Status != agentcore.RunCompleted {
 		return false
 	}
 	if result.WrapUp != "" || result.Truncated || result.EmptyFinal || result.Output == "" {
 		return false
 	}
-	return pushed[NudgeKindPromise] < MaxNudgePromisePushes
+	return ignoreQuota || pushed[NudgeKindPromise] < MaxNudgePromisePushes
 }

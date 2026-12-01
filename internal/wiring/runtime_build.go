@@ -154,9 +154,16 @@ const originJudgeThinking = "minimal"
 // models.compact, else the main model, the fallbacks at originJudgeThinking.
 // ok is false only when the main spec names no model (settings built without
 // one, as in some tests); the caller then uses the main provider as it is.
+//
+// models.judge_thinking, when set, overrides the level on both paths (it only
+// changes the judge's copy of the spec, never the main model's).
 func judgeModelSpec(settings appconfig.ModelSettings) (appconfig.ModelSpec, bool) {
 	if settings.Judge != nil {
-		return *settings.Judge, true
+		spec := *settings.Judge
+		if settings.JudgeThinking != "" {
+			spec.Thinking = settings.JudgeThinking
+		}
+		return spec, true
 	}
 	spec := settings.Main
 	if settings.Compact != nil {
@@ -166,6 +173,9 @@ func judgeModelSpec(settings appconfig.ModelSettings) (appconfig.ModelSpec, bool
 		return appconfig.ModelSpec{}, false
 	}
 	spec.Thinking = originJudgeThinking
+	if settings.JudgeThinking != "" {
+		spec.Thinking = settings.JudgeThinking
+	}
 	return spec, true
 }
 

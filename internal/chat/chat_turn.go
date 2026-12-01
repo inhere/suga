@@ -133,9 +133,9 @@ type chatState struct {
 	// nudge is the state of the "stopped too early" check: its mode, the last
 	// evidence and what `:go` and auto pushes hand to the next turn (chat_go.go).
 	nudge nudgeState
-	// stallFinding asks the stall judge (personal.Runner.StallFinding); tests
+	// stallJudge asks the stall judge (personal.Runner.StallJudge); tests
 	// replace it, nil means the runner's.
-	stallFinding func(ctx context.Context, sessionID string, result personal.RunResult, in personal.StallInput) (*personal.NudgeFinding, bool)
+	stallJudge func(ctx context.Context, sessionID string, result personal.RunResult, in personal.StallInput) personal.StallVerdict
 }
 
 // errWriter is where chat writes what must not land on the input line: the
@@ -216,10 +216,11 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// The check's own bookkeeping of a turn start: a push turn (`:go`, auto)
 	// continues its chain, a keyboard turn starts one, and the evidence of the
 	// turn before is gone (chat_go.go). The `:go 文字` note is for this turn only.
-	pushTurn := s.beginNudgeTurn(injected)
-	if !injected && !pushTurn {
+	pushTurn, opening := s.beginNudgeTurn(injected)
+	if !injected && !pushTurn && !opening {
 		// What the person typed is the request the stall judge weighs the end of
-		// the turn against; read before held messages are appended to line.
+		// the turn against; read before held messages are appended to line. A
+		// `:go 文字` turn keeps the request and adds to it (goTurn).
 		s.nudge.request = line
 	}
 	nudgeNote := s.takeNudgeNote()
@@ -399,6 +400,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 			// "context canceled".
 			s.render.Interrupt()
 			s.steersDropped += len(backs)
+			s.endGoChain(goStopCancelled, false)
 			return nil, s.ctx.Err()
 		case errors.Is(runErr, tools.ErrAborted):
 			// Ctrl-C/Ctrl-D at an approval question: only this turn ends.
@@ -451,16 +453,24 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// The auto push needs a turn that ended normally with nothing else to run: a
 	// second Ctrl-C, a cancel race, or messages the person inserted (their own
 	// turn comes first) make the evidence a plain hint instead.
-	pushNow := autoPushGate(len(autoPush) > 0, len(backs) > 0, completed, cancelled, turnEnd.exited)
+	pushNow := autoPushGate(len(autoPush) > 0, len(backs) > 0, s.hasFollowUp(), completed, cancelled, turnEnd.exited)
 	if len(autoPush) > 0 && !pushNow {
 		s.recordNudge(nil, allEvidence)
 		s.showNudgeHint(allEvidence)
 	}
+	// A go chain decides here, the one exit of its push (chat_go_chain.go): on a
+	// chain turn the auto path above found nothing (nudgeDecide went the chain's
+	// way), so at most one of the two can push. A second Ctrl-C ends the chain
+	// silently (exiting).
+	chainPush := s.goChainExit(result, runErr, cancelled, turnEnd.exited, len(backs))
 	if turnEnd.exited {
 		// A second Ctrl-C during the turn: leave chat, the way the second Ctrl-C at
 		// the prompt does. Nothing of the turn's inserted messages is run.
 		s.steersDropped += len(backs)
 		return nil, errExitChat
+	}
+	if chainPush != nil {
+		return chainPush, nil
 	}
 	if pushNow {
 		return s.autoPushTurn(autoPush, allEvidence), nil
