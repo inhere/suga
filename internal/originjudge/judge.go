@@ -20,6 +20,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/inhere/suga/internal/judgecall"
 	"github.com/inhere/suga/pkg/agentcore/api"
 	"github.com/inhere/suga/pkg/agentcore/redact"
 )
@@ -84,70 +85,27 @@ const systemPrompt = `你是 suga 的外部来源审查员。一次工具调用�
 // otherwise through Generate. The reply must parse strictly (ErrParse
 // otherwise); a cancelled ctx returns ctx.Err().
 func Judge(ctx context.Context, p api.Provider, in Input) (Verdict, error) {
-	req := &api.GenerateRequest{
-		System:    systemPrompt,
-		Messages:  []api.Message{{Role: "user", Content: buildPrompt(in)}},
-		MaxTokens: maxOutputTokens,
-	}
-	var (
-		res *api.GenerateResult
-		err error
-	)
-	text := ""
-	if sp, ok := p.(api.StreamingProvider); ok {
-		var buf strings.Builder
-		res, err = sp.Stream(ctx, req, func(_ context.Context, ev api.StreamEvent) error {
-			switch ev.Kind {
-			case api.StreamEventTextDelta:
-				buf.WriteString(ev.Delta)
-			case api.StreamEventRetry:
-				// The failed attempt restarts its text from the beginning.
-				if restart, _ := ev.Metadata["restart"].(bool); restart {
-					buf.Reset()
-				}
-			}
-			return nil
-		})
-		text = buf.String()
-	} else {
-		res, err = p.Generate(ctx, req)
-	}
-	if cerr := ctx.Err(); cerr != nil {
-		return Verdict{}, cerr
-	}
+	text, inTok, outTok, err := judgecall.Call(ctx, p, systemPrompt, buildPrompt(in), maxOutputTokens)
 	if err != nil {
+		if errors.Is(err, judgecall.ErrEmpty) {
+			return Verdict{}, fmt.Errorf("%w: empty result", ErrParse)
+		}
 		return Verdict{}, err
 	}
-	if res == nil {
-		return Verdict{}, fmt.Errorf("%w: empty result", ErrParse)
-	}
-	if strings.TrimSpace(text) == "" {
-		text = res.Content
-	}
 	v, perr := parseVerdict(text)
-	v.InTokens, v.OutTokens = res.Usage.InputTokens, res.Usage.OutputTokens
-	if perr != nil {
-		return v, perr
-	}
-	return v, nil
+	v.InTokens, v.OutTokens = inTok, outTok
+	return v, perr
 }
 
 // parseVerdict accepts only a JSON object with exactly the keys decision and
 // reason, decision being allow, deny or ask, and nothing after it.
 func parseVerdict(text string) (Verdict, error) {
-	text = strings.TrimSpace(text)
-	dec := json.NewDecoder(strings.NewReader(text))
-	dec.DisallowUnknownFields()
 	var raw struct {
 		Decision *string `json:"decision"`
 		Reason   *string `json:"reason"`
 	}
-	if err := dec.Decode(&raw); err != nil {
+	if err := judgecall.DecodeStrict(text, &raw); err != nil {
 		return Verdict{}, fmt.Errorf("%w: %v", ErrParse, err)
-	}
-	// Anything after the first value (another object, prose) is a failure.
-	if int(dec.InputOffset()) != len(text) {
-		return Verdict{}, fmt.Errorf("%w: trailing content", ErrParse)
 	}
 	if raw.Decision == nil || raw.Reason == nil {
 		return Verdict{}, fmt.Errorf("%w: missing field", ErrParse)
