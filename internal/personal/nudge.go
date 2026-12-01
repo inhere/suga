@@ -31,6 +31,9 @@ const (
 	NudgeActionPushed   = "pushed"
 	NudgeActionHinted   = "hinted"
 	NudgeActionRecorded = "recorded"
+	// NudgeActionGoStopped is the action of the chain event chat's :go writes
+	// once when a push chain ends (RecordNudgeStop).
+	NudgeActionGoStopped = "go_stopped"
 )
 
 // nudgeTailChars is how much of the end of an answer is searched for a promise
@@ -237,6 +240,48 @@ func (r *Runner) OpenPlanSteps(ctx context.Context, sessionID string) []string {
 	return openPlanSteps(latestPlanModel(sessionID, r.latestPlan(ctx, sessionID)))
 }
 
+// PlanSnapshot is the session's latest plan as the go chain compares it.
+type PlanSnapshot struct {
+	Exists    bool     // the session has a decodable plan
+	Raw       string   // the plan entry as stored (latestPlan), for "is it the same plan"
+	Steps     []string // step texts in order (explanation not included)
+	Open      int      // pending + in_progress
+	Completed int
+}
+
+// PlanSnapshot reads the session's latest plan for the go chain. It reuses
+// latestPlan and latestPlanModel; a failed read or an undecodable entry counts
+// as "no plan".
+func (r *Runner) PlanSnapshot(ctx context.Context, sessionID string) PlanSnapshot {
+	raw := r.latestPlan(ctx, sessionID)
+	plan := latestPlanModel(sessionID, raw)
+	if plan == nil {
+		return PlanSnapshot{}
+	}
+	snap := PlanSnapshot{Exists: true, Raw: raw}
+	for _, step := range plan.Steps {
+		snap.Steps = append(snap.Steps, step.Step)
+		switch step.Status {
+		case native.PlanPending, native.PlanInProgress:
+			snap.Open++
+		case native.PlanCompleted:
+			snap.Completed++
+		}
+	}
+	return snap
+}
+
+// TurnToolOK counts the turn's tool calls that went through (NudgeToolCall.OK).
+func (r *Runner) TurnToolOK(ctx context.Context, sessionID, turnID string) int {
+	n := 0
+	for _, c := range r.turnToolCalls(ctx, sessionID, turnID) {
+		if c.OK {
+			n++
+		}
+	}
+	return n
+}
+
 // latestPlanModel decodes the session's latest plan entry; nil when the session
 // never made one. The entry JSON itself is read by latestPlan (segment_handoff.go).
 func latestPlanModel(sessionID, raw string) *native.Plan {
@@ -307,5 +352,15 @@ func RecordNudge(ctx context.Context, rec nudgeRecorder, sessionID, action strin
 	rec.RecordEvent(ctx, sessionID, HostEvent{
 		Kind: store.EventNudge, Name: "turn", Status: "ok",
 		Attrs: map[string]any{"rule": finding.Rule, "kind": finding.Kind, "action": action, "evidence": finding.Evidence},
+	})
+}
+
+// RecordNudgeStop writes the chain event of the go chain: kind=nudge, name="go"
+// (a chain event, not a turn's rule hit), attrs action=go_stopped, reason (the
+// stop code) and pushes (how many pushes the chain made).
+func RecordNudgeStop(ctx context.Context, rec nudgeRecorder, sessionID, reason string, pushes int) {
+	rec.RecordEvent(ctx, sessionID, HostEvent{
+		Kind: store.EventNudge, Name: "go", Status: "ok",
+		Attrs: map[string]any{"action": NudgeActionGoStopped, "reason": reason, "pushes": pushes},
 	})
 }
