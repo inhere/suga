@@ -356,12 +356,14 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		if scopeErr != nil {
 			return scopeErr
 		}
-		inputHistory, historyErr := newInputHistory(cwd, scope, appconfig.ChatHistoryEnabled(), size)
+		inputHistory, historyErr := newInputHistory(cwd, scope, sessionID, appconfig.ChatHistoryEnabled(), size)
 		if historyErr != nil {
 			return historyErr
 		}
 		if inputSource.terminal != nil {
 			inputSource.terminal.SetHistory(inputHistory.lines())
+			// Ctrl-R searches a wider list than Up/Down under the session scope.
+			inputSource.terminal.SetSearchHistory(inputHistory.searchLines())
 			installCompletion(inputSource, opts.Dirs, modelRefs(opts.ModelOptions))
 		}
 		// Only lines received from the local keyboard are recorded; deliveries and

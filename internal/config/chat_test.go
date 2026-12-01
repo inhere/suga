@@ -476,16 +476,10 @@ func TestChatColors(t *testing.T) {
 	})
 }
 
-// TestChatHistoryScope: chat.history_scope 默认 project，接收 project/all，
+// TestChatHistoryScope: chat.history_scope 接收 session/project/all（默认见下个测试），
 // 其他值报错而不是静默改默认行为。
 func TestChatHistoryScope(t *testing.T) {
 	load := chatConfigLoader(t)
-	t.Run("default project", func(t *testing.T) {
-		load(t, "model: openai/m\n")
-		got, err := ChatHistoryScope()
-		assert.NoErr(t, err)
-		assert.Eq(t, "project", got)
-	})
 	t.Run("project", func(t *testing.T) {
 		load(t, "chat:\n  history_scope: project\n")
 		got, err := ChatHistoryScope()
@@ -529,5 +523,27 @@ func TestChatNotifySettings(t *testing.T) {
 		load(t, "chat:\n  notify: pager\n")
 		_, err := ChatNotifyMode()
 		assert.Err(t, err)
+	})
+}
+
+// TestChatHistoryScopeSession: session 是合法取值，也是默认值。
+func TestChatHistoryScopeSession(t *testing.T) {
+	load := chatConfigLoader(t)
+	t.Run("explicit session", func(t *testing.T) {
+		load(t, "chat:\n  history_scope: Session\n")
+		got, err := ChatHistoryScope()
+		assert.NoErr(t, err)
+		assert.Eq(t, ChatHistoryScopeSession, got)
+	})
+	t.Run("default is session", func(t *testing.T) {
+		load(t, "model: openai/m\n")
+		got, err := ChatHistoryScope()
+		assert.NoErr(t, err)
+		assert.Eq(t, "session", got)
+	})
+	t.Run("error names session", func(t *testing.T) {
+		load(t, "chat:\n  history_scope: everyone\n")
+		_, err := ChatHistoryScope()
+		assert.ErrMsgContains(t, err, "session, project or all")
 	})
 }

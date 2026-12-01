@@ -13,14 +13,14 @@ import (
 func TestInputHistoryLoadOrderAndRedaction(t *testing.T) {
 	t.Setenv("SUGA_HOME", t.TempDir())
 	t.Run("disabled history does not read or write", func(t *testing.T) {
-		h, err := newInputHistory(t.TempDir(), "project", false, 3)
+		h, err := newInputHistory(t.TempDir(), "project", "", false, 3)
 		assert.NoErr(t, err)
 		assert.False(t, h.enabled)
 		assert.Eq(t, "", h.path)
 		assert.NoErr(t, h.add("not persisted"))
 	})
 	run := t.TempDir()
-	h, err := newInputHistory(run, "project", true, 3)
+	h, err := newInputHistory(run, "project", "", true, 3)
 	assert.NoErr(t, err)
 	assert.NoErr(t, h.add("old"))
 	h.entries = append(h.entries, historyEntry{Workspace: t.TempDir(), Text: "other"})
@@ -28,7 +28,7 @@ func TestInputHistoryLoadOrderAndRedaction(t *testing.T) {
 	// project 范围下另一项目的条目不召回；all 范围的行为在
 	// TestInputHistoryProjectScope 里单独验证。
 	assert.Eq(t, []string{"old", "token=[REDACTED]"}, h.lines())
-	loaded, err := newInputHistory(run, "project", true, 3)
+	loaded, err := newInputHistory(run, "project", "", true, 3)
 	assert.NoErr(t, err)
 	assert.Eq(t, []string{"old", "token=[REDACTED]"}, loaded.lines())
 }
@@ -36,7 +36,7 @@ func TestInputHistoryLoadOrderAndRedaction(t *testing.T) {
 func TestInputHistoryConcurrentAppend(t *testing.T) {
 	t.Setenv("SUGA_HOME", t.TempDir())
 	root := t.TempDir()
-	h, err := newInputHistory(root, "project", true, 1000)
+	h, err := newInputHistory(root, "project", "", true, 1000)
 	assert.NoErr(t, err)
 	var wg sync.WaitGroup
 	for i := 0; i < 20; i++ {
@@ -54,7 +54,7 @@ func TestInputHistoryTrimAndReload(t *testing.T) {
 	t.Setenv("SUGA_HOME", t.TempDir())
 	t.Run("keeps a margin before trimming", func(t *testing.T) {
 		work := t.TempDir()
-		h, err := newInputHistory(work, "project", true, 10)
+		h, err := newInputHistory(work, "project", "", true, 10)
 		assert.NoErr(t, err)
 		for i := 0; i < historyTrimLimit(10); i++ {
 			assert.NoErr(t, h.add(string(rune('a'+i))))
@@ -63,23 +63,23 @@ func TestInputHistoryTrimAndReload(t *testing.T) {
 		assert.NoErr(t, err)
 		assert.Eq(t, historyTrimLimit(10), len(strings.Split(strings.TrimSpace(string(data)), "\n")))
 		assert.NoErr(t, h.add("last"))
-		loaded, err := newInputHistory(work, "project", true, 10)
+		loaded, err := newInputHistory(work, "project", "", true, 10)
 		assert.NoErr(t, err)
 		assert.Eq(t, 10, len(loaded.entries))
 		assert.Eq(t, "last", loaded.entries[len(loaded.entries)-1].Text)
 	})
 	t.Run("does not lose another process append", func(t *testing.T) {
 		work := t.TempDir()
-		h1, err := newInputHistory(work, "all", true, 3)
+		h1, err := newInputHistory(work, "all", "", true, 3)
 		assert.NoErr(t, err)
 		assert.NoErr(t, h1.add("one"))
 		other := t.TempDir()
-		h2, err := newInputHistory(other, "all", true, 3)
+		h2, err := newInputHistory(other, "all", "", true, 3)
 		assert.NoErr(t, err)
 		assert.NoErr(t, h2.add("two"))
 		assert.NoErr(t, h1.add("three"))
 		assert.NoErr(t, h2.add("four"))
-		loaded, err := newInputHistory(work, "all", true, 3)
+		loaded, err := newInputHistory(work, "all", "", true, 3)
 		assert.NoErr(t, err)
 		assert.Eq(t, []string{"three", "two", "four"}, loaded.lines())
 	})
@@ -101,17 +101,17 @@ func TestInputHistoryProjectScope(t *testing.T) {
 
 	t.Run("a subdirectory and the repository root are one project", func(t *testing.T) {
 		t.Setenv("SUGA_HOME", t.TempDir())
-		h, err := newInputHistory(sub, "project", true, 100)
+		h, err := newInputHistory(sub, "project", "", true, 100)
 		assert.NoErr(t, err)
 		assert.Eq(t, repo, h.workspace)
 	})
 
 	t.Run("project scope recalls only the current project", func(t *testing.T) {
 		t.Setenv("SUGA_HOME", t.TempDir())
-		h, err := newInputHistory(repo, "project", true, 100)
+		h, err := newInputHistory(repo, "project", "", true, 100)
 		assert.NoErr(t, err)
 		assert.NoErr(t, h.add("mine"))
-		ho, err := newInputHistory(other, "project", true, 100)
+		ho, err := newInputHistory(other, "project", "", true, 100)
 		assert.NoErr(t, err)
 		assert.NoErr(t, ho.add("theirs"))
 		// 手工补的条目：旧记录里存的 cwd（本仓库的子目录）、大小写不同的同一
@@ -126,7 +126,7 @@ func TestInputHistoryProjectScope(t *testing.T) {
 
 	t.Run("all scope keeps the old cross-project order", func(t *testing.T) {
 		t.Setenv("SUGA_HOME", t.TempDir())
-		ha, err := newInputHistory(repo, "all", true, 100)
+		ha, err := newInputHistory(repo, "all", "", true, 100)
 		assert.NoErr(t, err)
 		assert.NoErr(t, ha.add("b1"))
 		ha.entries = append(ha.entries,
@@ -138,7 +138,7 @@ func TestInputHistoryProjectScope(t *testing.T) {
 
 	t.Run("an empty scope behaves like project", func(t *testing.T) {
 		t.Setenv("SUGA_HOME", t.TempDir())
-		hd, err := newInputHistory(repo, "", true, 100)
+		hd, err := newInputHistory(repo, "", "", true, 100)
 		assert.NoErr(t, err)
 		assert.NoErr(t, hd.add("d1"))
 		hd.entries = append(hd.entries, historyEntry{Workspace: other, Text: "other project"})
