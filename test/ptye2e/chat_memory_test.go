@@ -113,10 +113,35 @@ func TestChatMemory(t *testing.T) {
 // taken before it: the checks then only see the output of this line.
 func memoryStep(t *testing.T, s *ptytest.Session, line string, prev int) int {
 	t.Helper()
-	promptReady(t, s, prev)
+	memoryPromptReady(t, s, prev)
 	m := s.Mark()
 	s.SendLine(line)
 	return m
+}
+
+// memoryPromptReady is promptReady with the screen as a second witness: after a
+// turn whose question was answered the prompt row is repainted (answeredPrompt
+// types into it and clears it again), and under load (a slow windows-latest
+// runner, suga-11q6) the bytes after prev may not spell "line break + ❯" although
+// the screen shows the prompt alone on its input row - the screen had said ready
+// two checks earlier. The prompt counts as up when either the bytes after prev
+// match promptReady's pattern or the input row reads as the bare prompt; the
+// turn before has always ended by then (each step waits for its "tokens · "
+// line), so a bare prompt row cannot be a stale one.
+func memoryPromptReady(t *testing.T, s *ptytest.Session, prev int) {
+	t.Helper()
+	end := time.Now().Add(15 * time.Second)
+	ok := false
+	for !ok {
+		ok = s.Expect(freshPrompt, prev, 50*time.Millisecond) || inputRow(s, chatCols) == approvalPrompt
+		if !ok && time.Now().After(end) {
+			break
+		}
+	}
+	check(t, "next prompt is up", ok)
+	if !ok {
+		t.Logf("next prompt is up: text tail %q; input row %q", tail(s.Since(prev)), inputRow(s, chatCols))
+	}
 }
 
 // answeredPrompt checks the input row after a turn whose question was answered
