@@ -601,3 +601,20 @@ func TestRendererLoopGuardLine(t *testing.T) {
 	assert.Eq(t, 1, strings.Count(got, "↻ 重复调用"), got)
 	assert.StrContains(t, got, "↻ 重复调用 file_read ×3，已提醒模型")
 }
+
+// TestRendererGoPush: a go chain push line is light blue, apart from the gray
+// hints, and plain without color.
+func TestRendererGoPush(t *testing.T) {
+	t.Run("colored", func(t *testing.T) {
+		color.ForceColor()
+		t.Cleanup(func() { color.RevertColorLevel() })
+		var out bytes.Buffer
+		newRenderer(rendererOptions{Out: &out, Color: true}).GoPush("↻ :go 自动推回（第 1/9 次）：x")
+		assert.StrContains(t, out.String(), "\x1b[94m↻ :go 自动推回（第 1/9 次）：x\x1b[0m")
+	})
+	t.Run("plain", func(t *testing.T) {
+		var out bytes.Buffer
+		newRenderer(rendererOptions{Out: &out}).GoPush("↻ x")
+		assert.Eq(t, "↻ x\n", out.String())
+	})
+}

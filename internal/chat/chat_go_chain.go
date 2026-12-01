@@ -52,6 +52,10 @@ type goChain struct {
 	// the next keyboard turn.
 	stoppedThisChain bool
 	pushes, stalls   int
+	// openPushes is what pushes started at (1 for an unwritten `:go`, which is
+	// itself the first push; 0 for `:go 文字`): pushes-openPushes are the pushes
+	// the chain made by itself, shown in the stop line.
+	openPushes int
 	// open is the plan at chain start (to tell the chain's own plan from an old
 	// one); base is the progress baseline, re-taken after every chain turn.
 	open, base personal.PlanSnapshot
@@ -203,6 +207,7 @@ func (s *chatState) openGoChain() {
 	if c.withText {
 		c.pushes = 0
 	}
+	c.openPushes = c.pushes
 	c.stopReq.Store(false)
 	c.open, c.base = snap, snap
 	c.opening, c.withText = false, false
@@ -283,9 +288,12 @@ func (s *chatState) goChainExit(result personal.RunResult, runErr error, cancell
 		return nil
 	}
 	c.pushes, c.stalls, c.base = next.pushes, next.stalls, next.base
-	s.render.Hint("⚠ " + nudgeHintText(push) + " " + s.tr().T("status.go.chain_push", map[string]any{
-		"n": c.pushes, "limit": goChainLimit,
-	}))
+	// The marker leads the line (the evidence after it can be long) and counts
+	// the chain's own pushes, as the stop line does: of the 10, an unwritten
+	// `:go` used the first.
+	s.render.GoPush("↻ " + s.tr().T("status.go.chain_push", map[string]any{
+		"n": c.pushes - c.openPushes, "limit": goChainLimit - c.openPushes,
+	}) + nudgeHintText(push))
 	s.recordNudge(push, nil)
 	s.interruptStopWait()
 	return &steerTurn{line: line, injected: true, push: true}
@@ -303,7 +311,10 @@ func (s *chatState) endGoChain(code string, show bool) {
 	if !show {
 		return
 	}
-	line := "⏹ " + s.tr().T("status.go.stopped", map[string]any{"reason": s.tr().T("status.go.reason." + code)})
+	line := "⏹ " + s.tr().T("status.go.stopped", map[string]any{
+		"reason": s.tr().T("status.go.reason." + code),
+		"auto":   max(0, c.pushes-c.openPushes),
+	})
 	switch code {
 	case goStopPlanDone, goStopJudgeDone, goStopDone:
 		s.render.Hint(line)

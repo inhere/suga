@@ -6,6 +6,8 @@
 
 ### 变更
 
+- 链自己推回的那一行改为浅蓝色、标记放在行首：`↻ :go 自动推回（第 N/M 次）：<证据>`（原为行尾灰色的 `· :go 继续中（第 N/10 次）`，夹在证据后面不易看到）；N 只数链自己推的次数，不带文字的 `:go` 占了 10 次里的第 1 次，此时 M 为 9。
+- 停止行带上自动推回次数：`⏹ :go 已停止：<原因>（自动推回 N 次）`；trace 的 `pushes` 含义不变（含不带文字的 `:go` 本身）。
 - chat 输入历史按会话区分（issue `suga-fvj6`）：`chat.history_scope` 新增 `session` 并成为默认（原默认 `project`）。↑↓ 只翻当前会话输入（`--resume` 回到旧会话能翻到它以前的输入），Ctrl-R 搜整个项目；`history.jsonl` 条目新增 `session` 字段，没有该字段的旧记录不进 ↑↓、只出现在 Ctrl-R 搜索里。想恢复旧行为设 `chat.history_scope: project`；`all` 不变。`pkg/chatui/lineedit` 新增 `Terminal.SetSearchHistory`（未调用时 Ctrl-R 仍搜 ↑↓ 的列表）。
 
 ### 依赖

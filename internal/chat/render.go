@@ -679,6 +679,15 @@ func (r *Renderer) Hint(text string) {
 	fmt.Fprintln(r.opts.Out, r.paint(color.Gray, text))
 }
 
+// GoPush prints the line of a push the go chain made by itself, in light blue:
+// a push turn has no input line of its own, so this line is what tells it apart
+// from the gray hints (and the prompt's cyan, the approval's yellow, the
+// external messages' magenta).
+func (r *Renderer) GoPush(text string) {
+	r.stopThinking()
+	fmt.Fprintln(r.opts.Out, r.paint(color.FgLightBlue, text))
+}
+
 // Interrupt reports a turn that was interrupted while it ran (Ctrl-C) on the
 // chat output, in place of the runner's cancellation error: the catalog's
 // notice, never the runner's raw "context canceled". cmd/suga still reports the

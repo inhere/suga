@@ -75,7 +75,10 @@ func TestChatGoChain(t *testing.T) {
 		s, env, ws := startGoChain(t, binary, fake)
 		firstTurn(t, s)
 		s.SendLine(":go")
-		waitStopLine(t, s, "the plan-done stop line", `计划已完成`, 40*time.Second)
+		// Each push the chain makes by itself shows a line led by its marker (the
+		// :go itself used push 1 of the 10).
+		untilScreen(t, s, chatCols, "the chain's own push shows its line", `↻ :go 自动推回（第 2/9 次）：`)
+		waitStopLine(t, s, "the plan-done stop line", `计划已完成（自动推回 2 次）`, 40*time.Second)
 		reasons, pushes := exitAndStops(t, binary, s, env, ws)
 		check(t, "trace: one go_stopped, plan_done", strings.Join(reasons, ",") == "plan_done")
 		// the :go turn is the first push, two more complete the plan
