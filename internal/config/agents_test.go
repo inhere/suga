@@ -147,3 +147,18 @@ func TestReadNudgeJudgeSetting(t *testing.T) {
 		assert.NoErr(t, ValidateConfigKey("agents.nudge_judge"))
 	})
 }
+
+// TestValidateConfigKeyAgentsNudge: `config set agents.nudge` is validated
+// before it is written, like agents.nudge_chat and agents.nudge_judge.
+func TestValidateConfigKeyAgentsNudge(t *testing.T) {
+	t.Run("invalid value is refused", func(t *testing.T) {
+		loadYAML(t, "agents:\n  nudge: maybe\n")
+		assert.ErrMsgContains(t, ValidateConfigKey("agents.nudge"), "agents.nudge must be on or off")
+	})
+	t.Run("valid values pass", func(t *testing.T) {
+		for _, raw := range []string{"on", "off", "true", "false"} {
+			loadYAML(t, "agents:\n  nudge: "+raw+"\n")
+			assert.NoErr(t, ValidateConfigKey("agents.nudge"), raw)
+		}
+	})
+}

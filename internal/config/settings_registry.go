@@ -760,11 +760,13 @@ func dispatchConfigReader(reader string) error {
 		_, err = ReadTaskSettings()
 	case "agents":
 		if _, err = ReadAgentSettings(); err == nil {
-			// agents.nudge_chat is validated before it is written, so
-			// `suga config set agents.nudge_chat bad` fails instead of chat
-			// reporting it at every start.
-			if _, err = ReadNudgeChatSetting(); err == nil {
-				_, err = ReadNudgeJudgeSetting()
+			// agents.nudge, nudge_chat and nudge_judge are validated before
+			// they are written, so `suga config set agents.nudge_chat bad`
+			// fails instead of chat reporting it at every start.
+			if _, err = ReadNudgeSetting(); err == nil {
+				if _, err = ReadNudgeChatSetting(); err == nil {
+					_, err = ReadNudgeJudgeSetting()
+				}
 			}
 		}
 	case "snapshots":
