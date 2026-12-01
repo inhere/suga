@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # chat `:go` 持续推回与判定小修 实施计划
 
-> 状态：Draft 0.1 / 待评审
+> 状态：Draft 0.2 / 第 1 轮（standards PASS、spec BLOCKED：PP1）后修订，待第 2 轮
 > issue：suga-7gij（主）、suga-rir2、suga-7fux、suga-dlzl
 
 - 思考模式：RIGOROUS；expansion_policy=DEFER_OR_REQUEST。
@@ -14,13 +14,14 @@
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
 | 0.1 | 2026-12-01 | Claude | 初稿 |
+| 0.2 | 2026-12-01 | Claude | 第 1 轮修订：列明因新语义需适配的既有 chat 单测与 ptye2e 场景并放开适配（PP1）；定义 `goStopCode`/`decideGoStep` 签名、判定替身改返回 `StallVerdict`（PP2、PG3）；`stopReq` 无条件置位（PP3）；任务通知改用 `Manager.HasNotices` 只查不取（PP4）；本链计划按条目原文比较（PP5）；⑰ 假模型 `GoPlanOnce`（PP6）；开链回合识别与 `appendRequest` 新增（PP7）；测试名与 `-run` 选择器对齐（PP8）；Esc 取消显示停止行（PP9）；补 `asks` 反向验证（PP10、PG1）；停止行文案与颜色（PP11）；`usage.go` 文案（PP12）；trace 显示必做与 `name=go`（PP13、PG8）；D6 读取器分支（PP14）；`stallRequest` 抽函数（PP15）；`RunFailed` 与材料清空（PP16）；漏列单测（PG2）；新测试放新文件（PG4）；授权逐项（PG5）；运行目录与 TMPDIR（PG6）；`config set` 真实分发测试（PG7）；投递快照列为已知残余（PP17） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
 ## 目标与完成定义
 
 1. go 链（设计 D1–D4）：
-   - `decideGoStep`、`goStopCode` 的单测覆盖设计“验证”一节 chat 部分的每一项（推回顺序、D3 每个原因码、进展基线、本链计划、预判不改状态、`go_stopped` 每链一次、链停后 auto 不推、`:nudge off` 只用计划步骤、`stopReq`）；
+   - `goStopCode`、`decideGoStep` 与出口 `goChainExit` 的单测覆盖设计“验证”一节 chat 部分的每一项（推回顺序、D3 每个原因码、进展基线、本链计划、预判不改状态、`go_stopped` 每链一次、链停后 auto 不推、`:nudge off` 只用计划步骤、`stopReq`）；
    - ptye2e ⑬–⑱ 加入 `make smoke-go`，Linux 与 Windows 都通过，每个场景反向验证一次；
    - auto 出口补查 Tab 排队有单测（设计待确认③）。
 2. D5：`originjudge` 的输出上限为 2048，单测断言。
@@ -36,16 +37,21 @@
   - `internal/originjudge/judge.go`、`judge_test.go`。
   - `internal/config/`：`providers.go`（`ModelSettings.JudgeThinking`）、`settings_registry.go`、`settings_registry_readers.go`、`settings_protected_test.go` 及读取测试。
   - `internal/wiring/runtime_build.go`、`stall_judge_test.go` 或 `origin_judge_test.go`（`judgeModelSpec` 用例）。
-  - `internal/cli/run.go`（注入 run 的判定请求）、`nudge_test.go`。
-  - `internal/chat/`：新文件 `chat_go_chain.go`、`chat_go_chain_test.go`；修改 `chat_go.go`、`chat_nudge.go`、`chat_turn.go`、`steering.go`（`:nudge` 置 `stopReq` 的调用点）、`chat_go_test.go`。
-  - i18n：`internal/i18n/catalog/{en,zh}/status.ini`。
-  - `test/ptye2e/chat_nudge_test.go`（或新文件 `chat_go_chain_test.go`）、`fakellm_test.go`（新模式 `goplan`）。
+  - `internal/cli/run.go`（`stallRequest`）及其单测、`config_*_test.go`（真实分发用例）。
+  - `internal/chat/`：新文件 `chat_go_chain.go`、`chat_go_chain_test.go`；修改 `chat_go.go`、`chat_nudge.go`、`chat_turn.go`、`chat_input.go`、`chat.go`（一行）、`steering.go`（仅当需要）、`chat_go_test.go`（列明的适配）。
+  - i18n：`internal/i18n/catalog/{en,zh}/status.ini`、`cmd.ini`（`usage.go`）。
+  - `test/ptye2e/`：新文件 `chat_go_chain_test.go`、`fakellm_gochain_test.go`；`fakellm_test.go`（分派一行）；`chat_nudge_test.go`（列明的适配）。
   - 文档：`README.md`、`README.zh-CN.md`、`skills/suga-guide/references/{chat,config}.md`、CHANGELOG「未发布」。
 - 排除：
   - 设计非目标与已知残余；ACP、run 的推回次数、`:nudge auto` 的上限不改；
   - 存储 schema、`pkg/agentcore` 公开接口不改；
   - 发版、推送、安装。
-- 授权：批准本计划只授权进入实施请求。执行请求将覆盖：主机建 worktree `.worktrees/gochain`（分支 `feat/go-chain`）、本地提交、合并到本地 main 与清理。
+- 授权：批准本计划只授权进入实施请求。执行请求将逐项覆盖：
+  - 主机建 worktree `.worktrees/gochain`（分支 `feat/go-chain`）、本地提交、合并到本地 main、删除 worktree 与分支；
+  - 子 agent（sonnet）调用模型 provider；
+  - 主机 job：Windows `go test ./...` 与 `make smoke-go`；
+  - 真实 provider：stall 评测 holdout 1 次（判定模型 command-code/deepseek-v4.1-flash，`models.judge_thinking: off`）与 chat `:go` 一次（联网，产生费用）；
+  - 关 issue（suga-7gij、suga-rir2、suga-7fux、suga-dlzl）与 tracker 提交。
 - `host_or_non_offline_action=REQUIRED`。下列动作都不推送、不发布：
   - 主机建 worktree、合并与清理（gofer exec job）；
   - 子 agent 调用模型 provider；真实 provider 验证与 stall 评测调用判定模型（联网，产生费用）；
@@ -110,7 +116,7 @@
   - 只暂存本任务的文件，提交前核对 `git diff --cached --name-only`；禁用 `git stash`、`git reset`、`git checkout -- <他人路径>`。
   - 首个提交不晚于开始后 20 分钟；用 `--sync`，不起空等的后台任务。
   - 断言用 `github.com/gookit/goutil/x/assert`，同一方法的多个用例包在 `t.Run` 里。
-  - 新增的既有测试改动只允许为适配新签名的机械修改，逐个写进提交说明。
+  - 既有测试只允许两类改动：T3、T4 列明的新语义适配，以及为新签名做的机械修改；逐个写进提交说明。
 - 反向验证写法：临时改动必须能编译；输出里有对应断言失败，且没有 `[build failed]`；恢复后把结果写进提交说明。
 - fail-closed：
   - `go build ./...`、focused 测试或反向验证不符合预期时停止并记录；遇到他人改动时停止；不新增第三方依赖。
@@ -133,7 +139,7 @@ T1–T5 由同一个子 agent 依次完成，不并行改同一棵 worktree；�
 
 ### T1 personal 导出与判定结果分类
 
-- 文件: `internal/personal/nudge.go`、`nudge_stall.go`、`turn_prompt.go`、`trace.go`（仅当 `go_stopped` 需要显示分支），对应 `_test.go`。
+- 文件: `internal/personal/nudge.go`、`nudge_stall.go`、`turn_prompt.go`、`trace.go`，对应 `_test.go`。
 - 动作:
   1. `nudge.go` 新增：
 
@@ -141,6 +147,7 @@ T1–T5 由同一个子 agent 依次完成，不并行改同一棵 worktree；�
      // PlanSnapshot is the session's latest plan as the go chain compares it.
      type PlanSnapshot struct {
          Exists    bool     // the session has a decodable plan
+         Raw       string   // the plan entry as stored (latestPlan), for "is it the same plan"
          Steps     []string // step texts in order (explanation not included)
          Open      int      // pending + in_progress
          Completed int
@@ -149,7 +156,8 @@ T1–T5 由同一个子 agent 依次完成，不并行改同一棵 worktree；�
      // TurnToolOK counts the turn's tool calls that went through (NudgeToolCall.OK).
      func (r *Runner) TurnToolOK(ctx context.Context, sessionID, turnID string) int
      const NudgeActionGoStopped = "go_stopped"
-     // RecordNudgeStop writes kind=nudge,name=go with attrs action=go_stopped, reason, pushes.
+     // RecordNudgeStop writes kind=nudge, name="go" (a chain event, not a turn's
+     // rule hit), attrs action=go_stopped, reason, pushes.
      func RecordNudgeStop(ctx context.Context, rec nudgeRecorder, sessionID, reason string, pushes int)
      ```
 
@@ -168,102 +176,130 @@ T1–T5 由同一个子 agent 依次完成，不并行改同一棵 worktree；�
 
      现有 `StallFinding` 的主体移入 `StallJudge`，`StallFinding` 改为 `v := r.StallJudge(...); return v.Finding, v.Decision == "continue"`，行为与事件不变。
   3. `turn_prompt.go`：把 `turnPrompt` 的注入分支抽为 `func (r *Runner) LatestTypedRequest(ctx context.Context, sessionID string) string`，`turnPrompt` 对注入回合返回它。
-  4. 若 `suga inspect trace` 的 `nudgeTraceParts` 对未知 action 显示异常，加 `go_stopped` 分支（reason、pushes）。
-- 验证（运行目录 worktree 根）：
-  - `TMPDIR=/tmp/sgotmp/gochain go test -race ./internal/personal/ -run 'PlanSnapshot|TurnToolOK|RecordNudgeStop|StallJudge|StallFinding|LatestTypedRequest|TurnPrompt'`
-  - 单测：`PlanSnapshot` 无计划/有未完成/全部完成三例；`IgnoreQuota` 在分桶已满时仍判定、其他筛查（无成功工具、问句、截断）仍拦；`StallJudge` 的 continue/done/wait/error/skipped 五例；`StallFinding` 既有测试不改即过；`LatestTypedRequest` 跳过注入与 rewind 条目、与 `turnPrompt` 注入分支一致。
+  4. `trace.go` 的 `nudgeTraceParts`（`:560`）加 `go_stopped` 分支，显示 reason 与 pushes（现有分支显示不出这两项）；`grep -rn '"turn"' internal/personal internal/cli` 核对按 `name` 过滤 nudge 事件的消费方，有则一并接受 `name="go"`，结果写进提交说明。
+- 验证（运行目录：worktree 根）:
+  - `TMPDIR=/tmp/sgotmp/gochain go test -race ./internal/personal/ -run 'PlanSnapshot|TurnToolOK|RecordNudgeStop|StallJudge|StallFinding|LatestTypedRequest|TurnPrompt|NudgeTraceParts'`
+  - 单测：`TestPlanSnapshot` 无计划/有未完成/全部完成三例；`TestTurnToolOK` 成功、失败、无调用三例；`TestStallJudge` 的 continue/done/wait/error/canceled/skipped 六例，另含“分桶已满时 `IgnoreQuota` 仍判定、无成功工具或问句结尾仍拦”；`StallFinding` 既有测试不改即过；`TestLatestTypedRequest` 跳过注入与 rewind 条目，与 `turnPrompt` 注入分支一致；`TestNudgeTraceParts` 显示 go_stopped。
   - 反向验证：`IgnoreQuota` 同时跳过“成功工具调用”筛查，对应单测失败。
-  - 波次末：`go test -race ./internal/personal/`。
+  - 波次末：`TMPDIR=/tmp/sgotmp/gochain go test -race ./internal/personal/`。
 - 完成标准: 上述测试通过，`StallFinding` 与 `turnPrompt` 的既有测试不改即过，提交说明含反向验证结果。
 - 依赖: 无。
 
 ### T2 判定小修（D5、D6、D7 run 侧）
 
-- 文件: `internal/originjudge/judge.go`、`judge_test.go`；`internal/config/providers.go`、`settings_registry.go`、`settings_registry_readers.go`、`settings_protected_test.go` 与读取测试；`internal/wiring/runtime_build.go` 与其测试；`internal/cli/run.go`、`nudge_test.go`（或 `run` 的测试文件）。
+- 文件: `internal/originjudge/judge.go`、`judge_test.go`；`internal/config/providers.go`、`settings_registry.go`、`settings_registry_readers.go`、`settings_protected_test.go` 与读取测试；`internal/cli/config_*_test.go`（真实分发用例）；`internal/wiring/runtime_build.go`、`origin_judge_test.go`；`internal/cli/run.go`、`run` 的单测文件。
 - 动作:
   1. D5：`maxOutputTokens = 2048`，注释说明理由（带思考的判定模型把 300 全用于思考，见 stalljudge 同名常量）。
   2. D6：
      - `ModelSettings` 加 `JudgeThinking string`，`ReadModelSettings` 读 `models.judge_thinking` 并经 `ParseThinking` 校验，非法值返回 `models.judge_thinking: <ParseThinking 的错误>`。
-     - 注册表加 `{Pattern: "models.judge_thinking", Type: ConfigTypeEnum, Writable: true, Protected: true, ...}`，读取器加显式分支（`suga config get/set` 能读写、`set` 非法值被拒）；`settings_protected_test.go` 分类表加一行。
+     - 注册表加 `{Pattern: "models.judge_thinking", Type: ConfigTypeEnum, Writable: true, Reader: "model", Protected: true}`；`settings_registry_readers.go` 在 `model` 读取器的取值分支与 `effectiveConfigValue` 各加显式分支；不加入 `isModelSelectionKey`（它不选模型）；`settings_protected_test.go` 分类表加一行。
      - `judgeModelSpec`：`settings.JudgeThinking != ""` 时，`models.judge` 分支与回退分支都把 `spec.Thinking` 设为它；未设置时行为不变。
-  3. D7（run）：`run.go` 调 `nudgeAfterTurn` 前，`opts.Injected` 为真时判定请求改为 `runner.LatestTypedRequest(ctx, sessionID)`，否则仍为 `opts.Prompt`。
-- 验证:
-  - `go test -race ./internal/originjudge/ -run MaxOutput`（新增：经假 provider 断言请求的 `MaxTokens == 2048`）。
+  3. D7（run）：在 `run.go` 抽出 `func stallRequest(ctx context.Context, opts runOptions, typed func(context.Context, string) string, sessionID string) string`：`opts.Injected` 为真时返回 `typed(ctx, sessionID)`（传 `runner.LatestTypedRequest`），否则返回 `opts.Prompt`；`run.go:489` 调 `nudgeAfterTurn` 时用它（参数名以实际 opts 类型为准）。
+- 验证（运行目录：worktree 根，命令前缀 `TMPDIR=/tmp/sgotmp/gochain`）:
+  - `go test -race ./internal/originjudge/ -run TestMaxOutputTokens`（新增：经假 provider 断言请求的 `MaxTokens == 2048`）。
   - `go test -race ./internal/config/ -run 'JudgeThinking|Protected'`：读取、非法值、受保护。
-  - `go test -race ./internal/wiring/ -run JudgeModelSpec`：有 `models.judge` 时被覆盖、回退路径被覆盖、未设置时回退为 `minimal`、主模型档位不变。
-  - `go test -race ./internal/cli/ -run 'Nudge.*Injected|Injected.*Stall'`：`--injected` 时判定收到最近键盘请求，非注入时收到原文。
-  - 反向验证：上限改回 300（originjudge 单测失败）；`judgeModelSpec` 忽略新键（wiring 单测失败）；去掉 `Protected`（config 单测失败）；`--injected` 仍传原文（cli 单测失败）。
+  - `go test -race ./internal/cli/ -run 'ConfigSet.*JudgeThinking|StallRequest'`：经 `app.Run` 真实分发 `config set models.judge_thinking bogus` 报错、`off` 成功（受保护键在会话外可写）；`TestStallRequest` 注入/非注入两例。
+  - `go test -race ./internal/wiring/ -run 'TestJudgeModelSpec|TestOriginJudgeSpec'`：新 `TestJudgeModelSpec` 覆盖有 `models.judge` 时被覆盖、回退路径被覆盖、未设置时回退为 `minimal`、主模型档位不变；`TestOriginJudgeSpec` 不改即过。
+  - 反向验证：上限改回 300（originjudge）；`judgeModelSpec` 忽略新键（wiring）；去掉 `Protected`（config）；`stallRequest` 对注入也返回原文（cli）。
   - 波次末：上述四个包全包 `-race`。
-- 完成标准: 测试与反向验证符合预期；`suga config set models.judge_thinking bogus` 报错（单测经真实分发覆盖）。
+- 完成标准: 测试与反向验证符合预期。
 - 依赖: T1（`LatestTypedRequest`）。
 
 ### T3 chat go 链
 
-- 文件: 新 `internal/chat/chat_go_chain.go`、`chat_go_chain_test.go`；修改 `chat_go.go`、`chat_nudge.go`、`chat_turn.go`、`steering.go`、`chat_go_test.go`；`internal/i18n/catalog/{en,zh}/status.ini`。
+- 文件: 新 `internal/chat/chat_go_chain.go`、`chat_go_chain_test.go`；修改 `chat_go.go`、`chat_nudge.go`、`chat_turn.go`、`chat_input.go`、`chat.go`（一行 `taskPending`）、`steering.go`（仅当回合内 `:nudge` 的调用点需要）、`chat_go_test.go`；`internal/i18n/catalog/{en,zh}/status.ini`、`cmd.ini`（`usage.go`）。
+- 既有测试的语义适配（PP1，允许且仅限这些，逐个写进提交说明）：
+  - `chat_go_test.go`：`TestRunTurnAutoPush` 中 bare `:go` 的用例（`:643-656`）、`TestGoNoteReachesModelApart`（`:269`）、`TestGoEvidenceInvalidation` 的 compact 分支（`:242`）——改为断言“第一回合按原内容推回”，并让替身判定返回 done（或计划完成）使链在第一回合后停，断言停止码；不得删除原断言的内容检查。
+  - 其他 chat 既有测试只允许为 `autoPushGate`、`stallFinding` 替身签名做机械修改。
 - 动作:
-  1. `chat_go_chain.go` 定义链状态并挂在 `nudgeState.chain`：
+  1. `chat_go_chain.go` 定义链状态（挂在 `nudgeState.chain`）、停止码、纯函数：
 
      ```go
      const goChainLimit = 10      // pushes per chain (user 2026-12-01)
      const goNoProgressLimit = 2  // consecutive chain turns without progress
-     // stop codes (design D3)
-     const (goStopCancelled = "cancelled"; goStopFailed = "failed"; goStopCut = "cut"; goStopUser = "user"
-            goStopPending = "pending"; goStopDenied = "denied"; goStopAsks = "asks"; goStopPlanDone = "plan_done"
-            goStopLimit = "limit"; goStopNoProgress = "no_progress"; goStopJudgeDone = "judge_done"
-            goStopJudgeWait = "judge_wait"; goStopJudgeError = "judge_error"; goStopDone = "done")
+     const ( // stop codes, design D3
+         goStopCancelled = "cancelled"; goStopFailed = "failed"; goStopCut = "cut"; goStopUser = "user"
+         goStopPending = "pending"; goStopDenied = "denied"; goStopAsks = "asks"; goStopPlanDone = "plan_done"
+         goStopLimit = "limit"; goStopNoProgress = "no_progress"; goStopJudgeDone = "judge_done"
+         goStopJudgeWait = "judge_wait"; goStopJudgeError = "judge_error"; goStopDone = "done")
      type goChain struct {
-         opening, active, stoppedThisChain bool
-         withText bool
+         opening, active, stoppedThisChain, withText bool
          pushes, stalls int
-         open personal.PlanSnapshot // snapshot at chain start (本链计划)
-         base personal.PlanSnapshot // baseline for the next turn's progress
-         stopReq atomic.Bool        // set by a mode-changing :nudge during a turn
+         open, base personal.PlanSnapshot // chain-start snapshot; next turn's progress baseline
+         stopReq atomic.Bool              // set by a mode-changing :nudge (input goroutine)
+         material *goMaterial             // this turn's evidence and judge verdict; reset at turn start
      }
-     // goFacts is everything one decision reads; goStopCode is pure.
-     type goFacts struct { cancelled, exiting, failed, cut, user, pending, denied, asks bool
-                           planOwned bool; cur personal.PlanSnapshot; progress bool; pushes, stalls int }
-     func goStopCode(f goFacts) string // "" when the chain may go on; rows in design D3 order
+     type goMaterial struct { findings []personal.NudgeFinding; verdict *personal.StallVerdict }
+     // goFacts is everything one decision reads.
+     type goFacts struct {
+         cancelled, exiting, failed, cut, user, pending, denied, asks bool
+         cur personal.PlanSnapshot
+         toolOK int
+         modeOff bool
+     }
+     // goStopCode returns the stop code of design D3 rows 1-10 in order, "" when the
+     // chain may go on. It reads chain only, never changes it (nudgeDecide's
+     // pre-check and the exit both call it).
+     func goStopCode(c *goChain, f goFacts) string
+     // decideGoStep is the exit's final decision: (line, push findings) to push, or
+     // a stop code. It is pure apart from the returned update (pushes/stalls/base),
+     // which the caller applies once.
+     func decideGoStep(c *goChain, f goFacts, m *goMaterial, steps []string) (line string, push []personal.NudgeFinding, stop string, next goChainUpdate)
      ```
 
-     `planOwned = open.Open > 0 || !slices.Equal(cur.Steps, open.Steps)`；`progress` 在有本链计划时为 `cur.Completed > base.Completed || !slices.Equal(cur.Steps, base.Steps)`，否则为 `TurnToolOK > 0`。`stalls` 先按本回合进展更新（有进展归零，否则加一）再参与 `no_progress` 判断。
-  2. 开链：`goTurn` 在开回合时置 `chain.opening = true`、`chain.withText`；`beginNudgeTurn` 看到 `opening` 就开链（`active`、`stalls=0`、`stopReq.Store(false)`、`open=base=PlanSnapshot`、`pushes` 不带文字为 1 否则 0），清 `opening`；其余键盘回合开新链时若 `chain.active` 则以 `user` 结束链；injected 非推回回合开始时若 `chain.active` 则以 `pending` 结束链。新键盘链清 `stoppedThisChain`。
-  3. `nudgeDecide`：`chain.active` 时在 off 返回之前进入链分支——模式不是 off 时取规则证据；以当前已知事实调用 `goStopCode` 预判（`cancelled/exiting/user` 取当时值）；预判为空、没有规则证据、本链计划没有未完成步骤、模式不是 off 时，调用 `StallJudge`（`IgnoreQuota: true`，请求见第 6 项）；结果存为本回合材料，不改 `pushes/stalls/base`。链上回合 `nudgeShow` 不显示普通提示行。
-  4. 出口（`runOneTurn` 在 `turnEnd`、`backs`、`completed`、`cancelled` 已知之后，原 `autoPushGate` 处）调用 `s.goChainStep(...)` 终判，唯一一处更新 `pushes/stalls/base`：
-     - 事实取值：`failed`=`runErr != nil` 且非取消；`cut`=`Truncated || WrapUp != "" || EmptyFinal || Status == RunYielded`；`user`=`len(backs) > 0 || hasFollowUp() || chain.stopReq.Load()`；`pending`=`len(source.deliveries) > 0 || (source.taskWake != nil && len(source.taskWake) > 0)`；`denied`=`len(result.DeniedTools) > 0`；`asks`=`NudgeAsks(result.Output) || result.State == RunInputRequired`；`exiting`=`turnEnd.exited`。
-     - 停止码为空时按设计 D2 取推回内容（规则证据 → 本链计划步骤 `goPlanPrompt` → 判定 continue）；判定 done/wait/error/canceled/skipped 分别映射 `judge_done/judge_wait/judge_error/judge_error/done`；推回：`pushes++`，`recordNudge(push, nil)`，显示 `status.go.chain_push`，`interruptStopWait()`，返回 `&steerTurn{line, injected: true, push: true}`。
-     - 停止：`RecordNudgeStop(reason, pushes)`（每链一次）、非 `cancelled` 时显示 `status.go.stopped.<code>`、`chain.active=false`、`stoppedThisChain=true`；有 `backs` 时继续走原有 backs 逻辑。
-     - SIGINT 分支（`s.ctx.Err() != nil`）与 `turnEnd.exited` 分支在返回前若 `chain.active` 则以 `cancelled` 记录结束（不显示）。
-  5. auto：`autoPushGate` 加参数 `hasFollowUp`，排队时不推（auto 与链共用）；`decideAutoPush` 在 `chain.stoppedThisChain` 时返回空。
-  6. 判定请求：`runOneTurn` 记 `nudge.request` 时，带文字 `:go` 的回合改为 `appendRequest(old, "（用户追加："+text+"）")`（old 为空时只用追加）；`askStall` 与链判定在 `nudge.request == ""` 时用 `runner.LatestTypedRequest`。
-  7. `runNudgeCommand`：参数合法且模式确实改变时，若 `chain.active` 则 `chain.stopReq.Store(true)`（提示符处执行时链不活跃，不影响）。
-  8. i18n 中英：`status.go.chain_push`（`⚠ {evidence} · :go 继续中（第 {n}/10 次）`）与 13 个 `status.go.stopped.<code>`（`cancelled` 不显示，不需要文案）。
-- 验证:
-  - `go test -race ./internal/chat/ -run 'GoChain|GoStop|AutoPushGate|DecideAutoPush|GoTurn'`：设计“验证”一节 chat 部分逐项（推回顺序与不受分桶；D3 每个码一例；`stalls` 累计与归零、每回合重取基线、只改说明不算进展；SF1 旧计划；链上改计划算进展；无计划以成功工具计进展；`goOpening` 与排队/插话回合区分；`go_stopped` 每链一次；链停后 auto 不推；`:nudge off` 只用计划步骤；预判不改状态；出口重查 Tab 排队；扣下的 session 消息不计 `pending`；`stopReq` 开链清零；`:go 文字` 追加请求）。
-  - 反向验证：去掉“链停后 auto 不推”、去掉出口排队检查、扣下消息计入 `pending`、`stopReq` 开链不清零、`go_stopped` 记两次，对应单测失败。
-  - 波次末：`go test -race ./internal/chat/`。
-- 完成标准: 测试与反向验证符合预期；`chat_go.go`、`chat_turn.go` 均不超过 1000 行；chat 既有测试除 `autoPushGate` 签名的机械修改外不改即过。
+     - `planOwned = c.open.Open > 0 || f.cur.Raw != c.open.Raw`（条目内容不同即本链计划）。
+     - `progress`：有本链计划时为 `f.cur.Completed > c.base.Completed || !slices.Equal(f.cur.Steps, c.base.Steps)`；否则为 `f.toolOK > 0`。`stalls` 在本回合先按进展更新（有进展归零，否则加一），再参与 `no_progress`。
+     - D2 推回内容：规则证据 → 本链计划未完成步骤 `goPlanPrompt` → `verdict` 为 continue 时用其 `Finding`；verdict 为 done/wait/error/canceled/skipped 分别给 `judge_done/judge_wait/judge_error/judge_error/done`；三项都没有为 `done`。`modeOff` 时只看本链计划步骤。
+  2. 判定替身：`chatState.stallFinding` 改为 `stallJudge func(ctx, sessionID, result, personal.StallInput) personal.StallVerdict`；`askStall` 改用它（auto 仍按 `Decision == "continue"` 取 `Finding`）。
+  3. 开链与回合开始：`goTurn` 在开回合时置 `chain.opening = true`、`chain.withText`；`beginNudgeTurn` 改为返回 `(push, opening bool)`：`opening` 时开链（`active`、`stalls=0`、`stopReq.Store(false)`、`open=base=PlanSnapshot`、`pushes` 不带文字为 1 否则 0、清 `stoppedThisChain`），清 `opening`；其余键盘回合开新链时若 `chain.active` 则以 `user` 结束链并清 `stoppedThisChain`；injected 非推回回合开始时若 `chain.active` 则以 `pending` 结束链（理由：出口已因待处理投递/通知停链，这里兜住 Stop 回复以外的注入回合在链未停时到达的竞态）。每回合开始时 `chain.material = nil`。
+  4. 判定请求（D7 chat 侧）：`runOneTurn` 只在 `!injected && !push && !opening` 时写 `nudge.request = line`；带文字 `:go` 的请求在 `goTurn` 里用新增私有函数 `appendRequest(old, add string) string`（old 为空返回 add，否则 `old + "\n" + add`）写成 `appendRequest(nudge.request, "（用户追加："+text+"）")`；`askStall` 与链判定在 `nudge.request == ""` 时用 `runner.LatestTypedRequest`。
+  5. `nudgeDecide`：`chain.active` 时在 off 返回之前进入链分支——模式不是 off 时取规则证据；以当前已知事实调用 `goStopCode` 预判；预判为空、规则证据为空、本链计划无未完成步骤、模式不是 off 时调用 `StallJudge`（`IgnoreQuota: true`）；结果存入 `chain.material`，不改 `pushes/stalls/base`。链上回合 `nudgeShow` 不显示普通提示行。
+  6. `chat_input.go` 加 `taskPending func() bool`，`chat.go` 在设置 `taskNotice` 处赋 `func() bool { return opts.Tasks.HasNotices(sessionID) }`（只查不取）。
+  7. 出口（`runOneTurn` 在 `turnEnd`、`backs`、`completed`、`cancelled` 已知之后，原 `autoPushGate` 处）调用 `s.goChainExit(...)`，唯一一处应用 `decideGoStep` 的更新：
+     - 事实取值：`failed`=`(runErr != nil && !cancelled) || result.State == personal.RunFailed`；`cut`=`result.Truncated || result.WrapUp != "" || result.EmptyFinal || result.Status == agentcore.RunYielded`；`user`=`len(backs) > 0 || s.hasFollowUp() || chain.stopReq.Load()`；`pending`=`len(s.source.deliveries) > 0 || (s.source.taskPending != nil && s.source.taskPending())`；`denied`=`len(result.DeniedTools) > 0`；`asks`=`personal.NudgeAsks(result.Output) || result.State == personal.RunInputRequired`；`exiting`=`turnEnd.exited`；`cur`=`PlanSnapshot`；`toolOK`=`TurnToolOK(result.TurnID)`。
+     - 推回：`pushes++`，`recordNudge(push, nil)`，显示 `status.go.chain_push`，`interruptStopWait()`，返回 `&steerTurn{line, injected: true, push: true}`；`base` 更新为 `cur`。
+     - 停止：`RecordNudgeStop(reason, pushes)`（每链一次）；显示停止行（`exiting` 时不显示，`cancelled` 由 Esc/单次 Ctrl-C 引起时显示）；`chain.active=false`、`stoppedThisChain=true`；有 `backs` 时继续走原有 backs 逻辑。
+     - SIGINT 分支（`chat_turn.go:395-402`）与 `turnEnd.exited` 分支在返回前若 `chain.active` 则记 `cancelled` 并结束链，不显示。
+  8. auto：`autoPushGate` 加参数 `hasFollowUp`，排队时不推（auto 与链共用）；`decideAutoPush` 在 `chain.stoppedThisChain` 时返回空。
+  9. `runNudgeCommand`：参数合法且模式确实改变时无条件 `chain.stopReq.Store(true)`（原子，不读 `chain.active`；开链时清零，所以提示符处的改动不影响下一条链）。
+  10. 显示与文案：
+      - 推回行：`s.render.Hint("⚠ " + nudgeHintText(push) + " " + T("status.go.chain_push", {n, limit}))`，zh `:go 继续中（第 {{.n}}/{{.limit}} 次）`，en `:go continuing ({{.n}}/{{.limit}})`。
+      - 停止行：`plan_done`、`judge_done`、`done` 用 `s.render.Hint`，其余用 `s.render.Notice`；文字为 `⏹ ` + `T("status.go.stopped", {reason: T("status.go.reason.<code>")})`，zh 模板 `:go 已停止：{{.reason}}`，en `:go stopped: {{.reason}}`；原因 zh/en：cancelled 已取消/cancelled、failed 回合失败/the turn failed、cut 回合被截断或收尾/the turn was cut short、user 你插话、排队或改了模式/you queued, inserted or changed the mode、pending 有新消息或任务通知待处理/a message or task notice is waiting、denied 有工具调用被拒绝/a tool call was denied、asks 模型在等你回答/the model asks you、plan_done 计划已完成/the plan is done、limit 已推满 10 次/reached 10 pushes、no_progress 连续 2 次没有进展/no progress twice in a row、judge_done 判定模型认为已做完/the judge says it is done、judge_wait 判定模型认为在等你/the judge says it waits for you、judge_error 判定失败/the judge failed、done 没有可继续的内容/nothing left to continue。
+      - `cmd.ini` 中英 `usage.go`：改为“开一条推回链，最多 10 次，在计划完成、模型提问、连续 2 次无进展、你插话/排队/改模式/Esc 时停”，保留示例。
+- 验证（运行目录：worktree 根，命令前缀 `TMPDIR=/tmp/sgotmp/gochain`）:
+  - `go test -race ./internal/chat/ -run 'TestGoStopCode|TestDecideGoStep|TestGoChain|TestAutoPushGate|TestDecideAutoPush|TestGoTurn|TestNudgeDecide|TestRunTurn|TestGoNote|TestGoEvidence|TestNudgeRequest'`
+  - 新单测（`chat_go_chain_test.go`，名字以 `TestGoStopCode`、`TestDecideGoStep`、`TestGoChain` 开头）：推回顺序与不受分桶；D3 每个码一例（含 `RunFailed` 无 runErr、`EmptyFinal`、`RunInputRequired`）；`stalls` 累计与归零、每回合重取基线、只改说明文字不算进展；SF1 旧计划（`open.Open==0` 且 Raw 未变 → 不算本链计划）；同文字新计划（Raw 变）算本链计划；无计划以 `toolOK` 计进展；`goOpening` 与排队/插话回合区分；`go_stopped` 每链一次；链停后 auto 不推；`:nudge off` 只用计划步骤；预判不改状态；出口重查 Tab 排队；扣下的 session 消息不计 `pending`、`taskPending` 计入；`stopReq` 开链清零；`:go 文字` 追加请求与 `nudge.request` 为空时用 `LatestTypedRequest`；Esc 取消显示停止行、退出不显示。
+  - 反向验证：去掉“链停后 auto 不推”、去掉出口排队检查、扣下消息计入 `pending`、`stopReq` 开链不清零、`go_stopped` 记两次、去掉问句停止（`asks`），对应单测失败。
+  - 波次末：`go test -race ./internal/chat/` 与 `go test -race ./internal/i18n/...`（若有 catalog 完整性测试）。
+- 完成标准: 测试与反向验证符合预期；`chat_go.go`、`chat_turn.go` 均不超过 1000 行；既有测试只有上面列明的适配。
 - 依赖: T1。
 
 ### T4 ptye2e ⑬–⑱ 与假模型
 
-- 文件: `test/ptye2e/fakellm_test.go`、`test/ptye2e/chat_nudge_test.go` 或新文件 `test/ptye2e/chat_go_chain_test.go`；`Makefile`（仅当 smoke-go 的 `-run` 需要加新名字）。
+- 文件: 新 `test/ptye2e/fakellm_gochain_test.go`（`goplan` 模式的实现，`fakellm_test.go` 的 `switch` 只加一行分派）、新 `test/ptye2e/chat_go_chain_test.go`；`test/ptye2e/chat_nudge_test.go`（仅 PP1 的既有场景适配）。
+- 既有场景的语义适配（PP1，允许且仅限这些）：`chat_nudge_test.go` 的 ②（`:260-275`）、③（`:276-311`）、⑦ 中 `:go during a turn`（`:386-400`）——断言改为“第一推回回合内容不变，链随后以某个停止码停下”（屏幕出现 `⏹`），不删除原有内容断言。
 - 动作:
-  1. `fakellm_test.go` 新模式 `goplan`：普通回合第一步写 `GoPlanSteps` 步计划（第一步 in_progress），回答 `Reply`；用户消息以 `[收工检查]`、`[继续]` 开头的回合：`GoPlanStall` 为假时用 `update_plan` 把下一步标为 completed（全部完成时回答不含问句），为真时只回答；`GoPlanDenyTool` 为真时推回回合先调用一个需要审批的工具。
-  2. 场景（屏幕判断停止行，结束后 `suga inspect trace --json` 检查 `nudge` 事件）：⑬ 3 步 `plan_done`；⑭ `GoPlanStall` `no_progress`；⑮ 推回回合中 Tab 排队 → `user`，排队消息运行后不再推；⑯ 12 步 → `limit`（`pushes=10`）；⑰ 先跑完一个 2 步计划，再开新任务 `:go`，第一回合后不出现 `plan_done`；⑱ 推回回合的工具被人工拒绝 → `denied`（审批交互参照 `chat_approval_test.go`）。
-  3. 场景加入 `make smoke-go`。
-- 验证:
-  - `TMPDIR=/tmp/sgotmp/gochain go test -tags ptye2e ./test/ptye2e/ -run 'GoChain' -count=1`。
-  - 反向验证（各一次）：去掉 10 次上限（⑯）、去掉无进展停止（⑭）、去掉计划完成停止（⑬）、排队不结束链（⑮）、不区分本链计划（⑰）、去掉 `denied` 检查（⑱）。
-  - 波次末：`make smoke-go`（Linux 容器）。
-- 完成标准: 六个场景通过、各自反向验证失败符合预期，`make smoke-go` 通过。
+  1. `goplan` 模式（新文件）：字段 `GoPlanSteps int`、`GoPlanStall bool`、`GoPlanDenyTool bool`、`GoPlanOnce bool`。普通回合：`GoPlanOnce` 为真且会话已写过计划时不写，否则第一步写 `GoPlanSteps` 步计划（第一步 in_progress），回答 `Reply`（承诺继续）。用户消息以 `[收工检查]`、`[继续]` 开头的回合：`GoPlanDenyTool` 时先调用一个需要审批的工具（参照 `chat_approval_test.go` 的工具与配置）；`GoPlanStall` 为假时用 `update_plan` 把下一步标为 completed（全部完成时回答不含问句），为真时只回答。
+  2. 场景（顶层测试 `TestChatGoChain`，子测试编号 ⑬–⑱；屏幕判断停止行，结束后 `suga inspect trace --json` 检查 `nudge` 事件 `action=go_stopped` 的 reason）：
+     - ⑬ 3 步 → `plan_done`；
+     - ⑭ `GoPlanStall` → `no_progress`；
+     - ⑮ 推回回合中 Tab 排队 → `user`，排队消息运行后不再推；
+     - ⑯ 12 步 → `limit`（`pushes=10`）；
+     - ⑰ `GoPlanOnce`：第一个任务把计划推到完成（停于 `plan_done`），再输入新任务（假模型不写新计划、回答承诺继续）后 `:go`：第一推回回合后不以 `plan_done` 停；
+     - ⑱ `GoPlanDenyTool`，审批时拒绝 → `denied`。
+- 验证（运行目录：worktree 根）:
+  - `TMPDIR=/tmp/sgotmp/gochain go test -tags ptye2e ./test/ptye2e/ -run 'TestChatGoChain|TestChatGoNudge' -count=1`（`TestChatGoNudge` 是 `chat_nudge_test.go:248` 的现有顶层测试）。
+  - 反向验证（各一次）：去掉 10 次上限（⑯）、去掉无进展停止（⑭）、去掉计划完成停止（⑬）、排队不结束链（⑮）、`planOwned` 恒为真（⑰）、去掉 `denied` 检查（⑱）。
+  - 波次末：`make smoke-go`（Linux 容器；Makefile 跑整个包，无需改）。
+- 完成标准: 六个场景与适配后的既有场景通过、反向验证失败符合预期，`make smoke-go` 通过；两个新文件与 `fakellm_test.go` 均不超过 1000 行。
 - 依赖: T3。
 
 ### T5 文档同步面
 
 - 文件: `README.md`、`README.zh-CN.md`、`skills/suga-guide/references/chat.md`、`skills/suga-guide/references/config.md`、`CHANGELOG.md`。
 - 动作: `:go` 说明改为“开推回链”，列停止条件与 10 次上限；配置表加 `models.judge_thinking`（受保护；各 provider 档位不同，command-code 无 `minimal`）；`models.judge` 一行注明外部来源裁决上限 2048；CHANGELOG「未发布」加新增与修复各条（含 auto 出口排队修复、`--injected` 判定请求）。
-- 验证: `grep -n "judge_thinking\|:go" README.md README.zh-CN.md skills/suga-guide/references/chat.md skills/suga-guide/references/config.md CHANGELOG.md` 各有对应条目；`git diff --stat` 只含这五个文件。
-- 完成标准: 五处文档与实现一致；中文文档无内部主机名或用户目录。
+- 验证（运行目录：worktree 根）: `grep -n "judge_thinking\|:go" README.md README.zh-CN.md skills/suga-guide/references/chat.md skills/suga-guide/references/config.md CHANGELOG.md` 各有对应条目；`git diff --stat` 只含这五个文件。
+- 完成标准: 五处文档与实现一致；文档无内部主机名或用户目录。
 - 依赖: T2、T3。
 
 ### T6 全量、Windows、真实 provider、合并与清理（我执行）
@@ -271,8 +307,8 @@ T1–T5 由同一个子 agent 依次完成，不并行改同一棵 worktree；�
 - 文件: 无新业务文件；主机脚本放 `tmp/suga-gochain/`；计划文档追加 T6 记录。
 - 动作:
   1. 审查 T1–T5 diff（先看 `--stat` 删除行，grep 调用点确认接线）。
-  2. 容器：`go test -race ./...`、staticcheck、`make smoke-go`。
-  3. 主机 job：Windows `go test ./...` 与 `make smoke-go`（autocrlf clone）。
+  2. 容器（运行目录：worktree 根，`TMPDIR=/tmp/sgotmp/gochain`）：`go test -race ./...`、`staticcheck ./...`、`make smoke-go`。
+  3. 主机 job（运行目录：WP 根，脚本 `tmp/suga-gochain/win-verify.ps1` 在 `%TEMP%` 下 autocrlf clone worktree 分支后执行）：Windows `go test ./...` 与 `make smoke-go`。
   4. 真实 provider：
      - stall 评测：临时配置 `models.judge: command-code/deepseek-v4.1-flash` 加 `models.judge_thinking: off`，holdout 跑 1 次，记录耗时与空回复数；
      - chat `:go`：用伪终端 job 驱动真实二进制跑一个带计划的小任务，确认推回多次并以停止行结束、trace 有 `go_stopped`；做不到时在交付说明写 UNVERIFIED_REAL_ENV。
@@ -311,4 +347,4 @@ T1–T5 由同一个子 agent 依次完成，不并行改同一棵 worktree；�
 ## 完成 Gate 与剩余工作
 
 - 完成条件：T1–T6 的完成标准全部满足，合并到本地 main 并清理；完成总结 ≤8 行。
-- 剩余工作：suga-c6v2、suga-7jbc、suga-s618 不在本计划；设计已知残余（R2-10、R2-11）不处理。
+- 剩余工作：suga-c6v2、suga-7jbc、suga-s618 不在本计划；设计已知残余（R2-10、R2-11）与出口读取投递是一次快照（之后到达的投递会让链多推一回合，PP17）不处理。
