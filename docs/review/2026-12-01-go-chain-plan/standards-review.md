@@ -116,3 +116,91 @@ PASS。无 `CORE_BLOCKING`。PG1–PG7 为 `CORE_CORRECTIVE`，其中 PG4 属结
 
 - 修订后若只涉及上述纠正，不改变用户可见结果或外部接口，按 ledger 2.2.0 无需纠正确认轮；修订内容在 Gate 处按“未复核修订”披露。
 - 实施时注意 `fakellm_test.go` 与 `chat_nudge_test.go` 行数，以及 T6 真实 provider 验证的授权措辞。
+
+## 第 2 轮（Draft 0.2，a0ac59e3）
+
+### 评审目标与范围
+
+- 候选：Git root `inhere-tools/suga`，candidate commit `a0ac59e3`，subject `docs/plans/2026-12-01-go-chain-plan.md`，Draft 0.2。
+- 评审轴：Standards/Governance，确认轮；评审者 Claude（standards 轴子 agent，未参与 0.2 修订）；日期 2026-12-01；思考模式 RIGOROUS。
+- 只核对 PG1–PG8 的处理、0.2 新增内容（T3/T4 既有测试适配许可、授权清单、新文件与行数、运行目录）的规范问题，以及与设计 0.3 的边界；不重评第 1 轮已 PASS 的项，不评实现正确性（spec 轴）。不改计划、不提交、不跑测试。
+
+### 输入与方法
+
+- `idevstd load --task review --thinking-mode rigorous`：BOUND，runtime 1.4.1，FULL，17 个资源，payload sha256 `6fd93d67…c157` 已核对；另完整读 1.4.1 的 `plan-contract.md`。
+- 读 `git diff 3b66d1aa a0ac59e3 -- <subject>` 与 0.2 全文；对照设计 0.3 全文。
+- 代码核对：行数（`chat_go_test.go` 908、`chat_input.go` 917、`chat.go` 957、`settings_registry.go` 799、`fakellm_test.go` 853、`chat_nudge_test.go` 574）；`tasks.Manager.HasNotices` 存在（`pkg/agentcore/tasks/tasks.go:770`，chat 依赖 pkg 方向合规）；`TestChatGoNudge` 在 `chat_nudge_test.go:248`；`chat_go_test.go:643-656` 为 bare `:go` 用例；`chat_turn.go:459-464` 为 `turnEnd.exited` 分支，与设计 D4“二次 Ctrl-C”一致；`internal/i18n/i18n_test.go` 有 `TestCatalogParity` 等；`internal/cli/run.go` 的选项类型为 `personalOptions`（非计划写的 `runOptions`）；`internal/cli` 现有受保护测试顶层名为 `TestConfigProtected`。
+
+### PG1–PG8 处理核对
+
+| 项 | 0.2 处理 | 结论 |
+|---|---|---|
+| PG1 `asks` 反向验证 | T3 反向验证加“去掉问句停止（`asks`）” | 关闭 |
+| PG2 漏列单测 | T3 验证加 `nudge.request` 为空时用 `LatestTypedRequest`；T1 加 `TestTurnToolOK` 三例、`TestStallJudge` 含 `canceled` 共六例 | 关闭 |
+| PG3 符号名 | 定义 `goStopCode`、`decideGoStep` 签名，出口为 `goChainExit`；`-run` 含 `TestDecideGoStep` | 关闭（`goChainUpdate` 未定义见 PG2-S1） |
+| PG4 新测试放新文件 | `fakellm_gochain_test.go`、`chat_go_chain_test.go` 定死；T4 完成标准含三文件 ≤1000 行 | 关闭；同类补充见 PG2-2 |
+| PG5 授权逐项 | “授权”一节逐项列出 worktree/合并、子 agent、主机 job、真实 provider（含目标模型）、关 issue 与 tracker | 部分：“人工 Gate”第 2 条未同步，见 PG2-1 |
+| PG6 运行目录与 TMPDIR | T1–T6 均写运行目录；T2/T3 命令前缀统一 `TMPDIR` | 关闭 |
+| PG7 真实分发 | T2 文件加 `internal/cli/config_*_test.go`，验证加 `go test ./internal/cli/ -run 'ConfigSet.*JudgeThinking|StallRequest'` | 关闭（测试名见 PG2-S2） |
+| PG8 建议项 | `appendRequest` 写明为新增私有函数及拼接；trace 分支无条件并核对 `name` 消费方；`stallRequest` 抽函数可测；injected 回合开始结束链保留并写理由 | 前三项关闭；第四项见 PG2-3 |
+
+### 0.2 新增内容核对
+
+| 项 | 结果 |
+|---|---|
+| T3/T4 既有测试适配许可 | 逐个列出测试名与行号（已核对存在），要求不删原内容断言、写进提交说明；其余只允许签名机械修改。适配理由来自设计 D1（bare `:go` 开链），未越界 |
+| 授权清单与 `host_or_non_offline_action` | “授权”与 `REQUIRED` 列表一致；关 issue、tracker 提交是本机动作，不入出机器清单，合理 |
+| 新文件与行数 | 新文件均在设计“架构”的 chat/ptye2e 落点内；行数见 PG2-2 |
+| 运行目录 | 全部任务已写 |
+| 停止行文案与颜色、`usage.go` | 与设计 D4 一致（`⏹ :go 已停止：<原因>`，`plan_done/judge_done/done` 普通色） |
+| Esc 显示、SIGINT/二次 Ctrl-C 不显示 | 与设计 D3 第 1 行、D4 一致 |
+| `HasNotices` 只查不取 | 复用 `pkg/agentcore/tasks` 公开方法，分层合规，未改 `pkg/agentcore` 接口 |
+| 设计边界 | 除 PG2-3 外未见越界；`StallVerdict` 多一个 `canceled`（设计写五种）第 1 轮已讨论，映射到 `judge_error`，有单测，可接受 |
+| SR1301 | 与第 1 轮相同：`models.judge_thinking` 受保护与 `config set` 真实分发已覆盖（已核对）；其余不适用 |
+
+### 发现
+
+#### PG2-1 [MEDIUM] CORE_CORRECTIVE “人工 Gate”第 2 条未随授权清单更新（PG5 上轮未穷尽）
+
+- 证据：计划第 329 行仍为“执行请求：覆盖 worktree、本地提交、合并到本地 main 与清理”；第 49–54 行“授权”已逐项列出子 agent 调用 provider、Windows 主机 job、真实 provider（stall 评测与 chat `:go`）、关 issue 与 tracker 提交。计划合同：外部动作批准时逐项列出目标。
+- 影响：用户按 Gate 段措辞批准时，付费模型调用与主机 job 是否在授权内仍有两种读法。“授权”一节已写全、T6 需执行请求才动，不构成越权，故非 CORE_BLOCKING。
+- 建议：Gate 第 2 条改为“执行请求：逐项覆盖‘授权’一节所列动作”，或照抄该清单。
+
+#### PG2-2 [LOW] CORE_CORRECTIVE 行数约束未覆盖 0.2 新纳入修改的大文件（PG4 同类）
+
+- 证据：0.2 让 T3 修改 `chat_go_test.go`（现 908 行，三处适配），并改 `chat_input.go`（917）、`chat.go`（957）；前置检查第 115 行与 T3 完成标准（第 274 行）只列 `chat_go.go`、`chat_turn.go`、`providers.go`。新文件 `chat_go_chain_test.go` 要承载约 20 类用例，也未设上限。GR104 / AGENTS.md。
+- 影响：改动量预计小，越界概率低，但完成标准无法据此核对结构约束；按评审合同结构项须在批准前修正。
+- 建议：T3 完成标准补“`chat_go_test.go`、`chat_input.go`、`chat.go`、`chat_go_chain.go`、`chat_go_chain_test.go` 均 ≤1000 行”；`chat_go_test.go` 的适配不新增用例。
+
+#### PG2-3 [LOW] CORE_CORRECTIVE T3 动作 3 新增的“injected 非推回回合开始时以 `pending` 结束链”在设计外、且无验证
+
+- 证据：设计 D3 第 5 行、D4 只在推回出口判 `pending`；D1 只规定键盘回合开新链时以 `user` 结束。计划第 254 行保留该分支并写了理由（PG8 第 4 点），但 T3 验证清单（第 271 行）与反向验证都没有对应用例，也没写此处是否记 `go_stopped`、是否显示停止行。按出口逻辑，出口推回后下一回合必是推回回合、出口停链后 `active=false`，该分支没有可举出的触发路径。
+- 影响：多一个未在设计中出现的停链与记录点；实施者对“记不记、显不显”有两种做法，且无测试兜住。不改变核心验收，非 CORE_BLOCKING。
+- 建议：按删除优先删去该分支（SR1403/SR1405）；若保留，写明“记 `go_stopped`（`pending`）、不显示”并加一例单测，修订记录注明这是设计外的兜底。
+
+#### PG2-S1 [LOW] SUGGESTION `decideGoStep` 的返回类型 `goChainUpdate` 未定义
+
+- 证据：第 247 行签名返回 `next goChainUpdate`，计划未给字段；第 251 行说明它含 `pushes/stalls/base`。
+- 建议：补一行 `type goChainUpdate struct { pushes, stalls int; base personal.PlanSnapshot }`（或注明字段由实施定）。
+
+#### PG2-S2 [LOW] SUGGESTION 小处名称与条件写实
+
+- T2 动作 3 写 `opts runOptions`，实际类型为 `personalOptions`（`run.go:123`）；改名即可。
+- T2 的 cli 用例若加为 `TestConfigProtected` 的子测试，`-run 'ConfigSet.*JudgeThinking'` 选不中；写明新顶层测试名（如 `TestConfigSetJudgeThinking`）。
+- T3 波次末“`go test ./internal/i18n/...`（若有 catalog 完整性测试）”：已有 `TestCatalogParity`，去掉条件，写 `-run TestCatalog`。
+- 前置检查第 119 行“既有测试只允许两类改动”可能被理解为禁止在既有表格测试加行（T2 `settings_protected_test.go` 加一行、T1 `TestNudgeTraceParts` 加例）；注明“新增用例不受此限”。
+- 推回行设计写 `⚠ <证据> · :go 继续中…`，计划拼接为空格；按设计加 ` · `，或注明沿用现有分隔。
+
+### 覆盖缺口与限制
+
+- 只读核对，未运行测试或构建；未评实现方案正确性（spec 轴）。
+- 未变章节（Capability Discovery、波次、回滚、可追溯性）沿用第 1 轮结论。
+
+### 结论
+
+PASS。无 `CORE_BLOCKING`。PG1–PG4、PG6–PG8 已到位；PG5 部分到位（PG2-1）。新增 PG2-1 至 PG2-3 为 `CORE_CORRECTIVE`（不改变用户可见结果或外部接口，`user_visible_effect: false`），PG2-2 属结构约束，与 PG2-1、PG2-3 一并在计划批准前修订；PG2-S1、PG2-S2 为建议。
+
+### 剩余风险与后续
+
+- 上述修订为纠正，不需要再开确认轮；在计划批准请求中按“未复核修订”披露。
+- 实施时关注 `chat_go_test.go`、`chat_input.go`、`chat.go` 行数。
