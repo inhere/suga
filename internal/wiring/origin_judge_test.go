@@ -233,20 +233,20 @@ func TestNewOriginJudge(t *testing.T) {
 			assert.Err(t, err, bad)
 		}
 	})
-	t.Run("default timeout and the main model at minimal thinking when nothing else is configured", func(t *testing.T) {
+	t.Run("default timeout and the main model at low thinking when nothing else is configured", func(t *testing.T) {
 		s := spec(t)
 		assert.NoErr(t, gkconfig.Set("tools.origin_judge.enabled", true))
 		j, err := newOriginJudge(s, main, personal.EstimateOptions{Mode: personal.EstimateOff})
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, 45*time.Second, j.timeout)
-		// The main model is rebuilt at minimal thinking, not the session's provider.
+		// The main model is rebuilt at low thinking, not the session's provider.
 		p, err := j.provider()
 		assert.NoErr(t, err)
 		assert.False(t, p == api.Provider(main))
 		js, ok := judgeModelSpec(s)
 		assert.True(t, ok)
 		assert.Eq(t, s.Main.Model, js.Model)
-		assert.Eq(t, "minimal", js.Thinking)
+		assert.Eq(t, "low", js.Thinking)
 	})
 	t.Run("compact model is used when models.judge is unset", func(t *testing.T) {
 		spec(t) // resets the configuration; the settings are read again below
@@ -275,23 +275,23 @@ func TestNewOriginJudge(t *testing.T) {
 }
 
 // TestOriginJudgeSpec: models.judge is used as configured; without it the judge
-// falls back to models.compact, else the main model, at minimal thinking (user
-// 2026-11-11: “裁决回退用 minimal、超时 45 秒”).
+// falls back to models.compact, else the main model, at low thinking (user
+// 2026-11-11 chose minimal; low since suga-w4mt: command-code rejects minimal).
 func TestOriginJudgeSpec(t *testing.T) {
 	mainSpec := appconfig.ModelSpec{Model: "big", Thinking: "high"}
 	compact := appconfig.ModelSpec{Model: "small", Thinking: "medium"}
 	judge := appconfig.ModelSpec{Model: "judge", Thinking: "low"}
-	t.Run("main model at minimal", func(t *testing.T) {
+	t.Run("main model at low", func(t *testing.T) {
 		s, ok := judgeModelSpec(appconfig.ModelSettings{Main: mainSpec})
 		assert.True(t, ok)
 		assert.Eq(t, "big", s.Model)
-		assert.Eq(t, "minimal", s.Thinking)
+		assert.Eq(t, "low", s.Thinking)
 	})
-	t.Run("compact at minimal", func(t *testing.T) {
+	t.Run("compact at low", func(t *testing.T) {
 		s, ok := judgeModelSpec(appconfig.ModelSettings{Main: mainSpec, Compact: &compact})
 		assert.True(t, ok)
 		assert.Eq(t, "small", s.Model)
-		assert.Eq(t, "minimal", s.Thinking)
+		assert.Eq(t, "low", s.Thinking)
 		assert.Eq(t, "medium", compact.Thinking) // the configured spec is not changed
 	})
 	t.Run("models.judge as configured", func(t *testing.T) {
@@ -328,14 +328,14 @@ func TestJudgeModelSpec(t *testing.T) {
 		assert.Eq(t, "high", settings.Main.Thinking) // main model level unchanged
 	})
 	t.Run("overrides the compact fallback", func(t *testing.T) {
-		s, _ := judgeModelSpec(appconfig.ModelSettings{Main: mainSpec, Compact: &compact, JudgeThinking: "low"})
+		s, _ := judgeModelSpec(appconfig.ModelSettings{Main: mainSpec, Compact: &compact, JudgeThinking: "max"})
 		assert.Eq(t, "small", s.Model)
-		assert.Eq(t, "low", s.Thinking)
+		assert.Eq(t, "max", s.Thinking)
 		assert.Eq(t, "medium", compact.Thinking)
 	})
-	t.Run("unset falls back to minimal", func(t *testing.T) {
+	t.Run("unset falls back to low", func(t *testing.T) {
 		s, _ := judgeModelSpec(appconfig.ModelSettings{Main: mainSpec})
-		assert.Eq(t, "minimal", s.Thinking)
+		assert.Eq(t, "low", s.Thinking)
 	})
 }
 

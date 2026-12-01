@@ -147,8 +147,11 @@ func newStallJudge(settings appconfig.ModelSettings, main agentcore.Provider, es
 // not set and it falls back to models.compact or the main model: a reasoning
 // main model at its own level took 10-60s per verdict in the 2026-11-11 eval,
 // past the timeout, while minimal judged the same cases alike in about 9s
-// (user 2026-11-11: “裁决回退用 minimal、超时 45 秒”).
-const originJudgeThinking = "minimal"
+// (user 2026-11-11: “裁决回退用 minimal、超时 45 秒”). It is low now: providers
+// accept different levels and minimal is not universal (command-code takes
+// off|low|medium|high|xhigh|max and rejects it, so every verdict failed;
+// suga-w4mt), while low is accepted by OpenAI, Claude and command-code alike.
+const originJudgeThinking = "low"
 
 // judgeModelSpec picks the judge model: models.judge as configured, else
 // models.compact, else the main model, the fallbacks at originJudgeThinking.
