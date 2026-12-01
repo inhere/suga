@@ -10,6 +10,11 @@
 - 停止行带上自动推回次数：`⏹ :go 已停止：<原因>（自动推回 N 次）`；trace 的 `pushes` 含义不变（含不带文字的 `:go` 本身）。
 - chat 输入历史按会话区分（issue `suga-fvj6`）：`chat.history_scope` 新增 `session` 并成为默认（原默认 `project`）。↑↓ 只翻当前会话输入（`--resume` 回到旧会话能翻到它以前的输入），Ctrl-R 搜整个项目；`history.jsonl` 条目新增 `session` 字段，没有该字段的旧记录不进 ↑↓、只出现在 Ctrl-R 搜索里。想恢复旧行为设 `chat.history_scope: project`；`all` 不变。`pkg/chatui/lineedit` 新增 `Terminal.SetSearchHistory`（未调用时 Ctrl-R 仍搜 ↑↓ 的列表）。
 
+### 修复
+
+- chat 回合开始时，扣下的会话消息、以及与键盘插话一起退回的 `suga send --steer` 消息，不再并进你键盘输入的那一行按“人写”入库：它们作为单独的注入消息（`RunRequest.PreInjected`，来源 `held` / `send:<发送方>`）排在你的请求之前，中途停下判定、`LatestTypedRequest`、turnPrompt、会话标题与 rewind 只把你打的字当请求；发给模型的内容不变（来源标签仍在），UserPromptSubmit hook 的 `prompt` 只含键盘输入（suga-c6v2）。
+- 测试稳定性：`TestSessionsCommand` 的关键词会匹配到检出路径（suga-3tip）；`TestManager/limits` 的截断用例不再受 300ms 时长限制（suga-02le）；`TestChatSessionMessage`、`TestChatMemory` 在 Windows 负载下的等待改为字节流或屏幕任一满足，失败时输出屏幕行（suga-5xlk、suga-11q6）。
+
 ### 依赖
 
 - `github.com/coder/acp-go-sdk` 0.18.0 → 0.20.0（dependabot #31）：工具调用更新的可选字段改为 `acp.Patch`、`_meta` 改为 `acp.Meta`、行号与用量为 `int64`，`internal/acpserver` 随之迁移；空列表与空 `rawInput` 仍不发送，ACP 线上报文不变。
