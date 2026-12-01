@@ -164,3 +164,120 @@
 ## 结论
 
 BLOCKED。SF1 修正后（`plan_done` 限定为本链相关的计划），其余 CORE_CORRECTIVE 建议在 0.2 中一并处理：SF2/SF3/SF4 关系到停止条件是否可判定、显示是否真实；SF5/SF6/SF7 是状态转换与竞态；SF8 需要把上游“最多 3 次”的论证更新到 10 次；SF9–SF11 是 D6/D7 的一致性与可信边界。
+
+## 第 2 轮（Draft 0.2，4888ea31）
+
+- 评审对象：`docs/design/2026-12-01-go-chain-design.md` Draft 0.2（提交 `4888ea31`）
+- 范围：只核对 SF1–SF20 的处理能否在代码上成立，以及 0.2 新增内容；第 1 轮已认可的部分不再展开。
+- 方法：对照 `4888ea31` 的代码阅读核实；未运行测试。
+- 结论：**PASS**（无开放 CORE_BLOCKING；4 项 CORE_CORRECTIVE 建议在批准前的 0.3 或实施计划中写明）
+
+### 第 1 轮发现的处理核对
+
+| ID | 判定 | 核实要点 |
+|---|---|---|
+| SF1 | 已解决 | `latestPlan` 返回最新 plan 条目的原始 JSON（`segment_handoff.go:134-143`）；条目由 `json.Marshal(native.Plan{Explanation, Steps})` 写入（`plan.go:55`，`native/plan.go:26-29`），内容确定，原始串比较可判“链上改过计划”。旧的已完成计划未被改动时不是本链计划，第一回合不会误判 `plan_done`。唯一会在会话里追加空计划的 `ClearContext`（`segment_clear.go:122`）只由 run 调用（`cli/run.go:424`），chat 链中不会出现。基线细节见 R2-3 |
+| SF2 | 已解决（口径见 R2-3、R2-9） | 已完成步数需新导出（`PlanSnapshot`），架构表已写 |
+| SF3 | 已解决 | `StallVerdict` 区分 continue/done/wait/error/skipped |
+| SF4 | 基本解决 | `Truncated`/`WrapUp`/yielded 在出口均可取（`RunResult` 字段，`chat_turn.go:344,418`）；`EmptyFinal` 未写，见 R2-8 |
+| SF5 | 已解决 | `beginNudgeTurn` 在 `runOneTurn` 第一行（`chat_turn.go:219`），早于 `SetSessionTitle` 等可能失败的步骤；`goTurn` 只在 ok 时置标记，主循环 `goTurn` 到 `runTurn` 之间无提前返回（`chat.go:686-727`），一次性标记不会残留 |
+| SF6 | 基本解决 | 出口处 `backs`、`completed`、`cancelled`、`turnEnd.exited` 都已算出（`chat_turn.go:373-388,454`）；与判定门控的配合见 R2-4；SIGINT/二次 Ctrl-C 的提前返回见 R2-12 |
+| SF7 | 已解决 | 出口可调 `s.hasFollowUp()`；auto 门不通过时现有代码会转为提示行（`chat_turn.go:455-457`）；残余窗口见 R2-11 |
+| SF8 | 部分解决 | 投递（`source.deliveries` 为带缓冲通道，`chat_input.go:223`）、任务通知（`tasks.Manager.HasNotices`）、扣下消息（`heldSessionCount`）都可在出口非破坏地读到；但扣下消息计入 `pending` 有缺陷，见 R2-1；任务通知取值见 R2-7。Stop hook 维持现状属设计取舍，不再展开 |
+| SF9 | 已解决 | `turnPrompt` 注入分支（`turn_prompt.go:34-55`）可原样抽成 `LatestTypedRequest`；run 侧 `nudgeRunner` 接口与测试替身需同步加方法（`cli/nudge.go:34-39`），实施计划写明即可 |
+| SF10 | 另立 issue | 接受 |
+| SF11 | 已解决 | — |
+| SF12–SF14 | 已解决 | — |
+| SF15 | 部分解决 | `stopReq` 的生命周期与并发未写，见 R2-2 |
+| SF16 | 已解决 | 需在 `chat_turn.go:220-224` 处按“本回合是否开链回合”跳过覆盖 `request`；`beginNudgeTurn` 已先于此处消费 `goOpening`，可实现。累积问题见 R2-10 |
+| SF17 | 已解决 | `chat_turn.go:253-254` |
+| SF18 | 已解决 | — |
+| SF19 | 已解决（文案见 R2-6） | `result.DeniedTools` 在出口可取 |
+| SF20 | 已解决 | — |
+
+D3 各停止条件在推回出口的可取性：取消（`cancelled`，含判定中 Esc 导致的 `turnCtx` 取消）、失败（`runErr`）、截断/WrapUp/yielded（`result`）、`RunInputRequired`（`result.State`，且 `completed` 为真，`chat_turn.go:374`）、插话（`backs`）、排队（`hasFollowUp`）、待处理投递/通知/扣下消息、被拒工具（`DeniedTools`）均可取到。例外：SIGINT 与二次 Ctrl-C 两条路径在出口之前返回（R2-12）。
+
+### 发现汇总
+
+| ID | 级别 | 一句话 |
+|---|---|---|
+| R2-1 | CORE_CORRECTIVE | 扣下的 session 消息计入 `pending`：推回回合不取它们、停链也不会让它们运行，不带文字的 `:go` 每次只推一回合就停 |
+| R2-2 | CORE_CORRECTIVE | `stopReq` 由输入 goroutine 写、开链时是否清零未写；残留会让下一条链第一回合即以 `user` 停 |
+| R2-3 | CORE_CORRECTIVE | 进展的“回合前”基线未定义；按开链快照比较时，计划改过一次后每回合都算进展，`no_progress` 失效 |
+| R2-4 | CORE_CORRECTIVE | “唯一决定点”与判定位置冲突：判定必须在 `nudgeDecide`（`turn.end` 之前）跑，而是否该问判定取决于 D3 第 2–10 条；需写明预判与出口终判的分工 |
+| R2-5 | SUGGESTION | `pushes` 开链取值前后矛盾（流程图写 0，D1 说不带文字 `:go` 第一回合计入） |
+| R2-6 | SUGGESTION | `DeniedTools` 含所有审批层拒绝（规则、外部来源裁决），不只是“用户拒绝”；停止行文案与 `TurnToolStats` 调整 |
+| R2-7 | SUGGESTION | `pending` 的任务通知取值：运行中的回合自己会取通知；`tasks.wake_on_exit` 关时主循环不为通知开回合 |
+| R2-8 | SUGGESTION | `EmptyFinal` 回合未列入 D3 |
+| R2-9 | SUGGESTION | 只改 `explanation` 的 `update_plan` 也算“改过计划”，模型可借此绕开 `no_progress` |
+| R2-10 | SUGGESTION | `:go 文字` 合成请求可能累积；`--resume` 后 `LatestTypedRequest` 取到的是 `:go 文字` 原文 |
+| R2-11 | SUGGESTION | 出口检查之后、下一推回回合开始读输入之前按下的 Tab/插话会落到下一推回回合，链多推一回合 |
+| R2-12 | SUGGESTION | SIGINT（`chat_turn.go:395-402`）与二次 Ctrl-C（`:459-464`）在出口之前返回，是否记 `go_stopped` 未写 |
+
+### 详细发现
+
+#### R2-1 CORE_CORRECTIVE：扣下的 session 消息让 `:go` 退化为“只推一次”
+
+失败场景：另一会话发来的消息达到 `tools.session_message.max_hops`，被扣下等用户下一次键盘回合（`session_message.go:19-25`、`shouldHoldSessionMessage`）。用户此后输入不带文字的 `:go`：开链回合是推回回合，按现有逻辑不取扣下消息（`chat_turn.go:229-238`）；回合结束时 `heldSessionCount() > 0`，链以 `pending` 停下。停链后主循环不会为扣下消息开回合（它们只并入键盘回合），所以这次“让出”没有让任何东西运行；用户再输 `:go` 结果相同，直到敲一行普通输入。这正是 suga-7gij 的现象，且停止行给出的“有待处理消息”与屏幕上看不到任何后续动作不符。
+
+建议：扣下的 session 消息不计入 `pending`（它们按设计本来就等人的下一次输入）；或只计开链之后新扣下的条数。投递与任务通知保留。补一条单测。
+
+#### R2-2 CORE_CORRECTIVE：`stopReq` 的并发与生命周期
+
+`runNudgeCommand` 在回合进行中由输入 goroutine 执行（`chat_go.go:282-285` 注释；`nudgeState` 注释写明只有 mode 是原子量，`:61-63`）。设计把 `stopReq` 放进链状态，但没写：(a) 它须是原子量；(b) 只在链活动时置位，或开链时清零。若非链回合中用户输入过 `:nudge auto`（常见：先开 auto 再干活），残留的 `stopReq` 会让之后第一条 go 链在第一回合结束即以 `user` 停下。另需写明不带参数的 `:nudge`（只显示模式）不算改模式。
+
+建议：`stopReq atomic.Bool`；开链（消费 `goOpening`）时清零；只认改变模式的 `:nudge <参数>`。
+
+#### R2-3 CORE_CORRECTIVE：进展的基线
+
+名词“进展”是“已完成步数比回合前多，或本回合改过计划”，但架构只列一个“计划快照”（开链时）。若实现拿开链快照判断“本回合改过计划”，计划在链上改过一次后，此后每个回合都与开链快照不同，都算进展，`no_progress` 永不触发，只剩 10 次上限。已完成步数同理需要每回合的基线。
+
+建议：写明两种快照：开链快照只用于“是否本链计划”；每个链上回合结束时的快照作为下一回合的基线（出口取一次，存入链状态），进展与之比较。单测加“改过一次计划后连续两回合不动 → `no_progress`”。
+
+#### R2-4 CORE_CORRECTIVE：唯一决定点与判定门控
+
+判定必须在 `nudgeDecide` 内运行：那时回合的输入行还在，Esc/单次 Ctrl-C 能取消判定（`chat_nudge.go:23-24`，`chat_turn.go:337-350`）；`turn.end()` 之后再问判定就无法取消。而 D3 要求第 1–10 条都不成立才走 D2 第 3 项（“`no_progress` 在 D2 之前检查，避免无进展时还去问判定”）。因此 `nudgeDecide` 必须先对能在那时确定的条件（失败/截断/拒绝/问句/`plan_done`/`limit`/`no_progress`、已知的插话与排队）做一次预判，出口再在知道取消、`backs`、排队、退出后终判。设计只写了出口，未写预判，也未写 `stalls`/`pushes` 只在出口更新——若两处各更新一次，`stalls` 会被算两次，链提前一回合以 `no_progress` 停。
+
+建议：`decideGoStep` 写成纯函数，`nudgeDecide` 以“预判”调用（只决定是否问判定，不改状态、不记录），出口以“终判”调用并唯一地更新 `pushes`/`stalls`、记录 `pushed`/`go_stopped`。判定结果作为材料交给出口，不在出口重问。
+
+#### R2-5 SUGGESTION：`pushes` 开链取值
+
+流程图与 D1 第 1 条写“开链 `pushes=0`”，D1 第 2 条又说不带文字 `:go` 的第一回合计入 `pushes`。`goTurn` 在 `beginNudgeTurn` 之前已 `recordNudge`（`chat_go.go:193-206`）。建议写明：开链时若本回合是推回回合则 `pushes=1`，否则 0；⑯ 与 `limit` 单测按此断言。
+
+#### R2-6 SUGGESTION：`denied` 的来源
+
+`DeniedTools` 来自 `observe.go:350-353`：凡 `tools.ErrDenied` 都计入，包括权限规则与外部来源裁决的自动拒绝，不只是用户在审批里拒绝。停链方向安全，但停止行“被用户拒绝”不准确，建议写“有工具调用被拒绝”。拒绝事件的 Kind 是 `EventDenial`，不在 `turnToolCalls`（只读 `EventTool`）之内，`TurnToolStats` 的 `denied` 计数若要保留需另读；直接用 `result.DeniedTools` 更简单。
+
+#### R2-7 SUGGESTION：`pending` 各项的取值
+
+运行中的回合在每次模型请求前自己取任务通知（`personal/tasks.go:108-125`），出口时仍挂着的通知下一推回回合也会取到；`tasks.wake_on_exit` 关时 `taskWake` 为 nil，主循环不为通知开回合（`cli/run.go:211-214`），此时为通知停链没有收益。建议写明取值：投递用 `len(source.deliveries) > 0`；任务通知仅在 `taskWake != nil` 时用 `Tasks.HasNotices(sessionID)`。
+
+#### R2-8 SUGGESTION：`EmptyFinal`
+
+第 1 轮 SF4 列了 `EmptyFinal`，0.2 的 `cut` 只有截断、WrapUp、yielded。空答复回合的规则证据与判定都会落空（`stallScreen` 排除 `EmptyFinal`，`nudge_stall.go:132`），链会以 `done`（“已做完”，普通色）停下，与事实不符。建议并入 `cut`，或写明推回一次。
+
+#### R2-9 SUGGESTION：只改说明也算改计划
+
+`native.Plan` 含 `Explanation`。原始 JSON 比较下，只改说明、不动步骤的 `update_plan` 也算“改过计划”。建议进展比较只看 `Steps`（本链计划判定可保留整条比较）。
+
+#### R2-10 SUGGESTION：`:go 文字` 的判定请求
+
+“原请求 + （用户追加：…）”若写回 `nudge.request`，同一请求下多次 `:go 文字` 会层层累积；建议原请求与追加分开存，判定时拼接，只保留最近一次追加。另：`:go 文字` 的回合以非注入写入存储，`--resume` 后 `LatestTypedRequest` 取到的是追加文字而非原任务，外部来源裁决的 `turnPrompt` 同样如此；写为已知残余即可。
+
+#### R2-11 SUGGESTION：出口之后的按键窗口
+
+出口检查 `hasFollowUp` 时输入行已结束（`turn.end()`，`chat_turn.go:355`）；此后到下一推回回合 `startTurnInput` 之间按下的 Tab/插话会在下一推回回合里被读成排队或插话，链在那一回合结束时才停，多推一回合。与 auto 现状相同，建议写为已知残余，⑮ 不要依赖这一窗口。
+
+#### R2-12 SUGGESTION：提前返回路径
+
+SIGINT（`chat_turn.go:395-402`）与回合中二次 Ctrl-C（`:459-464`）都在出口之前返回，D3 第 1 条“退出时不显示”没说 trace 是否记 `go_stopped`。建议写明“不记”（或在返回前记 `reason=cancelled`），单测按所写断言。
+
+### 新增内容的可信边界检查
+
+- `pending`、`denied`、`judge_*` 都只让链停得更早，不扩大推回面。
+- D7 的 `LatestTypedRequest` 跳过 `metaInjected` 条目（`turn_prompt.go:50-52`），run 注入回合不再把注入文字放进“可信”段；残余仍是第 1 轮 SF10 的两条路径（已另立 issue）。
+- 外部投递可以通过触发 `pending` 让用户的链停下，属于停的方向，不构成越权。
+
+### 结论
+
+PASS。第 1 轮的 CORE_BLOCKING（SF1）在代码上成立：计划条目的原始 JSON 由确定的序列化写入，开链快照比较可区分旧计划与本链计划。R2-1 至 R2-4 是规格缺口（不改设计方向），建议在用户批准前补进 0.3，或至少写进实施计划的任务书与单测；其余为建议。
