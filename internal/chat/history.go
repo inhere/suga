@@ -55,12 +55,12 @@ func newInputHistory(workspace, scope, sessionID string, enabled bool, maxEntrie
 	// from a subdirectory of a git repository counts as the same project.
 	root := projectRoot(workspace)
 	h := &inputHistory{
-		workspace:     root,
-		scope:         scope,
-		sessionID:     sessionID,
-		resolved:      map[string]string{root: root},
-		enabled:       enabled,
-		maxEntries:    maxEntries,
+		workspace:  root,
+		scope:      scope,
+		sessionID:  sessionID,
+		resolved:   map[string]string{root: root},
+		enabled:    enabled,
+		maxEntries: maxEntries,
 	}
 	if !enabled {
 		return h, nil
