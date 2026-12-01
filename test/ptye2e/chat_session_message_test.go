@@ -90,8 +90,8 @@ func TestChatSessionMessage(t *testing.T) {
 		regexp.QuoteMeta(fmt.Sprintf("[来自会话 %s（%s）的消息]", bName, bID)), m, sessionMsgTimeout)
 	// The third hop reaches B, which holds it instead of starting a turn.
 	checkWithin(t, b, "the 3rd hop is queued, not answered", sessionMsgHeld, mb, sessionMsgTimeout)
-	checkWithin(t, b, "B names the sender of the held message",
-		regexp.QuoteMeta(fmt.Sprintf("来自会话 %s 的消息已排队", aName)), mb, sessionMsgTimeout)
+	checkHeldHint(t, b, "B names the sender of the held message",
+		fmt.Sprintf("来自会话 %s 的消息已排队", aName), mb, sessionMsgTimeout)
 	// Nothing may follow: the exchange is over, so the count stays bounded.
 	requests := len(fake.Requests())
 	check(t, fmt.Sprintf("the model was asked at most %d times (%d)", sessionMsgMaxRequests, requests),
@@ -151,6 +151,33 @@ func checkWithin(t *testing.T, s *ptytest.Session, name, pattern string, mark in
 	check(t, name, ok)
 	if !ok {
 		t.Logf("%s: chat tail %q", name, tail(s.Text()))
+	}
+	return ok
+}
+
+// checkHeldHint waits for the hint a held session message leaves on the receiver's
+// terminal. The sentence is long and is printed while the receiver's own turn may
+// still be redrawing its status and input rows, so under load (Windows, packages
+// running side by side, suga-5xlk) the byte stream can carry the text split by a
+// repaint although the screen reads it whole. The wait therefore accepts the text
+// in the bytes after the mark or on the rendered screen (wraps joined again); the
+// hint's sentence names the sender, so the screen cannot show it from anything
+// else (the tool result of B's own send says only 已排队（对方正忙).
+func checkHeldHint(t *testing.T, s *ptytest.Session, name, text string, mark int, timeout time.Duration) bool {
+	t.Helper()
+	bytesRe := regexp.QuoteMeta(text)
+	screenRe := regexp.MustCompile(regexp.QuoteMeta(text))
+	end := time.Now().Add(timeout)
+	ok := false
+	for !ok {
+		ok = s.Expect(bytesRe, mark, 50*time.Millisecond) || waitScreen(s, chatCols, screenRe, 0)
+		if !ok && time.Now().After(end) {
+			break
+		}
+	}
+	check(t, name, ok)
+	if !ok {
+		t.Logf("%s: chat tail %q; screen rows %q", name, tail(s.Text()), screenRows(s, chatCols))
 	}
 	return ok
 }
