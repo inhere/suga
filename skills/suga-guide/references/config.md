@@ -43,12 +43,12 @@ SUGA_LANGUAGE=zh suga inspect manifest
 | `providers.<id>.prompt_cache` | `false` | 仅 `anthropic` 类型：加 `cache_control` 断点（system 变块数组），部分网关不接受 |
 | `providers.<id>.prompt_cache_retention` | 不设（用 API 默认，约几分钟） | 仅 `openai-responses` 类型：`in_memory` / `24h`，上游保留该 prompt 缓存多久；空闲超过默认 TTL 的会话写 `24h` 才能跨回合复用（见 `references/providers.md` 的 Codex 示例） |
 | `providers.<id>.context_window` | 按模型名推断 | 该 provider 所有模型的默认上下文窗口 |
-| `providers.<id>.thinking` | 不设（不发送） | 思考档位（provider 级默认） |
+| `providers.<id>.thinking` | 不设（不发送） | 思考档位（provider 级默认）。受保护键：判定模型未单独设档位时取它，只能在 suga 之外的终端用 `suga config set` 改 |
 | `providers.<id>.models.<model>.context_window` | 按模型名推断 | 该模型的上下文窗口（优先级：模型级 > provider 级 > 名字推断） |
 | `providers.<id>.models.<model>.model_id` | 不设（发送键名） | 请求里实际发送的模型 id，便于用短名引用长 id |
 | `providers.<id>.models.<model>.type`、`base_url` | 继承 provider | 该模型自己的协议与地址（同一网关的 Claude 模型可单独走 Anthropic 端点） |
 | `providers.<id>.models.<model>.price` | 不设 | `{input, output, cache_read, cache_write}`，每百万 token 的美元价；provider 不返回成本时 `suga inspect stats` 用它算 |
-| `providers.<id>.models.<model>.thinking` | 不设 | 该模型的思考档位 |
+| `providers.<id>.models.<model>.thinking` | 不设 | 该模型的思考档位。受保护键（同上） |
 
 思考档位取值：`off`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`、`auto`。优先级 `--thinking`（只作用于主模型）> 模型级 > provider 级；不设或 `auto` 不发送。细节与网关示例见 `references/providers.md`。
 

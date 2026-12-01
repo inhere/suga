@@ -7,15 +7,20 @@
 ### 新增
 
 - chat 的 `:go` 开一条推回链（设计 `docs/design/2026-12-01-go-chain-design.md`，issue `suga-7gij`）：每个链上回合结束后自动判断再推或停，最多推 10 次，推回内容依次取规则证据（不受 auto 分桶上限限制）、本链计划的未完成步骤、中途停下判定的 `continue`。在计划完成、模型提问、连续 2 个回合没有进展、有工具调用被拒绝、有新消息或任务通知待处理、你插话/Tab 排队/回合中改了 `:nudge` 模式、Esc、回合失败或被截断、推满 10 次、判定模型认为做完或在等你时停下，显示 `⏹ :go 已停止：<原因>`，并写一条 `kind=nudge,name=go,action=go_stopped` 的 trace 事件（`reason`、`pushes`）。链停下后 auto 不再推，直到下一次键盘输入。`personal` 新增导出 `PlanSnapshot`、`TurnToolOK`、`RecordNudgeStop`、`StallJudge`（`StallInput.IgnoreQuota`）、`LatestTypedRequest`。
-- 新增配置 `models.judge_thinking`（受保护，`ThinkingLevels` 取值，`suga config set` 写入前校验）：覆盖两个判定模型（中途停下判定、外部来源裁决）的思考档位，对 `models.judge` 与回退路径都生效，不影响主模型；不设行为不变。各 provider 接受的档位不同（command-code 没有 `minimal`）。回滚后该键成为未知键。
+- 新增配置 `models.judge_thinking`（受保护，`ThinkingLevels` 取值，`suga config set` 写入前校验）：覆盖两个判定模型（中途停下判定、外部来源裁决）的思考档位，对 `models.judge` 与回退路径都生效，不影响主模型；不设行为不变。各 provider 接受的档位不同（command-code 没有 `minimal`）。回滚后该键成为未知键（suga-7fux）。
 
-- 中途停下判定（设计 `docs/design/2026-11-30-stall-judge-design.md`，issue `suga-anus`）：模型做到一半、只说一句下一步就结束回合（如“写 T5 单测。”）时不再依赖固定措辞。规则没有可推证据（没命中，或被额度、`--verify` 滤掉）时，`run` 与 chat 的 auto 模式让小模型判断回合是不是没做完（回合要有成功的工具调用、不以问句结尾），判 `continue` 才推回，kind 为 `stall`（stream-json 的 `nudge` 行与 trace 可见），与 promise 共用每次 run 2 次的上限且不受 `--verify` 跳过；超时（固定 20 秒）、出错、格式不符、`done`/`wait` 一律不推回。判定模型取 `models.judge`，否则 `models.compact`，否则主模型（`minimal` 推理强度），会向它发送脱敏后的请求、回答末尾与工具摘要；每次判定写一条 `kind=nudge,name=judge` 事件（`decision`、`reason`、`in_tokens`、`out_tokens`、`ms`），`suga inspect trace` 可见，用量不计入会话预算。新增配置 `agents.nudge_judge`（`on`/`off`，默认 `on`，写入前校验）；规则文件里写 `stall-judge` 不生效。chat 里判定在回答显示后进行并有转圈，`chat.steering` 开着时 Esc 或单次 Ctrl-C 取消判定且不退出，判定期间排队、插话或改 `:nudge` 模式会放弃推回；`chat.steering` 关闭时单次 Ctrl-C 仍退出 chat。chat 的 `:go` 在没有证据、没有计划时，本会话已有回合就改发通用的继续请求（规则 `go-continue`），新会话仍提示没有可继续的内容。外部来源裁决（`originjudge`）的调用路径抽出为共用的 `internal/judgecall`，行为不变并补了 characterization 用例。回滚：`agents.nudge_judge: off` 立即停用；revert 后 `agents.nudge_judge` 成为未知键。
+- 中途停下判定（设计 `docs/design/2026-11-30-stall-judge-design.md`，issue `suga-anus`）：模型做到一半、只说一句下一步就结束回合（如“写 T5 单测。”）时不再依赖固定措辞。规则没有可推证据（没命中，或被额度、`--verify` 滤掉）时，`run` 与 chat 的 auto 模式让小模型判断回合是不是没做完（回合要有成功的工具调用、不以问句结尾），判 `continue` 才推回，kind 为 `stall`（stream-json 的 `nudge` 行与 trace 可见），与 promise 共用每次 run 2 次的上限且不受 `--verify` 跳过；超时（固定 20 秒）、出错、格式不符、`done`/`wait` 一律不推回。判定模型取 `models.judge`，否则 `models.compact`，否则主模型（推理强度见下“修复”，现为 `low`），会向它发送脱敏后的请求、回答末尾与工具摘要；每次判定写一条 `kind=nudge,name=judge` 事件（`decision`、`reason`、`in_tokens`、`out_tokens`、`ms`），`suga inspect trace` 可见，用量不计入会话预算。新增配置 `agents.nudge_judge`（`on`/`off`，默认 `on`，写入前校验）；规则文件里写 `stall-judge` 不生效。chat 里判定在回答显示后进行并有转圈，`chat.steering` 开着时 Esc 或单次 Ctrl-C 取消判定且不退出，判定期间排队、插话或改 `:nudge` 模式会放弃推回；`chat.steering` 关闭时单次 Ctrl-C 仍退出 chat。chat 的 `:go` 在没有证据、没有计划时，本会话已有回合就改发通用的继续请求（规则 `go-continue`），新会话仍提示没有可继续的内容。外部来源裁决（`originjudge`）的调用路径抽出为共用的 `internal/judgecall`，行为不变并补了 characterization 用例。回滚：`agents.nudge_judge: off` 立即停用；revert 后 `agents.nudge_judge` 成为未知键。
 
 ### 修复
 
 - 外部来源裁决（`originjudge`）的输出上限从 300 提到 2048（带思考的判定模型曾把 300 全用在思考上，回复为空，suga-rir2）；配合 `models.judge_thinking` 可降低思考档位。
-- chat 的 auto 推回出口补查 Tab 排队：判定期间排队的消息先运行，不再被多推一轮压后（suga-7fux）。
+- chat 的 auto 推回出口补查 Tab 排队：判定期间排队的消息先运行，不再被多推一轮压后。
 - 中途停下判定的请求取最近一条键盘请求：`run --injected` 交给判定的是 `LatestTypedRequest` 而不是注入文本，chat 的 `nudge.request` 为空（如 `--resume` 后）时同样回退到它，`:go 文字` 以“（用户追加：…）”追加进判定请求（suga-dlzl）。
+- 判定模型的回退档位从 `minimal` 改为 `low`：未设 `models.judge` 时回退到 `models.compact`/主模型并带 `minimal`，command-code 不接受该档位，每次中途停下判定与外部来源裁决都报错（按失败处理、不推回不裁决）；`low` 在 OpenAI、Claude、command-code 都可用（suga-w4mt）。
+- `providers.<id>.thinking` 与 `providers.<id>.models.<name>.thinking` 改为受保护键：判定模型没有单独档位时取它们，会话内的模型原可经此改判定的思考档位；只能在 suga 之外的终端用 `suga config set` 改（suga-7jbc）。
+- `tools.disabled` 启动校验接受 Open 之后才注册的工具（`session_search`、`memory`、`session_timeline` 等），不再报 unknown tool，注册后照常移除（suga-1iyf）。
+- `suga config set agents.nudge <非法值>` 写入前报错，不再落盘（suga-tyab）。
+- 测试：`TestCachedInterpretersProbesOnce` 每次复位包级解释器缓存，`-count=3` 通过（suga-b1o5）。
 
 ## [0.60.0] - 2026-11-30
 
