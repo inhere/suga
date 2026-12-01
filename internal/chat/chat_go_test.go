@@ -238,10 +238,14 @@ func TestGoEvidenceInvalidation(t *testing.T) {
 			assert.NoErr(t, Run(context.Background(), runner, Options{SessionID: model.ID},
 				strings.NewReader(input), &stdout, &stderr, nil))
 			assert.Require(t, assert.True(t, prov.requests() >= 2))
+			// The :go turn is request 1 (request 2 after :compact, which asks the
+			// model for the summary); the go chain may push more after it (until
+			// the plan is done or nothing moves), so the index is fixed instead
+			// of "the last request".
 			if compact {
-				assert.StrContains(t, prov.last(prov.requests()-1), "[继续] 计划还有 1 步未完成")
+				assert.StrContains(t, prov.last(2), "[继续] 计划还有 1 步未完成")
 			} else {
-				assert.StrContains(t, prov.last(prov.requests()-1), "[收工检查]")
+				assert.StrContains(t, prov.last(1), "[收工检查]")
 			}
 		}
 	})
@@ -273,7 +277,9 @@ func TestGoNoteReachesModelApart(t *testing.T) {
 	line, injected, ok := h.state.goTurn("批准实施")
 	assert.Require(t, assert.True(t, ok))
 	assert.NoErr(t, h.state.runTurn(line, injected, nil))
-	assert.Require(t, assert.Eq(t, 1, prov.requests()))
+	// `:go 文字` opens a go chain: the plan step is still open, so the chain
+	// pushes once more and then stops with no_progress.
+	assert.Require(t, assert.Eq(t, 2, prov.requests()))
 	assert.Eq(t, "批准实施", prov.last(0))
 	users := prov.calls[0]
 	assert.StrContains(t, users[len(users)-2], "[suga 附] 计划未完成：写 T5 单测")
@@ -658,22 +664,23 @@ func TestRunTurnAutoPush(t *testing.T) {
 // cancel or an exit raced with becomes a hint (runOneTurn), never a push.
 func TestAutoPushGate(t *testing.T) {
 	t.Run("all conditions", func(t *testing.T) {
-		assert.True(t, autoPushGate(true, false, true, false, false))
+		assert.True(t, autoPushGate(true, false, false, true, false, false))
 	})
-	for name, args := range map[string][5]bool{
-		"nothing decided":   {false, false, true, false, false},
-		"inserted messages": {true, true, true, false, false},
-		"not completed":     {true, false, false, false, false},
-		"cancelled":         {true, false, true, true, false},
-		"exited":            {true, false, true, false, true},
+	for name, args := range map[string][6]bool{
+		"nothing decided":   {false, false, false, true, false, false},
+		"inserted messages": {true, true, false, true, false, false},
+		"queued follow-up":  {true, false, true, true, false, false},
+		"not completed":     {true, false, false, false, false, false},
+		"cancelled":         {true, false, false, true, true, false},
+		"exited":            {true, false, false, true, false, true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			assert.False(t, autoPushGate(args[0], args[1], args[2], args[3], args[4]))
+			assert.False(t, autoPushGate(args[0], args[1], args[2], args[3], args[4], args[5]))
 		})
 	}
 }
 
-// stallStub counts the calls of chatState.stallFinding and plays its answer.
+// stallStub counts the calls of chatState.stallJudge and plays its answer.
 type stallStub struct {
 	calls    int
 	requests []string
@@ -683,13 +690,16 @@ type stallStub struct {
 	during func()
 }
 
-func (st *stallStub) fn(_ context.Context, _ string, _ personal.RunResult, in personal.StallInput) (*personal.NudgeFinding, bool) {
+func (st *stallStub) fn(_ context.Context, _ string, _ personal.RunResult, in personal.StallInput) personal.StallVerdict {
 	st.calls++
 	st.requests = append(st.requests, in.UserRequest)
 	if st.during != nil {
 		st.during()
 	}
-	return st.finding, st.finding != nil
+	if st.finding == nil {
+		return personal.StallVerdict{Decision: "done"}
+	}
+	return personal.StallVerdict{Decision: "continue", Finding: st.finding}
 }
 
 func newStallStub() *stallStub {
@@ -706,7 +716,7 @@ func newStallHarness(t *testing.T) (*goHarness, *stallStub, personal.RunResult) 
 	h.state.nudge.chainKeyboard = true
 	h.state.nudge.request = "做 T5"
 	stub := newStallStub()
-	h.state.stallFinding = stub.fn
+	h.state.stallJudge = stub.fn
 	return h, stub, personal.RunResult{State: personal.RunCompleted, Status: agentcore.RunCompleted, Output: "已完成 T4。写 T5 单测。"}
 }
 
@@ -893,7 +903,7 @@ func TestRunTurnStallPush(t *testing.T) {
 	stub := newStallStub()
 	answered := false
 	stub.during = func() { answered = strings.Contains(h.out.String(), "写 T5 单测。") }
-	h.state.stallFinding = stub.fn
+	h.state.stallJudge = stub.fn
 	assert.NoErr(t, h.state.runTurn("干活", false, nil))
 	assert.True(t, answered)
 	// first turn, then two judge-driven pushes; the bucket is full for a third

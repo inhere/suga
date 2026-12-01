@@ -88,6 +88,8 @@ type nudgeState struct {
 	// something to continue. hadTurnKnown caches the store lookup (made once, the
 	// first time it is needed); a finished turn sets both.
 	hadTurn, hadTurnKnown bool
+	// chain is the go chain `:go` opens (chat_go_chain.go).
+	chain goChain
 }
 
 func (n *nudgeState) getMode() nudgeMode { return nudgeMode(n.mode.Load()) }
@@ -127,11 +129,27 @@ func (s *chatState) recordNudge(pushed, hinted []personal.NudgeFinding) {
 }
 
 // beginNudgeTurn runs at the start of a turn. It reports whether the turn is a
-// push turn (a `:go` or auto push, see nextPush), keeps the chain state in step
-// and drops the evidence of the turn before.
-func (s *chatState) beginNudgeTurn(injected bool) (push bool) {
+// push turn (a `:go` or auto push, see nextPush) and whether it opens a go chain
+// (`:go`, with or without text), keeps the chain state in step and drops the
+// evidence of the turn before.
+func (s *chatState) beginNudgeTurn(injected bool) (push, opening bool) {
 	push = s.nudge.nextPush
 	s.nudge.nextPush = false
+	opening = s.nudge.chain.opening
+	c := &s.nudge.chain
+	c.material = nil
+	switch {
+	case opening:
+		s.openGoChain()
+	case !push && c.active:
+		// Any turn that is not the chain's own (a typed line, a Tab-queued
+		// message, a delivery) means the person or the world stepped in.
+		s.endGoChain(goStopUser, true)
+	}
+	if !injected && !push && !opening {
+		// A keyboard turn: auto may push again after a chain stopped.
+		c.stoppedThisChain = false
+	}
 	switch {
 	case push:
 		// A push turn continues the chain it belongs to.
@@ -142,7 +160,7 @@ func (s *chatState) beginNudgeTurn(injected bool) (push bool) {
 		s.nudge.pushed = nil
 	}
 	s.clearNudgeEvidence()
-	return push
+	return push, opening
 }
 
 // sessionHadTurn reports whether the session already has an answered turn,
@@ -185,6 +203,10 @@ func (s *chatState) goTurn(arg string) (line string, injected, ok bool) {
 		// what suga knows rides along as a note in the turn's SystemContext, so
 		// the timeline and the "recent requests" never see the note.
 		s.nudge.note = goNote(steps, evidence)
+		// The judge reads the original request plus what the person added now;
+		// nudge.request itself is not replaced (runOneTurn skips an opening turn).
+		s.nudge.request = appendRequest(s.nudge.request, "（用户追加："+arg+"）")
+		s.nudge.chain.opening, s.nudge.chain.withText = true, true
 		return arg, false, true
 	}
 	switch {
@@ -213,6 +235,7 @@ func (s *chatState) goTurn(arg string) (line string, injected, ok bool) {
 	// counts are kept, so auto cannot push past the limits afterwards.
 	s.nudge.chainKeyboard = true
 	s.nudge.nextPush = true
+	s.nudge.chain.opening, s.nudge.chain.withText = true, false
 	return line, true, true
 }
 
@@ -313,6 +336,13 @@ func (s *chatState) runNudgeCommand(line string) {
 			return
 		}
 	}
+	// A mode change during a go chain is the person stepping in: the chain's exit
+	// reads stopReq (an atomic, this runs on the input goroutine while a turn
+	// runs) and stops with "user". Opening a chain clears it, so a change made at
+	// the prompt does not touch the next chain.
+	if s.nudge.getMode() != mode {
+		s.nudge.chain.stopReq.Store(true)
+	}
 	s.nudge.mode.Store(int32(mode))
 	s.nudge.modeSource.Store(nudgeSourceSession)
 	fmt.Fprintln(s.source, s.tr().T("status.nudge.set", map[string]any{"mode": mode.String()}))
@@ -329,6 +359,9 @@ type autoPushInput struct {
 	hasBacks bool
 	// hasFollowUp: a message queued with Tab runs next.
 	hasFollowUp bool
+	// chainStopped: a go chain stopped and no keyboard turn has started since;
+	// auto stays quiet until the person types again.
+	chainStopped bool
 	// findings are the evidence of a normally finished turn (empty when
 	// agents.nudge is off).
 	findings []personal.NudgeFinding
@@ -342,7 +375,7 @@ type autoPushInput struct {
 // other). A question at the end means the model waits for an answer, and anything
 // the person queued or inserted goes first. The limits are run's.
 func decideAutoPush(in autoPushInput) []personal.NudgeFinding {
-	if in.mode != nudgeModeAuto || !in.keyboardChain || in.asks || in.hasBacks || in.hasFollowUp {
+	if in.mode != nudgeModeAuto || !in.keyboardChain || in.asks || in.hasBacks || in.hasFollowUp || in.chainStopped {
 		return nil
 	}
 	return personal.NudgePushes(in.findings, in.pushed, false)
@@ -369,7 +402,8 @@ func (s *chatState) autoPushTurn(push, all []personal.NudgeFinding) *steerTurn {
 // autoPushGate is the exit condition of an auto push, checked once the turn is
 // over: something was decided to push, nothing the person inserted runs first,
 // the turn completed normally (a failed or cancelled push turn must not leave a
-// push behind), and chat is not being left.
-func autoPushGate(hasPush, hasBacks, completed, cancelled, exited bool) bool {
-	return hasPush && !hasBacks && completed && !cancelled && !exited
+// push behind), and chat is not being left. A message queued with Tab runs
+// first as well: it may have been queued while the judge was working.
+func autoPushGate(hasPush, hasBacks, hasFollowUp, completed, cancelled, exited bool) bool {
+	return hasPush && !hasBacks && !hasFollowUp && completed && !cancelled && !exited
 }

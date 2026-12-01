@@ -26,6 +26,13 @@ import (
 // now, with all of the turn's evidence; nothing is traced or shown for it yet -
 // runOneTurn does that once it knows the push really happens.
 func (s *chatState) nudgeDecide(ctx context.Context, result personal.RunResult, turn *turnInput) (push, all []personal.NudgeFinding) {
+	if s.nudge.chain.active {
+		// A go chain turn: the chain's exit decides (chat_go_chain.go); this only
+		// prepares its material, before the off check since `:nudge off` still
+		// lets a chain follow its plan. Nothing is pushed or hinted from here.
+		s.goChainDecide(ctx, result, turn)
+		return nil, nil
+	}
 	mode := s.nudge.getMode()
 	if mode == nudgeModeOff {
 		// Off checks nothing: no evidence, no trace event, no line.
@@ -39,7 +46,7 @@ func (s *chatState) nudgeDecide(ctx context.Context, result personal.RunResult, 
 	asks := personal.NudgeAsks(result.Output)
 	push = decideAutoPush(autoPushInput{
 		mode: mode, keyboardChain: s.nudge.chainKeyboard, asks: asks,
-		hasBacks: inserted > 0, hasFollowUp: s.hasFollowUp(), findings: findings, pushed: s.nudge.pushed,
+		hasBacks: inserted > 0, hasFollowUp: s.hasFollowUp(), chainStopped: s.nudge.chain.stoppedThisChain, findings: findings, pushed: s.nudge.pushed,
 	})
 	if len(push) > 0 {
 		return push, findings
@@ -47,7 +54,7 @@ func (s *chatState) nudgeDecide(ctx context.Context, result personal.RunResult, 
 	// The judge only runs where a push could follow: the same gates as
 	// decideAutoPush, and no pushable rule evidence left (a limit or --verify
 	// like filter counts as none).
-	if mode != nudgeModeAuto || !s.nudge.chainKeyboard || asks || inserted > 0 || s.hasFollowUp() {
+	if mode != nudgeModeAuto || !s.nudge.chainKeyboard || asks || inserted > 0 || s.hasFollowUp() || s.nudge.chain.stoppedThisChain {
 		return nil, findings
 	}
 	s.render.Judging(s.tr().T("status.nudge.judging"))
@@ -66,14 +73,12 @@ func (s *chatState) nudgeDecide(ctx context.Context, result personal.RunResult, 
 	return personal.NudgePushes([]personal.NudgeFinding{*finding}, s.nudge.pushed, false), all
 }
 
-// askStall calls the stall judge: the replaceable stallFinding of tests, else the
-// runner's. The request is the latest one typed at the keyboard.
+// askStall calls the stall judge for auto mode (through judgeStall, which tests
+// replace): only its "continue" is a finding. The request is the latest one
+// typed at the keyboard.
 func (s *chatState) askStall(ctx context.Context, result personal.RunResult) (*personal.NudgeFinding, bool) {
-	in := personal.StallInput{UserRequest: s.nudge.request, Pushed: s.nudge.pushed}
-	if s.stallFinding != nil {
-		return s.stallFinding(ctx, s.sessionID, result, in)
-	}
-	return s.runner.StallFinding(ctx, s.sessionID, result, in)
+	v := s.judgeStall(ctx, result, personal.StallInput{UserRequest: s.stallRequest(ctx), Pushed: s.nudge.pushed})
+	return v.Finding, v.Decision == "continue" && v.Finding != nil
 }
 
 // nudgeShow is the display half of the check, run after the turn's input line

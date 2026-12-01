@@ -371,6 +371,9 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 	var render *Renderer
 	if err == nil && opts.Tasks != nil {
 		inputSource.taskWake = opts.TaskWake
+		if opts.TaskWake != nil {
+			inputSource.taskPending = func() bool { return opts.Tasks.HasNotices(sessionID) }
+		}
 		inputSource.taskNotice = func() string {
 			infos := opts.Tasks.TakeNotices(sessionID)
 			if len(infos) == 0 {
