@@ -108,6 +108,19 @@ func TestTraceNudgeLine(t *testing.T) {
 	})
 }
 
+func TestNudgeTraceParts(t *testing.T) {
+	t.Run("a judge event shows the decision and the reason", func(t *testing.T) {
+		line := traceLine(store.Event{Kind: store.EventNudge, Name: "judge", Status: eventOK,
+			Attrs: map[string]any{"decision": "continue", "reason": "还有 T5", "in_tokens": 10}})
+		assert.StrContains(t, line, "nudge judge ok")
+		assert.StrContains(t, line, "judge continue: 还有 T5")
+	})
+	t.Run("a judge error has no reason", func(t *testing.T) {
+		parts := nudgeTraceParts(store.Event{Kind: store.EventNudge, Name: "judge", Attrs: map[string]any{"decision": "error"}})
+		assert.Eq(t, []string{"judge error"}, parts)
+	})
+}
+
 // TestTraceTaskLines: a task end event line shows the task's kind — a watch
 // with its runs and changes (or its last state when no counters arrived) and a
 // background Stop hook by its summary — while a shell task and events of

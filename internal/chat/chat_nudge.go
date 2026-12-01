@@ -1,22 +1,31 @@
 package chat
 
 import (
+	"context"
+	"slices"
 	"strings"
 
 	"github.com/inhere/suga/internal/output/termtext"
 	"github.com/inhere/suga/internal/personal"
 )
 
-// nudgeCheck evaluates the "stopped too early" rules for a normally finished
-// turn. In hint mode (the default) it only shows the rule hits as one gray line
-// and remembers the evidence for `:go`; chat pushes the model back only when the
-// person asks (`:go`) or switched to `:nudge auto` (design
+// nudgeDecide evaluates the "stopped too early" rules for a normally finished
+// turn, before the turn's input line ends (runOneTurn). In hint mode (the
+// default) nothing is pushed: nudgeShow later shows the rule hits as one gray
+// line and the evidence stays for `:go`; chat pushes the model back only when
+// the person asks (`:go`) or switched to `:nudge auto` (design
 // docs/design/2026-11-30-chat-go-nudge-design.md, first written in
-// docs/design/2026-10-22-nudge-design.md). hasBacks reports messages the person
-// inserted into the turn that run next. A non-empty push is what auto mode wants
-// to push now, with all of the turn's evidence; nothing is traced or shown for
-// it yet - runOneTurn does that once it knows the push really happens.
-func (s *chatState) nudgeCheck(result personal.RunResult, hasBacks bool) (push, all []personal.NudgeFinding) {
+// docs/design/2026-10-22-nudge-design.md).
+//
+// In auto mode, when the rules leave nothing to push and the person has not
+// queued or inserted anything, the stall judge (personal.StallFinding) may be
+// asked whether the model stopped half way; its "continue" joins the evidence.
+// The judgement is cancelled with the turn's context (Esc, single Ctrl-C while
+// steering is on). It is dropped when a message was queued or inserted, or the
+// mode changed, while it ran. A non-empty push is what auto mode wants to push
+// now, with all of the turn's evidence; nothing is traced or shown for it yet -
+// runOneTurn does that once it knows the push really happens.
+func (s *chatState) nudgeDecide(ctx context.Context, result personal.RunResult, turn *turnInput) (push, all []personal.NudgeFinding) {
 	mode := s.nudge.getMode()
 	if mode == nudgeModeOff {
 		// Off checks nothing: no evidence, no trace event, no line.
@@ -24,20 +33,58 @@ func (s *chatState) nudgeCheck(result personal.RunResult, hasBacks bool) (push, 
 	}
 	findings := s.runner.NudgeFindings(s.ctx, s.sessionID, result)
 	s.nudge.last = findings
-	if len(findings) == 0 {
-		return nil, nil
-	}
+	// Messages the person inserted into the turn that run next: the ones the turn
+	// handed back plus the ones it has not taken so far.
+	inserted := len(result.ReturnedSteers) + turn.unacceptedCount()
+	asks := personal.NudgeAsks(result.Output)
 	push = decideAutoPush(autoPushInput{
-		mode: mode, keyboardChain: s.nudge.chainKeyboard, asks: personal.NudgeAsks(result.Output),
-		hasBacks: hasBacks, hasFollowUp: s.hasFollowUp(), findings: findings, pushed: s.nudge.pushed,
+		mode: mode, keyboardChain: s.nudge.chainKeyboard, asks: asks,
+		hasBacks: inserted > 0, hasFollowUp: s.hasFollowUp(), findings: findings, pushed: s.nudge.pushed,
 	})
 	if len(push) > 0 {
 		return push, findings
 	}
-	// Hint mode, or auto at its limit / on a chain it must not continue.
-	s.recordNudge(nil, findings)
-	s.showNudgeHint(findings)
-	return nil, nil
+	// The judge only runs where a push could follow: the same gates as
+	// decideAutoPush, and no pushable rule evidence left (a limit or --verify
+	// like filter counts as none).
+	if mode != nudgeModeAuto || !s.nudge.chainKeyboard || asks || inserted > 0 || s.hasFollowUp() {
+		return nil, findings
+	}
+	s.render.Judging(s.tr().T("status.nudge.judging"))
+	finding, ok := s.askStall(ctx, result)
+	s.render.endThinking()
+	if !ok {
+		return nil, findings
+	}
+	all = append(slices.Clone(findings), *finding)
+	s.nudge.last = all
+	// Re-check what the person may have done while the judge ran: a queued or
+	// inserted message runs first, and a mode change is the person's decision.
+	if s.hasFollowUp() || s.nudge.getMode() != nudgeModeAuto || turn.unacceptedCount() > 0 {
+		return nil, all
+	}
+	return personal.NudgePushes([]personal.NudgeFinding{*finding}, s.nudge.pushed, false), all
+}
+
+// askStall calls the stall judge: the replaceable stallFinding of tests, else the
+// runner's. The request is the latest one typed at the keyboard.
+func (s *chatState) askStall(ctx context.Context, result personal.RunResult) (*personal.NudgeFinding, bool) {
+	in := personal.StallInput{UserRequest: s.nudge.request, Pushed: s.nudge.pushed}
+	if s.stallFinding != nil {
+		return s.stallFinding(ctx, s.sessionID, result, in)
+	}
+	return s.runner.StallFinding(ctx, s.sessionID, result, in)
+}
+
+// nudgeShow is the display half of the check, run after the turn's input line
+// ended: evidence that is not pushed (hint mode, auto at its limit, a chain it
+// must not continue, a judgement dropped) is traced and shown as one hint line.
+func (s *chatState) nudgeShow(push, all []personal.NudgeFinding) {
+	if len(push) > 0 || len(all) == 0 {
+		return
+	}
+	s.recordNudge(nil, all)
+	s.showNudgeHint(all)
 }
 
 // showNudgeHint is the gray hint line: the evidence and how to continue.

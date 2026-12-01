@@ -112,3 +112,38 @@ func TestReadNudgeChatSetting(t *testing.T) {
 		assert.NoErr(t, ValidateConfigKey("agents.nudge_chat"))
 	})
 }
+
+func TestReadNudgeJudgeSetting(t *testing.T) {
+	reset := func(t *testing.T) {
+		t.Helper()
+		gkconfig.Reset()
+		t.Cleanup(gkconfig.Reset)
+	}
+	t.Run("default on", func(t *testing.T) {
+		reset(t)
+		on, err := ReadNudgeJudgeSetting()
+		assert.Require(t, assert.NoErr(t, err))
+		assert.True(t, on)
+	})
+	t.Run("values", func(t *testing.T) {
+		for raw, want := range map[string]bool{"on": true, "true": true, "off": false, "false": false, " OFF ": false} {
+			reset(t)
+			assert.NoErr(t, gkconfig.Set("agents.nudge_judge", raw))
+			on, err := ReadNudgeJudgeSetting()
+			assert.Require(t, assert.NoErr(t, err))
+			assert.Eq(t, want, on)
+		}
+	})
+	t.Run("invalid value", func(t *testing.T) {
+		reset(t)
+		assert.NoErr(t, gkconfig.Set("agents.nudge_judge", "sometimes"))
+		_, err := ReadNudgeJudgeSetting()
+		assert.ErrMsgContains(t, err, "agents.nudge_judge must be on or off")
+	})
+	t.Run("config set validates before writing", func(t *testing.T) {
+		loadYAML(t, "agents:\n  nudge_judge: bad\n")
+		assert.ErrMsgContains(t, ValidateConfigKey("agents.nudge_judge"), "must be on or off")
+		loadYAML(t, "agents:\n  nudge_judge: off\n")
+		assert.NoErr(t, ValidateConfigKey("agents.nudge_judge"))
+	})
+}

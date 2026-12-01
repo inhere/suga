@@ -44,6 +44,17 @@ func TestNudgePushes(t *testing.T) {
 		got := NudgePushes([]NudgeFinding{promise, unverified, planOpen}, map[string]int{}, true)
 		assert.Eq(t, []NudgeFinding{promise}, got)
 	})
+	t.Run("stall shares the promise bucket and survives --verify", func(t *testing.T) {
+		stall := NudgeFinding{Rule: NudgeRuleStallJudge, Kind: NudgeKindStall, Evidence: "s"}
+		assert.Eq(t, []NudgeFinding{stall}, NudgePushes([]NudgeFinding{stall, unverified}, map[string]int{}, true))
+		assert.Eq(t, NudgeKindPromise, NudgePushBucket(NudgeKindStall))
+		// one promise push plus one stall push reaches the 2-push limit; a third is blocked.
+		assert.Len(t, NudgePushes([]NudgeFinding{stall}, map[string]int{NudgeKindPromise: 1}, true), 1)
+		assert.Len(t, NudgePushes([]NudgeFinding{stall}, map[string]int{NudgeKindPromise: 2}, true), 0)
+		assert.Len(t, NudgePushes([]NudgeFinding{promise}, map[string]int{NudgeKindPromise: 2}, false), 0)
+		// an unverified push does not use up the stall allowance
+		assert.Len(t, NudgePushes([]NudgeFinding{stall}, map[string]int{NudgeKindUnverifiedWrite: 1}, false), 1)
+	})
 }
 
 func TestNudgeAsks(t *testing.T) {

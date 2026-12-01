@@ -133,6 +133,9 @@ type chatState struct {
 	// nudge is the state of the "stopped too early" check: its mode, the last
 	// evidence and what `:go` and auto pushes hand to the next turn (chat_go.go).
 	nudge nudgeState
+	// stallFinding asks the stall judge (personal.Runner.StallFinding); tests
+	// replace it, nil means the runner's.
+	stallFinding func(ctx context.Context, sessionID string, result personal.RunResult, in personal.StallInput) (*personal.NudgeFinding, bool)
 }
 
 // errWriter is where chat writes what must not land on the input line: the
@@ -214,6 +217,11 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// continues its chain, a keyboard turn starts one, and the evidence of the
 	// turn before is gone (chat_go.go). The `:go 文字` note is for this turn only.
 	pushTurn := s.beginNudgeTurn(injected)
+	if !injected && !pushTurn {
+		// What the person typed is the request the stall judge weighs the end of
+		// the turn against; read before held messages are appended to line.
+		s.nudge.request = line
+	}
 	nudgeNote := s.takeNudgeNote()
 	// Session messages that arrived at the automatic-reply limit run with this turn
 	// as its context (design session_message D3): the person's own next input is
@@ -326,6 +334,20 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 			return nil
 		},
 	})
+	// A turn that ended normally shows its answer now and may be judged for a stop
+	// half way (auto mode, nudgeDecide) while the turn's context and input line are
+	// still up: Esc or a single Ctrl-C cancels the judgement, and a message typed
+	// meanwhile is counted. What the turn's check decided to push (auto mode,
+	// chat_go.go) and all of its evidence stay nil for a failed, yielded or
+	// cancelled turn.
+	var autoPush, allEvidence []personal.NudgeFinding
+	if runErr == nil && result.Status != agentcore.RunYielded {
+		// Streamed text is already on screen; otherwise print the answer now.
+		if !s.render.Finish() && result.Output != "" {
+			s.render.Answer(result.Output)
+		}
+		autoPush, allEvidence = s.nudgeDecide(turnCtx, result, turn)
+	}
 	// The turn's input line ends with it; what the read reported after this stays
 	// for the next turn's consumer (steering.go). Whether the turn's own context was
 	// cancelled is read before it is released: an aborted turn is reported as such
@@ -350,6 +372,9 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// one all of them.
 	backs := steerReturns(result.ReturnedSteers, turnEnd.unaccepted())
 	completed := runErr == nil && (result.State == personal.RunCompleted || result.State == personal.RunInputRequired)
+	if completed {
+		s.nudge.hadTurn, s.nudge.hadTurnKnown = true, true
+	}
 	// The fate of every message this turn carried reaches its sender now (design
 	// session-message-delivery D2): a failed turn holds what it never took instead of
 	// retrying it.
@@ -364,9 +389,6 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// Every turn end (success, error or yield) must send Stop: the hook contract defines it as
 	// "turn finished, back to waiting for input", otherwise a hook-side session stays "running" forever.
 	stopMessage := ""
-	// What this turn's check decided to push (auto mode, chat_go.go) and all of
-	// its evidence; both stay nil for a failed, yielded or cancelled turn.
-	var autoPush, allEvidence []personal.NudgeFinding
 	if runErr != nil {
 		s.render.Finish()
 		switch {
@@ -398,16 +420,12 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 		s.render.Notice("Waiting for more input.")
 		s.render.Status(result, time.Since(turnStart), turnEnd.deliveredCount())
 	} else {
-		// Streamed text is already on screen; otherwise print the answer now.
-		if !s.render.Finish() && result.Output != "" {
-			s.render.Answer(result.Output)
-		}
 		if len(result.DeniedTools) > 0 {
 			s.render.Notice(s.tr().T("status.turn.denied_tools", map[string]any{"tools": strings.Join(result.DeniedTools, ", ")}))
 		}
 		// A turn that looks finished too early gets a gray line by default; `:go`
 		// or `:nudge auto` makes chat push the model back (personal.CheckNudge).
-		autoPush, allEvidence = s.nudgeCheck(result, len(backs) > 0)
+		s.nudgeShow(autoPush, allEvidence)
 		s.render.Status(result, time.Since(turnStart), turnEnd.deliveredCount())
 		stopMessage = result.Output
 	}

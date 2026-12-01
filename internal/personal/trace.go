@@ -561,6 +561,15 @@ func verifyTraceParts(e store.Event) []string {
 // the host did about it (pushed/hinted/recorded) and the evidence.
 func nudgeTraceParts(e store.Event) []string {
 	var parts []string
+	if e.Name == "judge" {
+		// A stall-judge call: "judge <decision>: <reason>".
+		decision, _ := e.Attrs["decision"].(string)
+		part := "judge " + decision
+		if reason, _ := e.Attrs["reason"].(string); reason != "" {
+			part += ": " + reason
+		}
+		return append(parts, part)
+	}
 	if rule, _ := e.Attrs["rule"].(string); rule != "" {
 		parts = append(parts, "rule="+rule)
 	}

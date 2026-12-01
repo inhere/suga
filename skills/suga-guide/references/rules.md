@@ -175,6 +175,8 @@ rules:
     check_command: '(go +(test|vet|build)|make +(check|test)|pytest)'
 ```
 
+**不在规则文件里的判定**：“中途停下判定”（kind `stall`，规则名 `stall-judge`）不是规则文件的 kind，规则文件里写 `stall-judge` 或 `kind: stall` 不生效（未知 kind 会让该文件整份被跳过）；它只由配置 `agents.nudge_judge`（`on`/`off`，默认 `on`）开关，行为见 config 一页的 `agents.nudge_judge`。
+
 **核对**：`suga inspect rules nudge` 按名字、种类、来源层列出全部生效规则；坏文件出现在 `skipped`。
 
 ## 语言规则 `lang-rules.yaml`

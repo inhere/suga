@@ -20,15 +20,18 @@ const (
 )
 
 // NudgePushes keeps the findings that may still be pushed: their kind's limit
-// is not reached and --verify does not cover their kind.
+// is not reached and --verify does not cover their kind (promise and stall
+// findings count in one bucket and --verify never skips them).
 func NudgePushes(findings []NudgeFinding, pushed map[string]int, skipUnverified bool) []NudgeFinding {
 	var hits []NudgeFinding
 	for _, finding := range findings {
-		if finding.Kind != NudgeKindPromise {
-			if skipUnverified || pushed[NudgePushBucket(finding.Kind)] >= MaxNudgeUnverifiedPushes {
+		if finding.Kind == NudgeKindPromise || finding.Kind == NudgeKindStall {
+			// stall shares the promise bucket and --verify does not skip it: the
+			// judge reads the answer, not a missing check.
+			if pushed[NudgeKindPromise] >= MaxNudgePromisePushes {
 				continue
 			}
-		} else if pushed[NudgeKindPromise] >= MaxNudgePromisePushes {
+		} else if skipUnverified || pushed[NudgePushBucket(finding.Kind)] >= MaxNudgeUnverifiedPushes {
 			continue
 		}
 		hits = append(hits, finding)
@@ -37,10 +40,10 @@ func NudgePushes(findings []NudgeFinding, pushed map[string]int, skipUnverified 
 }
 
 // NudgePushBucket is the counter a kind's pushes are counted in: the
-// unverified_write and plan_open kinds share theirs, the promises have one of
-// their own.
+// unverified_write and plan_open kinds share theirs, the promises and the
+// stall judge's findings have one of their own.
 func NudgePushBucket(kind string) string {
-	if kind == NudgeKindPromise {
+	if kind == NudgeKindPromise || kind == NudgeKindStall {
 		return NudgeKindPromise
 	}
 	return NudgeKindUnverifiedWrite

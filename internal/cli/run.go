@@ -486,7 +486,7 @@ func executePersonalRun(ctx context.Context, runner *personal.Runner, opts perso
 	// turns changed. A --verify command checks the delivery itself, so N1 is skipped
 	// there.
 	if err == nil && result.State == personal.RunCompleted {
-		result, err = nudgeAfterTurn(ctx, runner, sessionID, result, strings.TrimSpace(opts.Verify) != "", emit, live, encoder, stderr)
+		result, err = nudgeAfterTurn(ctx, runner, sessionID, result, opts.Prompt, strings.TrimSpace(opts.Verify) != "", emit, live, encoder, stderr)
 	}
 	// The caller's --verify check runs after a turn finished normally (background
 	// tasks settled first): a failing command comes back as an injected turn, so

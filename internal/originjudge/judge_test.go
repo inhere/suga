@@ -181,3 +181,76 @@ func TestJudgePrompt(t *testing.T) {
 		}
 	})
 }
+
+// scriptProvider is a streaming fake that plays a scripted list of events and
+// returns a fixed result, for the characterization cases below.
+type scriptProvider struct {
+	events []api.StreamEvent
+	res    *api.GenerateResult
+}
+
+func (p *scriptProvider) Name() string { return "fake-script" }
+func (p *scriptProvider) Generate(context.Context, *api.GenerateRequest) (*api.GenerateResult, error) {
+	return nil, errors.New("Generate must not be called")
+}
+func (p *scriptProvider) Stream(ctx context.Context, _ *api.GenerateRequest, emit api.StreamFunc) (*api.GenerateResult, error) {
+	for _, ev := range p.events {
+		if err := emit(ctx, ev); err != nil {
+			return nil, err
+		}
+	}
+	return p.res, nil
+}
+
+// nilProvider returns (nil, nil) from Generate.
+type nilProvider struct{}
+
+func (nilProvider) Name() string { return "fake-nil" }
+func (nilProvider) Generate(context.Context, *api.GenerateRequest) (*api.GenerateResult, error) {
+	return nil, nil
+}
+
+func textEv(s string) api.StreamEvent {
+	return api.StreamEvent{Kind: api.StreamEventTextDelta, Delta: s}
+}
+
+func retryEv(restart bool) api.StreamEvent {
+	return api.StreamEvent{Kind: api.StreamEventRetry, Metadata: map[string]any{"restart": restart}}
+}
+
+// TestJudgeCharacterization pins the call-path behavior that must survive
+// extracting the shared judgecall package.
+func TestJudgeCharacterization(t *testing.T) {
+	const good = `{"decision":"allow","reason":"x"}`
+	usage := &api.GenerateResult{Usage: api.Usage{InputTokens: 5, OutputTokens: 3}}
+
+	t.Run("restart retry clears collected text", func(t *testing.T) {
+		p := &scriptProvider{events: []api.StreamEvent{textEv(`{"decision":"de`), retryEv(true), textEv(good)}, res: usage}
+		v, err := Judge(context.Background(), p, sampleInput())
+		assert.NoErr(t, err)
+		assert.Eq(t, "allow", v.Decision)
+	})
+	t.Run("non-restart retry keeps text", func(t *testing.T) {
+		p := &scriptProvider{events: []api.StreamEvent{textEv(`{"decision":"de`), retryEv(false), textEv(good)}, res: usage}
+		_, err := Judge(context.Background(), p, sampleInput())
+		assert.True(t, errors.Is(err, ErrParse))
+	})
+	t.Run("empty stream falls back to result content", func(t *testing.T) {
+		p := &scriptProvider{res: &api.GenerateResult{Content: good, Usage: api.Usage{InputTokens: 5, OutputTokens: 3}}}
+		v, err := Judge(context.Background(), p, sampleInput())
+		assert.NoErr(t, err)
+		assert.Eq(t, "allow", v.Decision)
+	})
+	t.Run("nil result is a parse error", func(t *testing.T) {
+		_, err := Judge(context.Background(), nilProvider{}, sampleInput())
+		assert.True(t, errors.Is(err, ErrParse))
+		assert.StrContains(t, err.Error(), "empty result")
+	})
+	t.Run("unparseable reply keeps usage", func(t *testing.T) {
+		p := &genProvider{reply: "not json"}
+		v, err := Judge(context.Background(), p, sampleInput())
+		assert.True(t, errors.Is(err, ErrParse))
+		assert.Eq(t, 11, v.InTokens)
+		assert.Eq(t, 7, v.OutTokens)
+	})
+}

@@ -14,6 +14,7 @@ import (
 	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/internal/personal/store"
+	"github.com/inhere/suga/internal/stalljudge"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/redact"
 	"github.com/inhere/suga/pkg/agentcore/tools"
@@ -244,6 +245,9 @@ type Config struct {
 	// (personal/nudge_rules.go); wiring loads the layered rule files. nil =
 	// the built-in rules.
 	NudgeRules func() []NudgeRule
+	// StallJudge asks the judge model whether a finished turn stopped half way
+	// (stalljudge.Judge on a lazily built provider); nil = no judging.
+	StallJudge func(ctx context.Context, in stalljudge.Input) (stalljudge.Verdict, error)
 	// DiffPreview attaches what a file tool call changes on disk
 	// (internal/diffview, the same construction ACP sends its client) to its
 	// "tool_call" event, read before the tool runs. Chat asks for it (chat.diff),

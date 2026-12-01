@@ -199,6 +199,7 @@ var configKeyDescriptors = []ConfigKey{
 	{Pattern: "agents.timeout", Type: ConfigTypeDuration, Writable: true, Reader: "agents"},
 	{Pattern: "agents.nudge", Type: ConfigTypeString, Writable: true, Reader: "agents"},
 	{Pattern: "agents.nudge_chat", Type: ConfigTypeString, Writable: true, Reader: "agents"},
+	{Pattern: "agents.nudge_judge", Type: ConfigTypeString, Writable: true, Reader: "agents"},
 	{Pattern: "mcp.call_timeout_sec", Type: ConfigTypeInt, Writable: true},
 	{Pattern: "mcp.startup_timeout_sec", Type: ConfigTypeInt, Writable: true},
 	{Pattern: "mcp.servers", Type: ConfigTypeYAML, Writable: true, Reader: "mcp", Protected: true},
@@ -759,7 +760,9 @@ func dispatchConfigReader(reader string) error {
 			// agents.nudge_chat is validated before it is written, so
 			// `suga config set agents.nudge_chat bad` fails instead of chat
 			// reporting it at every start.
-			_, err = ReadNudgeChatSetting()
+			if _, err = ReadNudgeChatSetting(); err == nil {
+				_, err = ReadNudgeJudgeSetting()
+			}
 		}
 	case "snapshots":
 		_, err = ReadSnapshotSettings()
