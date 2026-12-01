@@ -70,37 +70,37 @@ func TestUsageUpdateRunAndSession(t *testing.T) {
 	updates := usageUpdates(client)
 	assert.Require(t, assert.Eq(t, 5, len(updates)))
 
-	run := func(u *acp.SessionUsageUpdate) map[string]any { return u.Meta["run"].(map[string]any) }
-	session := func(u *acp.SessionUsageUpdate) map[string]any { return u.Meta["session"].(map[string]any) }
+	run := func(u *acp.SessionUsageUpdate) map[string]any { return metaMap(u.Meta)["run"].(map[string]any) }
+	session := func(u *acp.SessionUsageUpdate) map[string]any { return metaMap(u.Meta)["session"].(map[string]any) }
 	t.Run("flat keys equal run", func(t *testing.T) {
 		for _, u := range updates {
 			for _, key := range []string{"input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "total_tokens", "cost_usd", "tool_calls"} {
-				assert.Eq(t, run(u)[key], u.Meta[key], key)
+				assert.Eq(t, run(u)[key], metaMap(u.Meta)[key], key)
 			}
 		}
 	})
 	t.Run("first turn grows per model call", func(t *testing.T) {
-		assert.Eq(t, float64(10), updates[0].Meta["input_tokens"])
-		assert.Eq(t, float64(0), updates[0].Meta["tool_calls"]) // the tool runs after the call
-		assert.Eq(t, 10, updates[0].Used)
-		assert.Eq(t, float64(30), updates[1].Meta["input_tokens"])
-		assert.Eq(t, float64(2), updates[1].Meta["output_tokens"])
-		assert.Eq(t, float64(1), updates[1].Meta["tool_calls"])
-		assert.Eq(t, float64(1), updates[1].Meta["cost_usd"])
+		assert.Eq(t, float64(10), metaMap(updates[0].Meta)["input_tokens"])
+		assert.Eq(t, float64(0), metaMap(updates[0].Meta)["tool_calls"]) // the tool runs after the call
+		assert.Eq(t, int64(10), updates[0].Used)
+		assert.Eq(t, float64(30), metaMap(updates[1].Meta)["input_tokens"])
+		assert.Eq(t, float64(2), metaMap(updates[1].Meta)["output_tokens"])
+		assert.Eq(t, float64(1), metaMap(updates[1].Meta)["tool_calls"])
+		assert.Eq(t, float64(1), metaMap(updates[1].Meta)["cost_usd"])
 		assert.Eq(t, float64(30), session(updates[1])["input_tokens"])
 	})
 	t.Run("turn end repeats the final run total", func(t *testing.T) {
-		assert.Eq(t, updates[1].Meta["run"], updates[2].Meta["run"])
-		assert.Eq(t, 20, updates[2].Used) // last request context, not the sum
-		assert.Gt(t, updates[2].Size, 0)
+		assert.Eq(t, metaMap(updates[1].Meta)["run"], metaMap(updates[2].Meta)["run"])
+		assert.Eq(t, int64(20), updates[2].Used) // last request context, not the sum
+		assert.Gt(t, updates[2].Size, int64(0))
 	})
 	t.Run("second turn: run restarts, session accumulates", func(t *testing.T) {
 		for _, u := range updates[3:] {
-			assert.Eq(t, float64(30), u.Meta["input_tokens"]) // the third call alone
-			assert.Eq(t, float64(1), u.Meta["output_tokens"])
-			assert.Eq(t, float64(31), u.Meta["total_tokens"])
-			assert.Eq(t, float64(0.5), u.Meta["cost_usd"])
-			assert.Eq(t, float64(0), u.Meta["tool_calls"])
+			assert.Eq(t, float64(30), metaMap(u.Meta)["input_tokens"]) // the third call alone
+			assert.Eq(t, float64(1), metaMap(u.Meta)["output_tokens"])
+			assert.Eq(t, float64(31), metaMap(u.Meta)["total_tokens"])
+			assert.Eq(t, float64(0.5), metaMap(u.Meta)["cost_usd"])
+			assert.Eq(t, float64(0), metaMap(u.Meta)["tool_calls"])
 			assert.Eq(t, float64(60), session(u)["input_tokens"]) // 10 + 20 + 30
 			assert.Eq(t, float64(3), session(u)["output_tokens"])
 			assert.Eq(t, float64(63), session(u)["total_tokens"])
@@ -127,7 +127,7 @@ func TestCancelledTurnStillSendsUsageUpdate(t *testing.T) {
 	assert.Eq(t, acp.StopReasonCancelled, (<-done).StopReason)
 	updates := usageUpdates(client)
 	assert.Eq(t, 1, len(updates))
-	assert.Gt(t, updates[0].Size, 0)
+	assert.Gt(t, updates[0].Size, int64(0))
 }
 
 // toolThenBlockProvider answers the first call with a read tool call carrying
@@ -172,12 +172,12 @@ func TestCancelledTurnReportsCompletedCallUsage(t *testing.T) {
 	// One mid-turn update for the completed call; the blocked call reported
 	// no usage and is not counted; then the final update.
 	assert.Require(t, assert.Eq(t, 2, len(updates)))
-	assert.Eq(t, float64(40), updates[0].Meta["input_tokens"])
-	assert.Eq(t, float64(0), updates[0].Meta["tool_calls"]) // the read ran after the update
-	assert.Eq(t, 40, updates[1].Used)
-	assert.Eq(t, float64(40), updates[1].Meta["input_tokens"])
-	assert.Eq(t, float64(2), updates[1].Meta["output_tokens"])
-	assert.Eq(t, float64(1), updates[1].Meta["tool_calls"])
+	assert.Eq(t, float64(40), metaMap(updates[0].Meta)["input_tokens"])
+	assert.Eq(t, float64(0), metaMap(updates[0].Meta)["tool_calls"]) // the read ran after the update
+	assert.Eq(t, int64(40), updates[1].Used)
+	assert.Eq(t, float64(40), metaMap(updates[1].Meta)["input_tokens"])
+	assert.Eq(t, float64(2), metaMap(updates[1].Meta)["output_tokens"])
+	assert.Eq(t, float64(1), metaMap(updates[1].Meta)["tool_calls"])
 }
 
 func TestContextWindowForModel(t *testing.T) {
@@ -206,7 +206,7 @@ func TestUsageUpdateContinuesAfterSessionLoad(t *testing.T) {
 	assert.NoErr(t, err)
 	_, err = first.Prompt(ctx, acp.PromptRequest{SessionId: created.SessionId, Prompt: []acp.ContentBlock{acp.TextBlock("a")}})
 	assert.NoErr(t, err)
-	assert.Eq(t, float64(10), usageUpdates(firstClient)[1].Meta["input_tokens"])
+	assert.Eq(t, float64(10), metaMap(usageUpdates(firstClient)[1].Meta)["input_tokens"])
 
 	// A second connection stands in for a restarted ACP process.
 	secondClient := &testACPClient{}
@@ -217,10 +217,10 @@ func TestUsageUpdateContinuesAfterSessionLoad(t *testing.T) {
 	assert.NoErr(t, err)
 	updates := usageUpdates(secondClient)
 	assert.Require(t, assert.Eq(t, 2, len(updates))) // mid-turn + turn end
-	session := updates[1].Meta["session"].(map[string]any)
+	session := metaMap(updates[1].Meta)["session"].(map[string]any)
 	assert.Eq(t, float64(30), session["input_tokens"]) // 10 persisted + 20 new, not 20
 	assert.Eq(t, float64(32), session["total_tokens"])
-	assert.Eq(t, float64(20), updates[1].Meta["input_tokens"]) // this run only
+	assert.Eq(t, float64(20), metaMap(updates[1].Meta)["input_tokens"]) // this run only
 }
 
 // A first turn after session/load that fails before the runner finishes it must
@@ -247,19 +247,19 @@ func TestUsageUpdateAfterSessionLoadEarlyFailure(t *testing.T) {
 	assert.Err(t, err)
 	updates := usageUpdates(secondClient)
 	assert.Eq(t, 1, len(updates))
-	session := updates[0].Meta["session"].(map[string]any)
+	session := metaMap(updates[0].Meta)["session"].(map[string]any)
 	assert.Eq(t, float64(10), session["input_tokens"]) // the persisted first-turn total
 	assert.Eq(t, float64(11), session["total_tokens"])
-	assert.Eq(t, float64(0), updates[0].Meta["input_tokens"]) // the failed run made no call
+	assert.Eq(t, float64(0), metaMap(updates[0].Meta)["input_tokens"]) // the failed run made no call
 }
 
 func TestUsageUpdateInputExcludesCache(t *testing.T) {
 	u := usageUpdate(personal.RunUsage{Usage: agentcore.Usage{InputTokens: 100, OutputTokens: 5, TotalTokens: 105, CacheReadTokens: 60, CacheWriteTokens: 30}, ToolCalls: 2}, agentcore.Usage{}, 100, 200000).UsageUpdate
-	assert.Eq(t, 10, u.Meta["input_tokens"])
-	assert.Eq(t, 60, u.Meta["cache_read_tokens"])
-	assert.Eq(t, 30, u.Meta["cache_write_tokens"])
-	assert.Eq(t, 105, u.Meta["total_tokens"])
-	assert.Eq(t, 2, u.Meta["tool_calls"])
+	assert.Eq(t, float64(10), metaMap(u.Meta)["input_tokens"])
+	assert.Eq(t, float64(60), metaMap(u.Meta)["cache_read_tokens"])
+	assert.Eq(t, float64(30), metaMap(u.Meta)["cache_write_tokens"])
+	assert.Eq(t, float64(105), metaMap(u.Meta)["total_tokens"])
+	assert.Eq(t, float64(2), metaMap(u.Meta)["tool_calls"])
 }
 
 // goferUsage mirrors how gofer reads an ACP usage_update (gofer
@@ -365,7 +365,7 @@ func TestUsageUpdateBudgetMetadataIsOptionalAndComplete(t *testing.T) {
 	run := personal.RunUsage{Usage: agentcore.Usage{InputTokens: 10, OutputTokens: 2}}
 	session := agentcore.Usage{InputTokens: 20, OutputTokens: 4}
 	t.Run("no budget keeps metadata unchanged", func(t *testing.T) {
-		meta := usageUpdate(run, session, 10, 200000).UsageUpdate.Meta
+		meta := metaMap(usageUpdate(run, session, 10, 200000).UsageUpdate.Meta)
 		_, hasLimit := meta["budget_limit"]
 		_, hasEstimated := meta["estimated"]
 		assert.False(t, hasLimit)
@@ -377,7 +377,7 @@ func TestUsageUpdateBudgetMetadataIsOptionalAndComplete(t *testing.T) {
 			CostUSD:  personal.BudgetMetric{Limit: 2, Used: 1.25, Remaining: 0.75},
 			Exceeded: true, Reason: "max_tokens", Estimated: true,
 		}
-		meta := usageUpdate(run, session, 10, 200000, budget).UsageUpdate.Meta
+		meta := metaMap(usageUpdate(run, session, 10, 200000, budget).UsageUpdate.Meta)
 		assert.Eq(t, "session", meta["budget_scope"])
 		assert.Eq(t, true, meta["budget_exceeded"])
 		assert.Eq(t, "max_tokens", meta["budget_reason"])
@@ -389,4 +389,42 @@ func TestUsageUpdateBudgetMetadataIsOptionalAndComplete(t *testing.T) {
 		assert.Eq(t, float64(1.25), used["cost_usd"])
 		assert.Eq(t, float64(0.75), remaining["cost_usd"])
 	})
+}
+
+// metaMap decodes an _meta map into plain JSON values (numbers are float64),
+// the shape the tests compared before _meta became acp.Meta.
+func metaMap(m acp.Meta) map[string]any {
+	out := make(map[string]any, len(m))
+	for k, raw := range m {
+		var v any
+		if err := json.Unmarshal(raw, &v); err != nil {
+			panic(err)
+		}
+		out[k] = v
+	}
+	return out
+}
+
+// mustMeta builds an acp.Meta from plain values.
+func mustMeta(t *testing.T, v map[string]any) acp.Meta {
+	t.Helper()
+	m, err := acp.NewMeta(v)
+	assert.Require(t, assert.NoErr(t, err))
+	return m
+}
+
+// rawObject decodes a raw JSON object (RawInput, error data) into a map.
+func rawObject(t *testing.T, raw json.RawMessage) (map[string]any, bool) {
+	t.Helper()
+	var out map[string]any
+	if len(raw) == 0 || json.Unmarshal(raw, &out) != nil {
+		return nil, false
+	}
+	return out, out != nil
+}
+
+// mustValue returns the value of a set patch, or the zero value when unset.
+func mustValue[T any](p acp.Patch[T]) T {
+	v, _ := p.Value()
+	return v
 }

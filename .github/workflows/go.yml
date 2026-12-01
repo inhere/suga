@@ -74,6 +74,8 @@ jobs:
 
     - name: Run Go pty smoke
       # The suite takes ~5 min on a Windows runner since smoke batch 3 (v0.54.0 hit the old 5-min cap).
-      timeout-minutes: 15
-      run: go test -tags ptye2e -count=1 -timeout 14m ./test/ptye2e/
+      # The suite grows with every chat scenario: windows-latest on go 1.26 hit
+      # 14m at v0.61.0 (go chain scenarios) while the other runners passed.
+      timeout-minutes: 26
+      run: go test -tags ptye2e -count=1 -timeout 25m ./test/ptye2e/
 

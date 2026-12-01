@@ -107,7 +107,7 @@ func rpcErrorData(t *testing.T, err error) map[string]any {
 	var rpcErr *acp.RequestError
 	assert.Require(t, assert.True(t, errors.As(err, &rpcErr)))
 	assert.Eq(t, -32603, rpcErr.Code)
-	data, ok := rpcErr.Data.(map[string]any)
+	data, ok := rawObject(t, rpcErr.Data)
 	assert.Require(t, assert.True(t, ok))
 	return data
 }

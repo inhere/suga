@@ -1,6 +1,10 @@
 package acpserver
 
 import (
+	"encoding/json"
+
+	acp "github.com/coder/acp-go-sdk"
+
 	"github.com/inhere/suga/pkg/agentcore/redact"
 )
 
@@ -70,4 +74,28 @@ func truncateRawString(s string) string {
 		return s
 	}
 	return string(r[:maxRawInputString]) + "…[truncated]"
+}
+
+// patchList is an optional list field of a ToolCallUpdate (acp-go-sdk v0.20
+// Patch): an empty list stays unset, as the omitempty field of v0.18 left it
+// out, because a set empty list would clear what the client stored.
+func patchList[T any](s []T) acp.Patch[[]T] {
+	if len(s) == 0 {
+		return acp.Patch[[]T]{}
+	}
+	return acp.PatchSet(s)
+}
+
+// rawInputPatch is the rawInput of a ToolCallUpdate: v (toolRawInput's value)
+// encoded as JSON, unset for nil, as v0.18 left a nil rawInput out. A value
+// that does not encode stays unset too: toolRawInput only builds JSON values.
+func rawInputPatch(v any) acp.Patch[json.RawMessage] {
+	if v == nil {
+		return acp.Patch[json.RawMessage]{}
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return acp.Patch[json.RawMessage]{}
+	}
+	return acp.PatchSet(json.RawMessage(raw))
 }

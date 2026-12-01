@@ -69,8 +69,8 @@ func toolCallTrace(client *testACPClient) []string {
 		if start := n.Update.ToolCall; start != nil {
 			out = append(out, "start:"+string(start.Status))
 		}
-		if u := n.Update.ToolCallUpdate; u != nil && u.Status != nil {
-			out = append(out, string(*u.Status))
+		if u := n.Update.ToolCallUpdate; u != nil && !u.Status.IsUnset() {
+			out = append(out, string(mustValue(u.Status)))
 		}
 	}
 	return out

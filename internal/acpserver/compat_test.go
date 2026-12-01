@@ -65,9 +65,9 @@ func (a *compatAgent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.Pr
 		SessionId: req.SessionId,
 		ToolCall: acp.ToolCallUpdate{
 			ToolCallId: "compat-edit",
-			Title:      acp.Ptr("Edit a file"),
-			Kind:       acp.Ptr(acp.ToolKindEdit),
-			Status:     acp.Ptr(acp.ToolCallStatusPending),
+			Title:      acp.PatchSet("Edit a file"),
+			Kind:       acp.PatchSet(acp.ToolKindEdit),
+			Status:     acp.PatchSet(acp.ToolCallStatusPending),
 		},
 		Options: []acp.PermissionOption{
 			{Kind: acp.PermissionOptionKindAllowOnce, Name: "Allow", OptionId: "allow"},
@@ -172,7 +172,7 @@ func TestACPGoSDKSupportsClientSessionAndPermissionContract(t *testing.T) {
 	}
 	assert.Eq(t, acp.StopReasonRefusal, denied.StopReason)
 	assert.Eq(t, created.SessionId, (<-client.updates).SessionId)
-	assert.Eq(t, acp.ToolKindEdit, *(<-client.permission).ToolCall.Kind)
+	assert.Eq(t, acp.ToolKindEdit, mustValue((<-client.permission).ToolCall.Kind))
 
 	client.selected = "allow"
 	allowed, err := conn.Prompt(ctx, acp.PromptRequest{SessionId: created.SessionId, Prompt: []acp.ContentBlock{acp.TextBlock("allow permission")}})

@@ -133,7 +133,7 @@ func TestToolLocationOmitsLineWhenUnknown(t *testing.T) {
 	assert.False(t, strings.Contains(string(data), "line"))
 
 	locations = toolLocations(cwd, map[string]any{"path": "a.txt", "line": float64(7)})
-	assert.Eq(t, 7, *locations[0].Line)
+	assert.Eq(t, int64(7), *locations[0].Line)
 }
 
 func TestToolLocationsForReadPaths(t *testing.T) {
@@ -178,7 +178,7 @@ func TestToolUpdatesDoNotRepeatDiff(t *testing.T) {
 	assert.Eq(t, 1, starts)
 	assert.True(t, statuses >= 2) // in_progress + completed
 	assert.Eq(t, 1, len(client.requests))
-	assert.Eq(t, 1, len(client.requests[0].ToolCall.Content)) // approver still sees the diff
+	assert.Eq(t, 1, len(mustValue(client.requests[0].ToolCall.Content))) // approver still sees the diff
 }
 
 func TestToolDiffOpenOnce(t *testing.T) {

@@ -498,12 +498,10 @@ const invalidParamsCode = -32602
 // session belongs to and the one the client asked for, the data carries both
 // for a client that maps the error itself.
 func cwdMismatchError(sessionID acp.SessionId, sessionCwd, cwd string) *acp.RequestError {
-	return &acp.RequestError{
-		Code: invalidParamsCode,
-		Message: fmt.Sprintf("invalid params: session %s was created in %s, not in %s; "+
+	return acp.NewRequestError(invalidParamsCode,
+		fmt.Sprintf("invalid params: session %s was created in %s, not in %s; "+
 			"start a new session (session/new) to work in %s", sessionID, sessionCwd, cwd, cwd),
-		Data: map[string]any{"sessionId": sessionID, "sessionCwd": sessionCwd, "cwd": cwd},
-	}
+		map[string]any{"sessionId": sessionID, "sessionCwd": sessionCwd, "cwd": cwd})
 }
 
 func sessionInputs(cwd string, roots []string, mcpServers []acp.McpServer) (string, []mcp.ServerSettings, error) {

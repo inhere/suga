@@ -181,7 +181,7 @@ func usageTotals(client *appACPClient) []float64 {
 	var out []float64
 	for _, update := range client.updates {
 		if u := update.Update.UsageUpdate; u != nil {
-			session, _ := u.Meta["session"].(map[string]any)
+			session, _ := metaMapCLI(u.Meta)["session"].(map[string]any)
 			if total, ok := session["total_tokens"].(float64); ok {
 				out = append(out, total)
 			}
@@ -259,4 +259,16 @@ func TestAppACPContextWindowComesFromWiring(t *testing.T) {
 	for _, size := range sizes {
 		assert.Eq(t, 654321, size)
 	}
+}
+
+// metaMapCLI decodes an _meta map into plain JSON values (numbers are float64).
+func metaMapCLI(m acp.Meta) map[string]any {
+	out := make(map[string]any, len(m))
+	for k, raw := range m {
+		var v any
+		if err := json.Unmarshal(raw, &v); err == nil {
+			out[k] = v
+		}
+	}
+	return out
 }

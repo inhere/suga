@@ -299,8 +299,8 @@ func TestPersonalACPRequiresPermissionBeforeToolExecution(t *testing.T) {
 			started, terminal := false, false
 			for _, update := range client.updates {
 				started = started || update.Update.ToolCall != nil
-				if status := update.Update.ToolCallUpdate; status != nil && status.Status != nil {
-					terminal = terminal || *status.Status == acp.ToolCallStatusCompleted || *status.Status == acp.ToolCallStatusFailed
+				if status := update.Update.ToolCallUpdate; status != nil && !status.Status.IsUnset() {
+					terminal = terminal || mustValue(status.Status) == acp.ToolCallStatusCompleted || mustValue(status.Status) == acp.ToolCallStatusFailed
 				}
 			}
 			client.mu.Unlock()
@@ -357,7 +357,7 @@ func TestPersonalACPEmitsUsagePlanAndEditDetails(t *testing.T) {
 		if update.ToolCall != nil {
 			started = update.ToolCall
 		}
-		if update.ToolCallUpdate != nil && update.ToolCallUpdate.Status != nil && *update.ToolCallUpdate.Status == acp.ToolCallStatusCompleted {
+		if update.ToolCallUpdate != nil && mustValue(update.ToolCallUpdate.Status) == acp.ToolCallStatusCompleted {
 			completed = update.ToolCallUpdate
 		}
 	}
@@ -366,22 +366,22 @@ func TestPersonalACPEmitsUsagePlanAndEditDetails(t *testing.T) {
 	}
 	assert.Eq(t, acp.ToolKindEdit, started.Kind)
 	assert.Eq(t, path, started.Locations[0].Path)
-	assert.Eq(t, 2, *started.Locations[0].Line)
+	assert.Eq(t, int64(2), *started.Locations[0].Line)
 	assert.Eq(t, "before\n", *started.Content[0].Diff.OldText)
 	assert.Eq(t, "after\n", started.Content[0].Diff.NewText)
 	// Later updates are status-only: the diff was already delivered by tool_call.
 	assert.Empty(t, completed.Locations)
 	assert.Empty(t, completed.Content)
 	// Provider input (14) includes the 4 cache-read tokens; reported input excludes them.
-	assert.Eq(t, float64(10), usage.Meta["input_tokens"])
-	assert.Eq(t, float64(6), usage.Meta["output_tokens"])
-	assert.Eq(t, float64(20), usage.Meta["total_tokens"])
-	assert.Eq(t, float64(4), usage.Meta["cache_read_tokens"])
-	assert.Eq(t, float64(0.5), usage.Meta["cost_usd"])
+	assert.Eq(t, float64(10), metaMap(usage.Meta)["input_tokens"])
+	assert.Eq(t, float64(6), metaMap(usage.Meta)["output_tokens"])
+	assert.Eq(t, float64(20), metaMap(usage.Meta)["total_tokens"])
+	assert.Eq(t, float64(4), metaMap(usage.Meta)["cache_read_tokens"])
+	assert.Eq(t, float64(0.5), metaMap(usage.Meta)["cost_usd"])
 	assert.Eq(t, float64(0.5), usage.Cost.Amount)
 	// used is the last request's context (one step), not the two-step sum.
-	assert.Eq(t, 7, usage.Used)
-	assert.Gt(t, usage.Size, 0)
+	assert.Eq(t, int64(7), usage.Used)
+	assert.Gt(t, usage.Size, int64(0))
 }
 
 // TestPersonalACPPlanComesFromUpdatePlanTool: the plan update is driven by the
@@ -688,7 +688,7 @@ func TestPersonalACPBudgetWrapUpUsesEndTurnAndMetadata(t *testing.T) {
 	assert.Eq(t, acp.StopReasonEndTurn, response.StopReason)
 	updates := usageUpdates(client)
 	assert.Gt(t, len(updates), 1)
-	meta := updates[len(updates)-1].Meta
+	meta := metaMap(updates[len(updates)-1].Meta)
 	assert.Eq(t, "turn", meta["budget_scope"])
 	assert.Eq(t, true, meta["budget_exceeded"])
 	assert.Eq(t, "max_tokens", meta["budget_reason"])

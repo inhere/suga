@@ -64,16 +64,16 @@ func TestACPListSessions(t *testing.T) {
 		// The cursor sorts by (updated_at, id); both sessions share one stamp,
 		// so either order is a correct newest-first reply.
 		assert.Eq(t, true, (ids[0] == "h1" && ids[1] == "h2") || (ids[0] == "h2" && ids[1] == "h1"))
-		assert.Eq(t, true, resp.Meta["suga/otherDirs"].(float64) > 0)
-		_, hasHint := resp.Meta["suga/hint"]
+		assert.Eq(t, true, metaMap(resp.Meta)["suga/otherDirs"].(float64) > 0)
+		_, hasHint := metaMap(resp.Meta)["suga/hint"]
 		assert.Eq(t, false, hasHint) // not empty: the hint stays out
 		// From a directory nothing is recorded for the result is empty and the
 		// hint names the way out; suga/all lists everything non-agent non-archived.
 		resp, err = conn.ListSessions(ctx, acp.ListSessionsRequest{Cwd: strPtr("D:/elsewhere/nowhere")})
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, 0, len(resp.Sessions))
-		assert.StrContains(t, resp.Meta["suga/hint"].(string), "suga session list --all")
-		resp, err = conn.ListSessions(ctx, acp.ListSessionsRequest{Meta: map[string]any{"suga/all": true}})
+		assert.StrContains(t, metaMap(resp.Meta)["suga/hint"].(string), "suga session list --all")
+		resp, err = conn.ListSessions(ctx, acp.ListSessionsRequest{Meta: mustMeta(t, map[string]any{"suga/all": true})})
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, 4, len(resp.Sessions)) // h1, h2, other, nocwd — agent and archived stay hidden
 		// here keeps the ids of the current-directory sessions on this store.

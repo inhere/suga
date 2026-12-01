@@ -1,6 +1,7 @@
 package acpserver
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -40,7 +41,7 @@ func TestToolCallCarriesRawInput(t *testing.T) {
 			}
 		}
 		assert.NotNil(t, start)
-		raw, ok := start.RawInput.(map[string]any)
+		raw, ok := rawObject(t, start.RawInput)
 		assert.True(t, ok)
 		assert.Eq(t, "go test ./...", raw["command"])
 		assert.Eq(t, "sub", raw["cwd"])
@@ -53,19 +54,22 @@ func TestToolCallCarriesRawInput(t *testing.T) {
 	t.Run("request_permission toolCall", func(t *testing.T) {
 		assert.Eq(t, 1, len(client.requests))
 		call := client.requests[0].ToolCall
-		raw, ok := call.RawInput.(map[string]any)
+		rawIn, _ := call.RawInput.Value()
+		raw, ok := rawObject(t, rawIn)
 		assert.True(t, ok)
 		assert.Eq(t, "go test ./...", raw["command"])
 		assert.Eq(t, "sub", raw["cwd"])
-		assert.Eq(t, "shell_exec", *call.Title)
-		assert.Eq(t, acp.ToolCallStatusPending, *call.Status)
+		title, _ := call.Title.Value()
+		assert.Eq(t, "shell_exec", title)
+		status, _ := call.Status.Value()
+		assert.Eq(t, acp.ToolCallStatusPending, status)
 		assert.Eq(t, 4, len(client.requests[0].Options))
 	})
 
 	t.Run("status updates stay status only", func(t *testing.T) {
 		for _, n := range client.updates {
 			if u := n.Update.ToolCallUpdate; u != nil {
-				assert.Nil(t, u.RawInput)
+				assert.True(t, u.RawInput.IsUnset())
 			}
 		}
 	})
@@ -79,9 +83,9 @@ func TestToolRawInputRedactsSecrets(t *testing.T) {
 	client.mu.Lock()
 	defer client.mu.Unlock()
 	assert.Eq(t, 1, len(client.requests))
-	for name, v := range map[string]any{"request": client.requests[0].ToolCall.RawInput, "tool_call": toolCallStart(client).RawInput} {
+	for name, v := range map[string]json.RawMessage{"request": mustValue(client.requests[0].ToolCall.RawInput), "tool_call": toolCallStart(client).RawInput} {
 		t.Run(name, func(t *testing.T) {
-			raw, ok := v.(map[string]any)
+			raw, ok := rawObject(t, v)
 			assert.True(t, ok)
 			text := raw["command"].(string)
 			assert.NotContains(t, text, "abc123secret")

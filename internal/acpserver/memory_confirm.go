@@ -41,9 +41,9 @@ func (h *permissionHook) ConfirmMemory(ctx context.Context, s memory.Scope, op m
 		SessionId: h.sessionID,
 		ToolCall: acp.ToolCallUpdate{
 			ToolCallId: acp.ToolCallId(id),
-			Title:      acp.Ptr(h.tr().T("host.memory.title")),
-			Kind:       acp.Ptr(acp.ToolKindEdit),
-			Content:    []acp.ToolCallContent{acp.ToolContent(acp.TextBlock(memoryConfirmText(h.tr(), s, op)))},
+			Title:      acp.PatchSet(h.tr().T("host.memory.title")),
+			Kind:       acp.PatchSet(acp.ToolKindEdit),
+			Content:    acp.PatchSet([]acp.ToolCallContent{acp.ToolContent(acp.TextBlock(memoryConfirmText(h.tr(), s, op)))}),
 		},
 		Options: []acp.PermissionOption{
 			{Kind: acp.PermissionOptionKindAllowOnce, Name: "Allow once", OptionId: "allow"},

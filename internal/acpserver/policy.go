@@ -260,12 +260,12 @@ func (h *permissionHook) Decide(ctx context.Context, call agentcore.ToolCall, to
 		SessionId: h.sessionID,
 		ToolCall: acp.ToolCallUpdate{
 			ToolCallId: id,
-			Title:      acp.Ptr(callTitle(call)),
-			Kind:       acp.Ptr(kind),
-			Locations:  pending.locations,
-			Content:    pending.content,
-			RawInput:   pending.rawInput,
-			Status:     acp.Ptr(acp.ToolCallStatusPending),
+			Title:      acp.PatchSet(callTitle(call)),
+			Kind:       acp.PatchSet(kind),
+			Locations:  patchList(pending.locations),
+			Content:    patchList(pending.content),
+			RawInput:   rawInputPatch(pending.rawInput),
+			Status:     acp.PatchSet(acp.ToolCallStatusPending),
 		},
 		Options: []acp.PermissionOption{
 			{Kind: acp.PermissionOptionKindAllowOnce, Name: "Allow once", OptionId: "allow"},
@@ -416,11 +416,11 @@ func toolLocations(cwd string, args map[string]any) []acp.ToolCallLocation {
 	location := acp.ToolCallLocation{Path: resolved}
 	for _, key := range []string{"line", "line_number"} {
 		if line, ok := args[key].(int); ok && line > 0 {
-			location.Line = acp.Ptr(line)
+			location.Line = acp.Ptr(int64(line))
 			break
 		}
 		if line, ok := args[key].(float64); ok && line > 0 {
-			location.Line = acp.Ptr(int(line))
+			location.Line = acp.Ptr(int64(line))
 			break
 		}
 	}

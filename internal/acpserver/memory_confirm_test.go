@@ -82,7 +82,7 @@ func TestConfirmMemory(t *testing.T) {
 			assert.Eq(t, acp.SessionId("sess-1"), req.SessionId)
 			assert.Eq(t, acp.ToolCallId("call-9"), req.ToolCall.ToolCallId)
 			assert.Eq(t, 2, len(req.Options))
-			text := req.ToolCall.Content[0].Content.Content.Text.Text
+			text := mustValue(req.ToolCall.Content)[0].Content.Content.Text.Text
 			assert.StrContains(t, text, "范围：project:p")
 			assert.StrContains(t, text, "类型：feedback")
 			assert.StrContains(t, text, "always tabs")

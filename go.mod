@@ -3,7 +3,7 @@ module github.com/inhere/suga
 go 1.26.0
 
 require (
-	github.com/coder/acp-go-sdk v0.18.0
+	github.com/coder/acp-go-sdk v0.20.0
 	github.com/dlclark/regexp2/v2 v2.13.2
 	github.com/goccy/go-yaml v1.19.2
 	github.com/gookit/cliui v0.5.4
@@ -20,7 +20,7 @@ require (
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.48.0
 	golang.org/x/text v0.44.0
-	modernc.org/sqlite v1.62.0
+	modernc.org/sqlite v1.63.0
 )
 
 require (

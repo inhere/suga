@@ -52,7 +52,10 @@ func usageUpdate(run personal.RunUsage, session agentcore.Usage, used, size int,
 	if len(budget) > 0 {
 		addBudgetMeta(meta, budget[0])
 	}
-	update := &acp.SessionUsageUpdate{Used: used, Size: size, Meta: meta}
+	// The meta values are numbers, strings and maps of them, which always
+	// encode; a failure would leave _meta out rather than drop the update.
+	m, _ := acp.NewMeta(meta)
+	update := &acp.SessionUsageUpdate{Used: int64(used), Size: int64(size), Meta: m}
 	if cost := personal.ReportUsage(session).CostUSD; cost != 0 {
 		update.Cost = &acp.Cost{Amount: cost, Currency: "USD"}
 	}

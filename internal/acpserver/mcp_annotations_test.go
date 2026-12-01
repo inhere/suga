@@ -80,7 +80,7 @@ func TestMCPReadOnlyHintStillAsks(t *testing.T) {
 		if len(client.requests) == 0 {
 			return announced.kind, nil, false, err
 		}
-		return announced.kind, client.requests[0].ToolCall.Kind, true, err
+		return announced.kind, client.requests[0].ToolCall.Kind.Ptr(), true, err
 	}
 
 	t.Run("read only hint still asks with kind read", func(t *testing.T) {
@@ -143,7 +143,7 @@ func TestMCPReadOnlyHintKeepsApproverRules(t *testing.T) {
 	client.mu.Lock()
 	defer client.mu.Unlock()
 	assert.Len(t, client.requests, 1)
-	assert.Eq(t, acp.ToolKindRead, *client.requests[0].ToolCall.Kind)
+	assert.Eq(t, acp.ToolKindRead, mustValue(client.requests[0].ToolCall.Kind))
 }
 
 // TestMCPAnnotationsDoNotLeakIntoMeta pins that the tools.Meta of an MCP tool

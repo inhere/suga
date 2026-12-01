@@ -44,7 +44,8 @@ var closeWaitTimeout = 30 * time.Second
 // conversation content of another directory's session.
 func (a *Agent) ListSessions(ctx context.Context, req acp.ListSessionsRequest) (acp.ListSessionsResponse, error) {
 	all := false
-	if v, ok := req.Meta[metaAll].(bool); ok && v {
+	// A missing key or a non-bool value is an error of Get: both read as false.
+	if v := false; req.Meta.Get(metaAll, &v) == nil && v {
 		all = true
 	}
 	// The directory scope: the request's cwd when given (absolute, like
@@ -129,7 +130,11 @@ func (a *Agent) ListSessions(ctx context.Context, req acp.ListSessionsRequest) (
 			meta[metaHint] = strings.Join(hints, "\n")
 		}
 	}
-	return acp.ListSessionsResponse{Sessions: infos, NextCursor: next, Meta: meta}, nil
+	m, err := acp.NewMeta(meta)
+	if err != nil {
+		return acp.ListSessionsResponse{}, err
+	}
+	return acp.ListSessionsResponse{Sessions: infos, NextCursor: next, Meta: m}, nil
 }
 
 // rootAbs reports whether path is an absolute directory path (the shape

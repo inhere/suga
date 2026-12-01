@@ -64,7 +64,7 @@ func TestACPLoadSessionRefusesAnotherCwd(t *testing.T) {
 		assert.Eq(t, -32602, rpcErr.Code)
 		assert.Eq(t, true, strings.Contains(rpcErr.Message, dirA))
 		assert.Eq(t, true, strings.Contains(rpcErr.Message, dirB))
-		data, ok := rpcErr.Data.(map[string]any)
+		data, ok := rawObject(t, rpcErr.Data)
 		assert.Require(t, assert.True(t, ok))
 		assert.Eq(t, true, personal.SameDir(dirA, attrString(data["sessionCwd"])))
 		assert.Eq(t, true, personal.SameDir(dirB, attrString(data["cwd"])))

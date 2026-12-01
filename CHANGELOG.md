@@ -4,6 +4,15 @@
 
 ## [未发布]
 
+### 依赖
+
+- `github.com/coder/acp-go-sdk` 0.18.0 → 0.20.0（dependabot #31）：工具调用更新的可选字段改为 `acp.Patch`、`_meta` 改为 `acp.Meta`、行号与用量为 `int64`，`internal/acpserver` 随之迁移；空列表与空 `rawInput` 仍不发送，ACP 线上报文不变。
+- `modernc.org/sqlite` 1.62.0 → 1.63.0（dependabot #29）。
+
+### 其他
+
+- CI 的伪终端冒烟超时从 14 分钟放宽到 25 分钟（v0.61.0 在 windows-latest/go 1.26 上整包超时，其余 runner 通过）。
+
 ## [0.61.0] - 2026-12-01
 
 本版让 chat 的 `:go` 开一条自动推回链（做完、提问、无进展、插话或推满 10 次时停下），新增中途停下判定与 `models.judge_thinking`，判定回退档位改为 `low`（command-code 不接受 `minimal`），并修复一批配置校验、受保护键与测试偶发问题。
