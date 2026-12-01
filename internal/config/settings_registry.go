@@ -341,11 +341,14 @@ var providerKeyDescriptors = map[string]ConfigKey{
 	"headers":           {Pattern: "providers.<id>.headers", Type: ConfigTypeStringMap, Sensitive: true, Reader: "providers"},
 	"context_window":    {Pattern: "providers.<id>.context_window", Type: ConfigTypeInt, Writable: true, Reader: "providers"},
 	"max_output_tokens": {Pattern: "providers.<id>.max_output_tokens", Type: ConfigTypeInt, Writable: true, Reader: "providers"},
-	"thinking":          {Pattern: "providers.<id>.thinking", Type: ConfigTypeEnum, Writable: true, Reader: "providers"},
-	"thinking_style":    {Pattern: "providers.<id>.thinking_style", Type: ConfigTypeEnum, Writable: true, Reader: "providers"},
-	"stream_required":   {Pattern: "providers.<id>.stream_required", Type: ConfigTypeBool, Writable: true, Reader: "providers"},
-	"vision":            {Pattern: "providers.<id>.vision", Type: ConfigTypeBool, Writable: true, Reader: "providers"},
-	"prompt_cache":      {Pattern: "providers.<id>.prompt_cache", Type: ConfigTypeBool, Writable: true, Reader: "providers"},
+	// thinking is Protected like models.judge_thinking: a judge model that is a provider model takes
+	// its default level from that thinking, so a session-side write would
+	// change how hard the judge thinks.
+	"thinking":        {Pattern: "providers.<id>.thinking", Type: ConfigTypeEnum, Writable: true, Reader: "providers", Protected: true},
+	"thinking_style":  {Pattern: "providers.<id>.thinking_style", Type: ConfigTypeEnum, Writable: true, Reader: "providers"},
+	"stream_required": {Pattern: "providers.<id>.stream_required", Type: ConfigTypeBool, Writable: true, Reader: "providers"},
+	"vision":          {Pattern: "providers.<id>.vision", Type: ConfigTypeBool, Writable: true, Reader: "providers"},
+	"prompt_cache":    {Pattern: "providers.<id>.prompt_cache", Type: ConfigTypeBool, Writable: true, Reader: "providers"},
 	// prompt_cache_retention: how long an OpenAI Responses backend keeps a
 	// prompt's cache (in_memory | 24h); empty leaves the API default.
 	"prompt_cache_retention": {Pattern: "providers.<id>.prompt_cache_retention", Type: ConfigTypeEnum, Writable: true, Reader: "providers"},
@@ -358,7 +361,7 @@ var providerModelKeyDescriptors = map[string]ConfigKey{
 	"base_url":          {Pattern: "providers.<id>.models.<name>.base_url", Type: ConfigTypeString, Writable: true, Reader: "providers", Protected: true},
 	"context_window":    {Pattern: "providers.<id>.models.<name>.context_window", Type: ConfigTypeInt, Writable: true, Reader: "providers"},
 	"max_output_tokens": {Pattern: "providers.<id>.models.<name>.max_output_tokens", Type: ConfigTypeInt, Writable: true, Reader: "providers"},
-	"thinking":          {Pattern: "providers.<id>.models.<name>.thinking", Type: ConfigTypeEnum, Writable: true, Reader: "providers"},
+	"thinking":          {Pattern: "providers.<id>.models.<name>.thinking", Type: ConfigTypeEnum, Writable: true, Reader: "providers", Protected: true},
 	"thinking_style":    {Pattern: "providers.<id>.models.<name>.thinking_style", Type: ConfigTypeEnum, Writable: true, Reader: "providers"},
 	"stream_required":   {Pattern: "providers.<id>.models.<name>.stream_required", Type: ConfigTypeBool, Writable: true, Reader: "providers"},
 	"vision":            {Pattern: "providers.<id>.models.<name>.vision", Type: ConfigTypeBool, Writable: true, Reader: "providers"},
