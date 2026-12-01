@@ -152,6 +152,13 @@ type fakeLLM struct {
 	// PushDelay (gonudge mode) replaces Delay for a request whose user message
 	// starts with "[收工检查]", so a scenario can type or cancel during a push turn.
 	PushDelay time.Duration
+	// goplan mode (fakellm_gochain_test.go, chat go chain scenarios): the plan's
+	// size and what a push turn does with it; goPlan is the mode's own state.
+	GoPlanSteps    int
+	GoPlanStall    bool
+	GoPlanDenyTool bool
+	GoPlanOnce     bool
+	goPlan         goPlanState
 
 	mu       sync.Mutex
 	served   int
@@ -577,6 +584,8 @@ func (f *fakeLLM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				map[string]any{"step": "跑回归", "status": "pending"},
 			}}}
 		}
+	case "goplan":
+		call = f.goPlanCall(user, step, req.Tools)
 	case "edit":
 		if calls := f.editCalls(user); step < len(calls) {
 			call = &calls[step]
