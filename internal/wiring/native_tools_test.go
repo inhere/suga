@@ -269,9 +269,9 @@ func TestSessionTimelineRegistration(t *testing.T) {
 	})
 
 	// Like every tool Open registers after the first applyDisabledTools pass
-	// (session_search, recall, memory ...), the name is refused by that pass's
-	// validation at startup (existing behavior, outside T1's files); the second
-	// pass (removeDisabledTools, after the last registration) is what removes it.
+	// (session_search, recall, memory ...), the name passes that pass's
+	// validation (lateToolNames); the second pass (removeDisabledTools, after
+	// the last registration) is what removes it.
 	t.Run("tools.disabled removes it in the post-registration pass", func(t *testing.T) {
 		resetConfig(t)
 		disabledToolsConfig(t, name)
