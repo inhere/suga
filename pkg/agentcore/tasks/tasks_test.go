@@ -130,8 +130,8 @@ func TestManager(t *testing.T) {
 		assert.True(t, time.Since(start) < 1500*time.Millisecond, time.Since(start))
 		assert.Empty(t, m.TakeNotices("s1"))
 	})
-	t.Run("limits: running count, duration, output size", func(t *testing.T) {
-		m, ctx := newTestManager(t, Limits{MaxRunning: 1, MaxDuration: 300 * time.Millisecond, MaxOutputBytes: 100}, nil)
+	t.Run("limits: running count, duration", func(t *testing.T) {
+		m, ctx := newTestManager(t, Limits{MaxRunning: 1, MaxDuration: 300 * time.Millisecond}, nil)
 		_, err := m.Start(ctx, Spec{Kind: "shell", Cmd: helper("sleep")})
 		assert.Require(t, assert.NoErr(t, err))
 		_, err = m.Start(ctx, Spec{Kind: "shell", Cmd: helper("sleep")})
@@ -140,8 +140,15 @@ func TestManager(t *testing.T) {
 		assert.NoErr(t, err)
 		assert.Eq(t, WaitEnded, done)
 		assert.Eq(t, TimedOut, info.Status)
-
-		info, err = m.Start(ctx, Spec{Kind: "shell", Cmd: helper("lines", "TASKS_LINES=50")})
+	})
+	t.Run("limits: output size", func(t *testing.T) {
+		// A manager of its own: under a loaded machine (Windows, parallel packages)
+		// the helper needs longer than the 300ms the duration case above lives on to
+		// write its 50 lines, and a timeout kill then cut the output before the size
+		// limit was reached (Truncated stayed false, suga-02le). No duration limit
+		// here, so only the output cap can end this task.
+		m, ctx := newTestManager(t, Limits{MaxOutputBytes: 100}, nil)
+		info, err := m.Start(ctx, Spec{Kind: "shell", Cmd: helper("lines", "TASKS_LINES=50")})
 		assert.Require(t, assert.NoErr(t, err))
 		info, _, _ = m.Wait(ctx, "s1", info.ID, 10*time.Second)
 		assert.True(t, info.Truncated)
