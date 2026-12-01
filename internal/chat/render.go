@@ -524,6 +524,14 @@ func (r *Renderer) Finish() bool {
 	return r.live.Finish()
 }
 
+// Judging shows the waiting spinner with label while the stall judge runs (the
+// answer is already on screen). The caller ends it with endThinking; without a
+// spinner (not a terminal) it prints nothing.
+func (r *Renderer) Judging(label string) {
+	r.spin.SetLabel(label)
+	r.spin.Start()
+}
+
 // Answer prints a final answer that was not streamed: the streamed text's own
 // renderer does it, so the message prefix, markdown and whole-line handling stay
 // exactly the ones used by the streamed case.

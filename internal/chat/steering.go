@@ -314,6 +314,25 @@ func (t *turnInput) record(msg personal.Steer, accepted bool) {
 	t.mu.Unlock()
 }
 
+// unacceptedCount is how many inserted messages the running turn did not take
+// so far (typed into a turn that was already ending): they run as the next
+// input, so the stall judge must not push over them. It takes the lock the
+// consumer writes under; a nil turn (steering off) has none.
+func (t *turnInput) unacceptedCount() int {
+	if t == nil {
+		return 0
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	n := 0
+	for _, s := range t.steers {
+		if !s.accepted {
+			n++
+		}
+	}
+	return n
+}
+
 // deliver marks the message a "steer_delivered" event names as carried by a model
 // request of this turn and shows it as delivered. It runs on the goroutine that
 // reads the turn's events (the Emit callback of runner.Run).

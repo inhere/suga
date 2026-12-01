@@ -80,6 +80,14 @@ type nudgeState struct {
 	// pushed counts the pushes of the current chain per bucket
 	// (personal.NudgePushBucket); a keyboard-started turn resets it.
 	pushed map[string]int
+	// request is the latest request typed at the keyboard (`:go 文字` counts, an
+	// injected turn does not overwrite it): the stall judge reads it as what the
+	// person asked for.
+	request string
+	// hadTurn says the session has a finished turn, so `:go` without evidence has
+	// something to continue. hadTurnKnown caches the store lookup (made once, the
+	// first time it is needed); a finished turn sets both.
+	hadTurn, hadTurnKnown bool
 }
 
 func (n *nudgeState) getMode() nudgeMode { return nudgeMode(n.mode.Load()) }
@@ -137,6 +145,18 @@ func (s *chatState) beginNudgeTurn(injected bool) (push bool) {
 	return push
 }
 
+// sessionHadTurn reports whether the session already has an answered turn,
+// read from the store the first time (a --resume session counts, an existing
+// session without a turn does not) and kept in step by finished turns.
+func (s *chatState) sessionHadTurn() bool {
+	if !s.nudge.hadTurnKnown {
+		s.nudge.hadTurnKnown = true
+		reply, _, err := s.runner.LastReply(s.ctx, s.sessionID)
+		s.nudge.hadTurn = err == nil && reply != ""
+	}
+	return s.nudge.hadTurn
+}
+
 // takeNudgeNote hands the `:go 文字` attachment to the turn that starts now.
 func (s *chatState) takeNudgeNote() string {
 	note := s.nudge.note
@@ -177,6 +197,13 @@ func (s *chatState) goTurn(arg string) (line string, injected, ok bool) {
 			Rule: "go-plan", Kind: personal.NudgeKindPlanOpen,
 			Evidence: fmt.Sprintf("计划还有 %d 项未完成", len(steps)),
 		}}, nil)
+	case s.sessionHadTurn():
+		// Nothing the rules can name: the person still asks to go on, so send the
+		// generic continue request (counted in the promise bucket like any push).
+		line = goContinuePrompt
+		s.recordNudge([]personal.NudgeFinding{{
+			Rule: personal.NudgeRuleGoContinue, Kind: personal.NudgeKindStall, Evidence: "手动继续",
+		}}, nil)
 	default:
 		s.render.Hint(s.tr().T("status.go.nothing"))
 		return "", false, false
@@ -188,6 +215,10 @@ func (s *chatState) goTurn(arg string) (line string, injected, ok bool) {
 	s.nudge.nextPush = true
 	return line, true, true
 }
+
+// goContinuePrompt is the `:go` request when no rule and no plan step names
+// what is left: the model decides whether anything is.
+const goContinuePrompt = "[继续] 请接着上一回合没做完的工作继续；已经做完时说明结果后结束。"
 
 // goPlanPrompt asks the model to continue the open plan steps.
 func goPlanPrompt(steps []string) string {

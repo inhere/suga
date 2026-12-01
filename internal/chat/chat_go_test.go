@@ -672,3 +672,237 @@ func TestAutoPushGate(t *testing.T) {
 		})
 	}
 }
+
+// stallStub counts the calls of chatState.stallFinding and plays its answer.
+type stallStub struct {
+	calls    int
+	requests []string
+	finding  *personal.NudgeFinding
+	// during runs inside the call (a message queued or a mode change while the
+	// judge works).
+	during func()
+}
+
+func (st *stallStub) fn(_ context.Context, _ string, _ personal.RunResult, in personal.StallInput) (*personal.NudgeFinding, bool) {
+	st.calls++
+	st.requests = append(st.requests, in.UserRequest)
+	if st.during != nil {
+		st.during()
+	}
+	return st.finding, st.finding != nil
+}
+
+func newStallStub() *stallStub {
+	return &stallStub{finding: &personal.NudgeFinding{
+		Rule: personal.NudgeRuleStallJudge, Kind: personal.NudgeKindStall, Evidence: "判定模型认为没做完：还有 T5",
+	}}
+}
+
+// stallHarness is an auto-mode chat on a keyboard chain with the stub judge; its
+// result ends with a plain statement that the rules do not match.
+func newStallHarness(t *testing.T) (*goHarness, *stallStub, personal.RunResult) {
+	t.Helper()
+	h := newAutoHarness(t, &scriptProv{replies: []string{"x"}})
+	h.state.nudge.chainKeyboard = true
+	h.state.nudge.request = "做 T5"
+	stub := newStallStub()
+	h.state.stallFinding = stub.fn
+	return h, stub, personal.RunResult{State: personal.RunCompleted, Status: agentcore.RunCompleted, Output: "已完成 T4。写 T5 单测。"}
+}
+
+func TestNudgeDecide(t *testing.T) {
+	ctx := context.Background()
+	t.Run("judges and pushes a continue", func(t *testing.T) {
+		h, stub, result := newStallHarness(t)
+		push, all := h.state.nudgeDecide(ctx, result, nil)
+		assert.Eq(t, 1, stub.calls)
+		assert.Eq(t, []string{"做 T5"}, stub.requests)
+		assert.Eq(t, []personal.NudgeFinding{*stub.finding}, push)
+		assert.Eq(t, []personal.NudgeFinding{*stub.finding}, all)
+	})
+	t.Run("a judge that says no leaves nothing", func(t *testing.T) {
+		h, stub, result := newStallHarness(t)
+		stub.finding = nil
+		push, all := h.state.nudgeDecide(ctx, result, nil)
+		assert.Eq(t, 1, stub.calls)
+		assert.Len(t, push, 0)
+		assert.Len(t, all, 0)
+	})
+	gates := map[string]func(h *goHarness, r *personal.RunResult) *turnInput{
+		"hint mode": func(h *goHarness, _ *personal.RunResult) *turnInput {
+			h.state.nudge.mode.Store(int32(nudgeModeHint))
+			return nil
+		},
+		"off mode": func(h *goHarness, _ *personal.RunResult) *turnInput {
+			h.state.nudge.mode.Store(int32(nudgeModeOff))
+			return nil
+		},
+		"not a keyboard chain": func(h *goHarness, _ *personal.RunResult) *turnInput {
+			h.state.nudge.chainKeyboard = false
+			return nil
+		},
+		"ends with a question": func(_ *goHarness, r *personal.RunResult) *turnInput {
+			r.Output = "T4 完成了，要我继续写 T5 吗？"
+			return nil
+		},
+		"a queued follow-up": func(h *goHarness, _ *personal.RunResult) *turnInput {
+			h.state.followUps.push("下一条")
+			return nil
+		},
+		"a returned steer": func(_ *goHarness, r *personal.RunResult) *turnInput {
+			r.ReturnedSteers = []personal.Steer{{Text: "插话"}}
+			return nil
+		},
+		"an unaccepted steer": func(_ *goHarness, _ *personal.RunResult) *turnInput {
+			return &turnInput{steers: []turnSteer{{msg: personal.Steer{Text: "插话"}, accepted: false}}}
+		},
+		"pushable rule evidence": func(_ *goHarness, r *personal.RunResult) *turnInput {
+			r.Output = "接下来我去写 T5 单测。"
+			return nil
+		},
+	}
+	for name, setup := range gates {
+		t.Run("no judge: "+name, func(t *testing.T) {
+			h, stub, result := newStallHarness(t)
+			turn := setup(h, &result)
+			h.state.nudgeDecide(ctx, result, turn)
+			assert.Eq(t, 0, stub.calls)
+		})
+	}
+	t.Run("an accepted steer does not block the judge", func(t *testing.T) {
+		h, stub, result := newStallHarness(t)
+		turn := &turnInput{steers: []turnSteer{{msg: personal.Steer{Text: "插话"}, accepted: true}}}
+		h.state.nudgeDecide(ctx, result, turn)
+		assert.Eq(t, 1, stub.calls)
+	})
+}
+
+// TestNudgeDecideRecheck: a message queued, or a mode change, while the judge
+// ran drops the push; the verdict is then shown as a hint.
+func TestNudgeDecideRecheck(t *testing.T) {
+	ctx := context.Background()
+	cases := map[string]func(h *goHarness) func(){
+		"a message queued": func(h *goHarness) func() { return func() { h.state.followUps.push("下一条") } },
+		"mode changed to hint": func(h *goHarness) func() {
+			return func() { h.state.nudge.mode.Store(int32(nudgeModeHint)) }
+		},
+	}
+	for name, during := range cases {
+		t.Run(name, func(t *testing.T) {
+			h, stub, result := newStallHarness(t)
+			stub.during = during(h)
+			push, all := h.state.nudgeDecide(ctx, result, nil)
+			assert.Eq(t, 1, stub.calls)
+			assert.Len(t, push, 0)
+			assert.Eq(t, []personal.NudgeFinding{*stub.finding}, all)
+			// the evidence stays for :go and is shown as a hint, not pushed
+			assert.Eq(t, all, h.state.nudge.last)
+			h.state.nudgeShow(push, all)
+			assert.StrContains(t, h.out.String(), "判定模型认为没做完：还有 T5")
+			events := h.nudgeEvents(t)
+			assert.Require(t, assert.Len(t, events, 1))
+			assert.Eq(t, "hinted", events[0].Attrs["action"])
+			assert.Eq(t, personal.NudgeKindStall, events[0].Attrs["kind"])
+		})
+	}
+	t.Run("an unaccepted steer that arrived meanwhile", func(t *testing.T) {
+		h, stub, result := newStallHarness(t)
+		turn := &turnInput{}
+		stub.during = func() {
+			turn.mu.Lock()
+			turn.steers = append(turn.steers, turnSteer{accepted: false})
+			turn.mu.Unlock()
+		}
+		push, all := h.state.nudgeDecide(ctx, result, turn)
+		assert.Len(t, push, 0)
+		assert.Len(t, all, 1)
+	})
+}
+
+func TestUnacceptedCount(t *testing.T) {
+	t.Run("nil turn", func(t *testing.T) {
+		var turn *turnInput
+		assert.Eq(t, 0, turn.unacceptedCount())
+	})
+	t.Run("counts only the messages the turn did not take", func(t *testing.T) {
+		turn := &turnInput{steers: []turnSteer{{accepted: true}, {accepted: false}, {accepted: false}}}
+		assert.Eq(t, 2, turn.unacceptedCount())
+	})
+}
+
+// TestGoContinueFallback: `:go` without evidence or plan sends the generic
+// continue request once the session has had a turn.
+func TestGoContinueFallback(t *testing.T) {
+	t.Run("a session that had a turn", func(t *testing.T) {
+		h := newGoHarness(t, mock.NewProvider(mock.Final("x")))
+		h.state.nudge.hadTurn, h.state.nudge.hadTurnKnown = true, true
+		line, injected, ok := h.state.goTurn("")
+		assert.True(t, ok)
+		assert.True(t, injected)
+		assert.Eq(t, goContinuePrompt, line)
+		assert.True(t, h.state.nudge.nextPush)
+		assert.True(t, h.state.nudge.chainKeyboard)
+		assert.Eq(t, 1, h.state.nudge.pushed[personal.NudgeKindPromise])
+		events := h.nudgeEvents(t)
+		assert.Require(t, assert.Len(t, events, 1))
+		assert.Eq(t, personal.NudgeRuleGoContinue, events[0].Attrs["rule"])
+		assert.Eq(t, personal.NudgeKindStall, events[0].Attrs["kind"])
+		assert.Eq(t, "pushed", events[0].Attrs["action"])
+	})
+	t.Run("a new session still says nothing to continue", func(t *testing.T) {
+		h := newGoHarness(t, mock.NewProvider(mock.Final("x")))
+		_, _, ok := h.state.goTurn("")
+		assert.False(t, ok)
+		assert.StrContains(t, h.out.String(), "没有可继续的内容")
+	})
+	t.Run("a finished turn in this chat counts", func(t *testing.T) {
+		h := newGoHarness(t, &scriptProv{replies: []string{"好了。"}})
+		assert.NoErr(t, h.state.runTurn("干活", false, nil))
+		_, _, ok := h.state.goTurn("")
+		assert.True(t, ok)
+	})
+	t.Run("hadTurn reads the store: a resumed session counts, an empty one does not", func(t *testing.T) {
+		h := newGoHarness(t, &scriptProv{replies: []string{"好了。"}})
+		assert.False(t, h.state.sessionHadTurn())
+		// a turn run elsewhere (before --resume): this chat has not seen it yet
+		h2 := newGoHarness(t, &scriptProv{replies: []string{"好了。"}})
+		_, err := h2.state.runner.Run(context.Background(), personal.RunRequest{SessionID: h2.sessID, Prompt: "旧回合"})
+		assert.NoErr(t, err)
+		assert.True(t, h2.state.sessionHadTurn())
+	})
+}
+
+// TestNudgeRequestNotOverwritten: the request the judge reads is the last one
+// typed; an injected turn leaves it alone.
+func TestNudgeRequestNotOverwritten(t *testing.T) {
+	h := newGoHarness(t, &scriptProv{replies: []string{"好了。"}})
+	assert.NoErr(t, h.state.runTurn("干活", false, nil))
+	assert.Eq(t, "干活", h.state.nudge.request)
+	assert.NoErr(t, h.state.runTurn("[任务通知] 完成", true, nil))
+	assert.Eq(t, "干活", h.state.nudge.request)
+	assert.NoErr(t, h.state.runTurn("再来", false, nil))
+	assert.Eq(t, "再来", h.state.nudge.request)
+}
+
+// TestRunTurnStallPush drives runTurn in auto mode with the stub judge: a
+// continue is pushed like a promise (bucket of 2), the answer is on screen before
+// the judgement, and the pushed turn gets the judge's evidence.
+func TestRunTurnStallPush(t *testing.T) {
+	prov := &scriptProv{replies: []string{"已完成 T4。写 T5 单测。"}}
+	h := newAutoHarness(t, prov)
+	stub := newStallStub()
+	answered := false
+	stub.during = func() { answered = strings.Contains(h.out.String(), "写 T5 单测。") }
+	h.state.stallFinding = stub.fn
+	assert.NoErr(t, h.state.runTurn("干活", false, nil))
+	assert.True(t, answered)
+	// first turn, then two judge-driven pushes; the bucket is full for a third
+	assert.Eq(t, 3, prov.requests())
+	// the stub does not screen the quota the way Runner.StallFinding does, so it
+	// is still asked after the second push; NudgePushes then refuses the third.
+	assert.Eq(t, 3, stub.calls)
+	assert.Eq(t, []string{"干活", "干活", "干活"}, stub.requests)
+	assert.Eq(t, 2, h.pushedCount(t))
+	assert.StrContains(t, prov.last(1), "stall-judge：判定模型认为没做完：还有 T5")
+	assert.StrContains(t, h.out.String(), "自动继续")
+}
