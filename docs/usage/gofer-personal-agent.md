@@ -230,7 +230,7 @@ gofer job resume <job-id> --prompt "继续上个问题"
 - 一次运行可能不止一个回合，每个回合都有各自的 `turn_start`/`turn_end`（`run_id` 各不相同）。多出的回合有以下几种：
   - 回合结束时仍有后台任务，追加一个注入回合提醒模型等待或结束它们；
   - `--output-contract` 校验不通过时的纠正回合；
-  - `--verify` 与 nudge 的推进回合。
+  - `--verify` 与 nudge 的推进回合（nudge 含“中途停下判定”：规则没有可推证据时，`agents.nudge_judge` 默认开，小模型判回合没做完才推回，stream-json 的 `nudge` 行 `kind` 为 `stall`；与 promise 共用每次 run 2 次的上限，`--verify` 不跳过；判定会向判定模型发送脱敏后的请求、回答末尾与工具摘要，判定模型取 `models.judge`、`models.compact`、主模型；`agents.nudge_judge: off` 关闭）。
 - `result.result` 是最后一个回合的答复。
 - `message_delta`：`text` 是模型答复的文本增量，只有文本，没有思考或工具参数增量。一个回合里可能有多条模型消息：每次模型请求产出一条，中间以 `tool_call`/`tool_result` 分隔。suga 不插入分隔符，前后两条消息的增量会直接相连，按回合拼接时由调用方在 `tool_call` 处自行分段。
 - `retry`：`reason`、`attempt`、`wait_ms`、`restart`。
