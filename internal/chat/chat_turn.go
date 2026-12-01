@@ -126,6 +126,10 @@ type chatState struct {
 	// turnDeliveries are the queue deliveries the running turn carries: the receipt
 	// of each is sent when that turn ends (chat_delivery.go).
 	turnDeliveries []chatInputEvent
+	// turnPre are the not-typed messages of the turn runTurn is about to run that
+	// ride with the person's line (personal.RunRequest.PreInjected): the external
+	// part of messages handed back by the turn before. runOneTurn takes it.
+	turnPre []personal.Steer
 	// turnHops is the automatic-reply depth of the turn runTurn is about to run
 	// (personal.RunRequest.Hops): 0 for a turn the person started, h for a turn a
 	// hops-h session message started.
@@ -182,6 +186,7 @@ func (s *chatState) runTurn(line string, injected bool, images []agentcore.Image
 		// (design "--wait" 完成点 "作为下一回合运行").
 		s.settleSendSteers(next.ids, nil)
 		line, injected = next.line, next.injected
+		s.turnPre = next.pre
 		// An auto push turn tells the next runOneTurn that it is one (chat_go.go):
 		// it continues the chain and leaves the held session messages alone.
 		s.nudge.nextPush = next.push
@@ -202,6 +207,11 @@ type steerTurn struct {
 	// ids are the messages that became this turn, by id: a sender waiting for one
 	// of them is told it is running now (steer_send.go).
 	ids []string
+	// pre are the messages of that mix the person did not type here (a `suga send
+	// --steer` message): they run as injected messages in front of line, which then
+	// holds only what the person typed (injected false). Empty unless the turn mixes
+	// both (steerTurnOf).
+	pre []personal.Steer
 	// push marks the auto-mode "[收工检查]" push turn (chat_go.go): the finished
 	// turn's own evidence asked for it, not any message of the person's.
 	push bool
@@ -229,9 +239,23 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// what continues them.
 	// A push turn leaves them to the person's own next turn.
 	var heldIDs []string
+	pre := s.turnPre
+	s.turnPre = nil
 	if !pushTurn {
 		if held := s.takeHeldSessionMessages(); len(held) > 0 {
-			line = appendContext(strings.Join(held, "\n\n"), line)
+			if injected {
+				line = appendContext(strings.Join(held, "\n\n"), line)
+			} else {
+				// The turn's line is what the person typed: the held messages go in
+				// front of it as injected messages of their own, never merged into
+				// the person's request (suga-c6v2). They come before the messages
+				// handed back, as they did in the joined text.
+				heldPre := make([]personal.Steer, 0, len(held)+len(pre))
+				for _, h := range held {
+					heldPre = append(heldPre, personal.Steer{Text: h, Source: personal.SteerSourceHeld})
+				}
+				pre = append(heldPre, pre...)
+			}
 		}
 		// The IDs of those held messages and the queue deliveries this turn carries get
 		// their receipt at its end (chat_delivery.go).
@@ -303,6 +327,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 		// model reads it as context of this message; the hook context follows.
 		SystemContext: localSystemContext(s.localContext, nudgeNote, s.pendingContext),
 		Injected:      injected,
+		PreInjected:   pre,
 		// The automatic-reply depth of this turn: a session message sent by its
 		// tools carries hops+1 (design session_message D3).
 		Hops: hops,
@@ -491,6 +516,5 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// (design D3), before any queued delivery or task notice. A Stop hook wait is
 	// cut short like typing at the prompt does: its reply joins that turn.
 	s.interruptStopWait()
-	return &steerTurn{line: strings.Join(steerLines(backs), "\n"), injected: !typedHere(backs),
-		ids: steerIDs(backs)}, nil
+	return steerTurnOf(backs), nil
 }

@@ -356,6 +356,13 @@ type RunRequest struct {
 	// projection byte for byte as it was.
 	EphemeralContext string
 	Injected         bool
+	// PreInjected are messages of this turn that no person typed (a held session
+	// message, a `suga send --steer` message handed back by the turn before) while
+	// Prompt is what a person typed (Injected false). Each is stored as an entry of
+	// its own in front of the prompt, marked injected, so the turn's request stays
+	// the person's text only (see injectPreMessages); the model reads them in that
+	// order. Ignored when Injected is set: the whole turn is then not typed.
+	PreInjected []Steer
 	// Hops is the automatic-reply depth of this turn (personal.TurnHops): how many
 	// session messages it is away from the person. 0 for a turn a person started
 	// (a typed line, `suga send`), h for a turn a hops-h session message started
@@ -691,6 +698,15 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (RunResult, error) {
 	} else if ok {
 		history.items = append(history.items, item)
 	}
+	// Messages no person typed that ride with the person's prompt are entries of
+	// this turn written before the prompt's own message (like the undo notice).
+	if !req.Injected {
+		items, err := r.injectPreMessages(ctx, model.ID, turnID, req.PreInjected)
+		if err != nil {
+			return r.finish(ctx, model, result, turnStart, usage, nil, err, req.Emit)
+		}
+		history.items = append(history.items, items...)
+	}
 	// What this turn starts with (D9); best-effort like every event.
 	// A session whose first turn runs on changed protected settings records it
 	// once, next to the turn context it belongs to.
@@ -785,6 +801,13 @@ func appendTurnInput(transcript *Transcript, sessionID string, req RunRequest) {
 	if req.SystemContext != "" {
 		if err := transcript.AppendUser(req.SystemContext, true); err != nil {
 			slog.Warn("append personal transcript", "session_id", sessionID, "err", err)
+		}
+	}
+	if !req.Injected {
+		for _, s := range req.PreInjected {
+			if err := transcript.AppendUser(s.Text, true); err != nil {
+				slog.Warn("append personal transcript", "session_id", sessionID, "err", err)
+			}
 		}
 	}
 	if req.Prompt != "" {

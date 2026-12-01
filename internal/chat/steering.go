@@ -469,6 +469,30 @@ func steerLines(backs []steerReturn) []string {
 	return lines
 }
 
+// steerTurnOf is the turn the messages handed back by a completed turn run as.
+// Only typed here: one turn of the person's own input. Only from elsewhere: an
+// injected turn on all of them. Both: the person's line holds what was typed
+// here, and the messages from elsewhere - labeled already - go in front of it as
+// injected messages (steerTurn.pre), so none of them is stored or judged as the
+// person's request (suga-c6v2).
+func steerTurnOf(backs []steerReturn) *steerTurn {
+	t := &steerTurn{ids: steerIDs(backs)}
+	if !typedHere(backs) {
+		t.line, t.injected = strings.Join(steerLines(backs), "\n"), true
+		return t
+	}
+	var typed []steerReturn
+	for _, b := range backs {
+		if b.sender == "" {
+			typed = append(typed, b)
+			continue
+		}
+		t.pre = append(t.pre, personal.Steer{ID: b.id, Text: b.text, Source: "send:" + b.sender})
+	}
+	t.line = strings.Join(steerLines(typed), "\n")
+	return t
+}
+
 // putSteersBack writes messages a cancelled or failed turn could not deliver back
 // into the input line, one line each, in front of whatever is half typed; they
 // are not run: ending the turn is meant to stop the agent (design D4).
