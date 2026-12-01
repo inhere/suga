@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+## [0.61.0] - 2026-12-01
+
+本版让 chat 的 `:go` 开一条自动推回链（做完、提问、无进展、插话或推满 10 次时停下），新增中途停下判定与 `models.judge_thinking`，判定回退档位改为 `low`（command-code 不接受 `minimal`），并修复一批配置校验、受保护键与测试偶发问题。
+
 ### 新增
 
 - chat 的 `:go` 开一条推回链（设计 `docs/design/2026-12-01-go-chain-design.md`，issue `suga-7gij`）：每个链上回合结束后自动判断再推或停，最多推 10 次，推回内容依次取规则证据（不受 auto 分桶上限限制）、本链计划的未完成步骤、中途停下判定的 `continue`。在计划完成、模型提问、连续 2 个回合没有进展、有工具调用被拒绝、有新消息或任务通知待处理、你插话/Tab 排队/回合中改了 `:nudge` 模式、Esc、回合失败或被截断、推满 10 次、判定模型认为做完或在等你时停下，显示 `⏹ :go 已停止：<原因>`，并写一条 `kind=nudge,name=go,action=go_stopped` 的 trace 事件（`reason`、`pushes`）。链停下后 auto 不再推，直到下一次键盘输入。`personal` 新增导出 `PlanSnapshot`、`TurnToolOK`、`RecordNudgeStop`、`StallJudge`（`StallInput.IgnoreQuota`）、`LatestTypedRequest`。
@@ -20,7 +24,7 @@
 - `providers.<id>.thinking` 与 `providers.<id>.models.<name>.thinking` 改为受保护键：判定模型没有单独档位时取它们，会话内的模型原可经此改判定的思考档位；只能在 suga 之外的终端用 `suga config set` 改（suga-7jbc）。
 - `tools.disabled` 启动校验接受 Open 之后才注册的工具（`session_search`、`memory`、`session_timeline` 等），不再报 unknown tool，注册后照常移除（suga-1iyf）。
 - `suga config set agents.nudge <非法值>` 写入前报错，不再落盘（suga-tyab）。
-- `suga gc` 被中断（Ctrl-C）时，取消若落在某一批删除内部，现在也报告为取消（之前报 SQLite 驱动自己的错误）；已提交的批次照旧保留（suga-e50m）。
+- `suga data gc --apply` 被中断（Ctrl-C）时，取消若落在某一批删除内部，现在也报告为取消（之前报 SQLite 驱动自己的错误）；已提交的批次照旧保留（suga-e50m）。
 - 测试：`TestCachedInterpretersProbesOnce` 每次复位包级解释器缓存，`-count=3` 通过（suga-b1o5）。
 
 ## [0.60.0] - 2026-11-30
@@ -1522,7 +1526,8 @@ OpenAI Responses API provider 与网关适配层、`suag trace --web` 时间线�
 
 - 首个标记版本（旧控制面，代码保留在此 tag）。
 
-[未发布]: https://github.com/inhere/suga/compare/v0.60.0...HEAD
+[未发布]: https://github.com/inhere/suga/compare/v0.61.0...HEAD
+[0.61.0]: https://github.com/inhere/suga/compare/v0.60.0...v0.61.0
 [0.60.0]: https://github.com/inhere/suga/compare/v0.59.0...v0.60.0
 [0.59.0]: https://github.com/inhere/suga/compare/v0.58.1...v0.59.0
 [0.58.1]: https://github.com/inhere/suga/compare/v0.58.0...v0.58.1
