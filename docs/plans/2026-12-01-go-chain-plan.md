@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # chat `:go` 持续推回与判定小修 实施计划
 
-> 状态：Draft 0.3 / 已批准（2026-12-01），实施中
+> 状态：Draft 0.3 / 已批准（2026-12-01），已完成（2026-12-01，合并 446d7dac）
 > issue：suga-7gij（主）、suga-rir2、suga-7fux、suga-dlzl
 
 - 思考模式：RIGOROUS；expansion_policy=DEFER_OR_REQUEST。
@@ -355,3 +355,12 @@ T1–T5 由同一个子 agent 依次完成，不并行改同一棵 worktree；�
 - 剩余工作：suga-c6v2、suga-7jbc、suga-s618 不在本计划；设计已知残余（R2-10、R2-11）与出口读取投递是一次快照（之后到达的投递会让链多推一回合，PP17）不处理。
 
 批准记录：2026-12-01 用户原话“接受 Q1 风险，批准计划 0.3，开始实施”。批准请求披露了第 2 轮 spec 的阻断 Q1（文案占位符写法）及其在 0.3 的修正、0.3 全部纠正未复核、仪式成本（两轮两轴，报告 446 行，计划 355 行）与执行分工（T1–T5 sonnet 子 agent，T6 监督会话）。评审 ledger 状态 `RISK_ACCEPTED`（accepted_blocker_ids: Q1）。授权“范围、排除项与授权”一节逐项列出的动作；推送、发版另行授权。
+
+## 实施记录（2026-12-01）
+
+- T1–T5：382d72f4、ad80b55e、0f371452、abb9aadf、1594fbcc（sonnet 子 agent，各附反向验证）；监督会话审查 diff 与链出口接线。
+- 容器：`go test -race ./...`、`go vet`、staticcheck 0 问题；`make smoke-go`（整个 test/ptye2e，T4 后，T5 只改文档）通过。
+- Windows（autocrlf clone，1594fbcc）：`go test ./...` 与 `make smoke-go` 通过。
+- 真实 provider：停滞判定 holdout 22 例×3，`models.judge: command-code/deepseek-v4.1-flash`、`judge_thinking: off`，65/66 判对，1 次 20s 超时（网络），中位 1.9s / 385 tokens（之前 2.4s / 461）。
+- 未经真实环境验证（UNVERIFIED_REAL_ENV）：交互式 chat `:go` 链只用假模型 ptye2e（⑬–⑱）验证，未用真实 provider 跑。
+- 合并：446d7dac（主机 merge，is_ancestor=0）。
