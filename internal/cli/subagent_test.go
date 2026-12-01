@@ -104,6 +104,8 @@ func TestRunWithSubAgent(t *testing.T) {
 	t.Chdir(workspace)
 	assert.NoErr(t, gkconfig.Set("workspace", workspace))
 	assert.NoErr(t, gkconfig.Set("model", "openai/gpt-4o"))
+	// The judge is a model request of its own; this test counts the requests.
+	assert.NoErr(t, gkconfig.Set("agents.nudge_judge", "off"))
 	fake := &subAgentServer{}
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)
@@ -199,6 +201,8 @@ func TestRunWithSubAgent(t *testing.T) {
 		t.Chdir(workspace)
 		assert.NoErr(t, gkconfig.Set("workspace", workspace))
 		assert.NoErr(t, gkconfig.Set("model", "openai/gpt-4o"))
+		// The judge is a model request of its own; this test counts the requests.
+		assert.NoErr(t, gkconfig.Set("agents.nudge_judge", "off"))
 		parent := &subAgentServer{agentArgs: `{"description":"find Foo","prompt":"Where is Foo defined? Report file:line.","model":"other/m1"}`}
 		parentServer := httptest.NewServer(parent)
 		t.Cleanup(parentServer.Close)
@@ -343,6 +347,8 @@ func TestRunWithFork(t *testing.T) {
 	t.Chdir(workspace)
 	assert.NoErr(t, gkconfig.Set("workspace", workspace))
 	assert.NoErr(t, gkconfig.Set("model", "openai/gpt-4o"))
+	// The judge is a model request of its own; this test counts the requests.
+	assert.NoErr(t, gkconfig.Set("agents.nudge_judge", "off"))
 	fake := &forkServer{}
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)

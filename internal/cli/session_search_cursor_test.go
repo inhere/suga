@@ -29,6 +29,8 @@ func TestSessionSearchProviderCursorChain(t *testing.T) {
 	t.Chdir(workspace)
 	assert.NoError(t, gkconfig.Set("workspace", workspace))
 	assert.NoError(t, gkconfig.Set("model", "openai/gpt-4o"))
+	// The judge is a model request of its own; this test counts the requests.
+	assert.NoErr(t, gkconfig.Set("agents.nudge_judge", "off"))
 
 	repo, err := store.Open(filepath.Join(home, "db", "sessions.db"))
 	assert.Require(t, assert.NoError(t, err))

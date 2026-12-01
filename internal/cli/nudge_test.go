@@ -25,6 +25,27 @@ type fakeNudgeRunner struct {
 	findings [][]personal.NudgeFinding
 	turns    int
 	events   []personal.HostEvent
+	// stalls is the judge's answers in call order (nil = the judge says no);
+	// stallCalls counts the judge calls that passed the quota screen and
+	// stallRequests keeps the UserRequest each one got.
+	stalls        []*personal.NudgeFinding
+	stallCalls    int
+	stallRequests []string
+}
+
+// StallFinding mirrors the real screen's quota check (no call once the promise
+// bucket is full), then plays the next scripted answer.
+func (f *fakeNudgeRunner) StallFinding(_ context.Context, _ string, _ personal.RunResult, in personal.StallInput) (*personal.NudgeFinding, bool) {
+	if in.Pushed[personal.NudgeKindPromise] >= personal.MaxNudgePromisePushes {
+		return nil, false
+	}
+	f.stallRequests = append(f.stallRequests, in.UserRequest)
+	index := f.stallCalls
+	f.stallCalls++
+	if index >= len(f.stalls) || f.stalls[index] == nil {
+		return nil, false
+	}
+	return f.stalls[index], true
 }
 
 func (f *fakeNudgeRunner) Run(_ context.Context, _ personal.RunRequest) (personal.RunResult, error) {
@@ -50,7 +71,7 @@ func TestNudgeAfterTurnLimits(t *testing.T) {
 	t.Run("promise is pushed twice, then the run ends", func(t *testing.T) {
 		f := &fakeNudgeRunner{findings: [][]personal.NudgeFinding{promise, promise, promise, promise}}
 		result, err := nudgeAfterTurn(context.Background(), f, "s1", personal.RunResult{State: personal.RunCompleted},
-			false, nil, nil, nil, io.Discard)
+			"req", false, nil, nil, nil, io.Discard)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, personal.RunCompleted, result.State)
 		assert.Eq(t, maxNudgePromisePushes, f.turns)
@@ -58,7 +79,7 @@ func TestNudgeAfterTurnLimits(t *testing.T) {
 	t.Run("unverified-write is pushed once", func(t *testing.T) {
 		f := &fakeNudgeRunner{findings: [][]personal.NudgeFinding{unverified, unverified, unverified}}
 		_, err := nudgeAfterTurn(context.Background(), f, "s1", personal.RunResult{State: personal.RunCompleted},
-			false, nil, nil, nil, io.Discard)
+			"req", false, nil, nil, nil, io.Discard)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, maxNudgeUnverifiedPushes, f.turns)
 	})
@@ -69,7 +90,7 @@ func TestNudgeAfterTurnLimits(t *testing.T) {
 			{promise[0]},
 		}}
 		_, err := nudgeAfterTurn(context.Background(), f, "s1", personal.RunResult{State: personal.RunCompleted},
-			true, nil, nil, nil, io.Discard)
+			"req", true, nil, nil, nil, io.Discard)
 		assert.Require(t, assert.NoErr(t, err))
 		// promise keeps its own limit; the checked kinds are never pushed.
 		assert.Eq(t, maxNudgePromisePushes, f.turns)
@@ -80,14 +101,14 @@ func TestNudgeAfterTurnLimits(t *testing.T) {
 	t.Run("no finding means no turn", func(t *testing.T) {
 		f := &fakeNudgeRunner{findings: [][]personal.NudgeFinding{nil}}
 		_, err := nudgeAfterTurn(context.Background(), f, "s1", personal.RunResult{State: personal.RunCompleted},
-			false, nil, nil, nil, io.Discard)
+			"req", false, nil, nil, nil, io.Discard)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, 0, f.turns)
 	})
 	t.Run("a pushed turn that wraps up ends the loop", func(t *testing.T) {
 		f := &wrappingNudgeRunner{fakeNudgeRunner: &fakeNudgeRunner{findings: [][]personal.NudgeFinding{promise, promise, promise}}}
 		_, err := nudgeAfterTurn(context.Background(), f, "s1", personal.RunResult{State: personal.RunCompleted},
-			false, nil, nil, nil, io.Discard)
+			"req", false, nil, nil, nil, io.Discard)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, 1, f.turns)
 	})
@@ -333,7 +354,7 @@ func TestNudgeAfterTurnPromptText(t *testing.T) {
 	t.Run("pushed request is verbatim", func(t *testing.T) {
 		f := &promptRecordingRunner{fakeNudgeRunner: &fakeNudgeRunner{findings: [][]personal.NudgeFinding{fixture}}}
 		_, err := nudgeAfterTurn(context.Background(), f, "s1", personal.RunResult{State: personal.RunCompleted},
-			false, nil, nil, nil, io.Discard)
+			"req", false, nil, nil, nil, io.Discard)
 		assert.NoErr(t, err)
 		assert.Require(t, assert.Len(t, f.reqs, 1))
 		assert.Eq(t, wantNudgePromptF, f.reqs[0].Prompt)
@@ -350,4 +371,64 @@ type promptRecordingRunner struct {
 func (p *promptRecordingRunner) Run(ctx context.Context, req personal.RunRequest) (personal.RunResult, error) {
 	p.reqs = append(p.reqs, req)
 	return p.fakeNudgeRunner.Run(ctx, req)
+}
+
+// TestNudgeAfterTurnStallJudge: when the rules leave nothing to push, the stall
+// judge decides; its continue is pushed within the promise bucket.
+func TestNudgeAfterTurnStallJudge(t *testing.T) {
+	stall := &personal.NudgeFinding{Rule: personal.NudgeRuleStallJudge, Kind: personal.NudgeKindStall, Evidence: "判定模型认为没做完：还有 T5"}
+	unverified := personal.NudgeFinding{Rule: personal.NudgeRuleUnverifiedWrite, Kind: personal.NudgeKindUnverifiedWrite, Evidence: "改后没跑"}
+	completed := personal.RunResult{State: personal.RunCompleted}
+
+	t.Run("continue twice pushes twice, then the quota stops the judge", func(t *testing.T) {
+		f := &fakeNudgeRunner{stalls: []*personal.NudgeFinding{stall, stall, stall}}
+		_, err := nudgeAfterTurn(context.Background(), f, "s1", completed, "做 T5", false, nil, nil, nil, io.Discard)
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, 2, f.turns)
+		// the third round finds the bucket full and the judge is not called
+		assert.Eq(t, 2, f.stallCalls)
+		// every judge call got the original prompt
+		assert.Eq(t, []string{"做 T5", "做 T5"}, f.stallRequests)
+	})
+	t.Run("--verify with unverified_write evidence still judges and pushes once", func(t *testing.T) {
+		f := &fakeNudgeRunner{
+			findings: [][]personal.NudgeFinding{{unverified}},
+			stalls:   []*personal.NudgeFinding{stall, nil},
+		}
+		_, err := nudgeAfterTurn(context.Background(), f, "s1", completed, "做 T5", true, nil, nil, nil, io.Discard)
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, 1, f.turns)
+		assert.Eq(t, 2, f.stallCalls)
+		assert.Len(t, f.events, 1)
+		assert.Eq(t, personal.NudgeKindStall, f.events[0].Attrs["kind"])
+	})
+	t.Run("no stall means no push and the result is returned as is", func(t *testing.T) {
+		f := &fakeNudgeRunner{}
+		in := personal.RunResult{State: personal.RunCompleted, Output: "已全部完成。"}
+		result, err := nudgeAfterTurn(context.Background(), f, "s1", in, "做 T5", false, nil, nil, nil, io.Discard)
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, 0, f.turns)
+		assert.Eq(t, in, result)
+		assert.Eq(t, 1, f.stallCalls)
+	})
+	t.Run("a rule finding that can be pushed is pushed without asking the judge", func(t *testing.T) {
+		promise := personal.NudgeFinding{Rule: personal.NudgeRulePromiseZh, Kind: personal.NudgeKindPromise, Evidence: "承诺"}
+		f := &fakeNudgeRunner{findings: [][]personal.NudgeFinding{{promise}}}
+		_, err := nudgeAfterTurn(context.Background(), f, "s1", completed, "做 T5", false, nil, nil, nil, io.Discard)
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, 1, f.turns)
+		// only the turn after the push reaches the judge
+		assert.Eq(t, 1, f.stallCalls)
+	})
+	t.Run("stream-json line of a stall push has kind stall", func(t *testing.T) {
+		f := &fakeNudgeRunner{stalls: []*personal.NudgeFinding{stall}}
+		var buf bytes.Buffer
+		_, err := nudgeAfterTurn(context.Background(), f, "s1", completed, "做 T5", false, nil, nil, json.NewEncoder(&buf), io.Discard)
+		assert.Require(t, assert.NoErr(t, err))
+		var line map[string]any
+		assert.NoErr(t, json.Unmarshal(buf.Bytes(), &line))
+		assert.Eq(t, "nudge", line["type"])
+		assert.Eq(t, "stall", line["kind"])
+		assert.Eq(t, "pushed", line["action"])
+	})
 }

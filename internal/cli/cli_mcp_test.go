@@ -82,6 +82,8 @@ func TestPersonalRunWithStdioMCPReadAndDeniedWrite(t *testing.T) {
 			t.Chdir(workspace)
 			assert.NoErr(t, gkconfig.Set("workspace", workspace))
 			assert.NoErr(t, gkconfig.Set("model", "openai/gpt-4o"))
+			// The judge is a model request of its own; this test counts the requests.
+			assert.NoErr(t, gkconfig.Set("agents.nudge_judge", "off"))
 			if tc.autoAllow != nil {
 				assert.NoErr(t, gkconfig.Set("tools.auto_allow", tc.autoAllow))
 			}

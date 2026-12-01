@@ -15,6 +15,10 @@ import (
 // docs/design/2026-10-22-nudge-design.md): a turn that looks finished although
 // the work is not is pushed back with an injected turn, the same way
 // finishBackgroundTasks and the --verify loop give a turn one more chance.
+// When no rule leaves a pushable finding, the stall judge (personal.StallFinding,
+// agents.nudge_judge) is asked once per checked turn whether the model stopped
+// half way; its "continue" is pushed like a promise (same 2-push bucket,
+// not skipped by --verify) and reaches stream-json as kind "stall".
 const (
 	// maxNudgePromisePushes is the promise kinds' per-run limit: asking twice is
 	// enough, a model that keeps promising is not helped by a third request.
@@ -30,6 +34,7 @@ const (
 type nudgeRunner interface {
 	Run(ctx context.Context, req personal.RunRequest) (personal.RunResult, error)
 	NudgeFindings(ctx context.Context, sessionID string, result personal.RunResult) []personal.NudgeFinding
+	StallFinding(ctx context.Context, sessionID string, result personal.RunResult, in personal.StallInput) (*personal.NudgeFinding, bool)
 	RecordEvent(ctx context.Context, sessionID string, ev personal.HostEvent)
 }
 
@@ -37,10 +42,11 @@ type nudgeRunner interface {
 // maxNudgePromisePushes (the promise kind) and maxNudgeUnverifiedPushes (the
 // unverified_write and plan_open kinds together) pushes per run.
 // skipUnverified drops those two kinds because a --verify command already
-// checked the delivery. It returns the last turn's result; an error is returned
+// checked the delivery. prompt is this run's original prompt: the stall judge
+// reads it as the user's request. It returns the last turn's result; an error is returned
 // only when a push could not run or the context ended.
 func nudgeAfterTurn(ctx context.Context, nr nudgeRunner, sessionID string, result personal.RunResult,
-	skipUnverified bool, emit personal.EmitFunc, live *output.LiveText, encoder *json.Encoder, stderr io.Writer) (personal.RunResult, error) {
+	prompt string, skipUnverified bool, emit personal.EmitFunc, live *output.LiveText, encoder *json.Encoder, stderr io.Writer) (personal.RunResult, error) {
 	if result.Status == agentcore.RunYielded || result.WrapUp != "" || result.Truncated {
 		// A yielded, wrapped-up or cut-off answer did not choose to stop: its end
 		// says nothing about the model giving up early.
@@ -49,6 +55,14 @@ func nudgeAfterTurn(ctx context.Context, nr nudgeRunner, sessionID string, resul
 	pushed := map[string]int{}
 	for {
 		hits := personal.NudgePushes(nr.NudgeFindings(ctx, sessionID, result), pushed, skipUnverified)
+		if len(hits) == 0 {
+			// No rule evidence left after the limits and --verify: ask the judge
+			// (it screens the turn itself and applies the shared push limit).
+			finding, ok := nr.StallFinding(ctx, sessionID, result, personal.StallInput{UserRequest: prompt, Pushed: pushed})
+			if ok {
+				hits = personal.NudgePushes([]personal.NudgeFinding{*finding}, pushed, skipUnverified)
+			}
+		}
 		if len(hits) == 0 {
 			return result, nil
 		}
