@@ -18,9 +18,15 @@ import (
 
 // helper_placeholder
 
+// The keywords the seeds and queries use (zqflaky, zqping, zqschedule) carry a
+// zq prefix on purpose: a keyword also matches the session's directory, and the
+// even seeds live in the working directory of the test run - a checkout path
+// with "flaky", "ping" or "schedule" in it (a worktree named after a flaky
+// test, say) made "--all flaky !ping" list them all (suga-3tip).
+
 // seedSessions creates 12 sessions, one per hour back from now (s00 newest):
 // the even ones in the current directory (the default list scope), the odd
-// ones under /work/b, s03 titled "schedule fix", s05 with "flaky ping test"
+// ones under /work/b, s03 titled "zqschedule fix", s05 with "zqflaky zqping test"
 // in its conversation.
 func seedSessions(t *testing.T) context.Context {
 	t.Helper()
@@ -42,14 +48,14 @@ func seedSessions(t *testing.T) context.Context {
 		}
 		title := fmt.Sprintf("task %d", i)
 		if i == 3 {
-			title = "schedule fix"
+			title = "zqschedule fix"
 		}
 		at := now.Add(-time.Duration(i) * time.Hour)
 		assert.NoErr(t, repo.CreateSession(ctx, store.Session{ID: fmt.Sprintf("s%02d", i), Title: title, Cwd: cwd,
 			CreatedAt: at, UpdatedAt: at, Meta: map[string]any{"provider": "cc", "model": "flash", "suga_version": "0.14.1"}}))
 	}
 	_, err = repo.AppendEntries(ctx, "s05", store.NewEntry{Type: store.EntryUser,
-		JSON: json.RawMessage(`{"Role":"user","Content":"why does the flaky ping test fail?"}`)})
+		JSON: json.RawMessage(`{"Role":"user","Content":"why does the zqflaky zqping test fail?"}`)})
 	assert.NoErr(t, err)
 	_, err = repo.AppendEntries(ctx, "s06", store.NewEntry{Type: store.EntryUser,
 		JSON: json.RawMessage(`{"Role":"user","Content":"中文 token"}`)})
@@ -137,21 +143,21 @@ func TestSessionsCommand(t *testing.T) {
 		assert.ErrMsgContains(t, err, "want 12h, 7d or a date")
 	})
 	t.Run("multiple keywords and exclusions", func(t *testing.T) {
-		assert.Eq(t, []string{"s05"}, listed(t, ctx, "--all", "flaky", "ping"))
-		assert.Eq(t, []string{}, listed(t, ctx, "--all", "flaky", "!ping"))
+		assert.Eq(t, []string{"s05"}, listed(t, ctx, "--all", "zqflaky", "zqping"))
+		assert.Eq(t, []string{}, listed(t, ctx, "--all", "zqflaky", "!zqping"))
 	})
 	t.Run("keywords in the fields or the conversation", func(t *testing.T) {
 		// s03 lives in /work/b: --all reaches it, the default scope does not.
-		assert.Eq(t, []string{"s03"}, listed(t, ctx, "-q", "schedule", "--all"))
-		assert.Eq(t, []string{}, listed(t, ctx, "-q", "schedule"))
-		assert.Eq(t, []string{"s03"}, listed(t, ctx, "SCHEDULE", "fix", "--all")) // words after the flags, any case
-		out, _, err := runCLIAll(t, ctx, "session", "list", "--json", "-q", "flaky ping", "--all")
+		assert.Eq(t, []string{"s03"}, listed(t, ctx, "-q", "zqschedule", "--all"))
+		assert.Eq(t, []string{}, listed(t, ctx, "-q", "zqschedule"))
+		assert.Eq(t, []string{"s03"}, listed(t, ctx, "ZQSCHEDULE", "fix", "--all")) // words after the flags, any case
+		out, _, err := runCLIAll(t, ctx, "session", "list", "--json", "-q", "zqflaky zqping", "--all")
 		assert.Require(t, assert.NoErr(t, err))
 		var rows []sessionRow
 		assert.NoErr(t, json.Unmarshal([]byte(out), &rows))
 		assert.Require(t, assert.Len(t, rows, 1))
 		assert.Eq(t, "s05", rows[0].ID)
-		assert.StrContains(t, rows[0].Match, "flaky ping test")
+		assert.StrContains(t, rows[0].Match, "zqflaky zqping test")
 		// A mixed Chinese/English query reaches the new term-splitting store path.
 		assert.Eq(t, []string{"s06"}, listed(t, ctx, "-q", "中文 token"))
 		assert.Eq(t, []string{}, listed(t, ctx, "-q", "nothing-like-this", "--all"))
@@ -170,14 +176,14 @@ func TestSessionsCommand(t *testing.T) {
 	t.Run("time and cwd filters remain session filters", func(t *testing.T) {
 		// s05's matching entry is recent, but the session was last active five
 		// hours ago. CLI boundaries must use sessions.updated_at, not entries.created_at.
-		assert.Eq(t, []string{"s05"}, listed(t, ctx, "--query", "flaky", "--since", "6h", "--all"))
-		assert.Eq(t, []string{"s05"}, listed(t, ctx, "--query", "flaky", "--until", "4h", "--all"))
-		assert.Eq(t, []string{}, listed(t, ctx, "--query", "flaky", "--since", "3h", "--all"))
+		assert.Eq(t, []string{"s05"}, listed(t, ctx, "--query", "zqflaky", "--since", "6h", "--all"))
+		assert.Eq(t, []string{"s05"}, listed(t, ctx, "--query", "zqflaky", "--until", "4h", "--all"))
+		assert.Eq(t, []string{}, listed(t, ctx, "--query", "zqflaky", "--since", "3h", "--all"))
 
 		// The match is in /work/b; applying --cwd must filter the session after
 		// the conversation search rather than changing the entry search scope.
-		assert.Eq(t, []string{"s05"}, listed(t, ctx, "--query", "flaky", "--cwd", "/work/b"))
-		assert.Eq(t, []string{}, listed(t, ctx, "--query", "flaky", "--cwd", "/work/a"))
+		assert.Eq(t, []string{"s05"}, listed(t, ctx, "--query", "zqflaky", "--cwd", "/work/b"))
+		assert.Eq(t, []string{}, listed(t, ctx, "--query", "zqflaky", "--cwd", "/work/a"))
 	})
 	t.Run("table", func(t *testing.T) {
 		out, _, err := runCLIAll(t, ctx, "session", "list", "-n", "2")
@@ -190,7 +196,7 @@ func TestSessionsCommand(t *testing.T) {
 		assert.StrContains(t, out, "cc/flash")
 		assert.StrContains(t, out, "0.14.1")
 		assert.StrContains(t, out, "2 of 6 sessions; -n 0 shows all")
-		out, _, err = runCLIAll(t, ctx, "session", "list", "flaky", "--all")
+		out, _, err = runCLIAll(t, ctx, "session", "list", "zqflaky", "--all")
 		assert.NoErr(t, err)
 		assert.StrContains(t, out, "↳")
 		assert.True(t, strings.Contains(out, "s05"))
