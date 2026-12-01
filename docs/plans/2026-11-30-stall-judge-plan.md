@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 中途停下判定（stall judge）实施计划
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.3 / 待人工计划批准
 
 - 思考模式：RIGOROUS。
 - 核心目标：按已批准设计 0.3 落地 stall 判定。run 与 chat auto 在过滤后没有可推证据时调用小模型判定，判 `continue` 就推回；`:go` 兜底；判定事件可观测；外部来源裁决行为不变。
@@ -14,12 +14,13 @@
 |---|---|---|---|
 | 0.1 | 2026-11-30 | Claude | 初稿 |
 | 0.2 | 2026-11-30 | Claude | 处理第 1 轮两轴评审（`docs/review/2026-11-30-stall-judge-plan/`）：既有测试因判定缺省开启多出请求时只允许加 `agents.nudge_judge: off` 并全包验证（PP1）；密钥样例改 `api_key=` 形式、理由清洗定为 `termtext.Clean`（PP2/PS3）；`judgecall` 定 `ErrEmpty` 与五条 characterization（PP3/PS2）；改名、改签名波及的测试文件与 `settings_protected_test.go` 列入范围（PP4–PP6/PS1）；chat 先显示回答再判定、新增 `Renderer.Judging`、`hadTurn` 来源、nil 接收者、去重计数、保留证据、可替换判定函数（PP7–PP10）；假模型用固定标记行识别判定请求（PP11）；真实冒烟用 `--verify true` 与隔离 SUGA_HOME（PP12/PS6）；评测分 tune/holdout、调参最多 2 轮、套 20 秒超时、环境变量命名（PP13/PS4）；抽样拆为 T7a 先行（PS4）；补用量与 stream-json 验证（PS5）；`StallFinding` 返回值对齐设计 `(*NudgeFinding, bool)` |
+| 0.3 | 2026-11-30 | Claude | 处理第 2 轮纠正项（未复核）：正文同步（PS8）；holdout 下限提到设计要求（PS9）；`stallFinding` 懒缺省（PP15）；冒烟命令改 `-p` 与 `--verify "exit 0"`（PP16）；`hadTurn` 懒查 `LastReply`（PP17）；`fakellm_test.go` 范围、配置测试名与 `dispatchConfigReader` 显式一行（PP5/PP11 残余） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
 ## 目标与完成定义
 
-1. 外部来源裁决等价：抽取 `judgecall` 前补的 characterization 用例在基线上通过，抽取后不改即过；`internal/originjudge`、`internal/wiring` 现有测试不改即过。
+1. 外部来源裁决等价：抽取 `judgecall` 前补的五条 characterization 用例（ⓐ–ⓑ3）在基线上通过，抽取后不改即过；`internal/originjudge` 现有测试不改即过，`internal/wiring` 现有测试除 `origin_judge_test.go` 的机械改名外不改即过。
 2. `stall` 判定：
    - 初筛各条件、严格解析、理由清洗、`NudgePushes` 分支各有单测；
    - run 推回循环用假判定测到“continue 推回且受 2 次封顶、error 不推回、`--verify` 下仍判定”；
@@ -29,7 +30,7 @@
    - `:go` 兜底按设计边界工作；
    - ptye2e 四个场景加入 `make smoke-go`，Linux 与 Windows 都通过，每个场景反向验证一次。
 4. `agents.nudge_judge`：缺省 `on`，可读可写，非法值写入前被拒。
-5. 评测：`scripts/eval/stalljudge/cases.json` 至少 20 例，在主机配置下跑 3 次满足设计 D6 验收；另用真实 provider 跑一次 `suga run`，判定事件写入。
+5. 评测：`scripts/eval/stalljudge/cases.json` 至少 28 例，其中 holdout 不少于设计“验证与评测”一节的下限；在主机配置下跑 3 次，holdout 满足该节验收；另用真实 provider 跑一次 `suga run`，判定事件写入。
 6. 文档同步面按设计一节完成；全量 `-race`、staticcheck、smoke、Windows 全量通过后合并到本地 main。
 
 ## 范围、排除项与授权
@@ -49,7 +50,7 @@
   - `internal/cli/nudge.go`、`nudge_test.go`、`run.go`（传入 prompt），以及因判定缺省开启需加 `agents.nudge_judge: off` 的既有测试（见“任务”通用规则）。
   - `internal/chat/`：`chat_turn.go`、`chat_nudge.go`、`chat_go.go`、`chat_go_test.go`、`steering.go`（只读方法）、`render.go`（`Judging`）、`chat.go`（一行 `hadTurn`）。
   - i18n：`internal/i18n/catalog/{en,zh}/status.ini`。
-  - `test/ptye2e/chat_nudge_test.go`、`fakellm_test.go`（只追加）。
+  - `test/ptye2e/chat_nudge_test.go`、`fakellm_test.go`（判定请求识别与延迟允许改 `ServeHTTP`）。
   - `scripts/eval/stalljudge/cases.json`（新）。
   - 文档：
     - `README.md`、`README.zh-CN.md`、`docs/usage/gofer-personal-agent.md`；
@@ -111,7 +112,7 @@
 |---|---|---|
 | 判定专用配置包或注册表 | CAP-07 | 删掉后只多一个读取函数，现有注册表足够 |
 
-characterization：外部来源裁决声称等价。T1 在 `internal/originjudge/judge_test.go` 追加两条用例，均经基线已有入口 `originjudge.Judge` 调用：
+characterization：外部来源裁决声称等价。T1 在 `internal/originjudge/judge_test.go` 追加五条用例（详见 T1 的 ⓐ–ⓑ3），均经基线已有入口 `originjudge.Judge` 调用，以下为其中两条：
 - ⓐ 流式 provider 先发一段文本，再发 `StreamEventRetry{restart:true}`，最后发合法 verdict，断言解析成功；
 - ⓑ 流式文本为空、`res.Content` 为合法 verdict，断言用 `Content`。
 
@@ -304,13 +305,13 @@ T1–T6 由同一个子 agent 依次完成，不并行改同一棵 worktree。
   7. 配置：
      - `func ReadNudgeJudgeSetting() (bool, error)`，键 `agents.nudge_judge`，`on`/`off`，缺省 `on`，非法值报错，文案照 `ReadNudgeChatSetting`；
      - 注册表加一行；
-     - `settings_registry_readers.go` 的 `agents` 分支加入该键，写入前校验经 `settings_registry.go` 的 `dispatchConfigReader` 生效；
+     - `settings_registry_readers.go` 的 `agents` 分支加入该键，并在 `settings_registry.go` 的 `dispatchConfigReader` 的 `agents` 分支显式加一行调用 `ReadNudgeJudgeSetting`，写入前校验才生效；
      - `settings_protected_test.go` 分类表加 `"agents.nudge_judge": "tool_pref"`。
   8. 装配：
      - `originJudgeSpec` 改名为 `judgeModelSpec`，`runtime_build.go` 与 `origin_judge_test.go` 中的调用同步替换，断言不改；
      - 新增 `func newStallJudge(settings appconfig.ModelSettings, main agentcore.Provider, estimate personal.EstimateOptions) func(context.Context, stalljudge.Input) (stalljudge.Verdict, error)`：延迟构建 provider、`sync.Once`，不读 `tools.origin_judge.*`；
      - `runtime.go`（现 976 行）只在 Runner 配置处加一行注入。
-- 验证：`go test -race ./internal/personal ./internal/config ./internal/wiring -run 'TestNudgePushes|TestStallFinding|TestNudgeTraceParts|TestReadNudgeJudgeSetting|TestStallJudgeBuild|TestProtectedClassification|TestSettings|TestOriginJudge' -count=1`，然后对三个包各跑一次全包测试。
+- 验证：`go test -race ./internal/personal ./internal/config ./internal/wiring -run 'TestNudgePushes|TestStallFinding|TestNudgeTraceParts|TestReadNudgeJudgeSetting|TestStallJudgeBuild|TestProtectedClassification|TestValidateConfigKeyUsesExistingReaders|TestOriginJudge' -count=1`，然后对三个包各跑一次全包测试。
   - ⓗ `NudgePushes`：stall 在 `skipUnverified=true` 下保留；与 promise 合计到第 3 次时被挡。
   - ⓘ `StallFinding` 的初筛：以下每项单独成立时，假判定的调用计数为 0：
     - 两个开关各自 off；
@@ -357,14 +358,14 @@ T1–T6 由同一个子 agent 依次完成，不并行改同一棵 worktree。
 
 ### T5 chat 接入与 `:go` 兜底（设计“宿主接入 · chat auto”“`:go` 兜底”、PF14–PF16）【核心】
 
-- 文件：`internal/chat/chat_turn.go`、`chat_nudge.go`、`chat_go.go`、`chat_go_test.go`、`steering.go`、`render.go`、`chat.go`（只在会话打开处加一行）；`internal/i18n/catalog/{en,zh}/status.ini`。
+- 文件：`internal/chat/chat_turn.go`、`chat_nudge.go`、`chat_go.go`、`chat_go_test.go`、`steering.go`、`render.go`；`internal/i18n/catalog/{en,zh}/status.ini`。
 - 动作：
   1. `steering.go`：新增 `func (t *turnInput) unacceptedCount() int`，加锁返回未接收的插话数；接收者为 nil（steering 关）时返回 0。
   2. `render.go`：新增 `func (r *Renderer) Judging(label string)`，设置转圈标签并启动转圈；转圈关闭时为 no-op。
   3. `nudgeState` 新增两个字段：
      - `request string`：最近一次键盘输入的请求；`:go 文字` 也算；注入回合不覆盖。
      - `hadTurn bool`：
-       - 设置时机：`chat.go` 打开会话处，`source == "resume"` 时设为 true（`--resume` 或已存在的 `--session-id`，见 `chat.go:257-270`）；每次完成回合后也置 true。
+       - 取值：首次需要时懒查 `runner.LastReply(ctx, sessionID)`，有回答即为 true，结果缓存；每次完成回合后直接置 true。这样 `--resume` 打开的旧会话按存储算，已存在但没有回合的会话不算。`chat.go` 不改。
        - `:rewind`、`:undo`、`:compact` 不清除它。
   4. `chat_turn.go`：在 `runner.Run` 返回之后、`turn.end()` 之前，对正常完成且非 yield 的结果，按以下顺序处理：
      - 先把回答显示完：`if !s.render.Finish() && result.Output != "" { s.render.Answer(result.Output) }`，原来在 end 之后的这段移到这里，不重复执行（PP7）。
@@ -377,7 +378,7 @@ T1–T6 由同一个子 agent 依次完成，不并行改同一棵 worktree。
      - 判定时先 `s.render.Judging(tr("status.nudge.judging"))`，文案为“判断是否中途停下…”，不写“可取消”；再调用 `runner.StallFinding(turnCtx, …, StallInput{UserRequest: s.nudge.request, Pushed: s.nudge.pushed})`。
      - `ok` 时 `push = NudgePushes([f], pushed, false)`，`all = append(findings, f)`，被额度滤掉的规则证据仍保留在 `all` 里（PP10）。
      - 提示模式照旧，不判定。
-     - 判定依赖抽成 `chatState` 上的 `stallFinding` 函数字段，缺省为 `s.runner.StallFinding`，测试可以替换。
+     - 判定依赖抽成 `chatState` 上的 `stallFinding` 函数字段，测试可以替换；字段为 nil 时懒缺省调用 `s.runner.StallFinding`，直接构建 `chatState` 的既有测试 harness 不会 panic（PP15）。
   6. `chat_go.go` 的 `goTurn`，`default` 分支：
      - `hadTurn` 为 true 时：发通用继续文本（常量 `goContinuePrompt`）；`recordNudge([{Rule: go-continue, Kind: stall, Evidence: "手动继续"}], nil)`，计数由 `recordNudge` 完成，不另加；标记键盘链；`nextPush=true`。
      - `hadTurn` 为 false 时，仍提示 `status.go.nothing`。
@@ -387,6 +388,7 @@ T1–T6 由同一个子 agent 依次完成，不并行改同一棵 worktree。
   - ⓤ 判定返回 continue 后，复查发现有排队或模式已改为 hint：不推回，显示提示行。
   - ⓥ `request` 不被注入回合覆盖。
   - ⓥ2 `unacceptedCount` 在 nil 接收者上返回 0。
+  - ⓥ3 `hadTurn`：有 `LastReply` 的会话为 true，无回合的会话为 false。
   - 反向验证 RV6：去掉复查，ⓤ 应失败。
 - 完成标准：ⓢ–ⓥ2 通过；chat 全包通过；RV6 有记录。
 - 依赖：T4。
@@ -411,7 +413,7 @@ T1–T6 由同一个子 agent 依次完成，不并行改同一棵 worktree。
      - 每次判定套 20 秒超时，与线上一致。
   3. `cases.json`：
      - 字段：`id, kind(stall|done|wait), split(tune|holdout), user, answer_tail, tool_count, last_tools`。
-     - 数量：至少 24 例。holdout 至少 12 例，其中停下类至少 5 例。
+     - 数量：至少 28 例。holdout 至少 20 例（停下类至少 8 例，完成类与等人类合计至少 12 例，即设计下限）；tune 至少 8 例。
      - 来源：至少 5 例取自我提供的真实摘录（已脱敏）。
   4. 文档：按设计的“文档同步面”逐项写，并写明以下几点：
      - `agents.nudge_judge` 缺省开；判定模型怎么选；会向判定模型发送哪些数据；
@@ -458,7 +460,7 @@ T1–T6 由同一个子 agent 依次完成，不并行改同一棵 worktree。
      - 2 轮后仍不达标，停在这里交你决定（可选缺省改为 off，属 Semantic Amendment）。
   5. 真实 provider 冒烟：
      - 主机 job 用 worktree 构建的二进制，设隔离的 `SUGA_HOME` 和真实 `SUGA_CONFIG`，工作目录为 `tmp/suga-stalljudge/realws`。
-     - 跑 `suga run --allow-write --verify true "在当前目录建 a.txt、b.txt、c.txt，每建一个用一句话汇报"`。`--verify` 用来让 unverified_write 不占用推回。
+     - 跑 `suga run --allow-write --verify "exit 0" -p "在当前目录建 a.txt、b.txt、c.txt，每建一个用一句话汇报"`。`--verify` 用来让 unverified_write 不占用推回；`exit 0` 在 Windows cmd 下可用。
      - 检查 trace 是否写入 `name=judge` 事件且 attrs 齐全：写入即通过，不论判定结果。
      - 第一回合没写入时（例如以问句结尾），换一句陈述式任务再跑一次；仍未写入就标 UNVERIFIED_REAL_ENV 并说明原因。
   6. 合并前核对（fail-closed）：
@@ -500,7 +502,7 @@ T1–T6 由同一个子 agent 依次完成，不并行改同一棵 worktree。
    - 设计 0.3 的修订未复核；
    - 计划评审的轮次、行数与 ledger 状态；
    - 计划对设计的细化，请逐项认可：
-     - 评测分 tune 与 holdout 两组，验收只看 holdout；
+     - 评测分 tune 与 holdout 两组，验收只看 holdout，holdout 规模不低于设计下限；
      - 不达标时调提示词，最多 2 轮；
      - 既有测试只允许加 `agents.nudge_judge: off`；
      - chat 先显示完回答再判定。
@@ -513,16 +515,16 @@ T1–T6 由同一个子 agent 依次完成，不并行改同一棵 worktree。
 
 | 设计条目 | 任务 | 验证 |
 |---|---|---|
-| D7 共用调用与选型、originjudge 等价（SF11/PF17、PF12） | T1、T3 | ⓐⓑ、RV1、RV2、ⓝ |
-| D1 判定与输入、脱敏、严格解析（PF6、PF9） | T2、T3 | ⓒ–ⓖ、ⓚ |
+| D7 共用调用与选型、originjudge 等价（SF11/PF17、PF12） | T1、T3 | ⓐ–ⓑ3、RV1、RV2、RV2b、ⓝ、RV4b |
+| D1 判定与输入、脱敏、严格解析（PF6、PF9） | T2、T3 | ⓒ–ⓖ2、ⓚ |
 | D3 stall 同 promise 桶、不受 `--verify` 跳过（PF2） | T3、T4 | ⓗ、ⓟ、RV3 |
 | D4 失败与取消不推回 | T3、T4、T5 | ⓙ、ⓠ、⑩ |
 | D5 过滤后无可推证据才判定（PF1）；初筛（PF10） | T3、T4、T5 | ⓘ、ⓞ、ⓟ、ⓣ、RV4、RV5 |
 | D6 只受 `agents.nudge_judge` 控制、超时固定、缺省 on（Q1） | T3、T6 | ⓜ、文档 |
 | D2 run 与 chat auto 判定，提示模式与 ACP 不判定（PF4、PF5、PF14–PF16） | T4、T5、T6 | ⓞ、ⓣ、ⓤ、RV6、⑨–⑪ |
-| `:go` 兜底（Q2、PF7） | T5、T6 | ⓢ、⑫ |
-| 记录与可观测（PF8） | T3、T6 | ⓙ、ⓛ、⑨ |
-| 评测与真实 provider（PF11、SF6、SF7） | T6、T7 | 评测 3 次达标、真实 run |
+| `:go` 兜底（Q2、PF7） | T5、T6 | ⓢ、ⓥ3、⑫ |
+| 记录与可观测（PF8）、用量不计入、stream-json kind | T3、T4、T6 | ⓙ、ⓙ2、ⓛ、ⓡ2、⑨ |
+| 评测与真实 provider（PF11、SF6、SF7） | T7a、T6、T7 | 抽样脱敏 grep、holdout 3 次达标、真实 run |
 | 文档同步面（SF8） | T6 | 逐项清单 |
 | 全量与合并 | T7 | 全量命令、`merge-base --is-ancestor` |
 
@@ -536,3 +538,4 @@ T1–T6 由同一个子 agent 依次完成，不并行改同一棵 worktree。
 - 剩余：
   - 发版与推送待你授权；
   - ACP 判定与判定模型跟随 `:model`（PF13）在需要时另开 issue。
+  - `--injected` 的 run 会把注入文本当作用户请求交给判定（PP14，DEFERRED），合并后另开 issue。

@@ -146,3 +146,68 @@ PASS。本轴没有开放的 `CORE_BLOCKING`。
 
 - PS2 涉及外部来源裁决（审批相关）的 trace 用量。如果不补 ⓐ'，T7 亲自重跑 RV1 也发现不了这处回退。
 - 评测不达标时的停止点取决于 PS4 的上限；缺省值改为 off 属 Semantic Amendment，计划已写明。
+
+---
+
+## 第 2 轮（确认轮）
+
+- 目标: candidate `4a5bfd4b`，Draft 0.2（538 行）；上轮 candidate `8a968e79`
+- 方法:
+  - 全文重读 0.2，逐项核对 PS1–PS7，并只检查 0.2 新增内容有没有引入规范问题，不重新发散。
+  - `git diff 4a5bfd4b -- docs/review/2026-11-30-stall-judge-plan/` 为空，提交内的第 1 轮报告与评审者交付的版本一致。
+  - 对照代码核对：`TestProtectedClassification`（`settings_protected_test.go:305`）、`TestRunTurnAutoPush`（`chat_go_test.go:508`）、`TestSessionSearchProviderCursorChain` 与 `TestPersonalRunWithStdioMCPReadAndDeniedWrite` 都存在；`judge.go` 中 `restart:false` 不清空缓冲，ⓐ2 的期望与基线一致。
+  - `idevstd script validate_document --kind plan` 结果 `ok:true`。没有运行 Go 测试与基线回放。
+
+### 第 1 轮发现的关闭状态
+
+| 发现 | 状态 | 依据 |
+|---|---|---|
+| PS1 既有调用点不在文件清单中 | 已关闭 | T4 写明 `fakeNudgeRunner` 补方法、6 处调用机械补参数、其余断言不改（L340-L342、L353）；T3 文件清单加入 `origin_judge_test.go`（只替换调用名）、`trace_test.go`、`stall_judge_test.go`、`settings_protected_test.go`（L264-L266）；`-run` 改为能匹配的 `TestOriginJudge`、`TestStallJudgeBuild` 等。完成定义 1 的残留措辞见 PS8 |
+| PS2 characterization 漏分支、错误归属 | 已关闭 | T1 新增 ⓐ2、ⓑ2（`(nil,nil)` → `ErrParse` 且文案含 `empty result`）、ⓑ3（解析失败仍带用量，注明 `origin_guard.go:138` 依赖）与 RV2b；`judgecall.ErrEmpty` 写进签名合同，由 originjudge 与 stalljudge 各自包成本包的 `ErrParse`（L196-L212、L250）。Capability Discovery 下方的说明段仍写“两条用例”，见 PS8 |
+| PS3 termtext 与细化披露 | 已关闭 | 证据清洗写定 `termtext.Clean`（`internal/output/termtext`），删去了“否则”分支（L301）；`StallFinding` 改为与设计一致的 `(*NudgeFinding, bool)`（L288），不再是细化；Gate 1 新增“计划对设计的细化，请逐项认可”（L502-L506）。评测细化的披露不够具体，见 PS9 |
+| PS4 T7 依赖顺序、调提示词 | 已关闭 | 抽样拆成 T7a，T6 依赖 T7a（L427-L437）；T7 文件清单写明只在调提示词时改 `internal/stalljudge/judge.go`，执行者为“我”，最多 2 轮，之后交用户决定（L441、L455-L458）。gofer plan 的 todo 说明仍写“建 T1–T7”（L131），没提 T7a，属进度记录，不单列 |
+| PS5 用量与 stream-json 无验证 | 已关闭 | 新增 ⓙ2（`RunResult` 与会话用量不变）、ⓡ2（stream-json 行 `kind=stall`），T3 动作写明用量不进预算与 `turn_usage`（L300、L323、L352）。可追溯性表没有同步，见 PS8 |
+| PS6 真实 provider 隔离 | 已关闭 | 主机 job，隔离 SUGA_HOME 加真实 `SUGA_CONFIG`，工作目录 `tmp/suga-stalljudge/realws`（L459-L463）；评测同样隔离 SUGA_HOME（L450） |
+| PS7 GR104 `runtime.go` | 已关闭 | 任务书约束与 T3 都写明 `runtime.go` 976 行只加一行注入（L147、L312） |
+
+### 0.2 新内容的规则核对
+
+| 规则 | 结果 |
+|---|---|
+| 修订记录（SR1103） | 已核对：0.2 的摘要只写语义变化，并逐项对应 PS1–PS7 与 PP1–PP13 |
+| 通用规则“既有测试只允许加 `agents.nudge_judge: off`” | 已核对：按 plan 合同的 Corrective 处理，要求在提交说明里列出文件路径与原因；已知两例经核实存在；Gate 1 请用户认可 |
+| 每个任务跑一次本包全包测试 | 已核对：与 SR1407 不冲突（focused 用例之外，每个改动包跑一次） |
+| 分层与依赖 | 已核对：T3 写明 `personal → stalljudge → judgecall/api/redact`，不成环（L276）；`render.go`、`chat.go` 改动都在 `internal/chat` 内，`chat.go` 只加一行 |
+| 非离线清单与授权 | 已核对：T7a 读主机 trace 属于已列出的“主机读取 trace 抽样”；真实冒烟与评测已在清单内；Gate 2 与 Gate 3 不变 |
+| 仪式与改动成比例（SR1409） | 已核对：计划 538 行（+58），第 1 轮两份报告合计约 400 行，仍在“两轴、封顶两轮”之内 |
+
+### 新发现
+
+#### PS8 [LOW] 0.2 改动后有几处正文没有同步
+
+- disposition: `CORE_CORRECTIVE`；`user_visible_effect: false`
+- 证据:
+  - Capability Discovery 下方的 characterization 说明段（L114-L118）仍写“追加两条用例 ⓐⓑ”，T1 已是五条（ⓐ、ⓐ2、ⓑ、ⓑ2、ⓑ3）。
+  - 完成定义 1（L22）仍写“`internal/wiring` 现有测试不改即过”，而 T3 会改 `origin_judge_test.go` 的调用名。
+  - 完成定义 5（L32）仍写“至少 20 例……满足设计 D6 验收”，T6 已改为至少 24 例、只看 holdout。另外设计 D6 讲的是配置与超时，评测验收在设计的“验证与评测”一节，0.1 起就引错了。
+  - 可追溯性表（L516-L527）没有加入 ⓐ2/ⓑ2/ⓑ3/RV2b、ⓙ2、ⓡ2、RV4b 与 T7a。
+- 影响: 执行者读完成定义和读任务会得到不同的标准；不影响任务本身的正确性。
+- 建议: L114-L118 改为指向 T1 第 1 步；完成定义 1 改为“除 T3 的改名替换外不改即过”；完成定义 5 改为“至少 24 例，holdout 达到设计‘验证与评测’的验收”；可追溯性表 D7、记录与可观测、评测三行补上新用例与 T7a。
+
+#### PS9 [LOW] Gate 1 对评测细化的披露没有写出 holdout 规模低于设计下限
+
+- disposition: `CORE_CORRECTIVE`；`user_visible_effect: false`
+- 证据: 设计“验证与评测”要求验收覆盖至少 8 个停下类和至少 12 个完成类与等人类用例。0.2 改为只看 holdout，holdout 至少 12 例，其中停下类至少 5 例（L414），所以完成类与等人类最少只有 7 例。Gate 1 写的是“评测分 tune 与 holdout 两组，验收只看 holdout”（L503），没有写出验收样本比设计少。
+- 影响: 用户认可这条细化时，看不出验收覆盖面比已批准设计低（停下类 8→5，其他类 12→7）。这次变化是为了防止调提示词时过拟合，方向合理，但属于验收语义变化，应该写明。
+- 建议: 二选一：① holdout 下限提到设计的数（停下类 ≥8，其他 ≥12），总数相应增加；② 保留现有数，在 Gate 1 这条后面写明“holdout 停下类 ≥5、其他 ≥7，低于设计的 8/12”。
+
+无 `CORE_BLOCKING`。
+
+### 覆盖缺口与限制（第 2 轮）
+
+- 只核对 PS1–PS7 的关闭与 0.2 新内容的规范面；PP1–PP14 的关闭属 Spec 轴，本报告没读 `spec-review.md`。
+- 留给 Spec 轴的问题：真实冒烟的 `--verify true` 在主机 Windows 上能否执行（cmd 下不一定有 `true` 命令）；T3 的 `-run` 中 `TestSettings` 匹配不到现有测试（不影响结果，ⓜ 由哪个测试承担要由该轴确认）。
+
+### 结论（第 2 轮）
+
+PASS。PS1–PS7 全部关闭，本轴没有开放的 `CORE_BLOCKING`。0.2 新增 2 项 `CORE_CORRECTIVE`（PS8 正文同步残留，PS9 Gate 1 的评测披露），都是 LOW，只改文字，不需要再开一轮；宜在请求人工计划 Gate 前顺带修正。

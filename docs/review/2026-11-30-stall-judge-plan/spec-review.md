@@ -254,3 +254,95 @@ BLOCKED。
 - 缺省 on 意味着 gofer 派的每个 `suga run` 在满足初筛时都会多一次模型调用（设计已披露）。PP1 的修法只影响测试，不改变这一点。
 - 判定理由经清洗后进入推回请求，模型输出会回流到主模型的 user 消息。设计已接受，清洗依赖 PP2 修正后的样例来证明。
 - PP7 的显示顺序问题只在非流式回答时出现，如果修正，⑨ 应加一条顺序断言。
+
+---
+
+## 第 2 轮（确认轮）
+
+### 评审目标与方法
+
+- 目标：candidate `4a5bfd4b`，计划 Draft 0.2（538 行），上一轮 candidate `8a968e79`。
+- 范围：
+  - 核对 PP1（阻断）是否闭合；
+  - 核对 PP2–PP14 的处理能否对照代码落地；
+  - 核对 0.2 新增机制有无新问题。
+  - 不重新发散，新发现从 PP15 编号。
+- 新增对照的代码：
+  - `internal/chat/chat.go:244-295,480-495`：`source` 的取值、`chatState` 的构建；
+  - `internal/chat/render.go:487,669-702`：`Hint`、`Notice`、`Status` 是否结束转圈；
+  - `internal/output/termtext/termtext.go:92`；
+  - `internal/wiring/origin_guard.go:120-145`：用量依赖；
+  - `internal/cli/run.go:245-262`：位置参数；
+  - `internal/cli/verify.go:220-240`；
+  - `test/ptye2e` 现有对 `internal/*` 的导入。
+- 未运行测试。
+
+### 第 1 轮发现关闭状态
+
+| 发现 | 状态 | 依据 |
+|---|---|---|
+| PP1（CORE_BLOCKING） | 关闭 | 通用规则只允许给既有测试加 `agents.nudge_judge: off`，点名了两个用例，提交说明须列出改动。每个任务追加全包测试，T4 跑 `./internal/cli` 全包，因此判定缺省开启带来的额外请求在 T4 就会暴露。ptye2e 现有 auto 场景由 T6 的 `make smoke-go` 全量覆盖，适用同一规则。两个用例都用 `gkconfig.Set` 配置，加一行就能做到。 |
+| PP2 | 关闭 | 样例统一为 `api_key=sk-test-123`，能被 `secretValue` 匹配；清洗确定用 `internal/output/termtext`（只依赖标准库，不成环），`Clean` 会去掉 CSI 序列。 |
+| PP3 | 关闭 | 新增 `ErrEmpty` 合同，由 originjudge 包成 `%w: empty result`。ⓐ2、ⓑ2、ⓑ3 都能在基线经 `originjudge.Judge` 写出：ⓑ2 需要一个 Generate 返回 `(nil, nil)` 的新 fake，只追加。ⓑ3 对应 `origin_guard.go:138` 的 `tokens := v.InTokens + v.OutTokens`，依据属实。RV2b 可编译，ⓑ3 能抓到。 |
+| PP4 | 关闭 | `origin_judge_test.go` 列入范围，只做机械改名，断言不改。`-run` 中的 `TestOriginJudge` 能匹配 `TestOriginJudgeSpec`，但匹配不到 `TestNewOriginJudge`（它调用 `newOriginJudge`，改名后也会经过 `judgeModelSpec`）。T3 另外跑 wiring 全包，能覆盖到，不另记。ⓝ 改为断言“假 provider 收到调用”，配合 RV4b，不再恒真。目标第 1 条“wiring 现有测试不改即过”应读作“断言不改”，属措辞问题，不另记。 |
+| PP5 | 关闭（措辞残留） | 分类表一行和 `TestProtectedClassification` 已列入。第 7 步写“写入前校验经 `dispatchConfigReader` 生效”，但这个函数不会自动调用新读取函数，需要在 `case "agents"` 里显式加 `ReadNudgeJudgeSetting()`。ⓜ“写入前被拒”能抓到漏写，所以不另记发现，建议顺手把措辞改成“在 `dispatchConfigReader("agents")` 中追加调用”。 |
+| PP6 | 关闭 | 允许机械补参数，fake 补方法并可配置返回序列；ⓞ 改为断言第 3 轮 `Pushed[promise]==2`，与实现一致，能失败（RV5）。 |
+| PP7 | 关闭 | 回答（含非流式）挪到判定之前打印，else 分支不再重复。`Renderer.Judging` 在范围内。判定后的 `Notice`（被拒工具）与 `Status` 都调用 `endThinking`，会关掉转圈；`Hint` 在状态行模式下不停转圈，这与现有行为一致，不构成问题。 |
+| PP8 | 部分关闭 | 写明了 nil 接收者返回 0（ⓥ2），也给出了 `hadTurn` 的数据来源。来源语义见 PP17。 |
+| PP9 | 关闭 | 计数只经 `recordNudge`；ⓢ 断言“恰好加 1”。 |
+| PP10 | 关闭，有新问题 | `all = findings + f`；`-run` 正则包含 `TestRunTurnAutoPush`；判定改为可替换的函数字段。缺省值怎么生效没写清，见 PP15。 |
+| PP11 | 关闭 | 新增 `stalljudge.Marker` 作为系统提示词第一行；T6 允许修改 `ServeHTTP`。ptye2e 已经导入 `internal/*`（如 `chat_fork_test.go`），可以引用常量。范围一节仍写着 `fakellm_test.go（只追加）`，与 T6 不一致，建议同步，不另记。 |
+| PP12 | 关闭，有新问题 | 加了 `--verify` 与重试一次的兜底，思路正确；命令本身照写跑不起来，见 PP16。 |
+| PP13 | 关闭 | 评测集分 tune 与 holdout，验收只看 holdout；调参最多 2 轮；每次判定套 20 秒超时；环境变量已命名。 |
+| PP14（DEFERRED） | 未处理 | 计划没有提到 PP14，按 DEFERRED 保留，建议另开 issue。 |
+
+### 0.2 新机制核对
+
+- `judgecall.ErrEmpty`：合同完整，零用量返回与基线一致（`res==nil` 时没有用量可取）。没有发现问题。
+- `Renderer.Judging(label)`：可以用现有的 `r.spin.SetLabel` 加 `Start` 实现；下一回合的 `BeginTurn → startThinking` 会把标签重设为 `agentStatusLabel()`，不会残留。没有发现问题。
+- `hadTurn` 取 `source == "resume"`：取值点在 `chat.go:257-270`，构建后加一行即可；语义偏差见 PP17。
+- `chatState.stallFinding` 可替换：见 PP15。
+- `stalljudge.Marker`：没有发现问题。T7 调提示词时只能改 Marker 之后的内容，计划已经写明。
+- tune/holdout：holdout 至少 12 例，其中停下类至少 5 例；验收口径清楚。每轮都重跑 holdout，有轻微信息泄漏，但最多 2 轮，可以接受。
+
+### 新发现
+
+#### PP15 [MEDIUM] `stallFinding` 函数字段的缺省值没写明在哪里生效；照字面理解，现有 auto 用例会因 nil 函数而 panic（CORE_CORRECTIVE）
+
+- 位置：T5 第 5 步；`internal/chat/chat_go_test.go:83-98`（harness 直接用字面量构建 `chatState`）；`chat_go_test.go:510-524`。
+- 证据：
+  - 计划写“判定依赖抽成 `chatState` 上的 `stallFinding` 函数字段，缺省为 `s.runner.StallFinding`”，没有说明缺省值在哪里设置。范围里 `chat.go` 只允许加一行（给 `hadTurn`）。
+  - 如果在 `chat.go` 构建处设置，测试 harness 的 `chatState` 字面量里这个字段为 nil。
+  - `TestRunTurnAutoPush/promise is pushed twice, then only a hint` 的第 3 回合：promise 额度已满，`decideAutoPush` 为空；auto、键盘链、不是问句、没有排队、没有插话，门控全部通过，于是调用 nil 函数，panic。
+- 建议：写明懒缺省，例如提供方法 `func (s *chatState) judgeStall(...)`，字段为 nil 时调用 `s.runner.StallFinding`。这样 `chat.go` 不需要改，现有 harness 不受影响；ⓣ 替换字段即可。
+
+#### PP16 [MEDIUM] T7 真实冒烟命令照写会直接报错，且 `true` 在 Windows 主机上不存在（CORE_CORRECTIVE）
+
+- 位置：T7 第 5 步；`internal/cli/run.go:255-256`；`internal/cli/verify.go:223-230`；`internal/cli/nudge_test.go`（`--verify "exit 0"`）。
+- 证据：
+  - `suga run` 不接受位置参数：`len(c.RemainArgs()) != 0` 时返回 “unexpected positional arguments”。prompt 必须用 `--prompt`（`-p`）传入。
+  - 主机是 Windows（工作区为 `D:\…`），`--verify` 经本机 shell 执行。`true` 在 cmd 和 PowerShell 中都不是命令，会导致校验失败，进入修复回合，最后以退出码 5 结束。
+  - 现有用例用的是跨平台写法 `--verify "exit 0"`。
+- 建议：命令改为 `suga run --allow-write --verify "exit 0" -p "在当前目录建 a.txt、b.txt、c.txt，每建一个用一句话汇报"`。
+
+#### PP17 [LOW] `hadTurn = source == "resume"` 与设计“按存储算”有偏差（CORE_CORRECTIVE）
+
+- 位置：T5 第 3 步；`internal/chat/chat.go:251-279`。
+- 证据：
+  - 用 `--session-id` 打开一个已存在但还没有回合的会话时，`source` 也是 `resume`，`hadTurn` 为 true，`:go` 会发出通用继续回合，而设计要求这种情况提示 `status.go.nothing`。
+  - `--from` 交接创建的新会话，`source` 为 `startup`，`hadTurn` 为 false，这与“按存储算”一致。
+  - 影响只是在空会话上多发一次无害的继续回合。
+- 建议（二选一）：
+  - 在 `goTurn` 里懒判断 `hadTurn || runner.LastReply(...) found`；
+  - 或者在计划里写明这处偏差，并在设计处理表中登记。
+
+### 第 2 轮结论
+
+PASS。
+
+- 唯一的 `CORE_BLOCKING`（PP1）已闭合：通用规则给出了明确授权，每个任务都追加全包测试，T4 就能发现额外请求。
+- PP2–PP13 的处理都能对照代码落地，其中 PP5、PP11 各有一处措辞残留，PP8 的来源语义转为 PP17。PP14 按 DEFERRED 保留。
+- 本轮新增 3 条 `CORE_CORRECTIVE`：
+  - PP15、PP16 照写会让 T5 的现有用例 panic，或让 T7 的冒烟命令失败。修法都很小，建议在批准前改进计划；也可以由执行者按本报告当作 Corrective 处理。
+  - PP17 为 LOW。
+- 本轮没有新的阻断。
