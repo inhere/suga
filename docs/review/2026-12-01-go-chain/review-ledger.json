@@ -1,0 +1,701 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "commit": "4888ea31e84038036be346feb2baf5f20383e00c",
+  "subject_path": "docs/design/2026-12-01-go-chain-design.md",
+  "document_revision": "0.2"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1,
+  2
+ ],
+ "required_sections": [
+  "修订记录",
+  "背景与目标",
+  "名词",
+  "范围与非目标",
+  "已确认事实与规范",
+  "总体方案",
+  "架构",
+  "关键流程",
+  "决策",
+  "安全、数据、运维与回滚",
+  "验证",
+  "待确认事项",
+  "结论与人工计划 Gate"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "28c10f3ce9044b8289cb9a761f6d09cb52471f6b",
+    "subject_path": "docs/design/2026-12-01-go-chain-design.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards",
+   "session_id": "reviewer-standards-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-01-go-chain-design.md",
+    "docs/review/2026-12-01-go-chain/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-01-go-chain/standards-review.md",
+    "source_report_commit_oid": "0f0324c634a9e17ea74aadb898abafe6de0a3a31",
+    "source_report_blob_oid": "28bcbb64e5cb9a004e3bfb3e8d824697319aec9f",
+    "direct_repo_paths": [
+     "docs/design/2026-12-01-go-chain-design.md",
+     "docs/review/2026-12-01-go-chain/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "决策",
+    "安全、数据、运维与回滚",
+    "验证",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "go 链只由键盘 :go 开启",
+    "每次推回都要有证据",
+    "链上推回不超过 10 次",
+    "判定失败不推回"
+   ],
+   "findings": [
+    {
+     "finding_id": "SG1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "治理声明缺 ledger 与三选一",
+     "impact": "治理声明缺 ledger 与三选一",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SG2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "不改审批的说法不实、新键未受保护",
+     "impact": "不改审批的说法不实、新键未受保护",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SG3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "架构表漏 personal 导出",
+     "impact": "架构表漏 personal 导出",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SG4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "复用 recentRequestItems 会以注入补位",
+     "impact": "复用 recentRequestItems 会以注入补位",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SG5",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "截断/WrapUp/yielded 停止码未定",
+     "impact": "截断/WrapUp/yielded 停止码未定",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SG6",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "反向验证缺口",
+     "impact": "反向验证缺口",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SG7",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "暴露度事实不足",
+     "impact": "暴露度事实不足",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SG8",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "扩围策略与协议事实未分",
+     "impact": "扩围策略与协议事实未分",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SG9",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "判定开关条件不全",
+     "impact": "判定开关条件不全",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "28c10f3ce9044b8289cb9a761f6d09cb52471f6b",
+    "subject_path": "docs/design/2026-12-01-go-chain-design.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec",
+   "session_id": "reviewer-spec-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-01-go-chain-design.md",
+    "docs/review/2026-12-01-go-chain/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-01-go-chain/spec-review.md",
+    "source_report_commit_oid": "0f0324c634a9e17ea74aadb898abafe6de0a3a31",
+    "source_report_blob_oid": "8c5a4c8f7d4cd5385c6767070651d808f00610f9",
+    "direct_repo_paths": [
+     "docs/design/2026-12-01-go-chain-design.md",
+     "docs/review/2026-12-01-go-chain/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "决策",
+    "安全、数据、运维与回滚",
+    "验证",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "go 链只由键盘 :go 开启",
+    "每次推回都要有证据",
+    "链上推回不超过 10 次",
+    "判定失败不推回"
+   ],
+   "findings": [
+    {
+     "finding_id": "SF1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "旧任务留下的已完成计划让新链第一回合即 plan_done",
+     "impact": "[MISSING_FUNCTION] 旧任务留下的已完成计划让新链第一回合即 plan_done",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "一次 :go 推到计划完成或无进展为止",
+     "necessary_causal_chain": [
+      "不修→长会话里链推一次就停"
+     ],
+     "minimal_owner": [
+      "设计 D1/D3 本链计划"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "SF2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "进展定义过严",
+     "impact": "进展定义过严",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "判定结果不分 done/wait/error",
+     "impact": "判定结果不分 done/wait/error",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "WrapUp/截断停止码",
+     "impact": "WrapUp/截断停止码",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "带文字 :go 与排队回合分不开",
+     "impact": "带文字 :go 与排队回合分不开",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "停止原因与记录位置未定",
+     "impact": "停止原因与记录位置未定",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "出口不查 Tab 排队",
+     "impact": "出口不查 Tab 排队",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF8",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "长链压后投递与通知",
+     "impact": "长链压后投递与通知",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF9",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "LastTypedRequest 与 turnPrompt 重复",
+     "impact": "LastTypedRequest 与 turnPrompt 重复",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF10",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "插话混合可信标记（另立 issue）",
+     "impact": "插话混合可信标记（另立 issue）",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF11",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "新键应受保护",
+     "impact": "新键应受保护",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF12",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "plan_open 总命中",
+     "impact": "plan_open 总命中",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF13",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "假模型模式",
+     "impact": "假模型模式",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF14",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "反向验证",
+     "impact": "反向验证",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF15",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "无法不打断地停链",
+     "impact": "无法不打断地停链",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF16",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "带文字 :go 替换请求",
+     "impact": "带文字 :go 替换请求",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF17",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Hops 表述",
+     "impact": "Hops 表述",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF18",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "配置校验分支",
+     "impact": "配置校验分支",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF19",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "拒绝工具仍推回",
+     "impact": "拒绝工具仍推回",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SF20",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "resume 后请求为空",
+     "impact": "resume 后请求为空",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "4888ea31e84038036be346feb2baf5f20383e00c",
+    "subject_path": "docs/design/2026-12-01-go-chain-design.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards",
+   "session_id": "reviewer-standards-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-01-go-chain-design.md",
+    "docs/review/2026-12-01-go-chain/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-01-go-chain/standards-review.md",
+    "source_report_commit_oid": "ec0316304fdb94f048ed58194a371a0eaf0c67c5",
+    "source_report_blob_oid": "512232ec599d4c30bd8b19cc0e9e2a9678cf1dff",
+    "direct_repo_paths": [
+     "docs/design/2026-12-01-go-chain-design.md",
+     "docs/review/2026-12-01-go-chain/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "决策",
+    "安全、数据、运维与回滚",
+    "验证",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "go 链只由键盘 :go 开启",
+    "每次推回都要有证据",
+    "链上推回不超过 10 次",
+    "判定失败不推回"
+   ],
+   "findings": [
+    {
+     "finding_id": "SG10",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "auto 出口排队检查需用户确认",
+     "impact": "auto 出口排队检查需用户确认",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SG11",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "路径行号",
+     "impact": "路径行号",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SG12",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "denied 读 DeniedTools",
+     "impact": "denied 读 DeniedTools",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "SG13",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "denied 端到端与反向验证",
+     "impact": "denied 端到端与反向验证",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "4888ea31e84038036be346feb2baf5f20383e00c",
+    "subject_path": "docs/design/2026-12-01-go-chain-design.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec",
+   "session_id": "reviewer-spec-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-01-go-chain-design.md",
+    "docs/review/2026-12-01-go-chain/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-01-go-chain/spec-review.md",
+    "source_report_commit_oid": "ec0316304fdb94f048ed58194a371a0eaf0c67c5",
+    "source_report_blob_oid": "1c76b0460cf6c13b74d17e89df3b1d81c6e7ba67",
+    "direct_repo_paths": [
+     "docs/design/2026-12-01-go-chain-design.md",
+     "docs/review/2026-12-01-go-chain/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "决策",
+    "安全、数据、运维与回滚",
+    "验证",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "go 链只由键盘 :go 开启",
+    "每次推回都要有证据",
+    "链上推回不超过 10 次",
+    "判定失败不推回"
+   ],
+   "findings": [
+    {
+     "finding_id": "R2-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "扣下消息计入 pending 会让链推一次就停",
+     "impact": "扣下消息计入 pending 会让链推一次就停",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R2-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "stopReq 原子与清零",
+     "impact": "stopReq 原子与清零",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R2-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "进展基线",
+     "impact": "进展基线",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R2-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "预判与终判",
+     "impact": "预判与终判",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R2-5",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "开链计数",
+     "impact": "开链计数",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R2-6",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "拒绝措辞",
+     "impact": "拒绝措辞",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R2-7",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "pending 取值",
+     "impact": "pending 取值",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R2-8",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "EmptyFinal",
+     "impact": "EmptyFinal",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R2-9",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "只比步骤",
+     "impact": "只比步骤",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R2-10",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "追加累积",
+     "impact": "追加累积",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R2-11",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "出口后排队残余",
+     "impact": "出口后排队残余",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R2-12",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "SIGINT 记录",
+     "impact": "SIGINT 记录",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "PASS"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "总体方案",
+   "to": "架构"
+  },
+  {
+   "from": "总体方案",
+   "to": "关键流程"
+  },
+  {
+   "from": "决策",
+   "to": "结论与人工计划 Gate"
+  }
+ ],
+ "global_invariants": [
+  "go 链只由键盘 :go 开启",
+  "每次推回都要有证据",
+  "链上推回不超过 10 次",
+  "判定失败不推回"
+ ],
+ "open_core_blockers": [],
+ "status": "PASS"
+}
