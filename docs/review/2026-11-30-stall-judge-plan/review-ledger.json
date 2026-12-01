@@ -1,0 +1,544 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "commit": "4a5bfd4b1f0b489985e456b8c92f6efe9cef7264",
+  "subject_path": "docs/plans/2026-11-30-stall-judge-plan.md",
+  "document_revision": "0.2"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1,
+  2
+ ],
+ "required_sections": [
+  "修订记录",
+  "目标与完成定义",
+  "范围、排除项与授权",
+  "输入与批准证据",
+  "Capability Discovery",
+  "前置检查与 fail-closed 条件",
+  "波次与依赖",
+  "任务",
+  "回滚与恢复",
+  "人工 Gate",
+  "可追溯性",
+  "完成 Gate 与剩余工作"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "8a968e798c6dc5450abc3334d7d8e10ed1235cdf",
+    "subject_path": "docs/plans/2026-11-30-stall-judge-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards",
+   "session_id": "reviewer-standards-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-11-30-stall-judge-plan.md",
+    "docs/review/2026-11-30-stall-judge-plan/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-stall-judge-plan/standards-review.md",
+    "source_report_commit_oid": "4a5bfd4b1f0b489985e456b8c92f6efe9cef7264",
+    "source_report_blob_oid": "0793cce71eb7ae7f4d40b35d0cfab3ad286bbcbd",
+    "direct_repo_paths": [
+     "docs/plans/2026-11-30-stall-judge-plan.md",
+     "docs/review/2026-11-30-stall-judge-plan/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "Capability Discovery",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "任务",
+     "to": "回滚与恢复"
+    }
+   ],
+   "global_invariants": [
+    "外部来源裁决行为等价",
+    "判定失败或取消不推回",
+    "stall 与 promise 共用 2 次推回上限",
+    "判定请求不进主请求前缀"
+   ],
+   "findings": [
+    {
+     "finding_id": "PS1",
+     "severity": "HIGH",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "改名改签名波及的测试文件未列入范围",
+     "impact": "改名改签名波及的测试文件未列入范围",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "characterization 漏分支、Call 空结果归属",
+     "impact": "characterization 漏分支、Call 空结果归属",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "清洗写法与返回值细化未点名",
+     "impact": "清洗写法与返回值细化未点名",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS4",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "T7 抽样与依赖矛盾、调参无上限",
+     "impact": "T7 抽样与依赖矛盾、调参无上限",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS5",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "用量与 stream-json 无验证",
+     "impact": "用量与 stream-json 无验证",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS6",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "真实冒烟未隔离 SUGA_HOME",
+     "impact": "真实冒烟未隔离 SUGA_HOME",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS7",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "GR104 提示漏 runtime.go",
+     "impact": "GR104 提示漏 runtime.go",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "8a968e798c6dc5450abc3334d7d8e10ed1235cdf",
+    "subject_path": "docs/plans/2026-11-30-stall-judge-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec",
+   "session_id": "reviewer-spec-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-11-30-stall-judge-plan.md",
+    "docs/review/2026-11-30-stall-judge-plan/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-stall-judge-plan/spec-review.md",
+    "source_report_commit_oid": "4a5bfd4b1f0b489985e456b8c92f6efe9cef7264",
+    "source_report_blob_oid": "1c58d0f1f4178284f4c94c31313ed3fb9729180a",
+    "direct_repo_paths": [
+     "docs/plans/2026-11-30-stall-judge-plan.md",
+     "docs/review/2026-11-30-stall-judge-plan/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "Capability Discovery",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "任务",
+     "to": "回滚与恢复"
+    }
+   ],
+   "global_invariants": [
+    "外部来源裁决行为等价",
+    "判定失败或取消不推回",
+    "stall 与 promise 共用 2 次推回上限",
+    "判定请求不进主请求前缀"
+   ],
+   "findings": [
+    {
+     "finding_id": "PP1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "判定缺省开启使 cli 两个既有用例多出请求而失败，执行停在 T7",
+     "impact": "[BUG] 判定缺省开启使 cli 两个既有用例多出请求而失败，执行停在 T7",
+     "recommendation": "按报告建议修订计划",
+     "core_acceptance": "全量测试通过后合并",
+     "necessary_causal_chain": [
+      "不修→T7 全量失败且范围不许修"
+     ],
+     "minimal_owner": [
+      "计划 任务通用规则/T4"
+     ],
+     "user_visible_effect": false,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "PP2",
+     "severity": "HIGH",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "裸 sk- 不被 redact 处理",
+     "impact": "裸 sk- 不被 redact 处理",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PP3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Call 空结果未定义",
+     "impact": "Call 空结果未定义",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PP4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "改名波及测试、过滤器不存在",
+     "impact": "改名波及测试、过滤器不存在",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PP5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "写入前校验路径与分类表",
+     "impact": "写入前校验路径与分类表",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PP6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "接口加方法破坏假 runner",
+     "impact": "接口加方法破坏假 runner",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PP7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "先 Finish 再判定推迟回答显示",
+     "impact": "先 Finish 再判定推迟回答显示",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PP8",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "hadTurn 来源与 nil 接收者",
+     "impact": "hadTurn 来源与 nil 接收者",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PP9",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "go 兜底重复计数",
+     "impact": "go 兜底重复计数",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PP10",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "丢证据、测试不可注入",
+     "impact": "丢证据、测试不可注入",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PP11",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "假模型识别方式脆弱",
+     "impact": "假模型识别方式脆弱",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PP12",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "真实冒烟不稳定触发",
+     "impact": "真实冒烟不稳定触发",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PP13",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "评测不达标处理未闭合",
+     "impact": "评测不达标处理未闭合",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PP14",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "--injected 文本当作用户请求",
+     "impact": "--injected 文本当作用户请求",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "4a5bfd4b1f0b489985e456b8c92f6efe9cef7264",
+    "subject_path": "docs/plans/2026-11-30-stall-judge-plan.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards",
+   "session_id": "reviewer-standards-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-11-30-stall-judge-plan.md",
+    "docs/review/2026-11-30-stall-judge-plan/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-stall-judge-plan/standards-review.md",
+    "source_report_commit_oid": "7079e815d734a807b92e7191ee45b9b2e54d637e",
+    "source_report_blob_oid": "9b48b86bf7a1c879ea6de17ce015b600b242ade1",
+    "direct_repo_paths": [
+     "docs/plans/2026-11-30-stall-judge-plan.md",
+     "docs/review/2026-11-30-stall-judge-plan/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "Capability Discovery",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "任务",
+     "to": "回滚与恢复"
+    }
+   ],
+   "global_invariants": [
+    "外部来源裁决行为等价",
+    "判定失败或取消不推回",
+    "stall 与 promise 共用 2 次推回上限",
+    "判定请求不进主请求前缀"
+   ],
+   "findings": [
+    {
+     "finding_id": "PS8",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "正文未同步 0.2",
+     "impact": "正文未同步 0.2",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PS9",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "holdout 规模低于设计下限未披露",
+     "impact": "holdout 规模低于设计下限未披露",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "4a5bfd4b1f0b489985e456b8c92f6efe9cef7264",
+    "subject_path": "docs/plans/2026-11-30-stall-judge-plan.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec",
+   "session_id": "reviewer-spec-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-11-30-stall-judge-plan.md",
+    "docs/review/2026-11-30-stall-judge-plan/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-11-30-stall-judge-plan/spec-review.md",
+    "source_report_commit_oid": "7079e815d734a807b92e7191ee45b9b2e54d637e",
+    "source_report_blob_oid": "730df4e0d73b0b92a0fddd43660e76a1602e8986",
+    "direct_repo_paths": [
+     "docs/plans/2026-11-30-stall-judge-plan.md",
+     "docs/review/2026-11-30-stall-judge-plan/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "Capability Discovery",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "任务",
+     "to": "回滚与恢复"
+    }
+   ],
+   "global_invariants": [
+    "外部来源裁决行为等价",
+    "判定失败或取消不推回",
+    "stall 与 promise 共用 2 次推回上限",
+    "判定请求不进主请求前缀"
+   ],
+   "findings": [
+    {
+     "finding_id": "PP15",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "stallFinding 字段 nil 时 panic",
+     "impact": "stallFinding 字段 nil 时 panic",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PP16",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "冒烟命令无 -p 且 --verify true 在 Windows 不可用",
+     "impact": "冒烟命令无 -p 且 --verify true 在 Windows 不可用",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PP17",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "hadTurn 取 resume 偏差",
+     "impact": "hadTurn 取 resume 偏差",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "Capability Discovery",
+   "to": "任务"
+  },
+  {
+   "from": "任务",
+   "to": "可追溯性"
+  },
+  {
+   "from": "任务",
+   "to": "回滚与恢复"
+  }
+ ],
+ "global_invariants": [
+  "外部来源裁决行为等价",
+  "判定失败或取消不推回",
+  "stall 与 promise 共用 2 次推回上限",
+  "判定请求不进主请求前缀"
+ ],
+ "open_core_blockers": [],
+ "status": "PASS"
+}
