@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"strings"
@@ -362,6 +363,24 @@ func TestSteerReturns(t *testing.T) {
 		assert.True(t, typedHere(steerReturns([]personal.Steer{keyboard, fromElsewhere}, nil)))
 	})
 
+	t.Run("a mixed turn splits the typed line from the external messages", func(t *testing.T) {
+		both := steerTurnOf(steerReturns([]personal.Steer{keyboard, fromElsewhere}, nil))
+		assert.False(t, both.injected)
+		assert.Eq(t, "只改 README", both.line)
+		assert.Eq(t, []personal.Steer{{ID: "k2", Text: "[来自 gofer] 还有一句", Source: "send:gofer"}}, both.pre)
+		assert.Eq(t, []string{"k1", "k2"}, both.ids)
+
+		typedOnly := steerTurnOf(steerReturns([]personal.Steer{keyboard}, nil))
+		assert.False(t, typedOnly.injected)
+		assert.Eq(t, "只改 README", typedOnly.line)
+		assert.Empty(t, typedOnly.pre)
+
+		external := steerTurnOf(steerReturns([]personal.Steer{fromElsewhere}, nil))
+		assert.True(t, external.injected)
+		assert.Eq(t, "[来自 gofer] 还有一句", external.line)
+		assert.Empty(t, external.pre)
+	})
+
 	t.Run("the notice names the count", func(t *testing.T) {
 		assert.Eq(t, "", steerBackNotice(nil, 0))
 		assert.Eq(t, "，2 条插话已放回输入行", steerBackNotice(nil, 2))
@@ -674,4 +693,49 @@ func (p *gateErrorProv) Generate(ctx context.Context, req *agentcore.GenerateReq
 		return nil, err
 	}
 	return nil, errors.New("模型挂了")
+}
+
+// storedUser is one stored user message of a session: its text and whether it
+// carries the "not typed by a person" flag.
+type storedUser struct {
+	text     string
+	injected bool
+}
+
+// storedUsers lists the session's stored user messages, oldest first.
+func storedUsers(t *testing.T, repo *store.Store, sessionID string) []storedUser {
+	t.Helper()
+	entries, err := repo.ListEntries(context.Background(), sessionID, store.EntryFilter{Types: []string{store.EntryUser}})
+	assert.Require(t, assert.NoErr(t, err))
+	var out []storedUser
+	for _, e := range entries {
+		var m agentcore.Message
+		assert.Require(t, assert.NoErr(t, json.Unmarshal(e.JSON, &m)))
+		injected, _ := m.Metadata["suga.injected"].(bool)
+		out = append(out, storedUser{m.Content, injected})
+	}
+	return out
+}
+
+// TestMixedSteerTurnStoresExternalPartInjected: the turn that runs on messages
+// handed back by the turn before stores the ones from elsewhere as injected
+// messages and only what the person typed as the request (suga-c6v2).
+func TestMixedSteerTurnStoresExternalPartInjected(t *testing.T) {
+	h := newSteerHarness(t, newGateProv())
+	backs := steerReturns([]personal.Steer{
+		{ID: "k1", Text: "只改 README", Source: personal.SteerSourceKeyboard},
+		{ID: "k2", Text: "[来自 gofer] 还有一句", Source: "send:gofer"},
+	}, nil)
+	next := steerTurnOf(backs)
+	h.state.turnPre = next.pre
+	done := make(chan error, 1)
+	go func() {
+		_, err := h.state.runOneTurn(next.line, next.injected, nil)
+		done <- err
+	}()
+	<-h.cast.started()
+	h.cast.letGo()
+	assert.NoErr(t, <-done)
+	assert.Eq(t, []storedUser{{"[来自 gofer] 还有一句", true}, {"只改 README", false}}, storedUsers(t, h.repo, h.sessID))
+	assert.Nil(t, h.state.turnPre)
 }

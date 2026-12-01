@@ -131,7 +131,8 @@ func gkcResetForSessionMessage(t *testing.T) {
 // TestHeldSessionMessageRunsWithTheNextTurnPath: a held session message reaches the
 // model of the next turn the person starts, ahead of their own line, so it is
 // handled then and not before (design session_message D3 "等用户下一次输入时一起
-// 处理").
+// 处理"). It is stored as an injected message of its own and the person's line
+// stays the turn's request (suga-c6v2).
 func TestHeldSessionMessageRunsWithTheNextTurnPath(t *testing.T) {
 	gkcResetForSessionMessage(t)
 	h := newSteerHarness(t, newGateProv())
@@ -143,12 +144,33 @@ func TestHeldSessionMessageRunsWithTheNextTurnPath(t *testing.T) {
 	<-h.cast.started()
 	prompts := h.cast.prompts()
 	assert.Require(t, assert.True(t, len(prompts) > 0))
-	assert.StrContains(t, prompts[0], held)
-	assert.StrContains(t, prompts[0], "干活")
+	// The last user message of the request is the person's line alone.
+	assert.Eq(t, "干活", prompts[0])
 	// Taken once: the message does not run a second time.
 	assert.Eq(t, 0, h.state.heldSessionCount())
 	h.cast.letGo()
 	assert.NoErr(t, <-done)
+
+	assert.Eq(t, []storedUser{{held, true}, {"干活", false}}, storedUsers(t, h.repo, h.sessID))
+}
+
+// TestHeldSessionMessageOnInjectedTurnStaysJoined: a turn that is injected as a
+// whole (no person typed it) keeps carrying the held messages in its text.
+func TestHeldSessionMessageOnInjectedTurnStaysJoined(t *testing.T) {
+	gkcResetForSessionMessage(t)
+	h := newSteerHarness(t, newGateProv())
+	held := "[来自会话 suga-k7（ab12）的消息] 你好"
+	h.state.holdSessionMessage(held)
+
+	done := make(chan error, 1)
+	go func() { done <- h.state.runTurn("[来自 gofer] 排队的", true, nil) }()
+	<-h.cast.started()
+	assert.StrContains(t, h.cast.prompts()[0], held)
+	h.cast.letGo()
+	assert.NoErr(t, <-done)
+	users := storedUsers(t, h.repo, h.sessID)
+	assert.Require(t, assert.Len(t, users, 1))
+	assert.True(t, users[0].injected)
 }
 
 func TestTurnHopsStartAtZeroForThePersonsOwnTurn(t *testing.T) {
