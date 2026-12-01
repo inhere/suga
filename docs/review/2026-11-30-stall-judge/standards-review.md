@@ -137,3 +137,46 @@ PASS。本轴没有开放的 `CORE_BLOCKING`。SF1、SF2、SF6、SF9 为 MEDIUM 
 - SF1 与 SF3 决定判定实际在哪些回合运行，直接影响 gofer `-a suga` 任务的延迟与推回次数，计划须先定。
 - SF2 的事件/输出形状一旦定下即成为 gofer 可见的输出，计划须为 stream-json `nudge` 行加断言。
 - Q1（缺省开）与 Q2（`:go` 兜底）仍待用户选择；Q1 选“开”时 run 的每个通过初筛的回合都会多一次判定，评测集的误判率是批准依据。
+
+---
+
+## 第 2 轮（确认轮）
+
+### 目标与方法
+
+- candidate commit `94056fcf`；subject 同上，Draft 0.2（208 行）；上轮 candidate `ccc8d565`。
+- 只核对 SF1–SF10 的闭合，以及 0.2 是否引入新的规范问题，不重新发散。
+- 读取：0.2 全文；修订记录 0.2 行。对照代码：`internal/chat/chat_turn.go:325-431`（`turn.end()`、`SetBusy(false)`、`nudgeCheck`、Stop 的顺序）、`internal/personal/nudge_rules.go:314/326`（`knownNudgeKind`）、`internal/originjudge/judge_test.go` 用例清单、`skills/suga-guide/references/`（是否有 chat/rules/config 三页）、`docs/review/2026-11-30-stall-judge/` 目录内容。没有运行测试。
+
+### SF1–SF10 闭合状态
+
+| ID | 状态 | 依据 |
+|---|---|---|
+| SF1 | 关闭 | 宿主接入 chat auto 一条（L99）在判定前先过 auto 门控（键盘链、非问句、无排队、无已收插话），门控不过不判定；D2 与成本一节（L186）同步改写 |
+| SF2 | 关闭 | “记录与可观测”一节（L142-151）定为独立事件 `kind=nudge, name=judge`，decision 含 error/canceled，由 `Runner.StallFinding` 写（L122）；推回时另写 `action=pushed` 的收工事件；scope freeze（L8）写明 stream-json/stderr 出现 `kind: stall`；`store/types.go` 进同步面 |
+| SF3 | 关闭 | “额度”一节（L93）与 D3 写明 `NudgePushes`/`NudgePushBucket` 都把 stall 归入 promise 分支、不受 `--verify` 跳过；判定时机第 2 步（L71）改为“过滤后没有可推证据”；有对应单测（L157） |
+| SF4 | 关闭 | `knownNudgeKind` 不接受 `stall`，判定不进规则文件，只由 `agents.nudge_judge` 控制（L120、D6）；超时固定 20 秒并列入非目标（L53）；“nudge_rules”说法已改为 `nudge-rules.yaml`（L63） |
+| SF5 | 关闭（引出 SF11） | 架构（L117）定下抽出 `internal/judgecall`，wiring 共用 `judgeModelSpec`（L124、D7），不再留到实施时判断 |
+| SF6 | 关闭 | “验证与评测”一节（L153-167）补了单测清单、ptye2e 三条场景（各配反向验证）、评测规模下限（≥20，停下类 ≥8）与 3 次跑法、真实 provider 验证 |
+| SF7 | 关闭 | L164 写明真实材料脱敏、占位替换、sg_rnk9s 只作样板 |
+| SF8 | 关闭 | “文档同步面”一节（L169-180）列出 README 三处、README.zh-CN、gofer 用法文档、guide 三页（`skills/suga-guide/references/{chat,rules,config}.md` 均存在且已提及 nudge）、包注释、`store/types.go`、i18n、CHANGELOG |
+| SF9 | 部分关闭 | Gate 披露分支已补（L10：第 2 轮仍有阻断时交用户三选一，决定记修订记录并在 Gate 披露）；但 `review-ledger.json` 仍未建立，`docs/review/2026-11-30-stall-judge/` 只有两份报告。残留见下方 SF9 续 |
+| SF10 | 关闭 | `chat_go.go:181`、`runtime_build.go:107-112` 已改正；`chat_turn.go:333-410` 核对属实（`turn.end()` 在 `:333`、`SetBusy(false)` 在 `:336`、`nudgeCheck` 在 `:410`、Stop 在 `:420` 之后）。`originJudgeSpec`（`:123`）指向其注释块起始行，函数在 `:127`，可接受 |
+
+### SF9 续 [MEDIUM] review ledger 仍未建立
+
+- disposition: `CORE_CORRECTIVE`；`user_visible_effect: false`
+- 位置: L10；`docs/review/2026-11-30-stall-judge/`
+- 问题: 暴露度 Full，按 SR1409 与严谨规划核心合同需要 `review-ledger.json`；目录内至今只有 `spec-review.md` 与 `standards-review.md`。属流程缺口，不影响设计内容。
+- 建议: 第 2 轮两轴结论出来后建立 ledger（schema 2.2.0），回填 `ccc8d565`、`94056fcf` 两轮的两轴 reviewer、finding 与 verdict，用 `validate_document --companion` 校验，然后再请求人工 Gate。
+
+### SF11 [LOW] 抽出 `judgecall` 会改动外部来源裁决这一安全组件，但范围没有列出，等价保证也不完整
+
+- disposition: `CORE_CORRECTIVE`；`user_visible_effect: false`
+- 位置: 架构 `internal/judgecall` 一条（L117）、D7；范围（L42-46）；scope freeze（L8“不改审批”）
+- 问题: 0.2 为关闭 SF5 决定把 `originjudge` 的“流式收集、严格解析、记用量”抽到 `judgecall`，并把 `originJudgeSpec` 改名为 `judgeModelSpec`。`originjudge` 是外部来源拒绝门的判定方（`wiring/origin_guard.go` 据它决定放行或拒绝），改动它的调用路径属于安全相关代码的内部等价重构，但“范围”一节没有列出，只出现在架构与 D7，与 scope freeze“不改审批”读起来有出入。L117 说“行为不变，靠现有测试守住”，而 `originjudge/judge_test.go` 现有用例覆盖了 verdict、严格解析、provider 错误、流式收集、取消与截止、提示词，没有覆盖流式 `StreamEventRetry` 带 `restart` 时清空缓冲（`judge.go` 流式回调里的 `buf.Reset()`）与流式文本为空时回退 `res.Content` 两条分支；SR1409 对内部等价重构要求每个改动点都有 characterization 覆盖。
+- 建议: 范围加一条“抽出 `judgecall` 并让 `originjudge` 改用它（内部等价重构，审批行为不变）”；L117 写明抽取前先给 `originjudge` 补两条 characterization 用例（retry restart 清空缓冲、流式为空时回退 `res.Content`），抽取后不改期望值即过，并列为计划第一项验收。
+
+### 第 2 轮结论
+
+PASS。本轴没有开放的 `CORE_BLOCKING`。SF1–SF8、SF10 关闭；SF9 部分关闭，残留（ledger 未建）为 MEDIUM `CORE_CORRECTIVE`，须在请求人工 Gate 前补齐；新发现 SF11 为 LOW `CORE_CORRECTIVE`（`user_visible_effect: false`），不需要纠正确认轮，计划阶段落实即可。

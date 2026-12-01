@@ -144,3 +144,61 @@ PF1 的修正很小（先过滤再判定），可与 PF2、PF4 在同一处一�
 
 - 判定默认开（Q1）时，每个 gofer `-a suga` 任务结束多一次约 9 秒的主模型调用；`judge=error` 比例需上线后按 PF8 的事件观察。
 - “宁漏勿多”（D4）与 20 秒超时叠加：若用户把 `models.judge` 配成原强度推理模型（外部来源裁决评测中 10–60 秒），判定可能长期超时而静默不起作用，建议 README 写明并在 D6 记录实测耗时。
+
+---
+
+## 第 2 轮（确认轮）
+
+### 范围与方法
+
+- candidate `94056fcf`（Draft 0.2）；对照第 1 轮 PF1–PF13 与 0.2 修订记录。只核对处理是否到位与 0.2 新机制能否落地，不重新发散；新发现从 PF14 起。
+- 新增对照代码：`internal/chat/steering.go:44-200,290-365`（`turnInput` 的 `handle`/`endTurn`/`insert`/`insertFromElsewhere`/`end`/`drain`）、`internal/personal/steer.go:96-114,205-237`（运行结束后 inbox 关闭/移除，`Steer` 返回 false）、`internal/chat/chat_turn.go:160-170,283-470`（`takeFollowUp` 时机、`cancelled`/`completed` 的使用）、`internal/config/chat.go:77-83`（`chat.steering` 缺省开）、`internal/originjudge/judge.go:85-160` 与 `judge_test.go` 用例清单、`internal/wiring/origin_guard.go:85-150`（originjudge 对外只用 `Input/Material/Verdict/Decision*`）。
+- 未运行测试。
+
+### PF1–PF13 处理核对
+
+| 发现 | 状态 | 依据 |
+|---|---|---|
+| PF1（BLOCKING） | 关闭 | 判定时机改为 `NudgePushes` 过滤后无可推证据（总体方案第 2 步、关键流程）；stall 与 promise 同分支不受 `skipUnverified`（“额度”节）。推演：`--verify` + 未检查写入 + 停下 → unverified 被滤 → hits 空 → 初筛过 → 判定 continue → stall 经 promise 分支保留 → 推回。桶满后的停下同理。D5 写明 plan_open 用完后可再经判定续推 |
+| PF2 | 关闭 | “额度”节与 D3 写明 `NudgePushes` 与 `NudgePushBucket` 两处；单测列了 `--verify` 下保留 |
+| PF3 | 关闭 | `knownNudgeKind` 不接受 stall，判定只受 `agents.nudge_judge` 控制（D6）。残余：规则文件写 `name: stall-judge, enabled: false` 会被当作关闭一条不存在的规则而静默无效（`nudge_rules.go:304-307`），建议文档一句话指向 `agents.nudge_judge`，不另立发现 |
+| PF4 | 关闭 | chat 判定前先过 auto 门控（键盘链、非问句、无排队、无已收到插话、额度未满）；成本节给出 chat 条件 |
+| PF5 | 部分关闭 | 判定挪到 `turn.end()` 之前、用 `turnCtx`、显示转圈：steering 开时成立（`steering.go:173-198`，Esc/单次 Ctrl-C → `endTurn` → `cancel()` 取消判定；Run 已返回，回合已保存；`cancelled` 只影响 `autoPushGate`，`completed` 仍为真）。剩余见 PF14、PF15、PF16 |
+| PF6 | 关闭 | 宿主传入：run 用 prompt，chat 记最近键盘请求、注入回合不覆盖 |
+| PF7 | 关闭 | 新会话仍提示 nothing；记 `go-continue`/`stall`、计入 promise 桶、标键盘链。“本会话已有完成回合”在 `--resume` 打开的旧会话里按存储还是按本进程判断未写，属实施细节，不另立 |
+| PF8 | 关闭 | 独立事件 `kind=nudge, name=judge` 与五种 decision，`inspect trace` 显示同步 |
+| PF9 | 关闭 | 输入三项先 `redact.Secrets`；理由脱敏、清控制符、折一行、截 120、以“判定模型认为”起头；外发对象改写准确 |
+| PF10 | 关闭 | 初筛补 `Truncated`、EmptyFinal、非 yield/收尾；“推回回合只回文字不判定”作为明确取舍写入 |
+| PF11 | 关闭 | ≥20 例（停下 ≥8）、主机当前配置、3 次多数、误判上限、耗时中位数；run 假判定单测 + chat ptye2e 三条并反向验证 |
+| PF12 | 关闭 | `judgeModelSpec` 共用、provider 单独延迟构建、开关独立（D7） |
+| PF13 | 接受延后 | 列入非目标 |
+
+### 新发现
+
+#### PF14 [MEDIUM] “Esc 或单次 Ctrl-C 取消判定、不退出 chat”只在 steering 开时成立；steering 关时单次 Ctrl-C 照旧退出 chat（CORE_CORRECTIVE，user_visible_effect: true）
+
+- 位置: 0.2“宿主接入 · chat auto”第 3 条；`internal/chat/steering.go:108-115`（`chat.steering` 关或输入不是终端时 `startTurnInput` 返回 nil，回合中不读输入）、`chat_input.go:419-433`（steering 关时回合中 tty 为 cooked）、`cmd/suga/main.go:67`（SIGINT 取消整个 chat ctx）、`chat_turn.go:372-379`。
+- 失败场景: 用户设了 `chat.steering: off`，auto 下判定期间按一次 Ctrl-C：SIGINT 取消 `s.ctx`，判定以 ctx 错误返回，chat 随后按“已中断”退出（exit 130）；Esc 无人读取。设计写“不退出 chat”、转圈文案若提示“可取消”也与实际不符。ptye2e 只测缺省（steering 开）测不出。
+- 建议: 写明该行为限于 steering 开；steering 关时与回合中按 Ctrl-C 的现状一致（退出 chat），转圈文案不提示取消。可选：steering 关时不判定（auto 用户多半开着 steering）。
+
+#### PF15 [MEDIUM] 判定窗口内 Tab 排队与 `:nudge` 改模式不会让推回作废，违背“排队优先”（CORE_CORRECTIVE，user_visible_effect: true）
+
+- 位置: 0.2“宿主接入 · chat auto”第 1、5 条；`chat_go.go:313-318`（`hasFollowUp` 只在 `decideAutoPush` 时读一次）、`:342-344`（`autoPushGate` 只复查 backs/completed/cancelled/exited）、`steering.go:130-132`（回合输入期间 Tab 走 `queueFollowUp`）、`chat_go.go:255-288`（回合中 `:nudge` 由输入 goroutine 直接改模式）、`chat_turn.go:160-170`（follow-up 在 `runOneTurn` 返回 nil 后才取）。
+- 失败场景: 以前门控在回合输入关闭后判断，不会再有新的 Tab；0.2 把判定放进回合输入窗口（9–20 秒）。这期间用户 Tab 排一条新要求，或输入 `:nudge hint`/`off`：判定返回 continue → `autoPushGate` 不看排队和模式 → 照样推回；排队的那条要等整条推回链（最多再 2 次）结束才跑，用户刚关掉 auto 也照推一次。设计只写了“判定之后才收到的插话照 `autoPushGate` 放弃”，没覆盖排队与模式。
+- 建议: 判定返回后、推回前复查 `hasFollowUp()` 与 `getMode()==auto`（并入 `autoPushGate` 的入参），不满足则把 stall 证据当提示显示；ptye2e 的“判定期间”场景加一次 Tab 排队断言不推回。
+
+#### PF16 [LOW] 挪到 `turn.end()` 之前的不只是判定：findings/过滤/门控要一起提前，渲染顺序与“已收到插话”的读取方式未写（CORE_CORRECTIVE）
+
+- 位置: 0.2“宿主接入 · chat auto”、关键流程；`chat_turn.go:333-352`（`backs` 由 `turn.end()` 之后的 `turnEnd.unaccepted()` 与 `result.ReturnedSteers` 合成）、`:399-411`（`render.Finish()`、`nudgeCheck`、`render.Status` 现在都在 end 之后）、`steering.go:48-58`（`turnInput.steers` 无只读访问方法）。
+- 失败场景: 判定要求“过滤后无可推证据”，所以 `NudgeFindings`/`NudgePushes`/门控都得在 end 之前算；若整段 `nudgeCheck` 前移，提示模式的灰色提示行会打印在 `render.Finish()` 之前（流式答案行未收尾），转圈也可能与答案同一行。门控里的“此时没有已收到的插话”可以取到：运行结束后 inbox 已移除，`Runner.Steer` 返回 false（`steer.go:96-108,232-236`），键盘插话以 `accepted=false` 记入 `turnInput.steers`，加上 `result.ReturnedSteers` 即可；但需要给 `turnInput` 加一个加锁的只读方法（`turn` 为 nil 时只看 `ReturnedSteers`），设计未提。
+- 建议: 写明拆分：先 `render.Finish()`；在 end 之前只算 auto 所需的 findings、过滤、门控与判定（新增 `turnInput.pendingUnaccepted()` 之类的只读方法）；提示行、`render.Status`、`recordNudge` 仍在 end 之后按现顺序。
+
+#### PF17 [LOW] 抽 `judgecall` 时“行为不变、靠现有测试守住”不充分：重试重置与 `Content` 兜底没有测试（CORE_CORRECTIVE）
+
+- 位置: 0.2 架构 `internal/judgecall` 条；`internal/originjudge/judge.go:101-108`（`StreamEventRetry` 且 `restart` 时清空已收文本）、`:124-126`（流式文本为空时取 `res.Content`）、`:127-129`（解析失败也带回用量）；`judge_test.go:70-183` 只有 verdicts、严格解析、provider 错误、流式收集、ctx 取消、超时、提示词几组，没有 restart 与 Content 兜底用例。
+- 失败场景: 抽包时若漏掉 restart 重置，重试后的回复会与失败尝试的半截文本拼接 → 严格解析失败 → 外部来源裁决退为“chat 问、run/ACP 拒绝”，现有测试全绿。对外接口无影响：wiring 只用 `originjudge.Input/Material/Verdict/Decision*`（`origin_guard.go:85-150`），`ErrParse` 包外未引用，可保留为别名或包装。
+- 建议: 抽包前先在 originjudge 补 characterization 用例（流式 restart 后只保留重试文本、流式为空取 `Content`、解析失败仍带用量），抽包后在 originjudge 与 judgecall 各跑一遍；判定类型集合（allow/deny/ask 与 continue/done/wait）由调用方传入，`judgecall` 只做通用严格解析。
+
+### 第 2 轮结论
+
+PASS。PF1（唯一的 CORE_BLOCKING）已关闭；PF2–PF4、PF6–PF12 关闭，PF5 部分关闭（steering 开时成立，剩余并入 PF14–PF16），PF13 按非目标延后。新增 PF14–PF17 均为 `CORE_CORRECTIVE`，无新的 `CORE_BLOCKING`；建议在写实施计划时把 PF14–PF17 的处理写进计划任务与验收（PF15 加进 ptye2e 判定期间的场景）。
