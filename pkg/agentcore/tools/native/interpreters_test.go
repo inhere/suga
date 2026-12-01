@@ -182,6 +182,15 @@ func TestCachedInterpretersProbesOnce(t *testing.T) {
 	spec := InterpreterSetting{Enabled: true, Names: []string{"python3", "cached-probe-test"}}
 	fake.paths["cached-probe-test"] = "/usr/bin/cached-probe-test"
 	fake.outputs["/usr/bin/cached-probe-test"] = "1.2.3\n"
+	// The cache is process-wide: without a reset a second run (-count=N) is
+	// served from the first run's entry and the fake sees no probe.
+	resetCache := func() {
+		interpreterMu.Lock()
+		delete(interpreterCache, spec.key())
+		interpreterMu.Unlock()
+	}
+	resetCache()
+	t.Cleanup(resetCache)
 
 	first := cachedInterpreters(fake.probe(), spec)
 	second := cachedInterpreters(fake.probe(), spec)
