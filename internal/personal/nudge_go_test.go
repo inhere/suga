@@ -165,4 +165,3 @@ func TestLatestTypedRequest(t *testing.T) {
 		assert.Eq(t, "", f.runner.LatestTypedRequest(f.ctx, "s4"))
 	})
 }
-

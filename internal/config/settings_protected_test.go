@@ -251,7 +251,8 @@ var protectedClassification = map[string]string{
 	"tools.web_fetch.proxy":                 "endpoint",
 
 	// judge: which model decides a flagged external-origin call.
-	"models.judge": "judge",
+	"models.judge":          "judge",
+	"models.judge_thinking": "judge",
 
 	// other_protected: protected keys that fit none of the groups above.
 	"log.file": "other_protected",

@@ -306,6 +306,39 @@ func TestOriginJudgeSpec(t *testing.T) {
 	})
 }
 
+// TestJudgeModelSpec: models.judge_thinking overrides the level on the
+// models.judge path and on the fallback path, and never touches the main model.
+func TestJudgeModelSpec(t *testing.T) {
+	mainSpec := appconfig.ModelSpec{Model: "big", Thinking: "high"}
+	compact := appconfig.ModelSpec{Model: "small", Thinking: "medium"}
+	judge := appconfig.ModelSpec{Model: "judge", Thinking: "low"}
+	t.Run("overrides models.judge", func(t *testing.T) {
+		s, ok := judgeModelSpec(appconfig.ModelSettings{Main: mainSpec, Judge: &judge, JudgeThinking: "off"})
+		assert.True(t, ok)
+		assert.Eq(t, "judge", s.Model)
+		assert.Eq(t, "off", s.Thinking)
+		assert.Eq(t, "low", judge.Thinking) // the configured spec is not changed
+	})
+	t.Run("overrides the main fallback", func(t *testing.T) {
+		settings := appconfig.ModelSettings{Main: mainSpec, JudgeThinking: "off"}
+		s, ok := judgeModelSpec(settings)
+		assert.True(t, ok)
+		assert.Eq(t, "big", s.Model)
+		assert.Eq(t, "off", s.Thinking)
+		assert.Eq(t, "high", settings.Main.Thinking) // main model level unchanged
+	})
+	t.Run("overrides the compact fallback", func(t *testing.T) {
+		s, _ := judgeModelSpec(appconfig.ModelSettings{Main: mainSpec, Compact: &compact, JudgeThinking: "low"})
+		assert.Eq(t, "small", s.Model)
+		assert.Eq(t, "low", s.Thinking)
+		assert.Eq(t, "medium", compact.Thinking)
+	})
+	t.Run("unset falls back to minimal", func(t *testing.T) {
+		s, _ := judgeModelSpec(appconfig.ModelSettings{Main: mainSpec})
+		assert.Eq(t, "minimal", s.Thinking)
+	})
+}
+
 func mustModelSettings(t *testing.T) appconfig.ModelSettings {
 	t.Helper()
 	s, err := appconfig.ReadModelSettings("")

@@ -254,3 +254,13 @@ func TestJudgeCharacterization(t *testing.T) {
 		assert.Eq(t, 7, v.OutTokens)
 	})
 }
+
+// TestMaxOutputTokens: the request leaves 2048 tokens, so a judge model with
+// thinking on still has room for the verdict (300 came back empty).
+func TestMaxOutputTokens(t *testing.T) {
+	p := &genProvider{reply: `{"decision":"allow","reason":"ok"}`}
+	_, err := Judge(context.Background(), p, sampleInput())
+	assert.Require(t, assert.NoErr(t, err))
+	assert.Require(t, assert.NotNil(t, p.req))
+	assert.Eq(t, 2048, p.req.MaxTokens)
+}

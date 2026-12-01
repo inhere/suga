@@ -141,7 +141,7 @@ func effectiveConfigValue(key string) (any, bool, error) {
 	case "store.body_inline_bytes":
 		settings, err := ReadToolBodySettings()
 		return settings.InlineBytes, gkconfig.Get(key) != nil, err
-	case "model", "compact_model", "fallback_models", "models.compact", "models.idle", "models.handoff", "models.judge":
+	case "model", "compact_model", "fallback_models", "models.compact", "models.idle", "models.handoff", "models.judge", "models.judge_thinking":
 		settings, err := ReadModelSettings("")
 		if err != nil {
 			return nil, false, err
@@ -156,6 +156,8 @@ func effectiveConfigValue(key string) (any, bool, error) {
 				return "", false, nil
 			}
 			return settings.Compact.Ref(), true, nil
+		case "models.judge_thinking":
+			return settings.JudgeThinking, settings.JudgeThinking != "", nil
 		case "models.idle", "models.handoff", "models.judge":
 			spec := settings.Idle
 			switch key {

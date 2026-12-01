@@ -120,6 +120,16 @@ func RunPersonalCLI(ctx context.Context, mode string, args []string, stdin io.Re
 	return NewPersonalCommand(ctx, mode, stdin, stdout, stderr).Parse(args)
 }
 
+// stallRequest is the request the stall judge reads for this run: the prompt,
+// except for an --injected run whose prompt was not typed by a person, where it
+// is the session's latest typed request (typed is Runner.LatestTypedRequest).
+func stallRequest(ctx context.Context, opts personalOptions, typed func(context.Context, string) string, sessionID string) string {
+	if opts.Injected {
+		return typed(ctx, sessionID)
+	}
+	return opts.Prompt
+}
+
 func runPersonalWithOptions(ctx context.Context, mode string, opts personalOptions, stdin io.Reader, stdout, stderr io.Writer) (retErr error) {
 	// The session's additional directories (--add-dir, SUGA_ADD_DIRS) are parsed
 	// first: a bad --add-dir value is a startup error, a bad SUGA_ADD_DIRS entry
@@ -486,7 +496,7 @@ func executePersonalRun(ctx context.Context, runner *personal.Runner, opts perso
 	// turns changed. A --verify command checks the delivery itself, so N1 is skipped
 	// there.
 	if err == nil && result.State == personal.RunCompleted {
-		result, err = nudgeAfterTurn(ctx, runner, sessionID, result, opts.Prompt, strings.TrimSpace(opts.Verify) != "", emit, live, encoder, stderr)
+		result, err = nudgeAfterTurn(ctx, runner, sessionID, result, stallRequest(ctx, opts, runner.LatestTypedRequest, sessionID), strings.TrimSpace(opts.Verify) != "", emit, live, encoder, stderr)
 	}
 	// The caller's --verify check runs after a turn finished normally (background
 	// tasks settled first): a failing command comes back as an injected turn, so

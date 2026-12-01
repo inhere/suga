@@ -164,8 +164,12 @@ type ModelSettings struct {
 	Handoff *ModelSpec
 	// Judge is models.judge, the model of the external-origin judge; nil falls
 	// back to the compact model, then the main model (wiring decides).
-	Judge     *ModelSpec
-	Fallbacks []ModelSpec
+	Judge *ModelSpec
+	// JudgeThinking is models.judge_thinking: the thinking level of the judge
+	// models (origin and stall judge), applied on the models.judge path and on
+	// the fallback path alike; "" leaves each path's own level.
+	JudgeThinking string
+	Fallbacks     []ModelSpec
 }
 
 // presetProviders are the built-in provider ids. api_key comes from KeyEnv.
@@ -678,6 +682,11 @@ func ReadModelSettings(flagModel string) (ModelSettings, error) {
 	}
 	if settings.Judge, err = resolveModelRef("models.judge", providers, main.Provider.ID); err != nil {
 		return ModelSettings{}, err
+	}
+	if raw := gkconfig.String("models.judge_thinking"); raw != "" {
+		if settings.JudgeThinking, err = ParseThinking(raw); err != nil {
+			return ModelSettings{}, fmt.Errorf("models.judge_thinking: %w", err)
+		}
 	}
 	for i, ref := range normalizeStringList(gkconfig.Get("fallback_models")) {
 		spec, err := ResolveModel(ref, providers, main.Provider.ID)

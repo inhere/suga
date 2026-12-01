@@ -111,6 +111,9 @@ var configKeyDescriptors = []ConfigKey{
 	// models.judge: the model of the external-origin judge (tools.origin_judge.*);
 	// unset falls back to models.compact, then the main model.
 	{Pattern: "models.judge", Type: ConfigTypeString, Writable: true, Reader: "model", Protected: true},
+	// models.judge_thinking: the thinking level of the judge models; it does not
+	// pick a model, so it is not a model selection key. Protected like models.judge.
+	{Pattern: "models.judge_thinking", Type: ConfigTypeEnum, Writable: true, Reader: "model", Protected: true},
 	{Pattern: "max_steps", Type: ConfigTypeInt, Writable: true, Reader: "max_steps"},
 	{Pattern: "chat.max_steps", Type: ConfigTypeInt, Writable: true, Reader: "chat_max_steps"},
 	{Pattern: "run.max_steps", Type: ConfigTypeInt, Writable: true, Reader: "run_max_steps"},
@@ -562,7 +565,7 @@ func parseConfigEnum(key, raw string) (string, error) {
 	switch {
 	case strings.HasSuffix(key, ".type"):
 		allowed = []string{ProviderTypeOpenAI, ProviderTypeOpenAIResponses, ProviderTypeAnthropic}
-	case strings.HasSuffix(key, ".thinking"):
+	case strings.HasSuffix(key, ".thinking"), key == "models.judge_thinking":
 		allowed = ThinkingLevels
 	case strings.HasSuffix(key, ".thinking_style"):
 		allowed = ThinkingStyles
