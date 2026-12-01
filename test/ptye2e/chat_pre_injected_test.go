@@ -87,7 +87,10 @@ func TestChatHeldSessionMessageStoredInjected(t *testing.T) {
 
 	m, mb := a.Mark(), b.Mark()
 	a.SendLine(fmt.Sprintf("发给 %s：%s", bName, sessionMsgAsk))
-	checkWithin(t, b, "held: the 3rd hop is queued in B", sessionMsgHeld, mb, sessionMsgTimeout)
+	// The tool result of the sender also says 已排队 (the receiver was busy), so the
+	// line names the held message: it only appears once the 3rd hop is held.
+	checkWithin(t, b, "held: the 3rd hop is queued in B",
+		regexp.QuoteMeta(fmt.Sprintf("来自会话 %s 的消息已排队", aName)), mb, sessionMsgTimeout)
 	checkWithin(t, a, "held: A read B's answer", regexp.QuoteMeta(fmt.Sprintf("[来自会话 %s（%s）的消息]", bName, bID)), m, sessionMsgTimeout)
 	promptReady(t, b, mb)
 
@@ -124,7 +127,7 @@ func TestChatHeldSessionMessageStoredInjected(t *testing.T) {
 	if ti > 0 {
 		prev = users[ti-1]
 	}
-	check(t, "held: the held message is stored in front of it, in the same turn, as injected",
+	check(t, fmt.Sprintf("held: the held message is stored in front of it, in the same turn, as injected (%+v)", users),
 		prev.turn == typedMsg.turn && prev.injected && strings.Contains(prev.text, heldTag))
 }
 
