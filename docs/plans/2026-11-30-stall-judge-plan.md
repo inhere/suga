@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 中途停下判定（stall judge）实施计划
 
-> 状态：Draft 0.3 / 待人工计划批准
+> 状态：Draft 0.3 / 已批准（2026-12-01），实施中
 
 - 思考模式：RIGOROUS。
 - 核心目标：按已批准设计 0.3 落地 stall 判定。run 与 chat auto 在过滤后没有可推证据时调用小模型判定，判 `continue` 就推回；`:go` 兜底；判定事件可观测；外部来源裁决行为不变。
@@ -539,3 +539,5 @@ T1–T6 由同一个子 agent 依次完成，不并行改同一棵 worktree。
   - 发版与推送待你授权；
   - ACP 判定与判定模型跟随 `:model`（PF13）在需要时另开 issue。
   - `--injected` 的 run 会把注入文本当作用户请求交给判定（PP14，DEFERRED），合并后另开 issue。
+
+批准记录：2026-12-01 用户原话“批准计划 0.3，开始实施”，回应包含计划 0.3 未复核修订、四项细化（tune/holdout、调参上限 2 轮、既有测试只加 `agents.nudge_judge: off`、先显示回答再判定）、执行分工与仪式成本（2 轮，报告 965 行，计划 538 行）的批准请求。执行者：T1–T6 sonnet 子 agent（容器），T7a、T7 监督会话。授权本地实施、合并到本地 main 与清理；push、发版另行授权。
