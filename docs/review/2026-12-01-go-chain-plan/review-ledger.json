@@ -1,0 +1,598 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "commit": "a0ac59e318716aa5cac24be8b4d873f34f9176a7",
+  "subject_path": "docs/plans/2026-12-01-go-chain-plan.md",
+  "document_revision": "0.2"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1,
+  2
+ ],
+ "required_sections": [
+  "修订记录",
+  "目标与完成定义",
+  "范围、排除项与授权",
+  "输入与批准证据",
+  "Capability Discovery",
+  "前置检查与 fail-closed 条件",
+  "波次与依赖",
+  "任务",
+  "回滚与恢复",
+  "人工 Gate",
+  "可追溯性",
+  "完成 Gate 与剩余工作"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "3b66d1aaca707a26560476224f6711d2bea173e0",
+    "subject_path": "docs/plans/2026-12-01-go-chain-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards",
+   "session_id": "reviewer-standards-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-01-go-chain-plan.md",
+    "docs/review/2026-12-01-go-chain-plan/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-01-go-chain-plan/standards-review.md",
+    "source_report_commit_oid": "a0ac59e318716aa5cac24be8b4d873f34f9176a7",
+    "source_report_blob_oid": "5d1150c6744ca6c2dbff0ff66e2e6f091045640d",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-01-go-chain-plan.md",
+     "docs/review/2026-12-01-go-chain-plan/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "范围、排除项与授权",
+     "to": "人工 Gate"
+    }
+   ],
+   "global_invariants": [
+    "go 链只由键盘 :go 开启",
+    "每次推回都要有证据",
+    "链上推回不超过 10 次",
+    "判定失败不推回"
+   ],
+   "findings": [
+    {
+     "finding_id": "PG1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "asks 反向验证未分配",
+     "impact": "asks 反向验证未分配",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PG2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "漏列单测",
+     "impact": "漏列单测",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PG3",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "函数名不统一",
+     "impact": "函数名不统一",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PG4",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "大文件行数风险",
+     "impact": "大文件行数风险",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PG5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "授权未逐项",
+     "impact": "授权未逐项",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PG6",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "运行目录与 TMPDIR",
+     "impact": "运行目录与 TMPDIR",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PG7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "config set 真实分发测试",
+     "impact": "config set 真实分发测试",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PG8",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "实现细节写死",
+     "impact": "实现细节写死",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "3b66d1aaca707a26560476224f6711d2bea173e0",
+    "subject_path": "docs/plans/2026-12-01-go-chain-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec",
+   "session_id": "reviewer-spec-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-01-go-chain-plan.md",
+    "docs/review/2026-12-01-go-chain-plan/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-01-go-chain-plan/spec-review.md",
+    "source_report_commit_oid": "a0ac59e318716aa5cac24be8b4d873f34f9176a7",
+    "source_report_blob_oid": "816875f183942e21ffba226e9a6ee945098c68ca",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-01-go-chain-plan.md",
+     "docs/review/2026-12-01-go-chain-plan/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "范围、排除项与授权",
+     "to": "人工 Gate"
+    }
+   ],
+   "global_invariants": [
+    "go 链只由键盘 :go 开启",
+    "每次推回都要有证据",
+    "链上推回不超过 10 次",
+    "判定失败不推回"
+   ],
+   "findings": [
+    {
+     "finding_id": "PP1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "新语义使既有 :go 测试失败而计划禁止修改",
+     "impact": "[MISSING_FUNCTION] 新语义使既有 :go 测试失败而计划禁止修改",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "一次 :go 推到完成为止且 smoke-go 通过",
+     "necessary_causal_chain": [
+      "不修→实施在 T3/T4 卡住"
+     ],
+     "minimal_owner": [
+      "计划 T3/T4 既有测试适配"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "PP2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "缺 decideGoStep 与判定替身",
+     "impact": "缺 decideGoStep 与判定替身",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PP3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "stopReq 数据竞争",
+     "impact": "stopReq 数据竞争",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PP4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "taskWake 误判 pending",
+     "impact": "taskWake 误判 pending",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PP5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "planOwned 比较口径",
+     "impact": "planOwned 比较口径",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PP6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "⑰ 反向验证无效",
+     "impact": "⑰ 反向验证无效",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PP7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "开链回合识别",
+     "impact": "开链回合识别",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PP8",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "-run 选择器",
+     "impact": "-run 选择器",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PP9",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Esc 取消停止行",
+     "impact": "Esc 取消停止行",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PP10",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "asks 反向验证",
+     "impact": "asks 反向验证",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PP11",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "文案与颜色",
+     "impact": "文案与颜色",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PP12",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "usage.go",
+     "impact": "usage.go",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PP13",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "trace 显示",
+     "impact": "trace 显示",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PP14",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "D6 读取器",
+     "impact": "D6 读取器",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PP15",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "stallRequest",
+     "impact": "stallRequest",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PP16",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "RunFailed",
+     "impact": "RunFailed",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PP17",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "投递快照",
+     "impact": "投递快照",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "a0ac59e318716aa5cac24be8b4d873f34f9176a7",
+    "subject_path": "docs/plans/2026-12-01-go-chain-plan.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards",
+   "session_id": "reviewer-standards-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-01-go-chain-plan.md",
+    "docs/review/2026-12-01-go-chain-plan/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-01-go-chain-plan/standards-review.md",
+    "source_report_commit_oid": "7665b4088143834f02eb3b939142233c76b6e83c",
+    "source_report_blob_oid": "e2b8e7378bfe850de22afaca7f5d3df4d871692d",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-01-go-chain-plan.md",
+     "docs/review/2026-12-01-go-chain-plan/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "范围、排除项与授权",
+     "to": "人工 Gate"
+    }
+   ],
+   "global_invariants": [
+    "go 链只由键盘 :go 开启",
+    "每次推回都要有证据",
+    "链上推回不超过 10 次",
+    "判定失败不推回"
+   ],
+   "findings": [
+    {
+     "finding_id": "PG2-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "人工 Gate 2 未逐项",
+     "impact": "人工 Gate 2 未逐项",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PG2-2",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "行数约束",
+     "impact": "行数约束",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "PG2-3",
+     "severity": "LOW",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "多余停链点",
+     "impact": "多余停链点",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "a0ac59e318716aa5cac24be8b4d873f34f9176a7",
+    "subject_path": "docs/plans/2026-12-01-go-chain-plan.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec",
+   "session_id": "reviewer-spec-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-01-go-chain-plan.md",
+    "docs/review/2026-12-01-go-chain-plan/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-01-go-chain-plan/spec-review.md",
+    "source_report_commit_oid": "7665b4088143834f02eb3b939142233c76b6e83c",
+    "source_report_blob_oid": "479e57751319afc98de0c2045b725fcc74af97d6",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-01-go-chain-plan.md",
+     "docs/review/2026-12-01-go-chain-plan/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "范围、排除项与授权",
+     "to": "人工 Gate"
+    }
+   ],
+   "global_invariants": [
+    "go 链只由键盘 :go 开启",
+    "每次推回都要有证据",
+    "链上推回不超过 10 次",
+    "判定失败不推回"
+   ],
+   "findings": [
+    {
+     "finding_id": "Q1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "文案占位符写法与 catalog ReplaceMode 不符，界面显示原样占位符",
+     "impact": "[MISSING_FUNCTION] 文案占位符写法与 catalog ReplaceMode 不符，界面显示原样占位符",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "推回行与停止行显示正确文字",
+     "necessary_causal_chain": [
+      "不修→每次推回与停链都显示占位符"
+     ],
+     "minimal_owner": [
+      "计划 T3 文案"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "Q2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "既有用例适配手段",
+     "impact": "既有用例适配手段",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "Q3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "taskPending 条件",
+     "impact": "taskPending 条件",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "Q4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "stoppedThisChain 清除",
+     "impact": "stoppedThisChain 清除",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "Q5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "链判定替身",
+     "impact": "链判定替身",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "BLOCKED"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "任务",
+   "to": "可追溯性"
+  },
+  {
+   "from": "范围、排除项与授权",
+   "to": "人工 Gate"
+  }
+ ],
+ "global_invariants": [
+  "go 链只由键盘 :go 开启",
+  "每次推回都要有证据",
+  "链上推回不超过 10 次",
+  "判定失败不推回"
+ ],
+ "open_core_blockers": [
+  "Q1"
+ ],
+ "status": "RISK_ACCEPTED",
+ "risk_acceptance": {
+  "evidence": "用户 2026-12-01 原话：“接受 Q1 风险，批准计划 0.3，开始实施”",
+  "accepted_blocker_ids": [
+   "Q1"
+  ]
+ }
+}
