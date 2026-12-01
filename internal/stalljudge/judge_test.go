@@ -120,7 +120,7 @@ func TestJudgePrompt(t *testing.T) {
 		_, err := Judge(context.Background(), p, sampleInput())
 		assert.NoErr(t, err)
 		assert.Eq(t, Marker, strings.SplitN(p.req.System, "\n", 2)[0])
-		assert.Eq(t, 300, p.req.MaxTokens)
+		assert.Eq(t, 2048, p.req.MaxTokens)
 	})
 }
 

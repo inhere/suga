@@ -43,8 +43,11 @@ const (
 	maxTailRunes = 600
 	// maxLastTools is how many of the latest tool calls are listed.
 	maxLastTools = 5
-	// maxOutputTokens is plenty for the one-line JSON verdict.
-	maxOutputTokens = 300
+	// maxOutputTokens leaves room for a reasoning model's thinking before the
+	// one-line JSON verdict: models.judge keeps its own thinking level, and at
+	// 300 a thinking flash model spent the whole budget thinking and replied
+	// with nothing (2026-12-01 eval: 35 of 69 empty replies).
+	maxOutputTokens = 2048
 )
 
 // ErrParse marks a reply that is not exactly the verdict JSON.
