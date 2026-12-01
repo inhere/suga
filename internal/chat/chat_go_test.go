@@ -572,7 +572,10 @@ func TestRunTurnAutoPush(t *testing.T) {
 		}
 		assert.Eq(t, 1, h.state.heldSessionCount())
 		assert.NoErr(t, h.state.runTurn("再来", false, nil))
-		assert.StrContains(t, prov.last(3), "HELD-MSG")
+		// The person's turn carries it: as an injected message of its own in front
+		// of the typed line (suga-c6v2), no longer joined into that line.
+		assert.StrContains(t, strings.Join(prov.calls[3], "\n"), "HELD-MSG")
+		assert.Eq(t, "再来", prov.last(3))
 	})
 	t.Run("a Stop hook wait is interrupted and its reply joins the push", func(t *testing.T) {
 		prov := &scriptProv{replies: []string{promise, "好了。"}}
