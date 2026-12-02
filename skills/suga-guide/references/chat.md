@@ -15,7 +15,7 @@
 | `:session` | 显示会话 ID |
 | `:compact` | 开启新段（见 `references/sessions.md` 的“分段”） |
 | `:quit` / `:exit` | 退出 |
-| `:diff` / `:diff N` | 查看最近一次 / 第 N 次完整文件改动；`chat.diff: false` 关闭预览，`chat.diff_lines` 调整预览行数 |
+| `:diff` / `:diff N` | 查看最近一次 / 第 N 次完整文件改动；worker 的写入按来源显示（前台 `[worker: <描述>]` 加 diff，后台在结束时只列文件）；`chat.diff: false` 关闭预览，`chat.diff_lines` 调整预览行数 |
 | `:code` / `:code N` | 展开上一条回答里被折叠的代码块 / 第 N 个代码块（按出现顺序，`chat.code_max_lines` 控制折叠） |
 | `:add-dir <绝对目录>[:ro\|:rw]` | 为本会话追加授权目录 |
 | `:dirs` | 列出工作区与全部附加目录（权限，以及来源：启动参数、环境变量、会话中追加、越界授权、早先会话沿用） |
@@ -26,14 +26,14 @@
 | `:queue` | 列出排队的消息（回合中按 `Tab` 排队） |
 | `:queue -d <N>` | 删除第 N 条排队的消息（序号同 `:queue` 的列表） |
 | `:queue clear` | 清空排队队列 |
-| `:checkpoints [N]` | 列出写操作快照；`N` 只看最近 N 个回合 |
-| `:undo [N] [force]` | 回滚最近 N 个有文件改动的回合；`force` 同时覆盖快照后被改过的文件 |
+| `:checkpoints [N]` | 列出写操作快照；`N` 只看最近 N 个回合。worker 的检查点按 `w:<标签>` 合并进来（时间排序），末尾提示 `:undo w:<标签>` |
+| `:undo [N] [force]` | 回滚最近 N 个有文件改动的回合；`force` 同时覆盖快照后被改过的文件。`w:<标签>` 撤销一个 worker 的全部写入（`w:<标签>.<回合>` 只撤销它的一小段）；有 worker 在运行时拒绝撤销主回合 |
 | `:model` / `:model <provider>/<model>` | 查看 / 切换主模型（见下） |
 | `:help` / `:help <命令>` | 列出本地命令和按键 / 只看某个命令的用法 |
 | `:usage` | 显示本进程与会话的 token、缓存和成本累计 |
 | `:skills [--only-names] [-n N]` | 列出本会话已加载的 skills（名字、一句说明、来源项目/内置/用户，按名排序）；`--only-names` 只列名字，`-n N` 最多 N 条并提示还有几条 |
 | `:context [--files]` | 列出当前上下文的构成与估算 token（系统提示、工具 schema 含按需加载/已加载数量、规则/记忆索引/skills 等常驻段、交接包、历史消息），口径与 `context` trace 事件一致；`--files` 只列出上下文已加载的文件（file_read 读过的文件与规则文件，最近使用在前） |
-| `:tasks [-a\|-k <ID>]` | 后台任务：默认列出运行中 + 最近 10 条已结束；`-a` 全部，`-k <ID>` 终止（可多个），`-h` 用法 |
+| `:tasks [-a\|-k <ID>]` | 后台任务：默认列出运行中 + 最近 10 条已结束；等待审批的 worker 另带 `· 等待审批（N）`；`-a` 全部，`-k <ID>` 终止（可多个），`-h` 用法 |
 | `:bg <任务>` | 派一个只读分身（见 `references/tools.md` 的“分身”一节）：带本对话全部上下文在后台运行，只回交结论，主对话继续可用。不能写文件、执行命令或上网；配置了 host hook、上下文接近上限、后台任务已满或 agents 未启用时拒绝启动并说明原因 |
 | `:go [文字]` | 开一条推回链，最多 10 次（见下“收工提示”）：不带文字推证据或未完成的计划步骤，带文字则你的话是请求。只能在提示符处用，回合进行中退回输入行 |
 | `:nudge [auto\|hint\|off]` | 显示或切换本会话的收工检查模式（回合进行中就地生效） |
@@ -127,6 +127,17 @@
 - 默认 `summary`：不逐条打印子 agent 的工具调用；等待状态行按 description 显示运行中的数量与各自调用次数，子 agent 结束时在结果旁显示调用总数与耗时。多个并行子 agent 按名字分别计数。后台分身（`type: fork` / `:bg`）也是 `agent` 类任务，照这个计数与摘要显示；它结束时的通知带报告（不超过 4000 字符时全文，超过只带前 12 行）。
 - `full` 保留逐条的 `  · <工具> <参数摘要>` 行（参数同样是按工具定制的摘要，未登记的工具仍是 JSON）；`off` 隐藏逐条进度和汇总，但 agent 工具本身的调用行与结果行不变。
 - 前台子 agent 的汇总跟随 agent 工具结果；`background: true` 的子 agent 在后台任务完成通知之前显示汇总。终端状态行沿用已有 spinner/steering 行，过长内容会按终端宽度截断。
+## worker（可写子 agent）在 chat 里
+
+worker 是 `agent` 的 `type: worker`（见 `references/tools.md` 的“worker”），chat 是唯一会就它的调用问人的入口。
+
+- **问句**：前台 worker 的写/执行调用在 chat 里当场问，问句前加来源标签 `[worker: <描述>]`，下面附这次调用会造成的 diff；选项与主 agent 自己的问句相同（`y`、`a`/`d`、“本会话允许这段文字”、危险命令的 `yes`、目录外的 `[r]/[w]/[n]`）。
+- **后台 worker**：请求先通知主 agent（`worker 子 agent 有待批准的请求，它在等回答：`，逐条列出请求 id、层与工具），主 agent 用 `task approve` / `task deny` 转交；作答后同样在 chat 里问，提示里的任务是 worker 的任务。
+- **`:checkpoints`**：worker 的检查点按 `w:<标签>` 与主会话的检查点合并、按时间排序，末尾一行提示可撤销的标签（`撤销某个 worker 的写入：w:w1 (:undo w:<标签>)`）。
+- **`:undo w:<标签>[.<回合>]`**：只恢复这个 worker 写过的文件，主会话自己的改动不动；标签是它子会话 ID（去掉 `sg_`）的前 6 位，重名时带 `-2`、`-3` 后缀，`.<回合>` 取它的第几个回合。worker 还在跑时撤销它被拒绝（先等结束或 `:tasks -k`），有 worker 在跑时 `:undo` 主回合也被拒绝；`:rewind` 照旧被运行中的后台任务拦住，执行后列出回退点之后仍存在的 worker 检查点并提示 `:undo w:<标签>`。
+- **`:tasks`**：等待审批的 worker 行带 `· 等待审批（N）`，可以随时 `-k` 终止（在途请求随之作废）。
+- **`:diff`**：前台 worker 的写入按来源 `[worker: <描述>]` 显示 diff；后台 worker 在结束时按任务 label `files` 只列出写过的文件。
+
 ## 启动提示与工具调用行
 
 - 启动提示只列每轮常用的命令（`:session`、`:compact`、`:diff`、`:quit`/`:exit`、`:help` 与换行键）；`:add-dir`/`:dirs`/`:rm-dir`、`:checkpoints`、`:undo` 照样可用、照样补全，完整列表看 `:help`。

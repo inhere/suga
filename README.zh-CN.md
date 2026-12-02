@@ -21,7 +21,7 @@ Suga 是用 Go 写的个人编码 Agent。同一个持久会话引擎提供两�
 - **开发工具**：分段读文件、列目录、内容/文件名搜索、精确字符串修改、shell 命令（Windows 用 PowerShell）、网页抓取与搜索。
 - **默认安全**：不开启就是只读；chat 写文件、执行命令前先询问；文件工具限制在工作区内；网页抓取拒绝内网地址。
 - **持久会话**：单个 SQLite 库，支持续接、自动压缩、计划、会话交接，以及用于 trace 和统计的事件记录。
-- **子 agent 与后台任务**：只读子 agent 只带回报告；长命令、监听任务在后台运行，结束时通知模型。
+- **子 agent 与后台任务**：子 agent 只带回报告——`explore`、`research`、`fork` 只读，另有可写的 `worker`（它的调用照样要人批准）；长命令、监听任务在后台运行，结束时通知模型。
 - **Skills**：读取标准 `SKILL.md`，按需列出或检索；内置配置与使用向导 `suga-guide`。
 - **MCP**：接入 stdio MCP 服务，放行名单控制，工具多时延迟加载。
 - **持久记忆**：跨会话的用户与项目记忆，后端可换（files、gofer 或外部命令）。
@@ -88,7 +88,7 @@ providers:
 
 详细说明：[references/chat.md](skills/suga-guide/references/chat.md)
 
-- **本地命令**：`:session`、`:compact`、`:quit`/`:exit`、`:diff [N]`、`:model [p/m]`、`:add-dir`/`:dirs`/`:rm-dir`、`:help`、`:usage`、`:tasks [-a|-k <ID>]`（运行中+最近结束；`-a` 全部，`-k` 终止）、`:bg <任务>`（派一个只读分身，见下“子 agent”）、`:go [文字]`（开一条推回链，最多 10 次，在计划完成、模型提问、连续 2 次没有进展、你插话/排队/改模式/Esc 等时自动停并显示 `⏹ :go 已停止：<原因>（自动推回 N 次）`，每次自动推回显示浅蓝色的 `↻ :go 自动推回（第 N/M 次）：<证据>`：不带文字时推上一回合的收工检查证据或计划未完成步骤，两者都没有且本会话已有回合时发通用的“继续”请求，带文字时你的话就是请求）、`:nudge [auto|hint|off]`（显示/切换本会话的收工检查模式，起始值 `agents.nudge_chat`）；只认本地键盘输入。收工检查之外还有“中途停下判定”：`agents.nudge_judge`（默认 `on`，`agents.nudge` 开着才生效）——规则没有可推的证据时，`run` 和 chat 的 auto 模式让小模型判断“只说了一句下一步就停下”的回合是否没做完（回合要有成功的工具调用、不以问句结尾），只有判 `continue` 才推回，kind 为 `stall`，与 promise 共用每次 run 2 次的上限、`--verify` 不跳过；超时（固定 20 秒）、出错、格式不符都不推回。判定模型依次取 `models.judge`、`models.compact`、主模型（`low` 推理强度；受保护的 `models.judge_thinking` 可在两条路径上覆盖这个档位，各 provider 档位不同，command-code 无 `minimal`，外部来源裁决同样适用，其输出上限为 2048 token），会向它的 provider（可能不是主模型的）发送脱敏后的请求（最多 2 KiB）、回答末尾约 600 字、工具调用次数与最近 5 次的工具名和成败；用量写进 trace 的 `nudge`/`judge` 事件，不计入会话预算。chat 里判定在回答显示之后进行并有转圈，`chat.steering` 开着时 Esc 或单次 Ctrl-C 取消判定、不退出 chat，判定期间 Tab 排队或插话、或用 `:nudge` 改了模式，都会放弃这次推回；`chat.steering` 关闭时判定期间不读按键，单次 Ctrl-C 是 SIGINT，照旧退出 chat。在 `nudge-rules.yaml` 里写 `stall-judge` 不生效，请用 `agents.nudge_judge` 开关。
+- **本地命令**：`:session`、`:compact`、`:quit`/`:exit`、`:diff [N]`（worker 的写入按来源显示 `[worker: <描述>]`）、`:model [p/m]`、`:add-dir`/`:dirs`/`:rm-dir`、`:help`、`:usage`、`:tasks [-a|-k <ID>]`（运行中+最近结束，worker 等待审批时另显示 `等待审批（N）`；`-a` 全部，`-k` 终止）、`:bg <任务>`（派一个只读分身，见下“子 agent”）、`:go [文字]`（开一条推回链，最多 10 次，在计划完成、模型提问、连续 2 次没有进展、你插话/排队/改模式/Esc 等时自动停并显示 `⏹ :go 已停止：<原因>（自动推回 N 次）`，每次自动推回显示浅蓝色的 `↻ :go 自动推回（第 N/M 次）：<证据>`：不带文字时推上一回合的收工检查证据或计划未完成步骤，两者都没有且本会话已有回合时发通用的“继续”请求，带文字时你的话就是请求）、`:nudge [auto|hint|off]`（显示/切换本会话的收工检查模式，起始值 `agents.nudge_chat`）；只认本地键盘输入。收工检查之外还有“中途停下判定”：`agents.nudge_judge`（默认 `on`，`agents.nudge` 开着才生效）——规则没有可推的证据时，`run` 和 chat 的 auto 模式让小模型判断“只说了一句下一步就停下”的回合是否没做完（回合要有成功的工具调用、不以问句结尾），只有判 `continue` 才推回，kind 为 `stall`，与 promise 共用每次 run 2 次的上限、`--verify` 不跳过；超时（固定 20 秒）、出错、格式不符都不推回。判定模型依次取 `models.judge`、`models.compact`、主模型（`low` 推理强度；受保护的 `models.judge_thinking` 可在两条路径上覆盖这个档位，各 provider 档位不同，command-code 无 `minimal`，外部来源裁决同样适用，其输出上限为 2048 token），会向它的 provider（可能不是主模型的）发送脱敏后的请求（最多 2 KiB）、回答末尾约 600 字、工具调用次数与最近 5 次的工具名和成败；用量写进 trace 的 `nudge`/`judge` 事件，不计入会话预算。chat 里判定在回答显示之后进行并有转圈，`chat.steering` 开着时 Esc 或单次 Ctrl-C 取消判定、不退出 chat，判定期间 Tab 排队或插话、或用 `:nudge` 改了模式，都会放弃这次推回；`chat.steering` 关闭时判定期间不读按键，单次 Ctrl-C 是 SIGINT，照旧退出 chat。在 `nudge-rules.yaml` 里写 `stall-judge` 不生效，请用 `agents.nudge_judge` 开关。
 - **输入**：Up/Down 历史（默认只翻当前会话的输入，`chat.history_scope: project` 翻整个项目、`all` 跨项目翻动）、Ctrl+R 反查（默认搜整个项目）、`:` 命令与目录 Tab 补全；多行输入用 `Ctrl+Enter`/`Ctrl+J`（Windows）或 `Alt+Enter`。
 - **插话（steering）**：模型干活时提示符变成 `↳ `，回车把这句插进当前回合；`Tab` 把这句排到本轮结束后（下一条用户消息，`:queue` 列出、`:queue clear` 清空）；`Esc` 只中止本轮，3 秒内两次 `Ctrl-C` 才退出；回合中 `:nudge`、`:queue` 就地生效，其他 `:` 命令（`:go`、`:quit`、`:session` 等）退回输入行、回合结束后在提示符执行，`Tab` 也不会把命令排队。
 - **`!` 本地命令**：`!cmd` 直接在本地 shell 执行、不叫模型；`!!cmd` 把结果附在下一条消息里给模型。
@@ -130,7 +130,7 @@ providers:
 - **工具**：`file_read`/`file_list`/`file_grep`/`file_find`、`web_fetch`/`web_search`、`skill`、`session_search`/`recall`、`session_timeline`（只读：按时间顺序列出本会话的关键时刻）、`agent`、`memory`、`file_write`/`file_edit`/`file_remove`、`shell_exec`、`task`。
 - **默认只读**：写工具需 `run --allow-write`、chat 的 `tools.allow_write: true` 或 ACP `default` 模式；`--read-only` 永远优先。
 - **审批**：`tools.approval: ask` 时写/shell 前询问：`y` 一次，`a`/`d` 对同一范围（命令前缀、目录、路径）本会话允许或拒绝，可选写回规则文件；递归删除根目录、工作区等危险命令总要手动输入 `yes`。
-- **回滚改动**：`file_write`/`file_edit`/`file_remove` 改文件前自动快照；chat 里 `:checkpoints` 查看、`:undo [N] [force]` 回滚，CLI 用 `suga session undo <session>`；`shell_exec` 的改动只列出、不回滚（`tools.snapshots.*`）。
+- **回滚改动**：`file_write`/`file_edit`/`file_remove` 改文件前自动快照；chat 里 `:checkpoints` 查看（worker 的检查点按 `w:<标签>` 列出）、`:undo [N] [force]` 回滚，`:undo w:<标签>[.<回合>]` 只撤销一个 worker 的写入，CLI 用 `suga session undo <session>`；`shell_exec` 的改动只列出、不回滚（`tools.snapshots.*`）。
 - **审批规则**：`tools.approval_rules` 从 `$SUGA_HOME/approval-rules.yaml` 与 `<workspace>/.suga/approval-rules.yaml` 读取 `allow`/`ask`/`deny` 规则（工具、命令与路径 glob）；取最强命中，项目级 `allow` 需 `project_trust`，规则不会放开受保护路径（`$SUGA_HOME`、`.suga/`、`.git/`）。
 - **目录**：`--add-dir <绝对目录>[:ro|:rw]` / `SUGA_ADD_DIRS` 追加授权目录；`SUGA_ADD_DIRS` 在所有平台都用逗号分隔（路径含逗号时请改用可重复的 `--add-dir` 参数）；chat 中越界访问会询问 `[r]/[w]/[n]`。
 - **只读根**：自动识别依赖源码缓存与 idev-std 目录（`tools.dependency_roots`、`tools.standards_roots`），也可用 `tools.read_roots` 显式配置。
@@ -143,8 +143,8 @@ providers:
 
 详细说明：[references/tools.md#子agent](skills/suga-guide/references/tools.md#子agent)
 
-- `agent` 工具把独立任务交给只读子 agent，只把最终报告带回父上下文。
-- `explore`（默认，工作区只读工具）、`research`（再加 `web_fetch`、`web_search`）与 `fork` 三种类型。
+- `agent` 工具把独立任务交给子 agent，只把最终报告带回父上下文。`explore`、`research`、`fork` 都是只读的；`worker`（见下）可以写。
+- `explore`（默认，工作区只读工具）、`research`（再加 `web_fetch`、`web_search`）、`fork` 与 `worker`（`explore` 的读工具加写工具与 `shell_exec`，工作区根为 `cwd`）四种类型。
 - `background: true` 作为后台任务运行，用 `task wait` 取报告，可并行派多个。
 - 上限 `agents.max_steps`（30）、`agents.max_tokens`（400000）、`agents.timeout`（10m）；`agents.model` 可换便宜模型；留空时子 agent 用会话当前模型（含 `:model` 切换后的）。
 - 每次调用是一个子会话：`suga session list --agents` 列出，用量计入父会话。
@@ -156,6 +156,12 @@ providers:
 - `:bg`（仅 chat）在几种情形下拒绝启动并说明原因：配置了 host hook、系统提示读运行状态（`prompt_state`）、种子超过上下文阈值（提示改用 `agent` 的 `explore` 并把背景写进 prompt）、会话里还没有完成的回合（无基准可用）。host hook 只拦 `:bg`，模型自己调的 `type: fork` 照常启动，因为它用的是刚发出的那次请求。
 - 观测：子会话带 `agent_type=fork` 与会话 meta `fork_base=<基准请求所在回合>|<call 或 bg>`；它的首个 model 事件带 `fork_reuse=prefix|rebuilt`（`rebuilt` 时另有 `fork_reuse_note` 说明原因），要与主循环的命中率对比就看这里。
 - 与 `:fork N` 不是一回事：后者把历史复制到新会话供你继续聊，分身只做一次只读任务、最后化为一篇报告。
+- **worker（可写子 agent，`type: worker`）**：能写文件、执行命令的子 agent，入口是 chat、ACP 的 `default` 模式与 SDK 的 `AllowWrite`。需要写模式、非 `--read-only`、`agents.enabled` 与受保护的 `agents.worker`（默认 `true`）；`suga run` 不提供 worker。`cwd` 是它的工作区根——工作区内已存在的目录或 `:rw` 附加目录（默认本会话工作区），可写范围就是 `cwd` 加本会话其它 `:rw` 目录。工具只有文件工具与 `shell_exec`：不能上网、不能再派子 agent、没有 `task` 与 `memory`，也不能自己问人。每次调用都以改动清单收尾（改了几个文件、跑了几条 shell 命令、送达与未送达的消息、审批与被拒次数），后台运行的写过的文件另记在任务 label `files`，前台报告把这些计数放进 metadata。结果随你的下一次请求回到会话。
+- **worker 的权限不超过主会话**：每次写文件与执行命令都按主会话的策略判定。规则 `deny` 就是拒绝，永远不会变成一次询问；危险删除拦截、外部来源检查与目录外规则和主链一致。放行只能由人做：前台 worker 直接在 chat 里问（问句以 `[worker: <描述>]` 开头，并显示这次调用会造成的 diff），后台 worker 的请求会以通知唤醒主会话（通知列出它的全部未处理请求），模型用 `task approve` 转给你——`--approve auto` 下照样问——或用 `task deny` 拒绝。逐层按主链顺序问（外部来源 → 危险 → 目录外 → 策略）；回答“总是允许”或批准目录外，作用于主会话的会话规则与附加目录，效果和主 agent 自己回答一样。等待上限 30 分钟，期间暂停 worker 自己的时间限制；被拒绝或超时的请求算一次拒绝（每回合 3 次拒绝结束回合）；kill 任务会让在途请求作废。
+- **只有 chat 会问**：ACP 与 SDK 下，非硬危险删除与外部来源命中直接拒绝，和主 agent 一致；只有 chat 会问人。ACP 的后台 worker 没有自己的裁决模型（派活那个 prompt 的运行时已关闭），外部来源命中在那里同样直接拒绝。`agents.worker: false` 对 chat、ACP、SDK 都生效。gofer 的 `permission_policy: off` 下，worker 的写入与命令同样无人审批，与主 agent 相同。
+- **写入账本**：会话派出过 worker 之后，本会话与它的各 worker 的文件工具会记下每个路径的最后写入者；别人写过、而当前写入者在那之后没读过时，`file_write`/`file_edit`/`file_remove` 被拒绝并提示“<路径> 已被 <写入者> 改过，先读再写”。已不存在的文件总是可以写。`shell_exec` 或其它进程写的不在保护范围内，所以两个 worker 改同一个文件时，只有走文件工具才受保护。`:undo` 之后这些路径的写入者记为 `undo`，再写之前需要重新读一次。
+- **给 worker 发消息**：`task send`（id + message）把消息随任意后台子 agent 的下一次请求送达，形式为 `[来自主 agent 的消息] …`；它还没开始时先缓冲（至多 8 条）随首个请求送达。任务已结束、正在收尾、队列满或不能收消息时结果里写明原因；未送达的消息列在结束结果里。
+- **会计时的上限**：`tasks.max_duration` 按真实时间计，等待审批的时间也算进去（只有 worker 自己的时间限制被暂停）；worker 不接收作业截止（`run.deadline_env`），暂停的等待不会让它的剩余时间提示算错。
 
 ## Skills
 
