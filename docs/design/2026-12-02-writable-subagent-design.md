@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # suga 可写子 agent（worker）设计
 
-> 状态：Draft 0.6 / 待批准（第 2 轮两轴 PASS；0.5、0.6 的修订未复核）；issue `suga-z23s`
+> 状态：Draft 0.6 / 已批准（2026-12-02）；issue `suga-z23s`
 
 - 思考模式：RIGOROUS；expansion_policy=DEFER_OR_REQUEST。
 - 核心目标：`agent` 工具新增可写文件、可执行 shell 的子 agent 类型 `worker`。worker 可以前台或后台运行，可以并行；主 agent 可以在 worker 运行中给它发消息；worker 的权限不超过主会话。
@@ -541,3 +541,5 @@ suga-z23s。现在的子 agent 都是只读的，主会话没法把一件改动�
   - 批准时披露：
     - 第 2 轮两轴均 PASS，无开放 `CORE_BLOCKING`；
     - 0.5 按用户决定改写了 D3–D5，并处理了第 2 轮的纠正项，这些修订未复核。
+
+批准记录：2026-12-02 用户原话“批准设计 0.6”。回应的批准请求披露了：第 2 轮两轴 PASS；0.5（审批转交）与 0.6（sugasdk 跟随 `AllowWrite`）的修订未复核；待确认 ②–⑧ 七处细化。
