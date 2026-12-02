@@ -26,6 +26,8 @@ const (
 type TaskTool struct {
 	m       *tasks.Manager
 	maxWait time.Duration
+	// approvals runs approve and deny (SetApprovals); nil: they find no request.
+	approvals TaskApprovals
 }
 
 // NewTaskTool returns the task tool over m; maxWait caps a wait timeout
@@ -44,7 +46,8 @@ func (t *TaskTool) Description() string {
 		"or by agent, a sub-agent whose output is its report). " +
 		"action list: every task and its state. output: lines of a task's output (default the last 100; " +
 		"offset/limit page from a line, grep filters by RE2). wait: block until the task ends (a watch: until its " +
-		"next run is done) or timeout seconds pass, then its state and last lines. kill: stop the task and its child processes."
+		"next run is done) or timeout seconds pass, then its state and last lines. kill: stop the task and its child processes." +
+		workerTaskActions
 }
 
 // ToolMeta: it only acts on tasks this session started, so it is agent
@@ -60,12 +63,15 @@ func (t *TaskTool) Schema() api.ToolSchema {
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"action":  map[string]any{"type": "string", "enum": []any{"list", "output", "wait", "kill"}},
-				"id":      map[string]any{"type": "string", "description": "Task id, e.g. t1 (output, wait, kill)"},
+				"action":  map[string]any{"type": "string", "enum": []any{"list", "output", "wait", "kill", "send", "approve", "deny"}},
+				"id":      map[string]any{"type": "string", "description": "Task id, e.g. t1 (output, wait, kill, send, approve, deny)"},
 				"offset":  map[string]any{"type": "integer", "description": "output: first line, 1-based (default: the last lines)"},
 				"limit":   map[string]any{"type": "integer", "description": fmt.Sprintf("output: lines to return (default %d, max %d)", defaultTaskLines, maxTaskLines)},
 				"grep":    map[string]any{"type": "string", "description": "output: only lines matching this RE2 pattern"},
 				"timeout": map[string]any{"type": "integer", "description": fmt.Sprintf("wait: seconds (default %d, max %d)", int(defaultTaskWait.Seconds()), int(t.maxWait.Seconds()))},
+				"message": map[string]any{"type": "string", "description": "send: the text for the sub-agent"},
+				"request": map[string]any{"type": "string", "description": "approve, deny: the approval request id from the notice"},
+				"reason":  map[string]any{"type": "string", "description": "deny: why, passed on to the worker"},
 			},
 			"required": []any{"action"},
 		},
@@ -95,8 +101,10 @@ func (t *TaskTool) Execute(ctx context.Context, call api.ToolCall) (*api.ToolRes
 		if info, err = t.m.Kill(sid, id); err == nil {
 			text = tasks.Describe(info) + withTail(info)
 		}
+	case "send", "approve", "deny":
+		text, err = t.workerAction(ctx, sid, action, id, args)
 	default:
-		err = fmt.Errorf("action must be list, output, wait or kill, got %q", action)
+		err = fmt.Errorf("action must be list, output, wait, kill, send, approve or deny, got %q", action)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("task: %w", err)
