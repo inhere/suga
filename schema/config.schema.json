@@ -38,6 +38,10 @@
             "string",
             "number"
           ]
+        },
+        "worker": {
+          "description": "是否允许子 agent 以 worker 身份写文件、执行命令（受保护键）",
+          "type": "boolean"
         }
       },
       "type": "object"
