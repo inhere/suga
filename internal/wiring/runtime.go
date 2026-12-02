@@ -3,6 +3,7 @@
 package wiring
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -141,6 +142,9 @@ type Options struct {
 	// sharing a mutable policy with an already-running child.
 	approvalPolicy   *approvalPolicy
 	approvalSnapshot func() approvalPolicy
+	// Worker is the entry's seam for writable sub-agents (type worker): the
+	// switch, and for ACP the session-level origin set, policy and asker.
+	Worker WorkerOptions
 }
 
 // Runtime is one assembled personal runner and the resources it owns.
@@ -555,13 +559,15 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 	// forkTool is the agent tool itself (nil when agents are disabled): chat's :bg
 	// starts its forks through it, so both entries refuse in the same way.
 	var forkTool *native.AgentTool
+	var sa *subAgents
 	if agentSettings.Enabled {
-		forkTool = native.NewAgentTool(&subAgents{fork: forkBind, modelSpecs: modelSpecs, workspace: workspace, ruleCWD: ruleCWD, mainModel: opts.Model, projectMemoryKey: opts.ProjectMemoryKey,
+		sa = &subAgents{fork: forkBind, modelSpecs: modelSpecs, workspace: workspace, ruleCWD: ruleCWD, mainModel: opts.Model, projectMemoryKey: opts.ProjectMemoryKey,
 			noProjectRules: opts.NoProjectRules, ruleFile: ruleFile, settings: agentSettings, addDirs: dirs, readDeny: readDeny,
 			budget: personal.BudgetSettings{Tokens: budget.Tokens, CostUSD: budget.CostUSD, Scope: budget.Scope,
 				Estimate: budget.Estimate, EstimateFactor: budget.EstimateFactor, NoticeRatio: budget.NoticeRatio},
 			deadlineEnv:    appconfig.ReadRunDeadlineEnv(),
-			policySnapshot: approvalSnapshot, translator: translator})
+			policySnapshot: approvalSnapshot, translator: translator}
+		forkTool = native.NewAgentTool(sa)
 		forkTool.SetModels(sortedModelRefs(modelSpecs))
 		if opts.Tasks != nil {
 			forkTool.SetTasks(opts.Tasks)
@@ -631,12 +637,13 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 	removeDisabledTools(capabilities.Registry)
 	// Text copied from a web or MCP result into a write or exec call is asked
 	// about again (guardExternalOrigin); originObserver feeds it the results.
-	origin := tools.NewExternalOrigin()
+	origin := cmp.Or(opts.Worker.Origin, tools.NewExternalOrigin())
 	judge, err := newOriginJudge(settings, provider, estimateOptionsForBudget(budget.Tokens, budget.CostUSD, budget.Estimate, budget.EstimateFactor))
 	if err != nil {
 		_ = capabilities.Close()
 		return nil, err
 	}
+	wireWorker(opts, sa, forkTool, taskToolOf(capabilities.Registry), chatApproverOf(opts.Approver), origin, judge, allowWrite, agentSettings)
 	approvalLayer := tools.NewApproval(capabilities.Registry, guardExternalOrigin(guardDangerous(opts.Approver, opts.ApprovalMode), chatApproverOf(opts.Approver), origin, opts.ApprovalMode, judge))
 	approvalLayer.SetDisabled(disabledToolHints(capabilities.Registry, opts))
 	vis, err := newToolVisibility(capabilities.Registry, &originObserver{inner: approvalLayer, origin: origin}, contextWindow,

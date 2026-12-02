@@ -194,7 +194,7 @@ func runPersonalWithOptions(ctx context.Context, mode string, opts personalOptio
 	wopts := opts.wiringOptions(mode)
 	wopts.AddDirs = dirs
 	wopts.Tasks = taskManager
-	runtime, err := wiring.OpenCLI(ctx, wopts)
+	runtime, err := openCLI(ctx, wopts)
 	if err != nil {
 		taskManager.Close()
 		return err
@@ -309,6 +309,9 @@ func NewPersonalCommand(ctx context.Context, mode string, stdin io.Reader, stdou
 	return cmd
 }
 
+// openCLI is wiring.OpenCLI behind a variable so a test can capture the options.
+var openCLI = wiring.OpenCLI
+
 // wiringOptions maps the CLI flags to the runtime assembly options. mode "chat"
 // sets ChatMode (tools.allow_write and the chat approver apply only there).
 func (o personalOptions) wiringOptions(mode string) wiring.Options {
@@ -326,6 +329,8 @@ func (o personalOptions) wiringOptions(mode string) wiring.Options {
 		MaxSteps:        o.MaxSteps,
 		MaxOutputTokens: o.MaxOutputTokens,
 		Budget:          o.Budget,
+		// Writable sub-agents (type worker) are offered in chat only.
+		Worker: wiring.WorkerOptions{Enabled: mode == "chat"},
 	}
 }
 

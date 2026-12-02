@@ -83,7 +83,7 @@ func RunPersonalACP(ctx context.Context, input io.Reader, output io.Writer, appr
 		// a tainted session are confirmed through the gate's permission request.
 		runtime, err := wiring.Open(ctx, wiring.Options{Workspace: workspace, RuleCWD: workspace, AllowWrite: !readOnly,
 			MemoryReadOnly: readOnly, MemoryConfirm: memoryConfirm, ApprovalMode: approval, Servers: servers, Hooks: hooks, Approver: approver,
-			Tasks: taskManager})
+			Tasks: taskManager, Worker: wiring.WorkerOptions{Enabled: !readOnly}})
 		if err != nil {
 			return acpserver.Runtime{}, err
 		}

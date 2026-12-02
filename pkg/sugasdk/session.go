@@ -101,6 +101,7 @@ func (e *Engine) OpenSession(ctx context.Context, id string, opts SessionOptions
 		HostContext: opts.HostContext, Approver: opts.Approver,
 		MemoryConfirm: memoryConfirmAdapter(opts.MemoryConfirm), NoSessionEnv: opts.NoSessionEnv,
 		TaintTools: opts.TaintTools, ApprovalMode: approval, ReadDeny: opts.ReadDeny,
+		Worker: wiring.WorkerOptions{Enabled: opts.AllowWrite},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("sugasdk: assemble session runtime: %w", err)
