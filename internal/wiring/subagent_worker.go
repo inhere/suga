@@ -46,6 +46,9 @@ type workerHost struct {
 	judge    *originJudge // nil for an ACP background worker (V9)
 	parent   *forkHost    // late-bound parent Runner: LatestTypedRequest
 	tasks    *tasks.Manager
+	// approvals carries out task approve / deny and owns the request cap; nil
+	// (no task tool): a background worker has nobody to forward a question to.
+	approvals *taskApprovals
 	// approval is the start-up tier: trust skips the external-origin layer and
 	// hands non-hard dangerous deletes to the next layer, like the main chain.
 	approval   tools.ApprovalMode
@@ -216,6 +219,8 @@ func (s *subAgents) assembleWorker(req native.AgentRequest, cwd string, clock *p
 		return nil, used, nil, err
 	}
 	approver := s.newWorkerApprover(req, cwd, clock, ch, run)
+	events := &runnerEvents{run: run}
+	s.wireForward(approver, req, clock, events)
 	approval := tools.NewApproval(processLedger().wrap(registry, req.ParentSession, func(context.Context) string { return cwd }), approver)
 	approval.SetDisabled(workerDisabledHints(registry, s.translator))
 	dbPath, err := appconfig.ResolveCoreStorePath()
@@ -265,6 +270,7 @@ func (s *subAgents) assembleWorker(req native.AgentRequest, cwd string, clock *p
 		return nil, used, nil, err
 	}
 	sessionEnv.Bind(runner)
+	events.bind(runner)
 	return runner, used, func() { _ = repo.Close() }, nil
 }
 
