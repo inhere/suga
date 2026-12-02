@@ -89,13 +89,15 @@ func BuildChatTasks(tr i18n.Translator, items []tasks.Info, now time.Time, showA
 
 // chatTaskLine is one task of the :tasks listing. A task told to run on a
 // named model shows it after its summary (the model passed per call, not the
-// default one, so the line says which run costs what).
+// default one, so the line says which run costs what). A worker waiting for an
+// approval says so, with how many requests wait (Info.Approvals, design D8):
+// the person answers them through the main agent's task approve.
 func chatTaskLine(tr i18n.Translator, item tasks.Info, now time.Time) string {
 	summary := termtext.Clean(item.Summary)
 	if ref := termtext.Clean(item.Labels["model_param"]); ref != "" {
 		summary += " [" + ref + "]"
 	}
-	return tr.T("cmd.tasks.line", map[string]any{
+	line := tr.T("cmd.tasks.line", map[string]any{
 		"id":      termtext.Clean(item.ID),
 		"status":  termtext.Clean(string(item.Status)),
 		"summary": summary,
@@ -103,6 +105,10 @@ func chatTaskLine(tr i18n.Translator, item tasks.Info, now time.Time) string {
 		"last":    taskLastActivity(item).Local().Format("15:04:05"),
 		"kind":    termtext.Clean(item.Kind),
 	})
+	if item.Approvals > 0 {
+		line += tr.T("cmd.tasks.approvals", map[string]any{"count": item.Approvals})
+	}
+	return line
 }
 
 // taskLastActivity is when the task last did something: its end, or the start of
