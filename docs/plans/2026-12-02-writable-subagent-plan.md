@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 可写子 agent（worker）实施计划
 
-> 状态：Draft 0.4
+> 状态：Draft 0.5
 > issue：suga-z23s
 
 - 思考模式：RIGOROUS；expansion_policy=DEFER_OR_REQUEST。
@@ -26,6 +26,7 @@
 | 0.2 | 2026-12-02 | Claude | 处理第 1 轮（PS1–PS27、PG1–PG7）：<br>- 拆分：T5、T7 各拆 a/b，T9 排在 T7a 之后；<br>- 新增：D8 计数与审批事件、Mailbox 的 `Attach/Withdraw/Take(done)`、预开收件箱的交接锁、`runtime_worker.go` 与行数预算、`chat.go` 不改、偏离表、授权细化 |
 | 0.3 | 2026-12-02 | Claude | 处理第 2 轮（PS2-1–PS2-15、PG2-1–PG2-9 与第 1 轮的 6 项 PARTIAL）：<br>- worker 判定改为策略优先：规则拒绝永不转成 Ask，`task approve` 前后重判；<br>- Mailbox 不在锁内调 Reporter，`Withdraw` 返回是否撤回；<br>- 提前返回的消息进 `Returned`；运行判定改用心跳；<br>- 入口开关移到 `run.go`；账本处理已删除的文件；<br>- `:diff` 只记成功写入，后台用结构化文件列表；标签创建时固定；<br>- 偏离表加 V9、V10；任务数统一；GR108–GR110；真实模型夹具位置；篇幅压到 1150 行以内 |
 | 0.4 | 2026-12-02 | Claude | 处理第 3 轮（PS3-1–PS3-8）：<br>- 判定：只读工具也先过策略；危险删除与外部来源在 ACP、sugasdk 按用户选择 A 直接拒绝（V11）；按主链的顺序逐层问，每层的选项与效果同主链；<br>- `:diff` 在 tool_call 时算好；通知串行化；账本对不存在的文件一律放行；<br>- 测试接缝；标签在写事务内分配；`taskTool` 判 nil |
+| 0.5 | 2026-12-02 | Claude | 处理第 4 轮（窄范围）：外部来源层命中先裁决、已记住的片段也不跳过（PS4-1，阻断）；片段记在主会话；`write_roots` 在写事务内追加；`Progress` 在 `notifyMu` 内重设；T7a 请求来源措辞 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -50,6 +51,7 @@
 | 第 3 轮 | PS3-2（阻断，用户选 A） | ACP、sugasdk 没有 chat 审批器：非硬危险删除、外部来源命中（裁决不是 allow）直接拒绝，同 `danger_guard.go:75`、`origin_guard.go:158`；只有 chat 会问。V9 改写，新增 V11，T11 文案随之改；补“不发权限请求、不生成审批请求”的用例（T5b、T9） |
 | 第 3 轮 | PS3-3 | 不再合并成一个问题：按主链的顺序逐层问（外部来源 → 危险 → 目录外 → 策略），每层的选项与效果同主链；目录外的 r/w 同时更新主会话目录与 worker 的 `write_roots`；后台的 `task approve` 在一次强制 Ask 里逐层问；每次回答后重判策略（T1、T5a、T5b、T7a、T9） |
 | 第 3 轮 | PS3-4–PS3-8 | `:diff`：tool_call 时算好 `Change` 暂存，成功后再发（T3）；`notifyMu` 让通知串行化，加 100 轮并发用例（T1）；账本对不存在的文件一律放行（T8）；`run.go` 包级 `openCLI` 变量与可注入的心跳间隔（T3、T5b）；标签在 store 写事务里分配；`taskTool` 为 nil 时跳过（T3、T5b、T7a）；V9 类别名 |
+| 第 4 轮 | PS4-1（阻断）、PS4-2–PS4-5 | 外部来源层命中先裁决，已记住的片段遇 deny 也拒绝、遇 ask 只通过本层不算人已确认（T5b，新增用例与反向验证）；片段记在主会话；`write_roots` 写事务内追加；`Progress` 在 `notifyMu` 内重设；T7a 措辞 |
 | 第 2 轮 | PG2-1–PG2-9 | 篇幅压缩；范围补 `Makefile` 与测试文件，V7 删掉 `runtime_methods.go`；Gate 点名 V2、V4 并给出仪式成本数字；`subagent_worker.go` ≤ 600 行；任务书写入 GR108–GR110；真实模型夹具位置；建 ledger |
 
 ## 目标与完成定义
@@ -346,7 +348,7 @@
      - 锁：
        - Mailbox 从不在持有 `b.mu` 时调用 Reporter，避免 `t.mu → b.mu` 反向加锁；通知另用 `notifyMu` 串行化，顺序为 `notifyMu` → `b.mu`（取文字后即放）→ Reporter；
        - 未处理请求数存在原子变量 `pending` 里，`snapshot` 读它，不拿 `b.mu`。
-     - 进度：每次 `Request`、`Take`、`Withdraw`、`answer`、`Close` 之后，按剩余未处理数重设 `Progress`，为 0 时清空。`Describe` 不改。
+     - 进度：每次 `Request`、`Take`、`Withdraw`、`answer`、`Close` 之后，在 `notifyMu` 内按剩余未处理数重设 `Progress`，为 0 时清空（与通知同序）。`Describe` 不改。
      - `Reporter` 接口加 `QuietNotify(text string)`：不调 `OnNotice`，替换同一任务未取走的运行中通知。
      - `tasks.go` 接线：`Spec.Mailbox`；`finish` 调 `Close`（可重复调用）；新字段 `Info.Approvals` 取自原子计数。
   3. native `task.go` 加 `task_worker.go`：
@@ -589,9 +591,9 @@
      ```
 
      - 每层的问法与效果同主链：
-       - `origin`：同 `originGuard.confirm`（`origin_guard.go:193-238`），允许或“本会话允许这段文字”（`ExternalOrigin.Allow`）；确认后跳过本调用的 `policy` 层，同 `originConfirmed`；
+       - `origin`：同 `originGuard.confirm`（`origin_guard.go:193-238`），允许或“本会话允许这段文字”（`ExternalOrigin.Allow`，记在**主会话**的外部来源实例上，与待确认 ⑦ 一致）；确认后跳过本调用的 `policy` 层，同 `originConfirmed`；
        - `danger`：同 `dangerGuard.confirm`，输入 yes 才放行，没有 always；
-       - `outside`：同 `askOutsideDir`（`chat_approver.go:492-521`），回答 r/w 把目录加进主会话；选 w 时还用 `PatchSessionMeta` 把目录追加进该 worker 子会话的 `write_roots`。worker 的工具与主会话共用同一个 `*native.AddDirs`，所以新目录即时生效；
+       - `outside`：同 `askOutsideDir`（`chat_approver.go:492-521`），回答 r/w 把目录加进主会话；选 w 时还把目录追加进该 worker 子会话的 `write_roots`：用 store 新增的 `AppendSessionMetaList(ctx, id, key, value)`，在 `beginWriteTx` 写事务里读出、去重、追加、写回（`PatchSessionMeta` 按键整值覆盖，不能直接用）。worker 的工具与主会话共用同一个 `*native.AddDirs`，所以新目录即时生效；
        - `policy`：走 `askAndApply` 的回答分支，always 沿用 `scope.allowAlways`（不允许时按拒绝）与 `PersistAsk` 追问；`Forced` 时即使规则或 auto 放行也问。
      - Ctrl-C（`errAskCancelled`）映射为拒绝，主回合不中止。
   3. `chat/ask.go`：
@@ -693,7 +695,7 @@
      2. 白名单外的工具：白名单拒绝。
      3. 策略预判（所有工具，含只读，同 `chat_approver.go:141`、`wiring/subagent.go:209`）：chat 用 `classifyWorker`，ACP 用 `policy.DecideWorker`，sugasdk 没有这一步。RuleDeny 立刻返回规则拒绝，不生成任何问题或请求。只读工具只再经过第 7 步（目录外）和第 8 步（策略 Ask），不经第 4–6 步。
      4. 硬危险删除：规则拒绝。
-     5. 外部来源层（按会话链 `[ctx 会话, parent]` 查，命中且不是已记住的片段）：裁决用父会话的 `LatestTypedRequest`（`host.parent.get()`）。allow：本层通过；deny：规则拒绝；ask、出错或没有裁决：chat 问 `origin` 层，ACP 与 sugasdk 拒绝（V11、V9）。trust 档不查这一层（同 `guardExternalOrigin`）。
+     5. 外部来源层（按会话链 `[ctx 会话, parent]` 查，**只要命中就先跑裁决，已记住的片段也不例外**，同 `origin_guard.go:125-170` 的先裁决、后查记住）：裁决用父会话的 `LatestTypedRequest`（`host.parent.get()`）。allow：本层通过；deny：规则拒绝（已记住的片段同样拒绝）；ask、出错或没有裁决：ACP 与 sugasdk 一律拒绝（V11、V9，同 `origin_guard.go:158` 在查记住之前就拒绝）；chat 下已记住的片段本层通过，但不算人已确认，第 8 步照常判（同 `:162-170`），未记住的问 `origin` 层。trust 档不查这一层（同 `guardExternalOrigin`）。
      6. 非硬危险删除：chat 问 `danger` 层（输入 yes 后本调用放行，同 `danger_guard.go:79-81`，只多了第 3 步的规则预判）；ACP 与 sugasdk 拒绝（V11）；trust 档交给下一层。
      7. 目录外（chat 且主会话开启 `chat.ask_outside_dirs`）：问 `outside` 层。ACP 与 sugasdk 不问，路径交给工具自己拒绝，同主链（`askOutsideDir` 在 `a.addDirs == nil` 时直接跳过，`chat_approver.go:493`）。
      8. 策略层：预判结果为 Ask（或 sugasdk）时问 `policy` 层；第 5 步已由人确认的调用跳过本层（同 `originConfirmed`）。预判为 Allow 时放行。
@@ -710,7 +712,7 @@
 - 验证（前缀 `TMPDIR=/tmp/sgotmp/worker-t5b`）：
   - `go test -race ./internal/wiring/ -run 'TestWorker|TestResolveWorkerCwd|TestOriginGuard|TestSubAgent|TestToolSchemaBudget' -v`，覆盖：
     - 工具集：不含 `web_fetch/web_search/agent/task`；
-    - 策略：三种判定；`TestWorkerDenyWins`：有 deny 规则的写调用，即使在目录外、或命令带外部文字、或是危险命令，也被拒绝；deny 规则命中的 `file_read` 被拒绝；前台不提问、后台不生成请求（检查 `Mailbox.Pending` 为空）；
+    - 策略：三种判定；`TestWorkerDenyWins`：有 deny 规则的写调用，即使在目录外、或命令带外部文字、或是危险命令，也被拒绝；deny 规则命中的 `file_read` 被拒绝；已记住的片段遇裁决 deny 且 `tools.approval: auto` 时被拒绝（PS4-1，反向验证：已记住的片段跳过裁决）；前台不提问、后台不生成请求（检查 `Mailbox.Pending` 为空）；
     - 逐层：chat 下“外部来源 + 策略 Ask”的调用先问 origin 层，确认后不再问 policy 层；危险命令输入 yes 后放行；
     - `TestWorkerNonChatDeny`：ACP（自动允许的 `WorkerAsker` 替身）与 sugasdk（放行一切的 Approver）下，非硬危险删除与外部来源命中（裁决为 ask）都被拒绝，且 asker/Approver 没被调用、没有审批请求；
     - 拒绝分类：人拒绝、Ctrl-C 为 `ErrDenied`，规则拒绝不是；
@@ -798,7 +800,7 @@
   - 请求：
     - 用 `mb.Request` 登记；
     - `mb.Notify` 的文字列出该任务全部未处理的请求（G6），并提示使用 `task approve` / `task deny`；
-    - 请求只来自 chat 下的待问层；RuleDeny 的调用与 ACP/sugasdk 下的危险、外部来源调用都不会走到这里。ACP 后台 worker 的请求只有 `policy` 层。
+    - 请求来自后台 worker 的待问层：chat 下可能有 origin、danger、outside、policy 四层；ACP 后台 worker 只有 `policy` 层；sugasdk 没有后台 worker。RuleDeny 的调用，以及 ACP 下的危险、外部来源调用，都不会走到这里。
   - `Approve`：
     1. `Take`；
     2. 用 `done` 派生 ctx，按 worker 交来的顺序逐层调 `ask.AskWorker`（origin → danger → outside → policy，`policy` 层带 `Forced: true`；origin 已确认时跳过 policy 层，但至少问一层）；任一层 deny 即停；
