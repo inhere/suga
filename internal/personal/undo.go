@@ -261,7 +261,12 @@ func (u *UndoCore) annotateRoots(ctx context.Context, session store.Session, row
 		return fmt.Errorf("list root history: %w", err)
 	}
 	for i := range row.Items {
-		status := snapshotRootStatus(session, row.Items[i].Meta, events)
+		// A worker child judges every root, its own cwd included, by the roots it
+		// started with (snapshotRootStatusFor); a main session by its exact roots.
+		status, err := u.snapshotRootStatusFor(ctx, session, row.Items[i].Meta, events)
+		if err != nil {
+			return err
+		}
 		row.Items[i].RootStatus = status
 		if status == SnapshotRootTrusted || row.Items[i].Action == CheckpointActionUnrecoverable {
 			continue
