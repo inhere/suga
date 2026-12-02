@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 可写子 agent（worker）实施计划
 
-> 状态：Draft 0.5
+> 状态：Draft 0.5 / 已批准（2026-12-02）
 > issue：suga-z23s
 
 - 思考模式：RIGOROUS；expansion_policy=DEFER_OR_REQUEST。
@@ -1133,3 +1133,10 @@
   - 崩溃残留的心跳最多挡住淘汰 5 分钟；
   - shell 与外部进程的写入不在账本保护范围内；
   - 后台 worker 的 `:diff` 只列文件（V6）。
+
+## 批准记录
+
+2026-12-02 用户原话：“批准计划 0.5；非核心的可以交给 oc-go OR cmdc 的 dsv4.1 做，减少你这边的用量消耗。”
+
+- 回应的批准请求披露了：spec 四轮（第 3、4 轮为用户选“再评一轮”），standards 两轮 PASS；PS4-1 的修订未经独立复核；偏离 V1–V11；分工与真实模型的用量上限。
+- 分工按用户的补充调整：标“核心”的 T1、T3、T5b、T7a 由 sonnet 子 agent 实施；T2、T4、T5a、T6、T7b、T8、T9、T10、T11 派 suga job（`opencode-go/deepseek-v4.1-flash` 与 `command-code/deepseek-v4.1-flash` 交替），任务书约束不变，审批与权限相关的改动逐行审查；T12 由我执行。
