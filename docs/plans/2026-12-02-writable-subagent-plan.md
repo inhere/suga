@@ -14,6 +14,7 @@
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
 | 0.1 | 2026-12-02 | Claude | 初稿：5 个波次 12 个任务；按代码补齐设计未定义的签名（`AgentTool.SetWorker`、`tasks.Mailbox`、`tools.WorkerAsker`、`PausableClock`、预开收件箱、进程级写入账本等） |
+| 0.1 | 2026-12-02 | Claude | （同版本元数据修正）T4 移到 W2、不写桩；去掉 `SUGA_TEST_WORKER_APPROVAL_WAIT` 钩子，等待超时只做单测 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -149,13 +150,13 @@
 
 | 波次 | 任务 | 说明 |
 |---|---|---|
-| W1 | T1（核心）∥ T2 ∥ T3（核心）∥ T4 | pkg 契约；配置键；personal 运行侧；personal 撤销与淘汰。四者文件不相交 |
-| W2 | T5（核心）∥ T6 | wiring worker 构建与判定（含前台 Ask、入口开关、sugasdk）；chat 检查点/撤销/`:tasks` |
+| W1 | T1（核心）∥ T2 ∥ T3（核心） | pkg 契约；配置键；personal 运行侧。三者文件不相交 |
+| W2 | T4 ∥ T5（核心）∥ T6 | personal 撤销与淘汰（用 T3 的 `WorkerRunning`）；wiring worker 构建与判定（含前台 Ask、入口开关、sugasdk）；chat 检查点/撤销/`:tasks`（T6 在 T4 合入后开工，见依赖） |
 | W3 | T7（核心）∥ T8 ∥ T9 | 后台审批转交与 `task send`；写入账本；ACP 会话级状态 |
 | W4 | T10 ∥ T11 | ptye2e W1–W12 与假模型；文档同步面 |
 | W5 | T12 | 全量、Windows、真实模型、合并与清理（我执行） |
 
-- 依赖：T5 依赖 T1、T2、T3；T6 依赖 T1、T4；T7 依赖 T5；T8 依赖 T5；T9 依赖 T1、T5；T10 依赖 T6–T9；T11 依赖 T6–T9（文案以实现为准）。
+- 依赖：T4 依赖 T3；T5 依赖 T1、T2、T3；T6 依赖 T1、T4（W2 内 T4 先合入，T6 再开工）；T7 依赖 T5；T8 依赖 T5；T9 依赖 T1、T5；T10 依赖 T6–T9；T11 依赖 T6–T9（文案以实现为准）。
 - 同波次的接触面：W3 三个任务都可能碰 `internal/wiring/subagent_worker.go`，约定：T7 只改 `worker_approval.go` 与 `subagent_worker.go` 里 `workerAsk` 的后台分支，T8 只在 `assembleWorker` 的注册表包装处加一行，T9 不改 wiring（只消费 T5 定义的 `Options` 字段）。合并冲突由我处理。
 
 ## 任务
@@ -347,7 +348,7 @@
   - 反向验证：去掉 `workerRootTrusted`（附加目录用例失败，对应设计 W7 的单测侧）；`collectEligibleCheckpoints` 不查运行判定（全局配额用例失败）。
   - 波次末：`go test -race ./internal/personal/... ./internal/cli/`。
 - 完成标准: 测试与反向验证符合预期；`undo.go`、`snapshots.go`、`snapshot_retention.go` 的增量只是接线。
-- 依赖: 无（`WorkerRunning` 由 T3 提供；两者同波次，T4 先以包内桩 `var workerRunning = func(string) bool { return false }` 编译，合并时我替换为 T3 的实现，并在合并提交里说明）。
+- 依赖: T3（直接使用 T3 合入的 `WorkerRunning`；不写桩）。
 
 ### T5 wiring：worker 构建、判定、前台 Ask、入口开关、sugasdk
 
@@ -462,7 +463,7 @@
   - 请求：`mb.Request` 登记；`r.Notify` 的文字列出该任务全部未处理请求（G6）：“worker「<描述>」请求审批（<id>）：<工具> <路径或命令摘要>”，提示用 `task approve` / `task deny`；chat 空闲时经 `OnNotice` 唤醒，ACP 随下次请求送达。
   - `Approve`：`Take` 取出 → `ask.AskWorker(ctx, q{Forced: true})`；显示内容只来自存好的请求；回答 allow/always → 送回 `AnswerAllow`（always 写进主会话规则，⑦）；deny/Ctrl-C → `AnswerDeny`；`answer` 返回 false（worker 已结束）时结果写“worker 已结束”，回答丢弃（D4.6）。返回给主 agent 的文字写明人的回答。
   - `Deny`：直接 `AnswerDeny`，`By: "main_agent"`，`reason` 转给 worker。
-  - 测试钩子：`workerApprovalWait` 处读取 `SUGA_TEST_WORKER_APPROVAL_WAIT`（只接受 ≤1 分钟的值，生效时写 trace 事件，见 T10 说明）。
+  - 等待上限：`const workerApprovalWait = 30 * time.Minute`；`taskApprovals` 持有 `wait time.Duration` 字段（生产取常量），单测直接构造短值。不加环境变量或配置键。
   - 等待：`select` 于 answer、`time.After(wait)`（`AnswerTimeout`，“等待审批超时”）、`ctx.Done()`；期间 `clock.Pause()`；超时与 deny 都返回 `tools.Denied`，计入 worker 拒绝上限。
   - `task send`：`OnSession` 里 `mb.Bind(func(text) { personal Steer{Source: "parent"} ... })`，按 `SteerState` 返回两种“已排队”，`ErrSteerQueueFull` 映射 `tasks.ErrQueueFull`；回合收尾时 `ErrTaskClosing`；送达在子会话记 `steer_delivered`、来源 `parent`（personal 现有事件，来源字段用 `parent`）。只读后台子 agent 同样绑定（③）。
   - kill：`r.Killed()` 时输出与 `QuietNotify` 都带改动清单（G7）；`Mailbox.Close` 让挂着的请求作废。
@@ -547,16 +548,15 @@
      - W7 `:checkpoints` 列 `w:<名字>`，`:undo` 后恢复；运行中撤销它和撤销主回合都被拒；`:rw` 附加目录的改动可撤销。
      - W8 主会话读了含命令的外部文本（假 MCP/`web_fetch` 夹具，参照 `fakellm_origin_test.go`）再派 worker 执行，被询问。
      - W9 危险命令：前台要求输入 yes；后台经 `task approve` 同样要求 yes。
-     - W10 `task deny` 与等待超时都让 worker 收到拒绝；连续 3 次后 worker 收尾并报告。超时经环境变量 `SUGA_TEST_WORKER_APPROVAL_WAIT=2s` 缩短（T7 在 `workerApprovalWait` 处读取；只接受 ≤1 分钟的值，生效时写一条 trace 事件，便于识别）。
+     - W10 `task deny` 让 worker 收到拒绝；连续 3 次拒绝后 worker 收尾并报告。等待超时（30 分钟）不在 ptye2e 里跑，由 T7 的单测（`taskApprovals.wait` 设为 50ms）覆盖，不在生产代码里加测试钩子。
      - W11 kill 正在等审批的 worker：迟到的 `task approve` 返回“worker 已结束”；主会话收到带改动清单的通知。
      - W12 `suga run` 与 `--read-only`：`agent` 工具 schema 的 `type` 无 worker（从 trace 的请求工具表或 `suga inspect` 读取）。
 - 验证（运行目录：worktree 根）:
   - `TMPDIR=/tmp/sgotmp/worker-t10 go test -tags ptye2e ./test/ptye2e/ -run 'TestChatWorker' -count=1 -v`。
-  - 反向验证（各一次，结果写进提交说明）：W1 worker 改回快照+非交互审批；W2 去掉请求通知；W3 approve 不强制 Ask；W4 `cwd` 不作为工作区；W5 去掉账本检查；W6 去掉 Deliver 缓冲；W7 去掉 `write_roots` 判定；W8 去掉父会话链；W9 去掉 worker 判定里的危险判定；W10 去掉等待上限；W11 去掉请求作废；W12 去掉 run 的入口判断。
+  - 反向验证（各一次，结果写进提交说明）：W1 worker 改回快照+非交互审批；W2 去掉请求通知；W3 approve 不强制 Ask；W4 `cwd` 不作为工作区；W5 去掉账本检查；W6 去掉 Deliver 缓冲；W7 去掉 `write_roots` 判定；W8 去掉父会话链；W9 去掉 worker 判定里的危险判定；W10 去掉拒绝上限计数；W11 去掉请求作废；W12 去掉 run 的入口判断。
   - 波次末：`make smoke-go`（Linux 容器，整个 `test/ptye2e`）。
 - 完成标准: 12 个场景通过、反向验证失败符合预期，`make smoke-go` 通过；新文件与 `fakellm_test.go` 均不超过 1000 行（`chat_worker_test.go` 超限时按场景拆成两个文件）。
 - 依赖: T6、T7、T8、T9。
-- 说明：`SUGA_TEST_WORKER_APPROVAL_WAIT` 是生产代码里第一个 `SUGA_TEST_` 钩子（现有的 `SUGA_TEST_*` 都只在测试进程内读取）。不加钩子就只能新增配置键，那会改变设计；评审若不接受钩子，返回计划 Gate。T7 负责实现读取与上限，T10 使用。
 
 ### T11 文档同步面
 
@@ -588,7 +588,7 @@
 
 ## 人工 Gate
 
-1. 计划批准（评审后）。批准时披露：执行者 T1–T11 为 sonnet 子 agent（W1 四个、W2 两个、W3 三个、W4 两个并行），T12 为我；设计缺口 G1–G11 的处理；T10 的 `SUGA_TEST_` 测试钩子；仪式成本。
+1. 计划批准（评审后）。批准时披露：执行者 T1–T11 为 sonnet 子 agent（W1 三个、W2 三个、W3 三个、W4 两个并行），T12 为我；设计缺口 G1–G11 的处理；30 分钟等待只做单测、不加测试钩子；仪式成本。
 2. 执行请求：逐项覆盖“范围、排除项与授权”一节列出的动作（worktree、本地提交、子 agent 调用 provider、`suga-verify` 与 Windows 主机 job、真实模型验证、合并到本地 main 与清理、关 issue 与 tracker 提交）。
 3. 推送、发版另行授权。
 
@@ -606,7 +606,7 @@
 | D4.1–D4.2 请求与 `task approve` | T1、T7 | `TestWorkerApproval`、W2、W3 |
 | D4.3 ACP 标题与 `_meta` | T9 | ACP 不自动允许客户端用例 |
 | D4.4 `task deny` | T1、T7 | `TestTaskApprovals`、W10 |
-| D4.5 30 分钟上限 | T7 | 超时用例、W10 |
+| D4.5 30 分钟上限 | T7 | `TestWorkerApproval` 超时用例（单测注入短等待） |
 | D4.6 作废 | T1、T7、T9 | `TestMailbox`、`TestWorkerKill`、W11、ACP 在途 kill |
 | D4.7 可见性 | T1、T6 | `TestDescribeApprovals`、`TestChatTasks` |
 | D5 ACP 会话级状态 | T9 | `TestSessionShared`、`read_only` 用例 |
