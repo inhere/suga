@@ -105,3 +105,39 @@ func (s *Store) beginWriteTx(ctx context.Context) (*sql.Tx, error) {
 	}
 	return nil, lastErr
 }
+
+// execWrite runs one autocommit write statement (INSERT / UPDATE / DELETE
+// outside a transaction) and retries it while the database stays busy, with the
+// backoff and budget of beginWriteTx. Before it, these statements had only
+// busy_timeout: when several writers of one process outlived it (a slow
+// Windows CI runner, suga-1phh) the event or turn write failed with
+// SQLITE_BUSY, while the transactional writes next to them retried. A
+// statement that returns SQLITE_BUSY in autocommit mode was not applied, so
+// running it again cannot apply it twice.
+func (s *Store) execWrite(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	deadline := time.Now().Add(txBeginBudget)
+	var lastErr error
+	for attempt := 0; attempt < txBeginAttempts; attempt++ {
+		res, err := s.db.ExecContext(ctx, query, args...)
+		if err == nil {
+			return res, nil
+		}
+		if !isBusy(err) {
+			return nil, err
+		}
+		lastErr = err
+		delay := txBeginBaseDelay << attempt
+		if delay > txBeginMaxDelay {
+			delay = txBeginMaxDelay
+		}
+		if time.Now().Add(delay).After(deadline) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(delay):
+		}
+	}
+	return nil, lastErr
+}

@@ -17,6 +17,7 @@
 
 ### 修复
 
+- 同一进程多个会话并发写库时，事件、会话、回合等单条写入在锁等待超过 `busy_timeout`（15s）后会直接报 `SQLITE_BUSY`；现在与事务写入一样退避重试（Windows CI 上两次 `TestManySessionsOneProcessNeverBusy` 失败，suga-1phh）。
 - 模型给出无法解析的工具参数后，该调用在历史里回放成 `"arguments": "null"`，OpenAI 兼容网关（Chat Completions / Responses）回 400 `Assistant tool call function.arguments must be a JSON object`，之后每次请求都失败、会话无法继续；现在回放为 `{}`，已卡住的会话升级后即可继续（suga-cy2q）。
 - `suga config set tools.spill.compression` / `tools.spill.on_quota` 不再一律报 "no enum values registered"：两者的可选值（gzip/off、refuse）已登记。
 - 模型网关把错误对象的 `code` 发成数字（如 `"code": 500`）时，不再报 `cannot unmarshal number ... apiError.error.code` 而中断回合；数字按文本读取，错误照常分类与重试（suga-xsci）。

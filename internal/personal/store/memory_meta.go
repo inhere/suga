@@ -92,7 +92,7 @@ func (s *Store) Tombstone(ctx context.Context, backend string, sc memory.Scope, 
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO memory_meta
+	_, err = s.execWrite(ctx, `INSERT INTO memory_meta
 			(backend, scope, entry_id, uuid, deleted_at, fingerprint, created_at, updated_at)
 			VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?)
 			ON CONFLICT(backend, scope, entry_id) DO UPDATE SET

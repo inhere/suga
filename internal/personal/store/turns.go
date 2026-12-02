@@ -37,7 +37,7 @@ func (s *Store) CreateTurn(ctx context.Context, in Turn) error {
 	if in.StartedAt.IsZero() {
 		in.StartedAt = time.Now()
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO turns(`+turnCols+`) VALUES (?,?,?,?,?,?,?)`,
+	_, err := s.execWrite(ctx, `INSERT INTO turns(`+turnCols+`) VALUES (?,?,?,?,?,?,?)`,
 		in.ID, in.SessionID, in.Status, in.StopReason, string(in.StateJSON), formatTime(in.StartedAt), formatTime(in.EndedAt))
 	if err != nil {
 		if _, gerr := s.GetSession(ctx, in.SessionID); errors.Is(gerr, ErrSessionNotFound) {
@@ -119,7 +119,7 @@ func (s *Store) CountTurnsSkipping(ctx context.Context, sessionID string, skip S
 // UpdateTurn writes status, stop_reason and ended_at (state_json is owned by
 // UpsertTurnState and left untouched).
 func (s *Store) UpdateTurn(ctx context.Context, t Turn) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE turns SET status=?, stop_reason=?, ended_at=? WHERE id=?`,
+	res, err := s.execWrite(ctx, `UPDATE turns SET status=?, stop_reason=?, ended_at=? WHERE id=?`,
 		t.Status, t.StopReason, formatTime(t.EndedAt), t.ID)
 	if err != nil {
 		return fmt.Errorf("update turn %q: %w", t.ID, err)
@@ -129,7 +129,7 @@ func (s *Store) UpdateTurn(ctx context.Context, t Turn) error {
 
 // UpsertTurnState stores the agentcore RunState snapshot of an existing turn.
 func (s *Store) UpsertTurnState(ctx context.Context, turnID string, stateJSON []byte) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE turns SET state_json = ? WHERE id = ?`, string(stateJSON), turnID)
+	res, err := s.execWrite(ctx, `UPDATE turns SET state_json = ? WHERE id = ?`, string(stateJSON), turnID)
 	if err != nil {
 		return fmt.Errorf("save turn state %q: %w", turnID, err)
 	}

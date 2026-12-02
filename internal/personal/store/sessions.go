@@ -60,7 +60,7 @@ func (s *Store) CreateSession(ctx context.Context, in Session) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO sessions(`+sessionCols+`) VALUES (?,?,?,?,?,?,?,?)`,
+	_, err = s.execWrite(ctx, `INSERT INTO sessions(`+sessionCols+`) VALUES (?,?,?,?,?,?,?,?)`,
 		in.ID, in.Title, in.Cwd, in.Status, in.LastTurnID, formatTime(in.CreatedAt), formatTime(in.UpdatedAt), meta)
 	if err != nil {
 		return fmt.Errorf("create session %q: %w", in.ID, err)
@@ -158,7 +158,7 @@ func (s *Store) UpdateSessionFields(ctx context.Context, in Session) error {
 	if in.UpdatedAt.IsZero() {
 		in.UpdatedAt = time.Now()
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE sessions SET title=?, cwd=?, status=?, last_turn_id=?, updated_at=? WHERE id=?`,
+	res, err := s.execWrite(ctx, `UPDATE sessions SET title=?, cwd=?, status=?, last_turn_id=?, updated_at=? WHERE id=?`,
 		in.Title, in.Cwd, in.Status, in.LastTurnID, formatTime(in.UpdatedAt), in.ID)
 	if err != nil {
 		return fmt.Errorf("update session %q: %w", in.ID, err)
@@ -176,7 +176,7 @@ func (s *Store) UpdateSession(ctx context.Context, in Session) error {
 	if err != nil {
 		return err
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE sessions SET title=?, cwd=?, status=?, last_turn_id=?, updated_at=?, meta_json=? WHERE id=?`,
+	res, err := s.execWrite(ctx, `UPDATE sessions SET title=?, cwd=?, status=?, last_turn_id=?, updated_at=?, meta_json=? WHERE id=?`,
 		in.Title, in.Cwd, in.Status, in.LastTurnID, formatTime(in.UpdatedAt), meta, in.ID)
 	if err != nil {
 		return fmt.Errorf("update session %q: %w", in.ID, err)
@@ -187,7 +187,7 @@ func (s *Store) UpdateSession(ctx context.Context, in Session) error {
 // DeleteSession removes a session with its turns and entries (ON DELETE
 // CASCADE). Events are kept: they have no foreign key and record spent tokens.
 func (s *Store) DeleteSession(ctx context.Context, id string) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE id=?`, id)
+	res, err := s.execWrite(ctx, `DELETE FROM sessions WHERE id=?`, id)
 	if err != nil {
 		return fmt.Errorf("delete session %q: %w", id, err)
 	}

@@ -25,7 +25,7 @@ func (s *Store) AppendEvent(ctx context.Context, e Event) (Event, error) {
 		}
 		attrs = string(b)
 	}
-	res, err := s.db.ExecContext(ctx, `INSERT INTO events(session_id, turn_id, kind, name, status, started_at, duration_ms, ttft_ms,
+	res, err := s.execWrite(ctx, `INSERT INTO events(session_id, turn_id, kind, name, status, started_at, duration_ms, ttft_ms,
 		input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, error, attrs_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		e.SessionID, e.TurnID, e.Kind, e.Name, e.Status, formatTime(e.StartedAt), e.DurationMs, e.TTFTMs,
 		e.InputTokens, e.OutputTokens, e.CacheReadTokens, e.CacheWriteTokens, e.Error, attrs)
@@ -128,7 +128,7 @@ func (s *Store) UpdateEventEntrySeq(ctx context.Context, id, seq int64) error {
 	if err != nil {
 		return err
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE events SET attrs_json = ? WHERE id = ?`, string(encoded), id)
+	res, err := s.execWrite(ctx, `UPDATE events SET attrs_json = ? WHERE id = ?`, string(encoded), id)
 	if err != nil {
 		return fmt.Errorf("update event %d: %w", id, err)
 	}

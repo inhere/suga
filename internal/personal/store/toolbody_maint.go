@@ -713,7 +713,7 @@ func (s *Store) toolBodyCursorQuery(ctx context.Context, q querier, job string) 
 // pass ended at the last row, so a rerun must scan the new rows from the start.
 func (s *Store) markToolBodyStarted(ctx context.Context, job string) error {
 	now := formatTime(time.Now())
-	_, err := s.db.ExecContext(ctx, `INSERT INTO tool_body_state(job, scanned_session, scanned_seq, complete, rows, bytes, started_at, updated_at)
+	_, err := s.execWrite(ctx, `INSERT INTO tool_body_state(job, scanned_session, scanned_seq, complete, rows, bytes, started_at, updated_at)
         VALUES(?, '', 0, 0, 0, 0, ?, ?)
         ON CONFLICT(job) DO UPDATE SET
           complete = 0, rows = 0, bytes = 0,
@@ -729,7 +729,7 @@ func (s *Store) markToolBodyStarted(ctx context.Context, job string) error {
 
 // markToolBodyComplete records that the pass reached the last row.
 func (s *Store) markToolBodyComplete(ctx context.Context, job string, rows, bytes int64) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE tool_body_state SET complete = 1, rows = ?, bytes = ?, updated_at = ? WHERE job = ?`,
+	_, err := s.execWrite(ctx, `UPDATE tool_body_state SET complete = 1, rows = ?, bytes = ?, updated_at = ? WHERE job = ?`,
 		rows, bytes, formatTime(time.Now()), job)
 	if err != nil {
 		return fmt.Errorf("finish tool body pass %q: %w", job, err)
@@ -743,6 +743,6 @@ func (s *Store) ResetToolBodyState(ctx context.Context) error {
 	if err := s.ensureToolBodyState(ctx); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `DELETE FROM tool_body_state`)
+	_, err := s.execWrite(ctx, `DELETE FROM tool_body_state`)
 	return err
 }

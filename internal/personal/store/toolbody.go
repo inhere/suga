@@ -597,7 +597,7 @@ func (s *Store) SetToolBodyMove(ctx context.Context, enabled bool) error {
 	if !enabled {
 		value = "0"
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO store_meta(key, value) VALUES(?, ?)
+	if _, err := s.execWrite(ctx, `INSERT INTO store_meta(key, value) VALUES(?, ?)
         ON CONFLICT(key) DO UPDATE SET value = excluded.value`, toolBodyMoveKey, value); err != nil {
 		return fmt.Errorf("write tool body switch: %w", err)
 	}
