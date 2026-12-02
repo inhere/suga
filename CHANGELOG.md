@@ -4,6 +4,11 @@
 
 ## [未发布]
 
+### 新增
+
+- 新配置 `context.autocompact_ratio`（`0.3..0.95`，超出范围报配置错误）：回合中压缩的触发线占上下文窗口的比例，阈值为 `int(窗口×比例)`；未设或 `0` 保持原来的 `窗口 - min(16000, 窗口/5)`。`context.idle_min_ratio`、`context.fold_at` 相对这个阈值，随之变化；程序方式显式给的预留优先（suga-pxg5）。
+- `config.yaml` 的 JSON Schema（draft-07）：`schema/config.schema.json` 由键注册表生成（`make schema`），在 `config.yaml` 第一行写 `# yaml-language-server: $schema=https://raw.githubusercontent.com/inhere/suga/main/schema/config.schema.json` 即可在 VS Code / JetBrains 里补全键名、检查类型与取值并显示说明；对象保持开放，不会标红未登记的键。`suga init` 生成的配置已带这一行；`TestConfigSchemaUpToDate` 防止注册表与文件脱节，`TestConfigKeyDescriptions` 要求每个键都有说明（suga-m2ba）。
+
 ### 变更
 
 - 链自己推回的那一行改为浅蓝色、标记放在行首：`↻ :go 自动推回（第 N/M 次）：<证据>`（原为行尾灰色的 `· :go 继续中（第 N/10 次）`，夹在证据后面不易看到）；N 只数链自己推的次数，不带文字的 `:go` 占了 10 次里的第 1 次，此时 M 为 9。
@@ -12,6 +17,7 @@
 
 ### 修复
 
+- `suga config set tools.spill.compression` / `tools.spill.on_quota` 不再一律报 "no enum values registered"：两者的可选值（gzip/off、refuse）已登记。
 - 模型网关把错误对象的 `code` 发成数字（如 `"code": 500`）时，不再报 `cannot unmarshal number ... apiError.error.code` 而中断回合；数字按文本读取，错误照常分类与重试（suga-xsci）。
 - chat 回合开始时，扣下的会话消息、以及与键盘插话一起退回的 `suga send --steer` 消息，不再并进你键盘输入的那一行按“人写”入库：它们作为单独的注入消息（`RunRequest.PreInjected`，来源 `held` / `send:<发送方>`）排在你的请求之前，中途停下判定、`LatestTypedRequest`、turnPrompt、会话标题与 rewind 只把你打的字当请求；发给模型的内容不变（来源标签仍在），UserPromptSubmit hook 的 `prompt` 只含键盘输入（suga-c6v2）。
 - 测试稳定性：`TestSessionsCommand` 的关键词会匹配到检出路径（suga-3tip）；`TestManager/limits` 的截断用例不再受 300ms 时长限制（suga-02le）；`TestChatSessionMessage`、`TestChatMemory` 在 Windows 负载下的等待改为字节流或屏幕任一满足，失败时输出屏幕行（suga-5xlk、suga-11q6）。

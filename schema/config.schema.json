@@ -1,0 +1,1394 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "description": "suga 用户配置 $SUGA_HOME/config.yaml；由 internal/config 的键注册表生成（make schema），对象保持开放，未登记的键不报错",
+  "properties": {
+    "agents": {
+      "properties": {
+        "enabled": {
+          "description": "是否注册 agent 工具",
+          "type": "boolean"
+        },
+        "max_steps": {
+          "description": "子 agent 步数上限，达到后要求收尾",
+          "type": "integer"
+        },
+        "max_tokens": {
+          "description": "子 agent 未命中缓存的输入加输出上限",
+          "type": "integer"
+        },
+        "model": {
+          "description": "子 agent 使用的模型，未设用会话自身的模型",
+          "type": "string"
+        },
+        "nudge": {
+          "description": "收工检查：on / off",
+          "type": "string"
+        },
+        "nudge_chat": {
+          "description": "chat 启动时的收工检查模式：hint / auto",
+          "type": "string"
+        },
+        "nudge_judge": {
+          "description": "中途停下判定：on / off",
+          "type": "string"
+        },
+        "timeout": {
+          "description": "子 agent 软时间上限（之后 60 秒宽限）",
+          "type": [
+            "string",
+            "number"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "budget": {
+      "properties": {
+        "cost_usd": {
+          "description": "费用预算上限，美元（0 为不限）",
+          "type": "number"
+        },
+        "estimate": {
+          "description": "请求前是否按估算值判断预算：auto / on / off",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "type": "string"
+        },
+        "estimate_factor": {
+          "description": "预算估算的放大系数",
+          "type": "number"
+        },
+        "notice_ratio": {
+          "description": "预算用到这个比例时提示用户",
+          "type": "number"
+        },
+        "scope": {
+          "description": "预算统计范围：turn（每回合）或 session（整个会话）",
+          "enum": [
+            "turn",
+            "session"
+          ],
+          "type": "string"
+        },
+        "tokens": {
+          "description": "token 预算上限（0 为不限）",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "chat": {
+      "properties": {
+        "agent_progress": {
+          "description": "子 agent 进度显示：summary / full / off",
+          "enum": [
+            "summary",
+            "full",
+            "off"
+          ],
+          "type": "string"
+        },
+        "ask_outside_dirs": {
+          "description": "访问工作区外目录时是否在终端询问（开关，受保护键）",
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "code_highlight": {
+          "description": "是否高亮代码块（开关）",
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "code_max_lines": {
+          "description": "代码块显示的最大行数",
+          "type": "integer"
+        },
+        "colors": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "chat 各元素的样式（style、mode 以及 read / write / shell / net / agent / meta / ok / error / dim 的颜色）",
+          "type": "object"
+        },
+        "diff": {
+          "description": "是否显示文件改动 diff（开关）",
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "diff_lines": {
+          "description": "改动预览最多显示的行数",
+          "type": "integer"
+        },
+        "highlight_input": {
+          "description": "是否高亮输入行中的命令与引用（开关）",
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "history": {
+          "description": "是否记录 chat 输入历史（开关）",
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "history_scope": {
+          "description": "上下键翻历史的范围：session / project / all",
+          "enum": [
+            "session",
+            "project",
+            "all"
+          ],
+          "type": "string"
+        },
+        "history_size": {
+          "description": "输入历史保留条数",
+          "type": "integer"
+        },
+        "markdown": {
+          "description": "是否渲染 Markdown（开关）",
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "max_steps": {
+          "description": "chat 一轮的最大 ReAct 循环步数",
+          "type": "integer"
+        },
+        "notify": {
+          "description": "终端通知方式：auto / bell / osc9 / off",
+          "enum": [
+            "auto",
+            "bell",
+            "osc9",
+            "off"
+          ],
+          "type": "string"
+        },
+        "notify_after": {
+          "description": "回合耗时超过这么久才发通知",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "paste_max_chars": {
+          "description": "粘贴内容折叠前的最大字符数",
+          "type": "integer"
+        },
+        "paste_max_lines": {
+          "description": "粘贴内容折叠前的最大行数",
+          "type": "integer"
+        },
+        "spinner": {
+          "description": "是否显示等待动画（开关）",
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "status_metrics": {
+          "description": "回合结束状态行是否显示用量指标（开关）",
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "steering": {
+          "description": "回合进行中是否允许键盘插话（开关）",
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "terminal_title": {
+          "description": "是否设置终端标题（开关）",
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "theme": {
+          "description": "Markdown 与代码渲染配色：auto / dark / light",
+          "enum": [
+            "auto",
+            "dark",
+            "light"
+          ],
+          "type": "string"
+        },
+        "undo_confirm": {
+          "description": ":undo 改文件前是否确认（开关）",
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "win32_input_mode": {
+          "description": "Windows 终端 win32-input-mode：auto / on / off",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "compact_model": {
+      "description": "生成分段摘要的模型；与 models.compact 同义（后者优先）",
+      "type": "string"
+    },
+    "context": {
+      "properties": {
+        "autocompact_ratio": {
+          "anyOf": [
+            {
+              "const": 0
+            },
+            {
+              "maximum": 0.95,
+              "minimum": 0.3
+            }
+          ],
+          "description": "回合中压缩的触发线占上下文窗口的比例（0.3..0.95）；未设或 0 为窗口减预留。idle_min_ratio 与 fold_at 相对该阈值",
+          "type": "number"
+        },
+        "fold_at": {
+          "description": "估算体积超过压缩阈值的这个比例时开始折叠（0 <= x < 1，0 关闭）",
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "fold_every": {
+          "description": "每 N 步前移一次历史折叠点；0 关闭",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fold_keep": {
+          "description": "折叠时最近多少步保持完整（>=1）",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "handoff_reuse_prefix": {
+          "description": "换段写交接包时沿用本段最后一次主循环请求，让 provider 缓存生效；false 为旧的独立请求",
+          "type": "boolean"
+        },
+        "idle_after": {
+          "description": "chat 空闲这么久且上下文达到阈值比例时在后台开启新段；0 关闭",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "idle_min_ratio": {
+          "description": "空闲整理要求的上下文占比（相对压缩阈值，0..1）",
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "keep_user_words_budget": {
+          "description": "交接包里用户原话的独立字节预算；0 沿用原规则",
+          "type": "integer"
+        },
+        "pin_first_user": {
+          "description": "换段交接包里始终带上本会话的第一条用户请求",
+          "type": "boolean"
+        },
+        "summary_max_tokens": {
+          "description": "一次摘要调用的输出 token 上限；0 不设上限",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "fallback_models": {
+      "description": "主模型失败后按顺序尝试的模型列表",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "gc": {
+      "properties": {
+        "retention": {
+          "properties": {
+            "interactive": {
+              "description": "交互会话的保留期（suga data gc）",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "noninteractive": {
+              "description": "非交互入口创建的会话的保留期；0 不清理",
+              "type": [
+                "string",
+                "number"
+              ]
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "hooks": {
+      "properties": {
+        "command": {
+          "description": "hook 命令，argv 列表（不经 shell），事件 JSON 写在 stdin（受保护键）",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "commands": {
+          "description": "多条 hook 列表，每条 command 与可选 timeout_ms（受保护键）"
+        },
+        "post_tool_use": {
+          "properties": {
+            "name": {
+              "description": "PostToolUse 事件里使用的工具名（受保护键）",
+              "type": "string"
+            },
+            "tools": {
+              "description": "只对这些 glob 匹配的工具发送 PostToolUse（受保护键）",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "pre_tool_use": {
+          "properties": {
+            "name": {
+              "description": "PreToolUse 事件里使用的工具名（受保护键）",
+              "type": "string"
+            },
+            "tools": {
+              "description": "只对这些 glob 匹配的工具在执行前发送 PreToolUse（受保护键）",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "stop_args": {
+          "description": "只追加到 Stop 事件 argv 的参数（受保护键）",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "stop_background": {
+          "description": "把 Stop 作为后台任务运行",
+          "type": "boolean"
+        },
+        "stop_wait_sec": {
+          "description": "Stop 事件最多等待的秒数",
+          "type": "integer"
+        },
+        "timeout_ms": {
+          "description": "普通 hook 事件的超时（毫秒）",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "images": {
+      "properties": {
+        "history_turns": {
+          "description": "请求里保留图片输入的最近回合数",
+          "type": "integer"
+        },
+        "max_request_bytes": {
+          "description": "单次请求图片总字节上限",
+          "type": "integer"
+        },
+        "max_request_count": {
+          "description": "单次请求最多带的图片数",
+          "type": "integer"
+        },
+        "max_side": {
+          "description": "图片长边像素上限，超出时缩小",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "language": {
+      "description": "界面语言：auto / zh / en（也接受 en_US、中文等常见别名）；SUGA_LANGUAGE 优先",
+      "examples": [
+        "auto",
+        "zh",
+        "en"
+      ],
+      "type": "string"
+    },
+    "log": {
+      "properties": {
+        "compress": {
+          "description": "是否 gzip 压缩切分后的旧文件",
+          "type": "boolean"
+        },
+        "file": {
+          "description": "日志路径；off 关闭（受保护键）",
+          "type": "string"
+        },
+        "keep": {
+          "description": "保留的切分文件份数；0 不清理",
+          "type": "integer"
+        },
+        "level": {
+          "description": "最低记录级别：debug / info / warn / error",
+          "enum": [
+            "debug",
+            "info",
+            "warn",
+            "error"
+          ],
+          "type": "string"
+        },
+        "max_size": {
+          "description": "单个日志文件的切分字节数",
+          "type": "integer"
+        },
+        "stderr": {
+          "description": "是否同时写 stderr：auto / always / never",
+          "enum": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "max_steps": {
+      "description": "旧的全局步数上限；未设 chat.max_steps / run.max_steps 时作为回退",
+      "type": "integer"
+    },
+    "mcp": {
+      "properties": {
+        "call_timeout_sec": {
+          "description": "单次 MCP 工具调用超时（秒）",
+          "type": "integer"
+        },
+        "servers": {
+          "description": "默认 MCP 服务列表，每项 id、command、args、env（受保护键）"
+        },
+        "startup_timeout_sec": {
+          "description": "MCP 服务启动超时（秒）",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "memory": {
+      "properties": {
+        "project": {
+          "properties": {
+            "args": {
+              "description": "exec 后端的参数（受保护键）",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "backend": {
+              "description": "project 作用域记忆后端：files / gofer / exec",
+              "enum": [
+                "files",
+                "gofer",
+                "exec"
+              ],
+              "type": "string"
+            },
+            "command": {
+              "description": "exec 后端的命令（受保护键）",
+              "type": "string"
+            },
+            "timeout_sec": {
+              "description": "exec 后端调用超时（秒）",
+              "type": "integer"
+            },
+            "trusted": {
+              "description": "可信的仓库根目录列表（受保护键）",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "taint_on_spill": {
+          "description": "输出被外置成文件时才污染会话的工具",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "taint_tools": {
+          "description": "额外把会话标记为已污染的工具",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "user": {
+          "properties": {
+            "args": {
+              "description": "exec 后端的参数（受保护键）",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "backend": {
+              "description": "user 作用域记忆后端：files / exec",
+              "enum": [
+                "files",
+                "exec"
+              ],
+              "type": "string"
+            },
+            "command": {
+              "description": "exec 后端的命令（受保护键）",
+              "type": "string"
+            },
+            "timeout_sec": {
+              "description": "exec 后端调用超时（秒）",
+              "type": "integer"
+            },
+            "trusted": {
+              "description": "user 作用域记忆读取结果是否算可信（受保护键）",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "write": {
+          "description": "memory 工具写入：auto / off",
+          "enum": [
+            "auto",
+            "off"
+          ],
+          "type": "string"
+        },
+        "write_tainted": {
+          "description": "读过外部内容的会话写记忆时：ask / deny / allow",
+          "enum": [
+            "ask",
+            "deny",
+            "allow"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "model": {
+      "description": "主模型，写法 <provider>/<model>",
+      "type": "string"
+    },
+    "models": {
+      "properties": {
+        "compact": {
+          "description": "分段摘要（自动压缩、:compact）专用模型",
+          "type": "string"
+        },
+        "handoff": {
+          "description": "--from 交接摘要专用模型，未设回落 compact 模型",
+          "type": "string"
+        },
+        "idle": {
+          "description": "空闲整理专用模型，未设回落 compact 模型",
+          "type": "string"
+        },
+        "judge": {
+          "description": "外部来源裁决模型，未设回落 compact 模型再回落主模型（受保护键）",
+          "type": "string"
+        },
+        "judge_thinking": {
+          "description": "两个判定模型的思考档位（受保护键）",
+          "enum": [
+            "off",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+            "auto"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "network": {
+      "properties": {
+        "proxy": {
+          "properties": {
+            "sites": {
+              "description": "走全局代理的主机白名单",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "url": {
+              "description": "全局出站代理地址（可能含凭据，只以掩码显示）",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "providers": {
+      "additionalProperties": {
+        "properties": {
+          "api_key": {
+            "description": "密钥，支持 ${VAR}",
+            "type": "string"
+          },
+          "base_url": {
+            "description": "接口地址，支持 ${VAR}（受保护键）",
+            "type": "string"
+          },
+          "compat": {
+            "description": "网关适配名列表，自动匹配不上时追加",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "context_window": {
+            "description": "该 provider 所有模型的默认上下文窗口",
+            "type": "integer"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "附加请求头，值支持 ${VAR} 与会话占位符",
+            "type": "object"
+          },
+          "max_output_tokens": {
+            "description": "该 provider 的默认最大输出 token",
+            "type": "integer"
+          },
+          "models": {
+            "additionalProperties": {
+              "properties": {
+                "base_url": {
+                  "description": "该模型自己的接口地址（受保护键）",
+                  "type": "string"
+                },
+                "context_window": {
+                  "description": "该模型的上下文窗口，优先于 provider 级",
+                  "type": "integer"
+                },
+                "max_output_tokens": {
+                  "description": "该模型的最大输出 token",
+                  "type": "integer"
+                },
+                "model_id": {
+                  "description": "请求里实际发送的模型 id，便于用短名引用长 id",
+                  "type": "string"
+                },
+                "price": {
+                  "description": "每百万 token 的美元价：input、output、cache_read、cache_write",
+                  "properties": {
+                    "cache_read": {
+                      "description": "缓存读取价，美元每百万 token",
+                      "type": "number"
+                    },
+                    "cache_write": {
+                      "description": "缓存写入价，美元每百万 token",
+                      "type": "number"
+                    },
+                    "input": {
+                      "description": "输入价，美元每百万 token",
+                      "type": "number"
+                    },
+                    "output": {
+                      "description": "输出价，美元每百万 token",
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "stream_required": {
+                  "description": "该模型只接受流式请求",
+                  "type": "boolean"
+                },
+                "thinking": {
+                  "description": "该模型的思考档位（受保护键）",
+                  "enum": [
+                    "off",
+                    "minimal",
+                    "low",
+                    "medium",
+                    "high",
+                    "xhigh",
+                    "max",
+                    "auto"
+                  ],
+                  "type": "string"
+                },
+                "thinking_style": {
+                  "description": "该模型的思考请求形状：budget / adaptive / none",
+                  "enum": [
+                    "budget",
+                    "adaptive",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                "type": {
+                  "description": "该模型自己的协议类型（受保护键）",
+                  "enum": [
+                    "openai",
+                    "openai-responses",
+                    "anthropic"
+                  ],
+                  "type": "string"
+                },
+                "vision": {
+                  "description": "该模型是否支持图片输入",
+                  "type": "boolean"
+                }
+              },
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "prompt_cache": {
+            "description": "仅 anthropic 类型：加 cache_control 断点",
+            "type": "boolean"
+          },
+          "prompt_cache_retention": {
+            "description": "仅 openai-responses 类型：in_memory / 24h，prompt 缓存保留多久",
+            "enum": [
+              "in_memory",
+              "24h"
+            ],
+            "type": "string"
+          },
+          "retry": {
+            "properties": {
+              "base_delay": {
+                "description": "该 provider 的退避起始等待",
+                "type": [
+                  "string",
+                  "number"
+                ]
+              },
+              "max_attempts": {
+                "description": "该 provider 的总尝试次数，覆盖全局 retry",
+                "type": "integer"
+              },
+              "max_delay": {
+                "description": "该 provider 的退避等待上限",
+                "type": [
+                  "string",
+                  "number"
+                ]
+              },
+              "max_elapsed": {
+                "description": "该 provider 的重试总时长上限",
+                "type": [
+                  "string",
+                  "number"
+                ]
+              },
+              "reset_after": {
+                "description": "该 provider 的退避重置时间",
+                "type": [
+                  "string",
+                  "number"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "stream_required": {
+            "description": "该 provider 只接受流式请求",
+            "type": "boolean"
+          },
+          "thinking": {
+            "description": "思考档位（provider 级默认，受保护键）",
+            "enum": [
+              "off",
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "auto"
+            ],
+            "type": "string"
+          },
+          "thinking_style": {
+            "description": "思考请求形状：budget / adaptive / none",
+            "enum": [
+              "budget",
+              "adaptive",
+              "none"
+            ],
+            "type": "string"
+          },
+          "timeouts": {
+            "properties": {
+              "request": {
+                "description": "该 provider 的请求总超时，覆盖全局",
+                "type": [
+                  "string",
+                  "number"
+                ]
+              },
+              "response_header": {
+                "description": "该 provider 的响应头等待，覆盖全局",
+                "type": [
+                  "string",
+                  "number"
+                ]
+              },
+              "stream_idle": {
+                "description": "该 provider 的流空闲上限，覆盖全局",
+                "type": [
+                  "string",
+                  "number"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "type": {
+            "description": "协议类型：openai / openai-responses / anthropic（受保护键）",
+            "enum": [
+              "openai",
+              "openai-responses",
+              "anthropic"
+            ],
+            "type": "string"
+          },
+          "vision": {
+            "description": "该 provider 是否支持图片输入",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "retry": {
+      "properties": {
+        "base_delay": {
+          "description": "退避起始等待，每次翻倍",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "max_attempts": {
+          "description": "一次模型请求的总尝试次数（含首次）；1 关闭重试",
+          "type": "integer"
+        },
+        "max_delay": {
+          "description": "退避等待上限",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "max_elapsed": {
+          "description": "一次请求全部重试的总时长上限；off 不限制",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "reset_after": {
+          "description": "连续这么久没有失败就把等待档位回到 base_delay",
+          "type": [
+            "string",
+            "number"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "rules": {
+      "properties": {
+        "file": {
+          "description": "每级目录读取的项目规则文件名（只接受文件名，受保护键）",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "run": {
+      "properties": {
+        "deadline_env": {
+          "description": "环境变量名，值是本次运行的截止时间（RFC3339）；空为关闭",
+          "type": "string"
+        },
+        "max_steps": {
+          "description": "run 一轮的最大 ReAct 循环步数",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "serpapi_key": {
+      "description": "SerpAPI 密钥，配置后注册 web_search（支持 ${VAR}）",
+      "type": "string"
+    },
+    "skills": {
+      "properties": {
+        "always_load": {
+          "description": "正文每次进提示词的 skill 名列表",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "list_max": {
+          "description": "带描述列出的 skill 数量上限",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "store": {
+      "properties": {
+        "body_inline_bytes": {
+          "description": "tool 结果正文超过此字节数时移出数据库，写入会话目录的 bodies.jsonl",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "tasks": {
+      "properties": {
+        "max_duration": {
+          "description": "单个后台任务最长运行时间（受保护键）",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "max_output_bytes": {
+          "description": "后台任务输出文件上限（受保护键）",
+          "type": "integer"
+        },
+        "max_running": {
+          "description": "每会话同时运行的后台任务数（受保护键）",
+          "type": "integer"
+        },
+        "wake_on_exit": {
+          "description": "chat 等待输入时任务结束是否唤醒并开始一轮",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "timeouts": {
+      "properties": {
+        "request": {
+          "description": "单次非流式模型请求的总超时；off / 0 不限制",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "response_header": {
+          "description": "流式请求等待响应头的时间；off / 0 不限制",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "stream_idle": {
+          "description": "流式正文两次收到数据之间的最长静默；off / 0 关闭",
+          "type": [
+            "string",
+            "number"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "tools": {
+      "properties": {
+        "allow_write": {
+          "description": "仅 chat：启用写文件与命令工具（受保护键）",
+          "type": "boolean"
+        },
+        "approval": {
+          "description": "仅 chat：ask 时非只读工具调用前询问，auto 不问（受保护键）",
+          "enum": [
+            "ask",
+            "auto"
+          ],
+          "type": "string"
+        },
+        "approval_rules": {
+          "properties": {
+            "always_prefix_tokens": {
+              "description": "chat 的 always 为安全 shell 命令保存的前缀 token 数（受保护键）",
+              "type": "integer"
+            },
+            "enabled": {
+              "description": "启用统一审批规则判定（受保护键）",
+              "type": "boolean"
+            },
+            "persist_ask": {
+              "description": "chat 的 a / d 后是否询问写回规则文件（受保护键）",
+              "type": "boolean"
+            },
+            "project_trust": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "绝对 workspace 路径到规则文件 SHA-256 的映射（受保护键）",
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "ask_on_external_origin": {
+          "description": "写类 / 执行类调用的参数含外部来源原文时，审批前再问一次（受保护键）",
+          "type": "boolean"
+        },
+        "auto_allow": {
+          "description": "MCP 放行名单，条目 server/toolglob（受保护键）",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "deferred": {
+          "description": "MCP 工具 schema 延迟加载：auto / always / never",
+          "enum": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "type": "string"
+        },
+        "deferred_apply": {
+          "description": "延迟加载的工具何时进工具表：segment / immediate",
+          "enum": [
+            "segment",
+            "immediate"
+          ],
+          "type": "string"
+        },
+        "deferred_native": {
+          "description": "内置工具按需加载：auto、never 或工具名列表"
+        },
+        "dependency_roots": {
+          "description": "自动识别工作区外的只读依赖目录（受保护键）",
+          "type": "boolean"
+        },
+        "disabled": {
+          "description": "不向模型提供的工具名（受保护键）",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "interpreters": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "脚本解释器候选列表；false / off 关闭探测（受保护键）"
+        },
+        "loop_guard": {
+          "description": "循环调用检测",
+          "type": "boolean"
+        },
+        "max_output_bytes": {
+          "description": "单次工具结果内联进会话的字节上限，超出时外置成文件",
+          "type": "integer"
+        },
+        "max_spill_bytes": {
+          "description": "单次工具原始输出的字节上限",
+          "type": "integer"
+        },
+        "minimize_output": {
+          "description": "shell 结果进上下文前整理（去色、折叠重复行等）",
+          "type": "boolean"
+        },
+        "origin_judge": {
+          "properties": {
+            "enabled": {
+              "description": "是否启用外部来源裁决（受保护键）",
+              "type": "boolean"
+            },
+            "timeout": {
+              "description": "外部来源裁决的超时（受保护键）",
+              "type": [
+                "string",
+                "number"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "parallel_reads": {
+          "description": "同一次回复里的多个本地读调用并发执行",
+          "type": "boolean"
+        },
+        "preferred": {
+          "description": "优先工具声明列表，每项 name、kind、when"
+        },
+        "protect_changed_files": {
+          "description": "file_write / file_edit 拒绝覆盖自上次读取或写入后被外部修改过的文件（受保护键）",
+          "type": "boolean"
+        },
+        "read_deny": {
+          "description": "读工具一律不返回的文件模式（受保护键）",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "read_deny_defaults": {
+          "description": "是否启用内置的读取禁止列表（受保护键）",
+          "type": "boolean"
+        },
+        "read_only_allow": {
+          "description": "--read-only 时唯一使用的 MCP 放行名单（受保护键）",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "read_page_bytes": {
+          "description": "file_read 每页字节数",
+          "type": "integer"
+        },
+        "read_roots": {
+          "description": "额外只读目录列表（绝对路径，受保护键）",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "session_message": {
+          "properties": {
+            "enabled": {
+              "description": "是否提供 session_message 工具（受保护键）",
+              "type": "boolean"
+            },
+            "in_gofer_jobs": {
+              "description": "gofer job 里是否仍提供 session_message（受保护键）",
+              "type": "boolean"
+            },
+            "max_hops": {
+              "description": "会话间自动回复的最大层数（受保护键）",
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "shell": {
+          "description": "shell_exec 使用的 shell（命令名或路径，受保护键）",
+          "type": "string"
+        },
+        "shell_background_after": {
+          "description": "前台 shell_exec 超过此时长后转为后台任务",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "shell_limits": {
+          "properties": {
+            "cpu_time": {
+              "description": "shell_exec 单进程 CPU 时间上限，0 不限（受保护键）",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "memory": {
+              "description": "shell_exec 进程树的内存上限（如 4GiB），0 / off 不限（受保护键）",
+              "type": "string"
+            },
+            "off": {
+              "description": "true 时关闭以上三项资源限制（受保护键）",
+              "type": "boolean"
+            },
+            "processes": {
+              "description": "shell_exec 进程树的进程数上限，0 不限（受保护键）",
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "shell_timeout_max": {
+          "description": "shell_exec 前台单次 timeout 的上限秒数（受保护键）",
+          "type": "integer"
+        },
+        "skill_roots": {
+          "description": "skill 目录是否作为只读根（受保护键）",
+          "type": "boolean"
+        },
+        "snapshots": {
+          "properties": {
+            "enabled": {
+              "description": "是否为写文件工具保存写前快照",
+              "type": "boolean"
+            },
+            "keep_days": {
+              "description": "已完成 checkpoint 的最长保留天数",
+              "type": "integer"
+            },
+            "keep_turns": {
+              "description": "保留的已完成 checkpoint 回合数",
+              "type": "integer"
+            },
+            "max_file_bytes": {
+              "description": "单次调用保留的写前内容上限",
+              "type": "integer"
+            },
+            "max_global_bytes": {
+              "description": "全局快照内容上限",
+              "type": "integer"
+            },
+            "max_session_bytes": {
+              "description": "一个会话的快照内容上限",
+              "type": "integer"
+            },
+            "on_error": {
+              "description": "快照出错时：deny 拒绝写入 / continue 允许写入但标记不可恢复",
+              "enum": [
+                "deny",
+                "continue"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "spill": {
+          "properties": {
+            "compress_after": {
+              "description": "外置输出超过此时长后可被压缩",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "compression": {
+              "description": "外置输出压缩方式：gzip / off",
+              "enum": [
+                "gzip",
+                "off"
+              ],
+              "type": "string"
+            },
+            "keep_days": {
+              "description": "额外的按天淘汰规则；0 只用 max_age",
+              "type": "integer"
+            },
+            "max_age": {
+              "description": "外置输出的可淘汰年龄",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "max_bytes": {
+              "description": "外置输出目录的逻辑字节配额",
+              "type": "integer"
+            },
+            "on_quota": {
+              "description": "超配额时的处理（目前只支持 refuse）",
+              "enum": [
+                "refuse"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "standards_roots": {
+          "description": "自动识别 idev-std 发行目录为只读根（受保护键）",
+          "type": "boolean"
+        },
+        "task_timeout_max": {
+          "description": "后台 shell_exec 任务的硬上限秒数（受保护键）",
+          "type": "integer"
+        },
+        "web_fetch": {
+          "properties": {
+            "allow_private": {
+              "description": "允许 web_fetch 访问私网与本机地址（受保护键）",
+              "type": "boolean"
+            },
+            "proxy": {
+              "description": "web_fetch 的代理地址（受保护键）",
+              "type": "string"
+            },
+            "user_agent": {
+              "description": "web_fetch 发出的 User-Agent；空为 suga-web-fetch/1.0",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "transcripts": {
+      "description": "会话记录写到 $SUGA_HOME/transcripts；false 或 off 关闭",
+      "type": [
+        "boolean",
+        "string"
+      ]
+    },
+    "workspace": {
+      "description": "文件与 shell 工具的工作区根（受保护键）",
+      "type": "string"
+    }
+  },
+  "title": "suga config.yaml",
+  "type": "object"
+}

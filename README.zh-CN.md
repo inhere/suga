@@ -104,6 +104,7 @@ providers:
 - `suga init` 可安全重复执行；`suga init --force` 只备份并替换 home 配置，绝不写入 `.env` 值，也不会绕过显式 `SUGA_CONFIG` 保护。
 - `suga config get|set|unset|list|path` 显示生效值与来源、保留 YAML 注释，并拒绝把密钥写入 YAML；密钥放进 `.env`，配置用 `${VAR}` 引用。
 - `language` 控制面向用户的界面文字：默认 `auto`，中文系统显示中文，其他系统显示英文；也可显式设为 `zh` 或 `en`。常见别名会被规范化（例如 `en_US` → `en`、`中文` → `zh`）。`SUGA_LANGUAGE` 优先于配置值。修改后重启 suga 才生效；用 `suga inspect manifest` 可查看实际语言与来源。当前界面文字已支持中英文，但部分给模型看的提示仍是中文，后续阶段再处理。
+- **编辑器 Schema**：[schema/config.schema.json](schema/config.schema.json) 是 `config.yaml` 的 JSON Schema（draft-07），由键注册表生成（`make schema`）。在 `config.yaml` 第一行写 `# yaml-language-server: $schema=https://raw.githubusercontent.com/inhere/suga/main/schema/config.schema.json`（`suga init` 写出的文件已带这一行），VS Code（YAML 扩展）、JetBrains 即可补全键名、检查类型并显示说明；未登记的键不会被标红。
 - `suga models [--json]` 只离线查看本地 provider 和模型引用，不替代 `suga inspect manifest` 或 chat 会话级的 `:model` 切换。
 - `model` 为 `<provider>/<model>`，优先级 `--model` > `SUGA_MODEL` > 配置；`fallback_models` 依次备用，`compact_model` 生成摘要。
 - `providers.<id>`：`type`（`openai`、`openai-responses`、`anthropic`）、`base_url`、`api_key`、`headers`，以及模型级 `context_window`、`max_output_tokens`、`model_id`、`price`、`thinking`。

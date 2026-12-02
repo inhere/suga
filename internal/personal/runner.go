@@ -142,6 +142,10 @@ type Config struct {
 	// CompactReserveTokens overrides the compaction reserve (default 16000).
 	// A new segment keeps only the last complete tool exchange verbatim.
 	CompactReserveTokens int
+	// AutocompactRatio (context.autocompact_ratio, 0.3..0.95) sets the
+	// compaction threshold to window×ratio; 0 keeps window minus the reserve.
+	// An explicit CompactReserveTokens > 0 still wins over it.
+	AutocompactRatio float64
 	// FoldEvery/FoldKeep configure history folding of the request view
 	// (context.fold_every / context.fold_keep, see foldHistory); FoldEvery 0 = off.
 	FoldEvery, FoldKeep int
