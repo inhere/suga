@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"strings"
 
 	"github.com/inhere/suga/internal/originjudge"
 	"github.com/inhere/suga/internal/personal"
@@ -397,6 +398,55 @@ func (a *workerApprover) absArgs(call agentcore.ToolCall) agentcore.ToolCall {
 		if p, ok := args["path"].(string); ok {
 			args["path"] = abs(p)
 		}
+	}
+	call.Arguments = args
+	return call
+}
+
+// toolArgs returns the call the tool should run: absArgs' absolute spelling for
+// a relative path that leaves cwd (for example "../../NOTES.md"), the original
+// spelling for every path inside cwd. The native tools resolve a relative path
+// only inside their workspace and reach an authorized directory (the main
+// session's :rw directory, or one the person approved in the outside layer)
+// only by an absolute path, so without this a call the judge let through on the
+// strength of that authorization would still fail with "path escape".
+func toolArgs(cwd string, call agentcore.ToolCall) agentcore.ToolCall {
+	abs := (&workerApprover{cwd: cwd}).absArgs(call)
+	inside := func(orig, resolved string) bool {
+		if orig == "" || filepath.IsAbs(orig) {
+			return true // nothing to change
+		}
+		rel, err := filepath.Rel(cwd, resolved)
+		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	}
+	args := make(map[string]any, len(call.Arguments))
+	for k, v := range call.Arguments {
+		args[k] = v
+	}
+	changed := false
+	if orig, ok := call.Arguments["path"].(string); ok {
+		if resolved, ok := abs.Arguments["path"].(string); ok && !inside(orig, resolved) {
+			args["path"], changed = resolved, true
+		}
+	}
+	// file_read: absArgs turns "path" into "paths"; map by position.
+	if absPaths, ok := abs.Arguments["paths"].([]any); ok {
+		if origList, err := native.ReadPathList(call.Arguments); err == nil && len(origList) == len(absPaths) {
+			out := make([]any, len(origList))
+			for i, o := range origList {
+				out[i] = o
+				if r, _ := absPaths[i].(string); !inside(o, r) {
+					out[i], changed = r, true
+				}
+			}
+			if changed {
+				delete(args, "path")
+				args["paths"] = out
+			}
+		}
+	}
+	if !changed {
+		return call
 	}
 	call.Arguments = args
 	return call

@@ -359,7 +359,7 @@ func (s *subAgents) assembleWorker(req native.AgentRequest, cwd string, clock *p
 	}
 	observer := &originObserver{inner: approval, origin: host.origin}
 	counted := &changesRegistry{inner: observer, ch: ch}
-	var childTools agentcore.ToolRegistry = &workerDenyTools{inner: counted, allow: allow, translator: s.translator}
+	var childTools agentcore.ToolRegistry = &workerDenyTools{inner: counted, allow: allow, translator: s.translator, cwd: cwd}
 	runner, err := personal.New(personal.Config{
 		Repository: repo, Provider: provider, Tools: childTools,
 		Model: rs.models.Main.Model, ProviderName: rs.models.Main.Provider.ID,
@@ -438,6 +438,7 @@ type workerDenyTools struct {
 	}
 	allow      map[string]bool
 	translator i18n.Translator
+	cwd        string // the worker's workspace root (see toolArgs)
 }
 
 func (w *workerDenyTools) ListTools(ctx context.Context) ([]agentcore.ToolSchema, error) {
@@ -451,6 +452,9 @@ func (w *workerDenyTools) ExecuteTool(ctx context.Context, call agentcore.ToolCa
 		return &agentcore.ToolResult{CallID: call.CallID, Name: call.Name, IsError: true,
 			Content: workerText(w.translator, "model.worker.not_available", map[string]any{"name": call.Name})}, nil
 	}
+	// Everything inside (approver, ledger, tool) sees the call with a path that
+	// leaves cwd already absolute: the judge judged that very path.
+	call = toolArgs(w.cwd, call)
 	res, err := w.inner.ExecuteTool(ctx, call)
 	var refusal *workerRefusalError
 	if err != nil && errors.As(err, &refusal) {
