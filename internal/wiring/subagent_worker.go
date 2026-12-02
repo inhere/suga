@@ -295,10 +295,12 @@ func (s *subAgents) runWorker(ctx context.Context, req native.AgentRequest) (nat
 	}
 	// Steers nobody took come back as text; the mailbox buffer that never
 	// reached a session is added by the agent task itself (not counted here).
+	// They went through bind (counted delivered there), so they move from
+	// delivered to returned.
 	for _, st := range res.Returned {
 		rep.Returned = append(rep.Returned, st.Text)
 	}
-	ch.addReturned(len(res.Returned))
+	ch.handBack(len(res.Returned))
 	ch.Fill(&rep)
 	if req.Background && res.Tainted && req.ParentSession != "" {
 		if err := markTainted(context.WithoutCancel(ctx), req.ParentSession, res.SessionID); err != nil {

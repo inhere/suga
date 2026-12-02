@@ -130,6 +130,9 @@ func (s *subAgents) RunAgent(ctx context.Context, req native.AgentRequest) (nati
 		rep.Returned = append(rep.Returned, st.Text)
 	}
 	rep.SteersReturned += len(res.Returned)
+	// Those steers went through the inbox, which msgs counted as delivered: the
+	// run ended before a request carried them, so they were not delivered.
+	rep.SteersDelivered = max(0, rep.SteersDelivered-len(res.Returned))
 	// A background report reaches the parent through a notice or the task
 	// tool, which carry no taint of their own: mark the parent here.
 	if req.Background && res.Tainted && req.ParentSession != "" {

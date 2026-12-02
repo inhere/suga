@@ -212,7 +212,8 @@ func TestWorkerSend(t *testing.T) {
 		mu.Unlock()
 		// The run hands the message back once (personal.ChildResult.Returned); the
 		// task's own Close adds nothing (its buffer is empty), so the count is 1.
-		assert.Eq(t, 1, rep.SteersDelivered)
+		// The inbox took it but no request carried it: not delivered (D8).
+		assert.Eq(t, 0, rep.SteersDelivered)
 		assert.Eq(t, []string{steerPrefix + "ALPHA"}, rep.Returned)
 		assert.Eq(t, 1, rep.SteersReturned)
 		assert.Len(t, mb.Close(), 0)
@@ -244,6 +245,42 @@ func TestReadOnlySend(t *testing.T) {
 	// The run took its inbox with it: a later message is refused, not lost.
 	_, err = mb.Deliver("BETA")
 	assert.Eq(t, tasks.ErrTaskClosing, err)
+}
+
+// TestReadOnlySendReturned: a message the read-only sub-agent's inbox took while
+// its only request was on the wire comes back, and counts as returned, not as
+// delivered (D8).
+func TestReadOnlySendReturned(t *testing.T) {
+	workspace := manifestConfig(t)
+	t.Setenv("SUGA_HOME", t.TempDir())
+	t.Setenv("SUGA_SESSION_ID", "")
+	mb := tasks.NewMailbox()
+	var (
+		mu     sync.Mutex
+		queued tasks.DeliverState
+		derr   error
+	)
+	srv, bodies := sendServer(t, nil, map[int]func(){
+		1: func() {
+			st, err := mb.Deliver("ALPHA")
+			mu.Lock()
+			queued, derr = st, err
+			mu.Unlock()
+		},
+	})
+	setProviders(t, map[string]any{"openai": map[string]any{"api_key": "k", "base_url": srv.URL}})
+	s := &subAgents{workspace: workspace, ruleCWD: workspace, settings: appconfig.AgentSettings{MaxSteps: 4}}
+	rep, err := s.RunAgent(context.Background(), native.AgentRequest{Type: native.AgentExplore, Background: true,
+		Mailbox: mb, Description: "d", Prompt: "look"})
+	assert.Require(t, assert.NoErr(t, err))
+	assert.Require(t, assert.Len(t, *bodies, 1))
+	mu.Lock()
+	assert.NoErr(t, derr)
+	assert.Eq(t, tasks.DeliverQueued, queued)
+	mu.Unlock()
+	assert.Eq(t, 0, rep.SteersDelivered)
+	assert.Eq(t, 1, rep.SteersReturned)
+	assert.Eq(t, []string{steerPrefix + "ALPHA"}, rep.Returned)
 }
 
 // TestWorkerKillVoids: killing a task closes its mailbox (the manager does it

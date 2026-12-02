@@ -91,6 +91,17 @@ func (c *workerChanges) addDenied()        { c.mu.Lock(); c.denied++; c.mu.Unloc
 func (c *workerChanges) addDelivered()     { c.mu.Lock(); c.delivered++; c.mu.Unlock() }
 func (c *workerChanges) addReturned(n int) { c.mu.Lock(); c.returned += n; c.mu.Unlock() }
 
+// handBack moves n messages the inbox took (counted as delivered when bind
+// handed them to the inbox) to returned: the run ended before any request
+// carried them, so they never reached the worker's model (D8 counts delivered
+// and undelivered messages apart).
+func (c *workerChanges) handBack(n int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.delivered = max(0, c.delivered-n)
+	c.returned += n
+}
+
 // Text is the readable change list: the files with their write counts, then the
 // shell commands that ran. "" when the worker changed nothing.
 func (c *workerChanges) Text() string {
