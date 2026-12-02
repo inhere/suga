@@ -31,6 +31,73 @@ func (s *Store) ListChildSessions(ctx context.Context, parentID string) ([]Sessi
 	return out, rows.Err()
 }
 
+// AppendSessionMetaList appends value to the string list stored under key in the
+// session's meta, skipping a value that is already there. The list is read and
+// written in one BEGIN IMMEDIATE transaction: PatchSessionMeta replaces the
+// whole value of a key, so two appends of one key would lose each other.
+func (s *Store) AppendSessionMetaList(ctx context.Context, id, key, value string) error {
+	if id == "" || key == "" || value == "" {
+		return fmt.Errorf("append session meta list: empty session, key or value")
+	}
+	tx, err := s.beginWriteTx(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	// First statement is a write so the transaction holds the write lock before
+	// it reads the list (see patchSessionMeta).
+	res, err := tx.ExecContext(ctx, `UPDATE sessions SET updated_at = updated_at WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if err := requireAffected(res, ErrSessionNotFound); err != nil {
+		return err
+	}
+	var raw string
+	if err := tx.QueryRowContext(ctx, `SELECT meta_json FROM sessions WHERE id = ?`, id).Scan(&raw); err != nil {
+		return err
+	}
+	meta := map[string]any{}
+	if raw != "" {
+		if err := json.Unmarshal([]byte(raw), &meta); err != nil {
+			return err
+		}
+	}
+	list := metaList(meta[key])
+	for _, item := range list {
+		if item == value {
+			return nil // already recorded: nothing to write
+		}
+	}
+	meta[key] = append(list, value)
+	enc, err := encodeMeta(meta)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE sessions SET meta_json = ? WHERE id = ?`, enc, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// metaList reads a meta value as a list of strings: the decoded JSON list of a
+// session read back from the database, or the list a caller set in Go.
+func metaList(value any) []string {
+	switch v := value.(type) {
+	case []string:
+		return append([]string(nil), v...)
+	case []any:
+		out := make([]string, 0, len(v))
+		for _, item := range v {
+			if text, ok := item.(string); ok {
+				out = append(out, text)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
 // AllocWorkerLabel gives the child session a label unique among its parent's
 // children and stores it in the child's meta. The label is the first six
 // characters of prefix without its "sg_"; a clash with a sibling adds -2, -3...

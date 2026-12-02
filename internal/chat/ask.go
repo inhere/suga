@@ -3,8 +3,10 @@ package chat
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
+	"github.com/inhere/suga/internal/diffview"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 )
 
@@ -12,6 +14,11 @@ import (
 // Ctrl-C or Ctrl-D. It wraps context.Canceled so the runner records the turn as
 // cancelled; the approval layer wraps it in tools.ErrAborted.
 var errAskCancelled = fmt.Errorf("确认被取消: %w", context.Canceled)
+
+// ErrAskCancelled is errAskCancelled for the approval layers outside this
+// package: a worker sub-agent's approval path turns it into a refusal of that
+// call instead of aborting the main turn.
+var ErrAskCancelled = errAskCancelled
 
 // askPollInterval is how often Ask re-checks a pending read that is between
 // states (just starting, or its finished line not yet in events).
@@ -31,9 +38,39 @@ func (a chatAsker) Ask(ctx context.Context, q tools.Question) (string, error) {
 	a.render.suspendStatus()
 	defer a.render.resumeStatus()
 	a.notifier.notify(a.render.tr().T("approval.notify.waiting", map[string]any{"tool": q.Tool}))
-	// A file_edit/file_write is shown as the diff it would make first, so the
-	// person answers having seen what the call changes (same cut as any preview).
-	return a.source.Ask(ctx, a.render.ApprovalDiff(q.Tool)+a.render.ApprovalDetails(q), a.render.ApprovalPrompt(q))
+	detail, prompt := a.presentation(q)
+	return a.source.Ask(ctx, detail, prompt)
+}
+
+// presentation is what is shown above the question and the line the answer is
+// typed on. A worker sub-agent's question is labelled with its source and shows
+// the diff of the call it names, computed from the question's own arguments: the
+// renderer's pending change belongs to the main turn's own call, not to it. The
+// main chain keeps its diff: a file_edit/file_write is shown as the diff it would
+// make first, so the person answers having seen what the call changes (same cut
+// as any preview).
+func (a chatAsker) presentation(q tools.Question) (detail, prompt string) {
+	if q.Source != "" {
+		q.Prompt = a.render.tr().T("host.worker.prompt", map[string]any{"source": q.Source}) + " " + q.Prompt
+		return a.workerDiff(q) + a.render.ApprovalDetails(q), a.render.ApprovalPrompt(q)
+	}
+	return a.render.ApprovalDiff(q.Tool) + a.render.ApprovalDetails(q), a.render.ApprovalPrompt(q)
+}
+
+// workerDiff renders the change a worker's call would make, computed from the
+// question's own arguments (q.Workspace, q.Args) by the same diffview call the
+// main chain previews with. It is empty when there is nothing to preview.
+func (a chatAsker) workerDiff(q tools.Question) string {
+	change, ok := diffview.Call(q.Workspace, q.Tool, q.Args)
+	if !ok || change == nil {
+		return ""
+	}
+	var b strings.Builder
+	for _, line := range buildDiffLines(a.render.tr(), change, a.render.diffLimit(), 0) {
+		b.WriteString(line.Paint(a.render.opts.Color))
+		b.WriteByte('\n')
+	}
+	return b.String()
 }
 
 // Ask shows detail and reads one answer line on prompt, in the middle of a
