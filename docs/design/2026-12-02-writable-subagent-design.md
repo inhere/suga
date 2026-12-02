@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # suga 可写子 agent（worker）设计
 
-> 状态：Draft 0.5 / 待批准（第 2 轮两轴 PASS；0.5 的修订未复核）；issue `suga-z23s`
+> 状态：Draft 0.6 / 待批准（第 2 轮两轴 PASS；0.5、0.6 的修订未复核）；issue `suga-z23s`
 
 - 思考模式：RIGOROUS；expansion_policy=DEFER_OR_REQUEST。
 - 核心目标：`agent` 工具新增可写文件、可执行 shell 的子 agent 类型 `worker`。worker 可以前台或后台运行，可以并行；主 agent 可以在 worker 运行中给它发消息；worker 的权限不超过主会话。
@@ -19,7 +19,7 @@
   - 不改只读子 agent（explore / research / fork）的行为，唯一例外：`task send` 对它们同样可用（D9）。
 - 受影响项目：suga，以及两处跨项目契约（ST4）：
   - **gofer**：以 ACP 使用 suga 时，worker 的审批经主 agent 的 `task approve` 发出；权限请求的标题保持原工具名，来源放在 `_meta` 和 content 里，gofer 按工具名配置的 `ask_tools` 照常生效（SR2-6）。以 run 使用时没有 worker。
-  - **xhen**：经 `pkg/sugasdk` 嵌入；`sugasdk` 新增一个显式开关，默认不提供 worker（D1）。xhen 要用 worker 时，需要自己提供能问人的审批器。
+  - **xhen**：经 `pkg/sugasdk` 嵌入。宿主开了 `AllowWrite` 就提供前台 worker（D1），worker 的 Ask 交给宿主自己的 `Approver`，和主 agent 一样。不新增 sugasdk 选项。
 - 暴露度：Full。可核实的依据：
   - suga 有公开 tag（最新 v0.61.0）；
   - worker 扩大了模型能执行的范围（写文件、shell），改动触及审批路径：
@@ -45,6 +45,7 @@
 | 0.3 | 2026-12-02 | Claude | Q6=A（Ask 由人回答，经主会话问出）；按模板整理章节；进入评审 |
 | 0.4 | 2026-12-02 | Claude | 处理第 1 轮（`docs/review/2026-12-02-writable-subagent/`），见下表；补 F13–F18 |
 | 0.5 | 2026-12-02 | Claude | 按用户决定，worker 的 Ask 不在终端直接问，转给主 agent，由主 agent 用 `task approve` 向人请求；等待审批上限 30 分钟。随之删去 chat 问题队列、空闲时插问和 ACP 跨 prompt 挂起。处理第 2 轮纠正项（见第 2 轮处理表），未复核 |
+| 0.6 | 2026-12-02 | Claude | 用户在 D1 处批注“为何不提供呢？有什么问题吗”：sugasdk 没有不提供的理由，改为跟随 `AllowWrite` 提供前台 worker（sugasdk 没有任务管理器，所以没有后台 worker），不新增选项；待确认 ① 删去 |
 
 > 用户 2026-12-02（对 0.1）：“只同步执行，一次一个 - 这个不行，这样的话子agent没多少作用了，同步会阻塞主agent，一次一个失去并行工作的能力，隔离和冲突问题 - 这是主agent 安排任务就应该想好的问题(要么自己串行安排，要么开wt多个目录做)，而不是我们把能力给去掉了。run 模式 - 要简化，直接禁用可写子agent。主子agent可以通信 - 可以让主agent中途插入消息给子agent 调整需求或补充信息。默认开启；审批 交给主agent；单独上限（A）；shell（A）”
 >
@@ -259,7 +260,7 @@ suga-z23s。现在的子 agent 都是只读的，主会话没法把一件改动�
   - `chat.go`（962 行）、`chat_input.go`（921 行）不改。
 - `internal/acpserver/`：新文件 `session_state.go`，每个会话一份策略视图和外部来源实例（D5）；`server.go`、`policy.go` 只加接线。
 - `internal/config/`：新增 `agents.worker`（bool，默认 true，受保护键）。`settings_registry.go`（819 行）只加一行登记。
-- `pkg/sugasdk/`：新增 `Options.Workers`，默认 false。
+- `pkg/sugasdk/`：不改接口，`AllowWrite` 为 true 时向 wiring 传入 worker 开关。
 - `internal/cli/`：`run` 不传 worker 开关；`acp`、`chat` 按 D1 传入。
 
 ## 关键流程
@@ -295,7 +296,8 @@ suga-z23s。现在的子 agent 都是只读的，主会话没法把一件改动�
   - `agents.worker` 为 true（默认 true，受保护键）；
   - 主会话 `AllowWrite`；
   - 入口是 chat 或 ACP。`suga run`、`--read-only`、ACP 的 `read_only` 模式下都不提供。
-  - sugasdk 的宿主只有显式设置 `Options.Workers` 才提供。
+  - sugasdk：宿主开了 `AllowWrite` 就提供，规则与 chat、ACP 相同。sugasdk 不挂任务管理器，没有 `background` 参数，所以只有前台 worker；它的 Ask 交给宿主的 `Approver`（nil 时一律拒绝）。宿主能让主 agent 做的事，worker 也只能做这些。
+  - 不提供的情形及其原因：`suga run`（用户决定，run 里没人能审批，后台任务会在回合结束时被清理）；`--read-only` 和 ACP 的 `read_only` 模式（主会话本身不能写）。
 - worker 的工具集：explore 白名单（`file_read`、`file_list`、`file_grep`、`file_find`、`file_symbols`、`file_refs`），加上 `file_write`、`file_edit`、`file_remove`、`shell_exec`。不含 `web_fetch`、`web_search`、`agent`、`task`、MCP、memory、skill。需要上网查资料时，由主 agent 另派 research（SR2-14）。
 - 前台、后台都可以，可以并行，数量受 `tasks.max_running` 限制。
 
@@ -438,7 +440,7 @@ suga-z23s。现在的子 agent 都是只读的，主会话没法把一件改动�
    - chat 询问模式：worker 的写操作经主 agent 转交给人。
    - chat 自动放行模式：worker 和主 agent 一样直接写。
    - ACP：按宿主处理。gofer off 模式下，worker 的写入和 shell 无人审批，与主 agent 相同（待确认 ⑧）。
-   - run 和 sugasdk：默认没有 worker。
+   - run：没有 worker。sugasdk：跟随 `AllowWrite`，只有前台，审批交给宿主的 `Approver`。
 4. **并行冲突**：由主 agent 安排。写入账本保证同一进程的文件工具不会悄悄覆盖别人的改动；shell 写入和外部进程不在保护范围，这是用户选择不限制并行的已知残余风险。
 5. **路径**：`cwd` 按真实路径校验（D10）；审批用绝对路径（D3.3）。
 6. **`task send`、`task approve`、`task deny`**：只能作用于本会话的任务；`task send` 的内容要过外部来源检查。
@@ -473,7 +475,7 @@ suga-z23s。现在的子 agent 都是只读的，主会话没法把一件改动�
     - 淘汰时跳过运行中的子会话；
     - 有 worker 运行时拒绝 `:undo` 和 `:rewind`。
   - `config`：`agents.worker` 默认 true，且为受保护键。
-  - `sugasdk`：默认不提供 worker。
+  - `sugasdk`：`AllowWrite` 为 false 时没有 worker；为 true 时有前台 worker、没有 `background`，worker 的 Ask 交给宿主 `Approver`。
   - `acpserver`：`session_state` 跨 prompt 共用；切到 `read_only` 后，worker 的写调用被拒绝。
 - **端到端**（`test/ptye2e`，全部加入 `make smoke-go`，屏幕断言用 vtscreen；假模型按请求里的系统提示区分主会话和 worker，并能发出 `task approve`）：
   - W1：chat 询问模式，前台 worker 写文件，终端当场提问，提示带 `[worker: …]` 和这个调用的 diff；trace 有 `agent_type=worker`、`files_changed`。
@@ -514,7 +516,6 @@ suga-z23s。现在的子 agent 都是只读的，主会话没法把一件改动�
 
 - 无阻断项。Q1–Q6 和 0.5 的审批转交、30 分钟上限都已由用户决定（见修订记录下的原话）。
 - 批准时请一并确认这几处细化：
-  - ① sugasdk 默认不提供 worker（D1）。
   - ② 等待审批期间暂停 worker 的计时（D4.5、D8）。
   - ③ `task send` 对只读后台子 agent 也开放（D9）。
   - ④ worker 的只读部分取 explore 白名单，不能上网（D1）。
