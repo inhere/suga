@@ -56,6 +56,15 @@ type chatApprover struct {
 	// persistReporter records a best-effort writeback event with the turn context.
 	persistReporter func(context.Context, ApprovalRulePersistEvent)
 
+	// origin is the main session's external-origin set (set by the runtime,
+	// nil until then): a worker's "allow this snippet for the session" answer is
+	// recorded there, like the main chain's own snippet answer.
+	origin *tools.ExternalOrigin
+	// metaAppend appends one value to a session meta list
+	// (store.AppendSessionMetaList, set by the worker runtime); nil keeps the
+	// sub-session record off.
+	metaAppend func(ctx context.Context, sessionID, key, value string) error
+
 	// mu serializes questions and guards the in-memory session rules.
 	mu     sync.Mutex
 	always map[string]bool // compatibility for callers without the shared policy
