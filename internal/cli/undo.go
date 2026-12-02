@@ -129,6 +129,10 @@ func openUndoCore() (*personal.UndoCore, *store.Store, error) {
 		MaxFileBytes: settings.MaxFileBytes, MaxSessionBytes: settings.MaxSessionBytes,
 		MaxGlobalBytes: settings.MaxGlobalBytes, KeepTurns: settings.KeepTurns, KeepDays: settings.KeepDays,
 	})
+	// The cleanup below runs on the first snapshot call and keeps the checkpoints
+	// of a worker that still runs (design D6): its running state comes from this
+	// process's registry and from the meta heartbeat of any process.
+	snapshots.SetRunningCheck(snapshotRunningCheck(repo))
 	core := personal.NewUndoCore(repo, snapshots, sessionsDir, filepath.Join(home, "run", "locks"))
 	return core, repo, nil
 }
