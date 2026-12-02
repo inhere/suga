@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -359,8 +360,12 @@ func TestChatWorker(t *testing.T) {
 		// refused call ends its turn, since a turn may be refused three times.
 		until(t, s, "W10: the first request is denied", `已拒绝请求 r1`, m)
 		until(t, s, "W10: the third request is denied", `已拒绝请求 r3`, m)
-		until(t, s, "W10: the worker ends at the third denial", `agent "smoke writer" finished`, m)
-		time.Sleep(300 * time.Millisecond)
+		// The end notice reaches the main session either inside the turn that
+		// denied r3 (injected before its next model request) or in a turn of
+		// its own, depending on timing; check the model got it, not the screen.
+		check(t, "W10: the worker ends at the third denial", eventually(10*time.Second, func() bool {
+			return fakeGotWorkerEnd(fake, "smoke writer")
+		}))
 		if _, err := os.Stat(filepath.Join(work, "denied.txt")); err == nil {
 			t.Errorf("W10: a denied write ran: %s", filepath.Join(work, "denied.txt"))
 		}
@@ -407,6 +412,32 @@ func TestChatWorker(t *testing.T) {
 		check(t, "W12: the read-only chat has no worker", workerRefused(fake))
 		exitChat(t, s)
 	})
+}
+
+// fakeGotWorkerEnd reports whether a request of the main session carried the
+// worker's end notice (agent "<description>" finished).
+func fakeGotWorkerEnd(f *fakeLLM, description string) bool {
+	pattern := regexp.QuoteMeta(description) + `(\\)?" finished`
+	for _, req := range f.Requests() {
+		if regexpMatch(pattern, req.Messages) {
+			return true
+		}
+	}
+	return false
+}
+
+// eventually polls cond every 100ms until it holds or timeout passes.
+func eventually(timeout time.Duration, cond func() bool) bool {
+	deadline := time.Now().Add(timeout)
+	for {
+		if cond() {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 // workerRefused reports whether the model got the refusal of a worker call: the
