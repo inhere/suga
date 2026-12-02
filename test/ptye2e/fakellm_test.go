@@ -54,6 +54,9 @@ import (
 //	        then the text Reply (chat_timeline_test.go).
 //	originrepeat the origin script, then a second shell_exec of Command2: the two
 //	        calls copy the same snippet (chat_origin_remember_test.go).
+//	worker  the main session runs MainScript and answers a worker's approval
+//	        notice with task approve/deny, the worker (the system prompt carries
+//	        workerPromptMarker) runs WorkerScript (fakellm_worker_test.go).
 //
 // The agent and session modes (with the sub-agent paths) live in
 // fakellm_agent_test.go.
@@ -149,6 +152,21 @@ type fakeLLM struct {
 	// SessionText is the text a session mode session_message send carries
 	// (fakellm.py --session-text).
 	SessionText string
+	// worker mode (fakellm_worker_test.go; writable sub-agent): the two scripts,
+	// how the main session answers a worker's request, and how long a worker waits
+	// for a message from the main agent first.
+	WorkerScript   []toolCall
+	WorkerScripts  map[string][]toolCall
+	MainScript     []toolCall
+	MainScripts    map[string][]toolCall
+	MainDeny       bool
+	WorkerWaitSend bool
+	// MainHold leaves a worker's request notice unanswered, so the scenario can end
+	// the worker before anyone decides (W11).
+	MainHold bool
+	// answeredRequests are the request ids the main session already handled (a
+	// notice stays in the conversation, its request is answered once).
+	answeredRequests map[requestKey]bool
 	// PushDelay (gonudge mode) replaces Delay for a request whose user message
 	// starts with "[收工检查]", so a scenario can type or cancel during a push turn.
 	PushDelay time.Duration
@@ -500,6 +518,8 @@ func (f *fakeLLM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch f.Mode {
 	case "agent":
 		call = f.agentCall(user, toolDone)
+	case "worker":
+		call = f.workerCall(user, step, body.Messages, toolDone)
 	case "session":
 		call = f.sessionCall(user, toolDone)
 	case "memory":
