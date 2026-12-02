@@ -204,6 +204,7 @@ var configKeyDescriptors = []ConfigKey{
 	{Pattern: "agents.nudge", Type: ConfigTypeString, Writable: true, Reader: "agents"},
 	{Pattern: "agents.nudge_chat", Type: ConfigTypeString, Writable: true, Reader: "agents"},
 	{Pattern: "agents.nudge_judge", Type: ConfigTypeString, Writable: true, Reader: "agents"},
+	{Pattern: "agents.worker", Type: ConfigTypeBool, Writable: true, Reader: "agents", Protected: true},
 	{Pattern: "mcp.call_timeout_sec", Type: ConfigTypeInt, Writable: true},
 	{Pattern: "mcp.startup_timeout_sec", Type: ConfigTypeInt, Writable: true},
 	{Pattern: "mcp.servers", Type: ConfigTypeYAML, Writable: true, Reader: "mcp", Protected: true},

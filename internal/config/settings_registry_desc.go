@@ -90,6 +90,7 @@ var configKeyDescriptions = map[string]string{
 	"agents.nudge":                              "收工检查：on / off",
 	"agents.nudge_chat":                         "chat 启动时的收工检查模式：hint / auto",
 	"agents.nudge_judge":                        "中途停下判定：on / off",
+	"agents.worker":                             "是否允许子 agent 以 worker 身份写文件、执行命令（受保护键）",
 	"mcp.call_timeout_sec":                      "单次 MCP 工具调用超时（秒）",
 	"mcp.startup_timeout_sec":                   "MCP 服务启动超时（秒）",
 	"mcp.servers":                               "默认 MCP 服务列表，每项 id、command、args、env（受保护键）",
