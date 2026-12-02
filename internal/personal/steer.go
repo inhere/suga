@@ -88,6 +88,9 @@ type steerInbox struct {
 	// request of this turn already carried in its context.
 	pending []Steer
 	taken   []Steer
+	// preStart marks an inbox opened by preOpenSteerInbox before the turn's Run
+	// opened its own: openSteerInbox inherits what it holds (guarded by mu).
+	preStart bool
 }
 
 // push enqueues msg. It reports accepted=false when the inbox is (or already
@@ -207,8 +210,91 @@ func (r *Runner) openSteerInbox(sessionID, turnID string) *steerInbox {
 	if r.steers == nil {
 		r.steers = make(map[string]*steerInbox)
 	}
+	// A pre-opened inbox (a sub-agent whose caller can steer it before Run
+	// started) hands its steers over: close it under its own lock so a push can
+	// no longer land in it, then carry its pending steers into the new inbox.
+	// Lock order is always steerMu -> in.mu.
+	if old := r.steers[sessionID]; old != nil {
+		old.mu.Lock()
+		if old.preStart {
+			old.closed = true
+			in.pending = old.pending
+			old.pending = nil
+		}
+		old.mu.Unlock()
+	}
 	r.steers[sessionID] = in
 	return in
+}
+
+// preOpenSteerInbox opens the session's inbox before its first turn starts, so
+// a steer sent to a freshly spawned sub-agent is kept instead of refused: the
+// turn's openSteerInbox inherits it, and takePreOpened recovers it when the run
+// ends before it ever opened one.
+func (r *Runner) preOpenSteerInbox(sessionID string) {
+	r.steerMu.Lock()
+	defer r.steerMu.Unlock()
+	if r.steers == nil {
+		r.steers = make(map[string]*steerInbox)
+	}
+	r.steers[sessionID] = &steerInbox{preStart: true}
+}
+
+// takePreOpened removes a still pre-opened inbox and returns its pending steers.
+// It returns nil when the turn already replaced the inbox (its steers were
+// inherited and come back through RunResult.ReturnedSteers).
+func (r *Runner) takePreOpened(sessionID string) []Steer {
+	r.steerMu.Lock()
+	defer r.steerMu.Unlock()
+	in := r.steers[sessionID]
+	if in == nil {
+		return nil
+	}
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if !in.preStart {
+		return nil
+	}
+	delete(r.steers, sessionID)
+	in.closed = true
+	out := in.pending
+	in.pending = nil
+	return out
+}
+
+// Why SteerChild refuses a steer.
+var (
+	// ErrSteerClosing: the turn is deciding its outcome; send it as a new request.
+	ErrSteerClosing = errors.New("session is finishing its turn")
+	// ErrSteerNoInbox: no turn of the session runs in this process.
+	ErrSteerNoInbox = errors.New("session has no running turn")
+)
+
+// SteerChild hands msg to a sub-agent session's inbox. Unlike Steer it looks the
+// inbox up and pushes under steerMu, so openSteerInbox (which replaces a
+// pre-opened inbox under the same lock) cannot slip in between: every accepted
+// steer is either delivered by the first request or returned. preStart reports
+// that the turn had not opened its own inbox yet.
+func (r *Runner) SteerChild(sessionID string, msg Steer) (preStart bool, err error) {
+	if strings.TrimSpace(msg.Text) == "" {
+		return false, errors.New("steer text is empty")
+	}
+	r.steerMu.Lock()
+	defer r.steerMu.Unlock()
+	in := r.steers[sessionID]
+	if in == nil {
+		return false, ErrSteerNoInbox
+	}
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if in.closed {
+		return false, ErrSteerClosing
+	}
+	if len(in.pending) >= steerCapacity {
+		return false, ErrSteerQueueFull
+	}
+	in.pending = append(in.pending, msg)
+	return in.preStart, nil
 }
 
 // dropSteerInbox forgets the session's inbox when the turn is over. finish
