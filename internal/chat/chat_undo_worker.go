@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/i18n"
@@ -64,21 +65,23 @@ func parseWorkerUndoArg(field string) (string, bool) {
 	}
 	for _, r := range label {
 		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
-		case r == '-', r == '_', r == '.':
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '.':
 		default:
 			return "", false
 		}
 	}
 	// WorkerCheckpoints numbers a multi-turn worker "<label>.<turn>"; a dot is
 	// only a turn separator when a positive number follows it.
-	if base, turn, found := strings.Cut(label, "."); found {
-		if base == "" {
-			return "", false
-		}
+	base, turn, hasTurn := strings.Cut(label, ".")
+	if hasTurn {
 		if n, err := strconv.Atoi(turn); err != nil || n < 1 {
 			return "", false
 		}
+	}
+	// A label always holds more than dashes (AllocWorkerLabel takes its six
+	// characters from the session id); a run of dashes names no worker.
+	if !strings.ContainsFunc(base, func(r rune) bool { return r != '-' }) {
+		return "", false
 	}
 	return label, true
 }
@@ -295,4 +298,27 @@ func workerUndoErrorKey(err error) string {
 		return undoWorkerRunningKey
 	}
 	return ""
+}
+
+// workerCheckpointsSince keeps the worker checkpoints that started at or after
+// point: those are the ones a rewind to that point left in place.
+func workerCheckpointsSince(rows []personal.WorkerCheckpoint, point time.Time) []personal.WorkerCheckpoint {
+	out := make([]personal.WorkerCheckpoint, 0, len(rows))
+	for _, row := range rows {
+		if !row.StartedAt.Before(point) {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+// BuildRewindWorkerNote lists the worker checkpoints a rewind left on disk, with
+// the :undo that takes each back (design D6: :rewind does not touch what a worker
+// wrote, so it must say what it left behind).
+func BuildRewindWorkerNote(tr i18n.Translator, rows []personal.WorkerCheckpoint) string {
+	labels := workerLabels(rows)
+	if len(labels) == 0 {
+		return ""
+	}
+	return tr.T("cmd.rewind.worker.note", map[string]any{"labels": strings.Join(labels, "、")})
 }
