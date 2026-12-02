@@ -76,14 +76,22 @@ func RunPersonalACP(ctx context.Context, input io.Reader, output io.Writer, appr
 		var hooks []agentcore.Hook
 		var approver tools.Approver
 		var memoryConfirm wiring.MemoryConfirmFunc
+		// A worker of this prompt is judged by the ACP session's own view (design
+		// D5): its external-origin set, its policy and the gate as the asker. The
+		// session-level state outlives this prompt's runtime, so only the seams are
+		// handed over, never the runtime itself.
+		workerOptions := wiring.WorkerOptions{Enabled: !readOnly}
 		if gate != nil {
 			hooks, approver, memoryConfirm = []agentcore.Hook{gate}, gate, gate.ConfirmMemory
+			if session, ok := gate.(acpserver.SessionGate); ok {
+				workerOptions.Origin, workerOptions.Policy, workerOptions.Asker = session.Origin(), session.WorkerPolicy(), session
+			}
 		}
 		// read_only also limits the memory tool to get/search; memory writes of
 		// a tainted session are confirmed through the gate's permission request.
 		runtime, err := wiring.Open(ctx, wiring.Options{Workspace: workspace, RuleCWD: workspace, AllowWrite: !readOnly,
 			MemoryReadOnly: readOnly, MemoryConfirm: memoryConfirm, ApprovalMode: approval, Servers: servers, Hooks: hooks, Approver: approver,
-			Tasks: taskManager, Worker: wiring.WorkerOptions{Enabled: !readOnly}})
+			Tasks: taskManager, Worker: workerOptions})
 		if err != nil {
 			return acpserver.Runtime{}, err
 		}
