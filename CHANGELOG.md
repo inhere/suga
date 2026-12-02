@@ -17,6 +17,7 @@
 
 ### 修复
 
+- `suga config set tools.spill.compression` / `tools.spill.on_quota` 不再一律报 "no enum values registered"：两者的可选值（gzip/off、refuse）已登记。
 - 模型网关把错误对象的 `code` 发成数字（如 `"code": 500`）时，不再报 `cannot unmarshal number ... apiError.error.code` 而中断回合；数字按文本读取，错误照常分类与重试（suga-xsci）。
 - chat 回合开始时，扣下的会话消息、以及与键盘插话一起退回的 `suga send --steer` 消息，不再并进你键盘输入的那一行按“人写”入库：它们作为单独的注入消息（`RunRequest.PreInjected`，来源 `held` / `send:<发送方>`）排在你的请求之前，中途停下判定、`LatestTypedRequest`、turnPrompt、会话标题与 rewind 只把你打的字当请求；发给模型的内容不变（来源标签仍在），UserPromptSubmit hook 的 `prompt` 只含键盘输入（suga-c6v2）。
 - 测试稳定性：`TestSessionsCommand` 的关键词会匹配到检出路径（suga-3tip）；`TestManager/limits` 的截断用例不再受 300ms 时长限制（suga-02le）；`TestChatSessionMessage`、`TestChatMemory` 在 Windows 负载下的等待改为字节流或屏幕任一满足，失败时输出屏幕行（suga-5xlk、suga-11q6）。

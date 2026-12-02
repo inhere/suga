@@ -1318,6 +1318,10 @@
             },
             "compression": {
               "description": "外置输出压缩方式：gzip / off",
+              "enum": [
+                "gzip",
+                "off"
+              ],
               "type": "string"
             },
             "keep_days": {
@@ -1337,6 +1341,9 @@
             },
             "on_quota": {
               "description": "超配额时的处理（目前只支持 refuse）",
+              "enum": [
+                "refuse"
+              ],
               "type": "string"
             }
           },

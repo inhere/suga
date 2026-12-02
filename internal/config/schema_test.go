@@ -107,3 +107,20 @@ func TestConfigKeyDescriptions(t *testing.T) {
 		assert.True(t, seen[pattern], "description for unknown key %s", pattern)
 	}
 }
+
+// TestParseConfigValueSpillEnums: tools.spill.compression and on_quota are
+// enum keys; before their values were listed every `config set` of them failed
+// with "no enum values registered".
+func TestParseConfigValueSpillEnums(t *testing.T) {
+	t.Run("accepted", func(t *testing.T) {
+		for key, raw := range map[string]string{"tools.spill.compression": "gzip", "tools.spill.on_quota": "refuse"} {
+			got, err := ParseConfigValue(key, raw)
+			assert.NoErr(t, err)
+			assert.Eq(t, raw, got)
+		}
+	})
+	t.Run("rejected", func(t *testing.T) {
+		_, err := ParseConfigValue("tools.spill.compression", "zstd")
+		assert.Err(t, err)
+	})
+}

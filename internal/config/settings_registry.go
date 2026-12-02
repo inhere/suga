@@ -628,6 +628,10 @@ func ConfigEnumValues(key string) []string {
 		return []string{"auto", "on", "off"}
 	case strings.HasSuffix(key, ".on_error"):
 		return []string{SnapshotOnErrorDeny, SnapshotOnErrorContinue}
+	case key == "tools.spill.compression":
+		return []string{SpillCompressionGzip, SpillCompressionOff}
+	case key == "tools.spill.on_quota":
+		return []string{SpillOnQuotaRefuse}
 	}
 	return nil
 }
