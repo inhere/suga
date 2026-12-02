@@ -234,6 +234,7 @@ SUGA_LANGUAGE=zh suga inspect manifest
 | 键 | 默认 | 含义 |
 |---|---|---|
 | `agents.enabled` | `true` | 是否注册 `agent` 工具 |
+| `agents.worker` | `true` | 是否允许子 agent 以 `type: worker` 写文件、执行命令（受保护键）。只在写模式下生效（chat、ACP `default`、SDK `AllowWrite`），`--read-only` 与 `suga run` 都没有 worker；`false` 时 `agent` 的 `type` 里不再出现 `worker`，对 chat、ACP、SDK 都生效（见 `references/tools.md` 的“worker”） |
 | `agents.model` | 不设（会话自身的模型） | 子 agent 使用的模型，写法同 `model`（裸 id 用主模型 provider） |
 | `agents.max_steps` | `30` | 步数上限，达到后要求收尾（不受 `SUGA_MAX_STEPS` / `run --max-steps` 影响） |
 | `agents.max_tokens` | `400000` | 未命中缓存的输入 + 输出上限，达到后要求收尾 |

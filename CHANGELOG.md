@@ -6,6 +6,10 @@
 
 ### 新增
 
+- 可写子 agent（设计 `docs/design/2026-12-02-writable-subagent-design.md`，issue `suga-z23s`）：`agent` 工具新增 `type: worker`，能写文件、执行命令的子 agent。`cwd` 指定它的工作区根（默认本会话工作区，只接受工作区内或 `:rw` 附加目录里已存在的目录），工具只有文件工具与 `shell_exec`（没有 `web_*`、`agent`、`task`、`memory`）；每条结束路径（完成、失败、超时、kill、前台）都带改动清单与 `files_changed`、`shell_runs`、`steers_delivered`、`steers_returned`、`denied`、`approvals` 计数，后台运行在任务上标 `agent_type=worker`、`cwd` 与写过的文件（label `files`）。入口是 chat、ACP `default` mode 与 SDK `AllowWrite`，并须写模式、非 `--read-only`、`agents.enabled` 与新配置 `agents.worker`（受保护键，默认 `true`）成立；`suga run` 没有 worker，`agents.worker: false` 对 chat、ACP、SDK 都生效。权限不超过主会话：每次写与执行按主会话策略判定，规则 `deny` 是拒绝、不会变成询问，危险删除、外部来源与目录外规则同主链；前台 worker 在 chat 里当场问（问句以 `[worker: <描述>]` 开头并附这次调用的 diff），后台 worker 的请求先通知主 agent，由 `task approve`（`auto` 档也强制问人）或 `task deny` 转交，等待上限 30 分钟且暂停 worker 自己的时间限制，被拒与超时计入每回合 3 次拒绝，kill 让在途请求作废；ACP 与 SDK 下非硬危险删除与外部来源命中直接拒绝（只有 chat 会问），ACP 后台 worker 没有裁决模型，外部来源命中同样拒绝。ACP 的权限请求标题仍是工具名，来源在 `_meta.suga.worker`；gofer `permission_policy: off` 下 worker 的写入与命令无人审批，与主 agent 相同。
+- `task` 新增 `send`、`approve`、`deny`：`send` 把消息送给本会话任意后台子 agent（含只读子 agent），随它下一次请求以 `[来自主 agent 的消息] …` 送达，开始前先缓冲（至多 8 条），已结束、正在收尾、队列满与不可投递各自给出原因，未送达的消息列在结果里；`approve`/`deny` 只作用于本会话 worker 的审批请求。
+- chat 的 worker 面：`:checkpoints` 合并列出 worker 的检查点（`w:<标签>`），`:undo w:<标签>[.<回合>]` 只撤销一个 worker 的写入，`:tasks` 给等待审批的任务加 `· 等待审批（N）`，`:diff` 按来源显示 worker 的写入（前台带 diff，后台只列文件）；有 worker 在运行时 `:undo` 主回合被拒绝，`:rewind` 之后列出回退点之后仍存在的 worker 检查点。
+- 写入账本：会话派出过 worker 之后，主会话与它的 worker 的 `file_read`/`file_write`/`file_edit`/`file_remove` 记下每个路径的最后写入者，别人写过而当前写入者之后没读过时拒绝写入并提示先读（文件已不存在时一律放行）；`:undo` 之后这些路径需要重新读。`shell_exec` 与外部进程的写入不在保护范围内。
 - 新配置 `context.autocompact_ratio`（`0.3..0.95`，超出范围报配置错误）：回合中压缩的触发线占上下文窗口的比例，阈值为 `int(窗口×比例)`；未设或 `0` 保持原来的 `窗口 - min(16000, 窗口/5)`。`context.idle_min_ratio`、`context.fold_at` 相对这个阈值，随之变化；程序方式显式给的预留优先（suga-pxg5）。
 - `config.yaml` 的 JSON Schema（draft-07）：`schema/config.schema.json` 由键注册表生成（`make schema`），在 `config.yaml` 第一行写 `# yaml-language-server: $schema=https://raw.githubusercontent.com/inhere/suga/main/schema/config.schema.json` 即可在 VS Code / JetBrains 里补全键名、检查类型与取值并显示说明；对象保持开放，不会标红未登记的键。`suga init` 生成的配置已带这一行；`TestConfigSchemaUpToDate` 防止注册表与文件脱节，`TestConfigKeyDescriptions` 要求每个键都有说明（suga-m2ba）。
 
@@ -17,6 +21,7 @@
 
 ### 修复
 
+- Windows 上审批提示里的路径不再被切成两行：i18n 模板先展开自己的 `\n` 再替换实参（实参按文本处理），`C:\new\report.txt` 这类路径里的反斜杠 n 不再变成换行；模板的 `\n` 语义不变（suga-z23s）。
 - 同一进程多个会话并发写库时，事件、会话、回合等单条写入在锁等待超过 `busy_timeout`（15s）后会直接报 `SQLITE_BUSY`；现在与事务写入一样退避重试（Windows CI 上两次 `TestManySessionsOneProcessNeverBusy` 失败，suga-1phh）。
 - 模型给出无法解析的工具参数后，该调用在历史里回放成 `"arguments": "null"`，OpenAI 兼容网关（Chat Completions / Responses）回 400 `Assistant tool call function.arguments must be a JSON object`，之后每次请求都失败、会话无法继续；现在回放为 `{}`，已卡住的会话升级后即可继续（suga-cy2q）。
 - `suga config set tools.spill.compression` / `tools.spill.on_quota` 不再一律报 "no enum values registered"：两者的可选值（gzip/off、refuse）已登记。

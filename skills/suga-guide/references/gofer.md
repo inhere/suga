@@ -106,6 +106,17 @@ gofer job answer <job-id> <interaction-id> reject|allow
 - stream-json：本回合发生过拒绝时，`result` 之前会有一行 `input_required` 带 `denied_tools`（去重后的工具名）；`result` 的 `status` 仍是 `COMPLETED`。
 - ACP：拒绝后模型正常完成时 `stopReason` 为 `end_turn`，累计 3 次拒绝才返回 `refusal`，审批被取消返回 `cancelled`；被拒工具的 `tool_call` 状态是 `failed`。
 
+## worker（可写子 agent）在 gofer 里
+
+ACP 的 `default` mode 下，suga 可以提供 `agent` 的 `type: worker`（可写子 agent，见 `references/tools.md` 的“worker”）；`read_only` mode 与 `agents.worker: false` 下没有。Gofer 侧看得见的就是普通工具与权限请求：
+
+- **审批请求的标题继续是工具名**（`file_write`、`shell_exec`…），不加上 worker 前缀，这样 Gofer 按工具名写的 `ask_tools` 一类规则照旧生效；来源放在 `session/request_permission` 的 `_meta.suga.worker` 里：`task_id`、`request_id`、`description`、`child_session`、`parent_session`（只带本次问句有的字段），`Locations`/`Content` 按 worker 的 `cwd` 计算。
+- **逐层问人**：ACP 只会收到 `policy` 层（规则 `deny` 之后的策略询问），且问前问后各判一次当前 mode 与规则——等待期间切到 `read_only`、或新增了 `deny` 规则，结果就是拒绝；提示里另有一行说明它来自哪个 worker。
+- **这里不问的两类**：非硬危险删除与外部来源命中在 ACP 下直接拒绝，与主 agent 一致（只有 chat 会问）；ACP 后台 worker 没有自己的裁决模型（派活那个 prompt 的运行时已关闭），外部来源命中同样直接拒绝。
+- **后台 worker 经 `task approve` 问**：后台 worker 的请求先到主 agent，主 agent 用 `task approve` 转交，客户端才收到一次权限请求；`task deny` 直接拒绝。`task approve` 在 `auto` 审批档位下也会问人，主 agent 自己不能放行。
+- **`permission_policy: off`**：Gofer 不接权限请求，worker 的写入与 `shell_exec` 也就无人审批，与主 agent 在此模式下的行为完全相同；chat 之外的入口本来就没有“当场问人”。
+- **`task send`**：把消息送给本会话的后台子 agent（worker 或只读子 agent），它随子 agent 的下一次请求送出；`run` 与 ACP 都能用，但 `run` 没有 worker。
+
 ## 用量与观测
 
 - stream-json 每次模型调用后输出一行 `usage`（本次 run 的累计值：`input_tokens`（不含缓存）、`output_tokens`、`cache_read_tokens`、`cache_write_tokens`、`total_tokens`、`cost_usd`、`tool_calls`）；`turn_end` 与 `result` 带同名 `usage`，`result` 是最终值。
