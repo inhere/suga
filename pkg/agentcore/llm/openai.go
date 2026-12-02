@@ -230,7 +230,7 @@ func (p *OpenAIProvider) buildRequestBody(req *agentcoreapi.GenerateRequest, mod
 				"type": "function",
 				"function": map[string]any{
 					"name":      m.ToolCall.Name,
-					"arguments": mustJSON(m.ToolCall.Arguments),
+					"arguments": toolArgumentsJSON(m.ToolCall.Arguments),
 				},
 			}
 			// Merge consecutive assistant tool calls into one message.
@@ -456,6 +456,20 @@ func (p *OpenAIProvider) doRequest(ctx context.Context, path string, body map[st
 	}
 	logProviderResponse(p.Name(), path, resp.StatusCode, respData)
 	return respData, resp.StatusCode, nil
+}
+
+// toolArgumentsJSON encodes the arguments of a replayed tool call. They must
+// always be a JSON object: a call whose arguments failed to decode carries an
+// empty map, and cloning turns that into nil, which would replay as "null".
+// OpenAI-compatible gateways reject that with "Assistant tool call
+// function.arguments must be a JSON object", and since the call stays in the
+// history every later request of the session fails the same way (suga-cy2q).
+// The Claude encoder has the same guard for tool_use.input.
+func toolArgumentsJSON(args map[string]any) string {
+	if args == nil {
+		return "{}"
+	}
+	return mustJSON(args)
 }
 
 func mustJSON(v any) string {

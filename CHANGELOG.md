@@ -17,6 +17,7 @@
 
 ### 修复
 
+- 模型给出无法解析的工具参数后，该调用在历史里回放成 `"arguments": "null"`，OpenAI 兼容网关（Chat Completions / Responses）回 400 `Assistant tool call function.arguments must be a JSON object`，之后每次请求都失败、会话无法继续；现在回放为 `{}`，已卡住的会话升级后即可继续（suga-cy2q）。
 - `suga config set tools.spill.compression` / `tools.spill.on_quota` 不再一律报 "no enum values registered"：两者的可选值（gzip/off、refuse）已登记。
 - 模型网关把错误对象的 `code` 发成数字（如 `"code": 500`）时，不再报 `cannot unmarshal number ... apiError.error.code` 而中断回合；数字按文本读取，错误照常分类与重试（suga-xsci）。
 - chat 回合开始时，扣下的会话消息、以及与键盘插话一起退回的 `suga send --steer` 消息，不再并进你键盘输入的那一行按“人写”入库：它们作为单独的注入消息（`RunRequest.PreInjected`，来源 `held` / `send:<发送方>`）排在你的请求之前，中途停下判定、`LatestTypedRequest`、turnPrompt、会话标题与 rewind 只把你打的字当请求；发给模型的内容不变（来源标签仍在），UserPromptSubmit hook 的 `prompt` 只含键盘输入（suga-c6v2）。

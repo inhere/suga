@@ -265,7 +265,7 @@ func (p *ResponsesProvider) buildInput(msgs []agentcoreapi.Message, thinking boo
 			}
 			if m.ToolCall != nil {
 				items = append(items, map[string]any{"type": "function_call", "call_id": m.ToolCall.CallID,
-					"name": m.ToolCall.Name, "arguments": mustJSON(m.ToolCall.Arguments)})
+					"name": m.ToolCall.Name, "arguments": toolArgumentsJSON(m.ToolCall.Arguments)})
 			}
 		default:
 			items = flushToolImages(items, header, pendingImages)
