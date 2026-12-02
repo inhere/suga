@@ -105,8 +105,15 @@ func guardExternalOrigin(approver tools.Approver, chat *chatApprover, origin *to
 
 func (g *originGuard) Decide(ctx context.Context, call agentcore.ToolCall, tool agentcore.Tool) error {
 	meta := tools.MetaOf(tool)
-	if meta.ReadOnly || meta.AgentState {
+	// A dispatch that hands text to a worker (agent type worker: prompt; task
+	// send: message) is an executing call: the worker will act on that text, so
+	// it is checked like one even though both tools are agent state.
+	args, dispatch := workerDispatchArgs(call)
+	if (meta.ReadOnly || meta.AgentState) && !dispatch {
 		return g.inner.Decide(ctx, call, tool)
+	}
+	if !dispatch {
+		args = call.Arguments
 	}
 	// A file write or edit may name a fetched page's URL (a comment, a config);
 	// only commands and other tools keep URLs in the comparison (suga-we1v).
@@ -114,7 +121,7 @@ func (g *originGuard) Decide(ctx context.Context, call agentcore.ToolCall, tool 
 	if meta.Category == tools.CategoryEdit {
 		find = g.origin.FindIgnoringURLs
 	}
-	hit, ok := find(api.SessionIDFrom(ctx), call.Arguments)
+	hit, ok := find(api.SessionIDFrom(ctx), args)
 	if !ok {
 		return g.inner.Decide(ctx, call, tool)
 	}
@@ -241,4 +248,25 @@ func (g *originGuard) confirm(ctx context.Context, call agentcore.ToolCall, tool
 func chatApproverOf(approver tools.Approver) *chatApprover {
 	chat, _ := approver.(*chatApprover)
 	return chat
+}
+
+// workerDispatchArgs returns the text a call hands to a worker: the prompt of
+// agent{type: worker} or the message of task{action: send}. ok is false for
+// every other call.
+func workerDispatchArgs(call agentcore.ToolCall) (args map[string]any, ok bool) {
+	switch call.Name {
+	case "agent":
+		if typ, _ := call.Arguments["type"].(string); typ != "worker" {
+			return nil, false
+		}
+		prompt, _ := call.Arguments["prompt"].(string)
+		return map[string]any{"prompt": prompt}, true
+	case "task":
+		if action, _ := call.Arguments["action"].(string); action != "send" {
+			return nil, false
+		}
+		message, _ := call.Arguments["message"].(string)
+		return map[string]any{"message": message}, true
+	}
+	return nil, false
 }

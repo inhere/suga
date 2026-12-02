@@ -365,18 +365,3 @@ func workerEnvironment(cwd string, roots []string) string {
 	b.WriteString("- Sub-agent type: worker; it may write files and run commands, judged by the main session's approval rules.")
 	return b.String()
 }
-
-// denyAllApprover is the placeholder approval layer of a worker in the first
-// step of T5b: every call is refused, so nothing a worker does can run before
-// workerApprover (worker_judge.go) judges calls. It deliberately does not reuse
-// the read-only snapshot approver.
-type denyAllApprover struct{}
-
-func (denyAllApprover) Decide(_ context.Context, call agentcore.ToolCall, _ agentcore.Tool) error {
-	return workerRefusal("worker approval is not available: " + call.Name)
-}
-
-// newWorkerApprover is the worker's approval layer.
-func (s *subAgents) newWorkerApprover(_ native.AgentRequest, _ string, _ *personal.PausableClock, _ *workerChanges, _ *workerRun) tools.Approver {
-	return denyAllApprover{}
-}
