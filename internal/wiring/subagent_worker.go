@@ -216,7 +216,7 @@ func (s *subAgents) assembleWorker(req native.AgentRequest, cwd string, clock *p
 		return nil, used, nil, err
 	}
 	approver := s.newWorkerApprover(req, cwd, clock, ch, run)
-	approval := tools.NewApproval(registry, approver)
+	approval := tools.NewApproval(processLedger().wrap(registry, req.ParentSession, func(context.Context) string { return cwd }), approver)
 	approval.SetDisabled(workerDisabledHints(registry, s.translator))
 	dbPath, err := appconfig.ResolveCoreStorePath()
 	if err != nil {
