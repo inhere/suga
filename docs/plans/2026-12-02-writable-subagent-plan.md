@@ -13,8 +13,7 @@
 
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
-| 0.1 | 2026-12-02 | Claude | 初稿：5 个波次 12 个任务；按代码补齐设计未定义的签名（`AgentTool.SetWorker`、`tasks.Mailbox`、`tools.WorkerAsker`、`PausableClock`、预开收件箱、进程级写入账本等） |
-| 0.1 | 2026-12-02 | Claude | （同版本元数据修正）T4 移到 W2、不写桩；去掉 `SUGA_TEST_WORKER_APPROVAL_WAIT` 钩子，等待超时只做单测 |
+| 0.1 | 2026-12-02 | Claude | 初稿：5 个波次 12 个任务；按代码补齐设计未定义的签名（`AgentTool.SetWorker`、`tasks.Mailbox`、`tools.WorkerAsker`、`PausableClock`、预开收件箱、进程级写入账本等）；（同版本元数据修正）T4 移到 W2、不写桩；去掉 `SUGA_TEST_WORKER_APPROVAL_WAIT` 钩子，等待超时只做单测 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
