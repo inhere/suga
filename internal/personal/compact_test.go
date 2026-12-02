@@ -735,6 +735,30 @@ func TestCompactLimitsExplicit(t *testing.T) {
 	assert.Eq(t, 600, rs) // scales with a small window
 }
 
+// TestCompactLimitsAutocompactRatio checks context.autocompact_ratio sets the
+// threshold to window*ratio, unset keeps window-reserve and an explicit
+// reserve still wins.
+func TestCompactLimitsAutocompactRatio(t *testing.T) {
+	thr := func(w, rs int, ratio float64) int {
+		r := &Runner{cfg: Config{ContextWindow: w, CompactReserveTokens: rs, AutocompactRatio: ratio}}
+		window, reserve := r.compactLimits()
+		return thresholdOf(window, reserve)
+	}
+	t.Run("unset keeps window minus reserve", func(t *testing.T) {
+		assert.Eq(t, 100000-16000, thr(100000, 0, 0))
+	})
+	t.Run("ratio sets the threshold", func(t *testing.T) {
+		assert.Eq(t, 50000, thr(100000, 0, 0.5))
+		assert.Eq(t, 95000, thr(100000, 0, 0.95))
+	})
+	t.Run("default window", func(t *testing.T) {
+		assert.Eq(t, int(128000*0.8), thr(0, 0, 0.8))
+	})
+	t.Run("explicit reserve wins", func(t *testing.T) {
+		assert.Eq(t, 99000, thr(100000, 1000, 0.5))
+	})
+}
+
 // TestSegmentCutKeepsPendingRequest: a threshold break never drops the
 // unanswered last user request, even when nothing else is kept.
 func TestSegmentCutKeepsPendingRequest(t *testing.T) {

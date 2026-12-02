@@ -66,13 +66,23 @@ const compactTemplate = `请按下列固定结构输出交接包正文（没有�
 // A segment break keeps only the last complete tool call/result group
 // verbatim (design Q2, see segmentCut), so the new segment starts far below
 // the threshold whatever the window. An explicit CompactReserveTokens wins.
+//
+// context.autocompact_ratio (AutocompactRatio) replaces the default reserve
+// with window - int(window*ratio), so threshold = int(window*ratio). It is
+// resolved here so every caller of compactLimits/thresholdOf sees the same
+// threshold; idle_min_ratio and fold_at are shares of that threshold and follow
+// it. An explicit CompactReserveTokens > 0 (programmatic) beats the ratio.
 func (r *Runner) compactLimits() (window, reserve int) {
 	window, reserve = r.cfg.ContextWindow, r.cfg.CompactReserveTokens
 	if window <= 0 {
 		window = defaultContextWindow
 	}
 	if reserve <= 0 {
-		reserve = min(defaultReserveTokens, window/5)
+		if ratio := r.cfg.AutocompactRatio; ratio > 0 {
+			reserve = window - int(float64(window)*ratio)
+		} else {
+			reserve = min(defaultReserveTokens, window/5)
+		}
 	}
 	return window, reserve
 }

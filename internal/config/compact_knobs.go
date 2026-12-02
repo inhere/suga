@@ -2,6 +2,7 @@ package axconfig
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -23,11 +24,23 @@ type CompactSettings struct {
 	// of one summary call; 0 sets no cap. An answer cut at the cap is asked for
 	// once more with twice the cap.
 	SummaryMaxTokens int
+	// AutocompactRatio (context.autocompact_ratio, 0 or 0.3..0.95) is the share of
+	// the context window at which compaction triggers. 0 (unset) keeps the
+	// window minus the reserve (min(16000, window/5)).
+	AutocompactRatio float64
 }
+
+// Bounds of context.autocompact_ratio: below the lower one a session would
+// compact almost every turn, above the upper one the summary call itself would
+// not fit in the window.
+const (
+	MinAutocompactRatio = 0.3
+	MaxAutocompactRatio = 0.95
+)
 
 // ReadCompactSettings reads context.pin_first_user (bool),
 // context.keep_user_words_budget (integer >= 0) and context.summary_max_tokens
-// (integer >= 0). Unset keys take the defaults; an invalid value is an error.
+// (integer >= 0), context.autocompact_ratio (number in 0.3..0.95). Unset keys take the defaults; an invalid value is an error.
 func ReadCompactSettings() (CompactSettings, error) {
 	var out CompactSettings
 	if gkconfig.Get("context.pin_first_user") != nil {
@@ -55,6 +68,15 @@ func ReadCompactSettings() (CompactSettings, error) {
 	}
 	if err := read("context.summary_max_tokens", &out.SummaryMaxTokens); err != nil {
 		return CompactSettings{}, err
+	}
+	if gkconfig.Get("context.autocompact_ratio") != nil {
+		raw := strings.TrimSpace(gkconfig.String("context.autocompact_ratio"))
+		v, err := strconv.ParseFloat(raw, 64)
+		if err != nil || math.IsNaN(v) || (v != 0 && (v < MinAutocompactRatio || v > MaxAutocompactRatio)) {
+			return CompactSettings{}, fmt.Errorf("context.autocompact_ratio must be a number between %g and %g, got %q",
+				MinAutocompactRatio, MaxAutocompactRatio, raw)
+		}
+		out.AutocompactRatio = v
 	}
 	return out, nil
 }

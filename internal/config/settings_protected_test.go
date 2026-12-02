@@ -95,6 +95,7 @@ var protectedClassification = map[string]string{
 	"context.pin_first_user":         "runtime",
 	"context.keep_user_words_budget": "runtime",
 	"context.summary_max_tokens":     "runtime",
+	"context.autocompact_ratio":      "runtime",
 	"context.handoff_reuse_prefix":   "runtime",
 	"images.history_turns":           "runtime",
 	"images.max_request_count":       "runtime",
