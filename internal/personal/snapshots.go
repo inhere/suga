@@ -116,6 +116,10 @@ type SessionSnapshots struct {
 	limits SnapshotLimits
 	mu     sync.Mutex
 	now    func() time.Time
+	// runningCheck, when set, reports whether a session is still running; a
+	// running worker keeps its checkpoints. It is called with mu held, so it must
+	// not call back into this store.
+	runningCheck func(sessionID string) bool
 }
 
 var _ native.Snapshotter = (*SessionSnapshots)(nil)
@@ -138,6 +142,22 @@ func NewSessionSnapshotsWithLimits(sessionsDir string, limits SnapshotLimits) *S
 // no I/O and is useful to callers that need to inspect the on-disk layout.
 func SessionSnapshotsDir(sessionsDir, sessionID string) string {
 	return filepath.Join(sessionsDir, sessionID, "snapshots")
+}
+
+// SetRunningCheck installs the report of running sessions that eviction skips
+// (a worker sub-agent). The cleanup paths call it while holding the store lock.
+func (s *SessionSnapshots) SetRunningCheck(fn func(sessionID string) bool) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.runningCheck = fn
+}
+
+// sessionRunning reports whether sessionID still runs. Callers hold s.mu.
+func (s *SessionSnapshots) sessionRunning(sessionID string) bool {
+	return s != nil && s.runningCheck != nil && s.runningCheck(sessionID)
 }
 
 // Limits returns the effective limits used by the store.

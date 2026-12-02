@@ -278,6 +278,9 @@ func (u *UndoCore) restoreFile(ctx context.Context, sessionID, turnID string, me
 		return out, err
 	}
 	out.action = CheckpointActionRestore
+	// The write ledger of the process learns the path (G12); the undo itself does
+	// not depend on it.
+	notifyRestored(sessionID, path)
 	return out, nil
 }
 
@@ -326,6 +329,7 @@ func (u *UndoCore) deleteAbsent(ctx context.Context, sessionID, turnID string, m
 		return out, err
 	}
 	out.action = CheckpointActionDelete
+	notifyRestored(sessionID, path)
 	return out, nil
 }
 

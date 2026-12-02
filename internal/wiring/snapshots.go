@@ -5,10 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"sync"
+	"time"
 
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/personal"
+	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/pkg/agentcore/api"
 	"github.com/inhere/suga/pkg/agentcore/tools/native"
 )
@@ -97,6 +100,9 @@ func (s *policySnapshotter) ensureStore() (*personal.SessionSnapshots, error) {
 			MaxFileBytes: s.settings.MaxFileBytes, MaxSessionBytes: s.settings.MaxSessionBytes,
 			MaxGlobalBytes: s.settings.MaxGlobalBytes, KeepTurns: s.settings.KeepTurns, KeepDays: s.settings.KeepDays,
 		})
+		// Eviction keeps the checkpoints of a running worker (design D6): the
+		// registry of this process plus the meta heartbeat any process writes.
+		s.store.SetRunningCheck(workerRunningCheck())
 	}
 	if _, err := s.store.CleanupAll(); err != nil {
 		err = fmt.Errorf("snapshot cleanup: %w", err)
@@ -126,6 +132,54 @@ func (s *policySnapshotter) degradedBefore(cause error) (native.SnapshotBefore, 
 // violation while another process writes) is transient and retried later.
 func snapshotPermanentFailure(err error) bool {
 	return errors.Is(err, fs.ErrPermission)
+}
+
+// workerRunningCheck is the running-session report of the snapshot eviction: a
+// worker that still runs keeps its checkpoints (design D6). This process's
+// registry answers first; a worker of another process is only visible through the
+// meta heartbeat, which is read from the core store and cached for a second
+// because one cleanup asks for every session of the tree.
+func workerRunningCheck() func(sessionID string) bool {
+	var mu sync.Mutex
+	var repo *store.Store
+	var openErr error
+	var cachedAt time.Time
+	cached := map[string]bool{}
+	return func(sessionID string) bool {
+		if personal.WorkerRunning(sessionID) {
+			return true
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		now := time.Now()
+		if now.Sub(cachedAt) >= time.Second {
+			cached, cachedAt = map[string]bool{}, now
+		}
+		if running, ok := cached[sessionID]; ok {
+			return running
+		}
+		if repo == nil && openErr == nil {
+			dbPath, err := appconfig.ResolveCoreStorePath()
+			if err != nil {
+				openErr = err
+			} else {
+				repo, openErr = store.Open(dbPath)
+			}
+			if openErr != nil {
+				// Without the store only this process's workers are known: the
+				// heartbeat check is skipped rather than failing the cleanup.
+				slog.Warn("snapshot worker check: open core store", "err", openErr)
+			}
+		}
+		running := false
+		if repo != nil {
+			if sess, err := repo.GetSession(context.Background(), sessionID); err == nil {
+				running = personal.MetaWorkerRunning(sess, now)
+			}
+		}
+		cached[sessionID] = running
+		return running
+	}
 }
 
 // configuredSnapshotter builds the one policy used by every native tool catalog
