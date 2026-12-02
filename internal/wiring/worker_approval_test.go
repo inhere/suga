@@ -16,6 +16,7 @@ import (
 
 	"github.com/gookit/goutil/x/assert"
 
+	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/pkg/agentcore"
@@ -651,4 +652,77 @@ func TestWorkerApproval(t *testing.T) {
 		sa.wireForward(ap, native.AgentRequest{Background: true, Mailbox: tasks.NewMailbox()}, personal.NewPausableClock(nil), nil)
 		assert.Nil(t, ap.forward, "no approvals on the host: the approver keeps refusing")
 	})
+}
+
+func TestWorkerApprovalWiring(t *testing.T) {
+	settings := appconfig.AgentSettings{Enabled: true, Worker: true}
+	opts := func(m *tasks.Manager) Options { return Options{Tasks: m, Worker: WorkerOptions{Enabled: true}} }
+	wire := func(m *tasks.Manager, taskTool *native.TaskTool) *subAgents {
+		sa := &subAgents{fork: &forkHost{}}
+		wireWorker(opts(m), sa, native.NewAgentTool(sa), taskTool, nil, tools.NewExternalOrigin(), nil, true, settings)
+		return sa
+	}
+	t.Run("a task tool gets the approvals with the production cap", func(t *testing.T) {
+		h := newApprovalHarness(t)
+		taskTool := native.NewTaskTool(h.m, time.Second)
+		sa := wire(h.m, taskTool)
+		assert.Require(t, assert.NotNil(t, sa.worker.approvals))
+		assert.Eq(t, workerApprovalWait, sa.worker.approvals.wait)
+		// task approve now reaches the approvals: an unknown request is worded by them.
+		_, err := taskTool.Execute(h.ctx, api.ToolCall{Name: "task", Arguments: map[string]any{"action": "approve", "id": h.taskID, "request": "r9"}})
+		assert.Err(t, err)
+		assert.StrContains(t, err.Error(), "不存在")
+		// And a background worker's approver forwards into the mailbox.
+		ap := &workerApprover{background: true}
+		sa.wireForward(ap, native.AgentRequest{Background: true, Mailbox: h.mb}, h.clock, h.ev)
+		assert.NotNil(t, ap.forward)
+		foreground := &workerApprover{}
+		sa.wireForward(foreground, native.AgentRequest{Mailbox: h.mb}, h.clock, h.ev)
+		assert.Nil(t, foreground.forward, "a foreground worker asks in place")
+	})
+	t.Run("no task tool: nothing wired", func(t *testing.T) {
+		h := newApprovalHarness(t)
+		sa := wire(h.m, nil)
+		assert.NotNil(t, sa.worker)
+		assert.Nil(t, sa.worker.approvals)
+	})
+}
+
+// TestWorkerApprovalEvents: the events land in the child session's trace with
+// the attrs of the plan, through the child Runner's RecordEvent.
+func TestWorkerApprovalEvents(t *testing.T) {
+	rt, session, _, _ := openWorkerChat(t, nil, nil, false)
+	ctx := context.Background()
+	h := newApprovalHarness(t)
+	run := &workerRun{}
+	run.setSession(session)
+	ev := &runnerEvents{run: run}
+	ev.bind(rt.Runner)
+	cwd := t.TempDir()
+	h.ev = &recEvents{}
+	go func() {
+		_, _ = forwardAsk(h.wctx, h.mb, ev, h.clock, policyQuestion(writeCall(filepath.Join(cwd, "a.txt")), cwd), approvalGuard)
+	}()
+	reqs := h.waitPending(1)
+	assert.NoErr(t, mustDeny(t, h, reqs[0].ID, "no"))
+	var events []store.Event
+	for i := 0; i < 200 && len(events) < 2; i++ {
+		var err error
+		events, err = rt.repo.ListEvents(ctx, store.EventFilter{SessionID: session, Kinds: []string{store.EventSession}})
+		assert.NoErr(t, err)
+		time.Sleep(10 * time.Millisecond)
+	}
+	byName := map[string]store.Event{}
+	for _, e := range events {
+		byName[e.Name] = e
+	}
+	req, ok := byName[workerEventRequest]
+	assert.Require(t, assert.True(t, ok, "events: %v", events))
+	assert.Eq(t, testParentSession, req.Attrs["parent_session_id"])
+	assert.Eq(t, reqs[0].ID, req.Attrs["request_id"])
+	assert.Eq(t, "file_write", req.Attrs["tool"])
+	ans, ok := byName[workerEventAnswer]
+	assert.Require(t, assert.True(t, ok))
+	assert.Eq(t, "deny", ans.Attrs["outcome"])
+	assert.Eq(t, "main_agent", ans.Attrs["by"])
 }

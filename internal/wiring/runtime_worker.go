@@ -38,6 +38,7 @@ func wireWorker(opts Options, sa *subAgents, agentTool *native.AgentTool, taskTo
 	}
 	sa.worker = &workerHost{chat: chat, policy: opts.Worker.Policy, asker: opts.Worker.Asker, origin: origin,
 		judge: judge, parent: sa.fork, tasks: opts.Tasks, approval: opts.ApprovalMode, translator: sa.translator}
+	wireTaskApprovals(sa.worker, taskTool, chat)
 	if chat == nil {
 		// sugasdk: the host Approver is asked in the policy layer.
 		if opts.Worker.Policy == nil {

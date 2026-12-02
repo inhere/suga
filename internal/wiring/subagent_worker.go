@@ -219,6 +219,8 @@ func (s *subAgents) assembleWorker(req native.AgentRequest, cwd string, clock *p
 		return nil, used, nil, err
 	}
 	approver := s.newWorkerApprover(req, cwd, clock, ch, run)
+	events := &runnerEvents{run: run}
+	s.wireForward(approver, req, clock, events)
 	approval := tools.NewApproval(registry, approver)
 	approval.SetDisabled(workerDisabledHints(registry, s.translator))
 	dbPath, err := appconfig.ResolveCoreStorePath()
@@ -268,6 +270,7 @@ func (s *subAgents) assembleWorker(req native.AgentRequest, cwd string, clock *p
 		return nil, used, nil, err
 	}
 	sessionEnv.Bind(runner)
+	events.bind(runner)
 	return runner, used, func() { _ = repo.Close() }, nil
 }
 
