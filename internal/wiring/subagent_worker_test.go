@@ -68,9 +68,15 @@ func TestResolveWorkerCwd(t *testing.T) {
 		assert.Err(t, err)
 	})
 	t.Run("case-insensitive comparison on Windows", func(t *testing.T) {
-		assert.True(t, insideDir(`C:\Work\Proj`, `c:\work\proj\sub`, true) || runtime.GOOS != "windows")
-		assert.True(t, insideDir("/Work/Proj", "/work/proj/sub", true))
-		assert.False(t, insideDir("/Work/Proj", "/work/proj/sub", false))
+		if runtime.GOOS == "windows" {
+			// filepath.Rel is itself case-insensitive on Windows, so the unfolded
+			// comparison cannot show a difference there; only the folded one is checked.
+			assert.True(t, insideDir(`C:\Work\Proj`, `c:\work\proj\sub`, true))
+			assert.True(t, insideDir("/Work/Proj", "/work/proj/sub", true))
+		} else {
+			assert.True(t, insideDir("/Work/Proj", "/work/proj/sub", true))
+			assert.False(t, insideDir("/Work/Proj", "/work/proj/sub", false))
+		}
 		assert.False(t, insideDir("/work/proj", "/work/proj2", true))
 	})
 }
