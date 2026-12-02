@@ -565,56 +565,8 @@ func parseConfigEnum(key, raw string) (string, error) {
 		return string(setting), nil
 	}
 	value := strings.ToLower(strings.TrimSpace(raw))
-	var allowed []string
-	switch {
-	case strings.HasSuffix(key, ".type"):
-		allowed = []string{ProviderTypeOpenAI, ProviderTypeOpenAIResponses, ProviderTypeAnthropic}
-	case strings.HasSuffix(key, ".thinking"), key == "models.judge_thinking":
-		allowed = ThinkingLevels
-	case strings.HasSuffix(key, ".thinking_style"):
-		allowed = ThinkingStyles
-	case key == "chat.agent_progress":
-		allowed = []string{ChatAgentProgressSummary, ChatAgentProgressFull, ChatAgentProgressOff}
-	case key == "chat.history_scope":
-		allowed = []string{ChatHistoryScopeSession, ChatHistoryScopeProject, ChatHistoryScopeAll}
-	case key == "chat.notify":
-		allowed = []string{"auto", "bell", "osc9", "off"}
-	case key == "chat.win32_input_mode":
-		allowed = []string{"auto", "on", "off"}
-	case key == "chat.theme":
-		allowed = []string{ChatThemeAuto, ChatThemeDark, ChatThemeLight}
-	case strings.HasSuffix(key, ".prompt_cache_retention"):
-		allowed = []string{PromptCacheRetentionInMemory, PromptCacheRetention24h}
-	case key == "tools.deferred":
-		allowed = []string{string(tools.DeferredAuto), string(tools.DeferredAlways), string(tools.DeferredNever)}
-	case key == "tools.deferred_apply":
-		allowed = []string{string(tools.DeferredApplySegment), string(tools.DeferredApplyImmediate)}
-	case key == "tools.approval":
-		allowed = []string{ToolsApprovalAsk, ToolsApprovalAuto}
-	case key == "memory.write":
-		allowed = []string{MemoryWriteAuto, MemoryWriteOff}
-	case key == "log.level":
-		allowed = LogLevels
-	case key == "log.stderr":
-		allowed = []string{LogStderrAuto, LogStderrAlways, LogStderrNever}
-	case key == "memory.write_tainted":
-		allowed = []string{MemoryTaintedAsk, MemoryTaintedDeny, MemoryTaintedAllow}
-	case key == "memory.user.backend":
-		allowed = []string{"files", "exec"}
-	case key == "memory.project.backend":
-		allowed = []string{"files", "gofer", "exec"}
-	case strings.HasPrefix(key, "budget."):
-		switch key {
-		case "budget.scope":
-			allowed = []string{"turn", "session"}
-		case "budget.estimate":
-			allowed = []string{"auto", "on", "off"}
-		default:
-			return "", fmt.Errorf("no enum values registered")
-		}
-	case strings.HasSuffix(key, ".on_error"):
-		allowed = []string{SnapshotOnErrorDeny, SnapshotOnErrorContinue}
-	default:
+	allowed := ConfigEnumValues(key)
+	if allowed == nil {
 		return "", fmt.Errorf("no enum values registered")
 	}
 	for _, candidate := range allowed {
@@ -623,6 +575,61 @@ func parseConfigEnum(key, raw string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("want one of %s", strings.Join(allowed, ", "))
+}
+
+// ConfigEnumValues returns the values an enum key accepts, or nil when the key
+// has no registered list. key may be a concrete path (providers.x.type) or a
+// registry pattern (providers.<id>.type): the matching only looks at the key's
+// last segment or full name. language is listed by its canonical values only;
+// parseConfigEnum additionally accepts locale aliases for it.
+func ConfigEnumValues(key string) []string {
+	switch {
+	case key == "language":
+		return []string{string(i18n.SettingAuto), string(i18n.SettingZH), string(i18n.SettingEN)}
+	case strings.HasSuffix(key, ".type"):
+		return []string{ProviderTypeOpenAI, ProviderTypeOpenAIResponses, ProviderTypeAnthropic}
+	case strings.HasSuffix(key, ".thinking"), key == "models.judge_thinking":
+		return ThinkingLevels
+	case strings.HasSuffix(key, ".thinking_style"):
+		return ThinkingStyles
+	case key == "chat.agent_progress":
+		return []string{ChatAgentProgressSummary, ChatAgentProgressFull, ChatAgentProgressOff}
+	case key == "chat.history_scope":
+		return []string{ChatHistoryScopeSession, ChatHistoryScopeProject, ChatHistoryScopeAll}
+	case key == "chat.notify":
+		return []string{"auto", "bell", "osc9", "off"}
+	case key == "chat.win32_input_mode":
+		return []string{"auto", "on", "off"}
+	case key == "chat.theme":
+		return []string{ChatThemeAuto, ChatThemeDark, ChatThemeLight}
+	case strings.HasSuffix(key, ".prompt_cache_retention"):
+		return []string{PromptCacheRetentionInMemory, PromptCacheRetention24h}
+	case key == "tools.deferred":
+		return []string{string(tools.DeferredAuto), string(tools.DeferredAlways), string(tools.DeferredNever)}
+	case key == "tools.deferred_apply":
+		return []string{string(tools.DeferredApplySegment), string(tools.DeferredApplyImmediate)}
+	case key == "tools.approval":
+		return []string{ToolsApprovalAsk, ToolsApprovalAuto}
+	case key == "memory.write":
+		return []string{MemoryWriteAuto, MemoryWriteOff}
+	case key == "log.level":
+		return LogLevels
+	case key == "log.stderr":
+		return []string{LogStderrAuto, LogStderrAlways, LogStderrNever}
+	case key == "memory.write_tainted":
+		return []string{MemoryTaintedAsk, MemoryTaintedDeny, MemoryTaintedAllow}
+	case key == "memory.user.backend":
+		return []string{"files", "exec"}
+	case key == "memory.project.backend":
+		return []string{"files", "gofer", "exec"}
+	case key == "budget.scope":
+		return []string{"turn", "session"}
+	case key == "budget.estimate":
+		return []string{"auto", "on", "off"}
+	case strings.HasSuffix(key, ".on_error"):
+		return []string{SnapshotOnErrorDeny, SnapshotOnErrorContinue}
+	}
+	return nil
 }
 
 // ValidateConfigKey dispatches validation to an existing typed reader. Simple

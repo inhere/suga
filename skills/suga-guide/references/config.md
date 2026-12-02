@@ -24,6 +24,8 @@ suga config get language        # 查看生效值与来源
 SUGA_LANGUAGE=zh suga inspect manifest
 ```
 
+- 编辑器补全与校验：仓库 `schema/config.schema.json` 是 `config.yaml` 的 JSON Schema（由键注册表生成，`make schema` 重新生成）；在文件第一行写 `# yaml-language-server: $schema=https://raw.githubusercontent.com/inhere/suga/main/schema/config.schema.json` 即可（`suga init` 写出的文件已带）。
+
 ## 模型与 provider
 
 | 键 | 默认 | 含义 |

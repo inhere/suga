@@ -7,6 +7,7 @@
 ### 新增
 
 - 新配置 `context.autocompact_ratio`（`0.3..0.95`，超出范围报配置错误）：回合中压缩的触发线占上下文窗口的比例，阈值为 `int(窗口×比例)`；未设或 `0` 保持原来的 `窗口 - min(16000, 窗口/5)`。`context.idle_min_ratio`、`context.fold_at` 相对这个阈值，随之变化；程序方式显式给的预留优先（suga-pxg5）。
+- `config.yaml` 的 JSON Schema（draft-07）：`schema/config.schema.json` 由键注册表生成（`make schema`），在 `config.yaml` 第一行写 `# yaml-language-server: $schema=https://raw.githubusercontent.com/inhere/suga/main/schema/config.schema.json` 即可在 VS Code / JetBrains 里补全键名、检查类型与取值并显示说明；对象保持开放，不会标红未登记的键。`suga init` 生成的配置已带这一行；`TestConfigSchemaUpToDate` 防止注册表与文件脱节，`TestConfigKeyDescriptions` 要求每个键都有说明（suga-m2ba）。
 
 ### 变更
 

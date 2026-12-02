@@ -16,7 +16,7 @@ LDFLAGS := -s -w \
 	-X main.GitCommit=$(GIT_HASH) \
 	-X 'main.BuildDate=$(BUILD_TIME)'
 
-.PHONY: all build install run clean clean-dist help latest build-all dump-info latest-yaml build-linux build-linux-arm64 build-darwin build-darwin-arm64 build-windows smoke-chat smoke-pty-go smoke-go
+.PHONY: all build install run clean clean-dist help latest build-all dump-info latest-yaml build-linux build-linux-arm64 build-darwin build-darwin-arm64 build-windows smoke-chat smoke-pty-go smoke-go schema
 
 DIST_DIR := dist
 # 注：值会经 `echo "description: $(DESCRIPTION)"` 写入 latest.yaml，避免 `;`/`:`/引号等
@@ -145,6 +145,10 @@ demo-cast:
 ## every scenario of the retired Python suite (scripts/ptysmoke) lives here now
 smoke-go:
 	go test -tags ptye2e -count=1 -timeout 30m ./test/ptye2e/
+
+## schema: regenerate schema/config.schema.json from the config key registry
+schema:
+	go test -count=1 ./internal/config -run TestConfigSchemaUpToDate -update-schema
 
 ## smoke-pty-go: compatibility alias for smoke-go
 smoke-pty-go: smoke-go
