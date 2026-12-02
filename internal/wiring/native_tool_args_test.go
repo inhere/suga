@@ -40,7 +40,7 @@ func TestNativeWriteToolSchemasValidateArguments(t *testing.T) {
 		},
 		"task names the enum values": {
 			tool: "task", args: map[string]any{"action": "run"},
-			want: `argument "action" must be one of "list", "output", "wait", "kill", got "run"`,
+			want: `argument "action" must be one of "list", "output", "wait", "kill", "send", "approve", "deny", got "run"`,
 		},
 	}
 	for name, tc := range cases {

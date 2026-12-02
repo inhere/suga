@@ -47,6 +47,13 @@ type AgentRequest struct {
 	// Seed is what ForkSeeder returned for a fork (a fork runs only with one);
 	// the host owns its type, so it stays opaque here.
 	Seed any
+	// Cwd is a worker's workspace root as the model gave it (the host
+	// validates it); empty for every other type.
+	Cwd string
+	// Mailbox is the background run's channel for messages from the parent
+	// (the host Binds it once the child session exists) and approval requests
+	// out; nil for a foreground run.
+	Mailbox *tasks.Mailbox
 }
 
 // AgentReport is the outcome of a sub-agent run.
@@ -66,6 +73,14 @@ type AgentReport struct {
 	// true when it differs from the default sub-agent model.
 	Model        string
 	ModelChanged bool
+
+	// What a worker did, filled by the host (zero for the read-only types);
+	// see agent_worker.go. Changes is the readable change list, Files the
+	// paths written, Returned the messages from the parent that never reached
+	// it.
+	Changes                                                                     string
+	Returned, Files                                                             []string
+	FilesChanged, ShellRuns, SteersDelivered, SteersReturned, Denied, Approvals int
 }
 
 // SubAgents runs sub-agents for the agent tool; the host implements it.
@@ -114,6 +129,8 @@ type AgentTool struct {
 	// models are the refs the model argument may take (sorted by the host);
 	// the argument exists only with two or more.
 	models []string
+	// worker offers type worker (SetWorker).
+	worker bool
 }
 
 // NewAgentTool returns the agent tool over agents.
@@ -149,6 +166,9 @@ func (t *AgentTool) Description() string {
 		desc += " With background: true it runs as a background task and returns a task id at once; you are told " +
 			"when it ends (task wait / task output read its report): start several to explore in parallel."
 	}
+	if t.worker {
+		desc += workerDescription
+	}
 	return desc
 }
 
@@ -172,6 +192,9 @@ func (t *AgentTool) Schema() api.ToolSchema {
 		props["type"] = map[string]any{"type": "string", "enum": types, "description": typeDesc +
 			"; fork: carries this whole conversation's context, runs in the background, read-only"}
 		props["background"] = map[string]any{"type": "boolean", "description": "Run as a background task: return a task id at once, report when it ends"}
+	}
+	if t.worker {
+		t.addWorkerSchema(props)
 	}
 	if len(t.models) >= 2 {
 		// []any like type's enum: the agentcore pre-validation then rejects a
@@ -198,7 +221,10 @@ func (t *AgentTool) Execute(ctx context.Context, call api.ToolCall) (*api.ToolRe
 	if req.Type == "" {
 		req.Type = AgentExplore
 	}
-	if !slices.Contains([]string{AgentExplore, AgentResearch, AgentFork}, req.Type) {
+	if err := t.checkWorkerArgs(&req, args["cwd"]); err != nil {
+		return nil, err
+	}
+	if req.Type != AgentWorker && !slices.Contains([]string{AgentExplore, AgentResearch, AgentFork}, req.Type) {
 		return nil, fmt.Errorf("agent: type must be explore, research or fork, got %q", req.Type)
 	}
 	model, _ := args["model"].(string)
@@ -248,13 +274,14 @@ func agentResult(call api.ToolCall, req AgentRequest, rep AgentReport, err error
 	if rep.Model != "" {
 		meta["model"] = rep.Model
 	}
+	workerMeta(meta, req, rep)
 	res := &api.ToolResult{CallID: call.CallID, Name: "agent", Metadata: meta}
 	if err != nil {
 		res.IsError = true
-		res.Content = fmt.Sprintf("sub-agent failed: %v\n%s", err, agentFooter(rep))
+		res.Content = fmt.Sprintf("sub-agent failed: %v\n%s", err, agentFooter(rep)) + workerSection(req, rep)
 		return res
 	}
-	res.Content = strings.TrimSpace(rep.Report) + "\n\n" + agentFooter(rep)
+	res.Content = strings.TrimSpace(rep.Report) + "\n\n" + agentFooter(rep) + workerSection(req, rep)
 	return res
 }
 
@@ -327,14 +354,29 @@ func (t *AgentTool) StartFork(ctx context.Context, req AgentRequest) (tasks.Info
 // forkNoticeRunes; a plain agent keeps sending its first lines.
 func (t *AgentTool) startAgentTask(ctx context.Context, req AgentRequest) (tasks.Info, error) {
 	req.Background = true
-	return t.tasks.Start(ctx, tasks.Spec{Kind: "agent", Summary: "agent: " + req.Description, NoEndNotice: true,
+	// Every background sub-agent gets a mailbox: task send reaches it, a worker
+	// files approval requests through it. The same one is on the Spec (the
+	// manager closes it when the task ends) and on the request (the host binds
+	// the child session to it).
+	mb := tasks.NewMailbox()
+	req.Mailbox = mb
+	return t.tasks.Start(ctx, tasks.Spec{Kind: "agent", Summary: "agent: " + req.Description, NoEndNotice: true, Mailbox: mb,
 		Run: func(ctx context.Context, out io.Writer, r tasks.Reporter) (int, error) {
+			// Before RunAgent: from here Notify and the progress work, and a
+			// request filed by the child finds its Reporter.
+			mb.Attach(r)
+			startWorkerLabels(r, req)
 			if req.Model != "" {
 				// The requested ref is known before the run: the listing can show it
 				// while the task still runs; the model it really used comes at the end.
 				r.Label("model_param", req.Model)
 			}
 			rep, err := t.agents.RunAgent(ctx, req)
+			// Messages that never reached a child session come back in the result.
+			if left := mb.Close(); len(left) > 0 {
+				rep.Returned = append(rep.Returned, left...)
+				rep.SteersReturned += len(left)
+			}
 			// What the sub-agent spent and where it ran go to the task's end
 			// event (trace, --analyze), as on a synchronous call's tool event.
 			r.Count("steps", rep.Steps)
@@ -353,22 +395,29 @@ func (t *AgentTool) startAgentTask(ctx context.Context, req AgentRequest) (tasks
 				// "agent: " summary); the label is what tells a fork apart.
 				r.Label("agent_type", AgentFork)
 			}
+			endWorkerReport(r, req, rep)
 			footer := agentFooter(rep)
+			section := workerSection(req, rep)
 			if err != nil {
 				if r.Killed() {
 					// The task was ended on purpose (:tasks -k, chat exit): the report is
 					// cancelled with it, and a failure notice would wake a turn nobody
 					// asked for (its notice used to interrupt the line being typed).
-					fmt.Fprintf(out, "已终止\n%s\n", footer)
+					fmt.Fprintf(out, "已终止\n%s%s\n", footer, section)
+					// The change list still reaches the session, but quietly: a
+					// wake-up would start a turn nobody asked for.
+					if section != "" {
+						mb.QuietNotify(fmt.Sprintf("agent %q was killed%s", req.Description, section))
+					}
 					return 1, nil
 				}
-				fmt.Fprintf(out, "sub-agent failed: %v\n%s\n", err, footer)
-				r.Notify(fmt.Sprintf("agent %q failed: %v (%s)", req.Description, err, footer))
+				fmt.Fprintf(out, "sub-agent failed: %v\n%s%s\n", err, footer, section)
+				r.Notify(fmt.Sprintf("agent %q failed: %v (%s)", req.Description, err, footer) + section)
 				return 1, nil
 			}
-			fmt.Fprintf(out, "%s\n\n%s\n", strings.TrimSpace(rep.Report), footer)
+			fmt.Fprintf(out, "%s\n\n%s%s\n", strings.TrimSpace(rep.Report), footer, section)
 			// No Progress: it would return a task wait before the end.
-			r.Notify(agentNotice(req, rep) + "\n" + footer)
+			r.Notify(agentNotice(req, rep) + "\n" + footer + section)
 			return 0, nil
 		}})
 }
