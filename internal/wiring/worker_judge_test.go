@@ -415,7 +415,8 @@ func TestWorkerPathsAbsolute(t *testing.T) {
 func TestWorkerNonChatDeny(t *testing.T) {
 	// dangerous is a non-hard dangerous delete of the shell the tools really use
 	// here (PowerShell on Windows, sh elsewhere).
-	dangerous := func(e *workerEnv) string {
+	dangerous := func(t *testing.T, e *workerEnv) string {
+		t.Helper()
 		_, soft := dangerCommands(t, e.shell())
 		return soft
 	}
@@ -434,7 +435,7 @@ func TestWorkerNonChatDeny(t *testing.T) {
 	for _, kind := range []string{"acp", "sdk"} {
 		t.Run(kind+": a non-hard dangerous delete is refused and nobody is asked", func(t *testing.T) {
 			e, asked := run(t, kind)
-			err := e.decide(shellCall(dangerous(e)), e.shell())
+			err := e.decide(shellCall(dangerous(t, e)), e.shell())
 			assert.True(t, isRefusal(err), "%v", err)
 			assert.Eq(t, 0, asked())
 		})
