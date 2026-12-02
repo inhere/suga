@@ -89,8 +89,10 @@ func TestChatHeldSessionMessageStoredInjected(t *testing.T) {
 	a.SendLine(fmt.Sprintf("发给 %s：%s", bName, sessionMsgAsk))
 	// The tool result of the sender also says 已排队 (the receiver was busy), so the
 	// line names the held message: it only appears once the 3rd hop is held.
-	checkWithin(t, b, "held: the 3rd hop is queued in B",
-		regexp.QuoteMeta(fmt.Sprintf("来自会话 %s 的消息已排队", aName)), mb, sessionMsgTimeout)
+	// Bytes or screen, as in TestChatSessionMessage: under load a repaint can split
+	// the hint in the byte stream (suga-5xlk).
+	checkHeldHint(t, b, "held: the 3rd hop is queued in B",
+		fmt.Sprintf("来自会话 %s 的消息已排队", aName), mb, sessionMsgTimeout)
 	checkWithin(t, a, "held: A read B's answer", regexp.QuoteMeta(fmt.Sprintf("[来自会话 %s（%s）的消息]", bName, bID)), m, sessionMsgTimeout)
 	promptReady(t, b, mb)
 
