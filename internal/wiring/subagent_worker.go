@@ -126,6 +126,117 @@ func workerWriteRoots(cwd string, dirs *native.AddDirs) []string {
 	return roots
 }
 
+// steerSourceParent is the Source of a message the main agent sent into a
+// background sub-agent (task send): the child records it as such, apart from a
+// person's keyboard steer.
+const steerSourceParent = "parent"
+
+// parentMessages is the task send side of one background sub-agent: it binds
+// the task's mailbox to the child's steer inbox once the child session exists
+// (OnSession) and keeps the messages the inbox would not take, so the result can
+// report them. A worker counts what arrived in its change list; a read-only
+// sub-agent has no change list and counts the messages here.
+type parentMessages struct {
+	tr i18n.Translator
+	// ch counts delivered / refused messages of a worker (worker_changes.go);
+	// nil for a read-only sub-agent.
+	ch *workerChanges
+
+	mu        sync.Mutex
+	delivered int
+	refused   []string
+}
+
+// parentText is the model-facing text of a message from the main agent: the
+// prefix tells the sub-agent where it came from (design D9).
+func (p *parentMessages) parentText(text string) string {
+	return workerText(p.tr, "model.worker.parent_message", map[string]any{"text": text})
+}
+
+// bind hands the mailbox's buffered messages to steer and makes it the
+// mailbox's receiver, so the messages that arrive later go straight through. The
+// hand-off and the switch happen under one lock hold inside Bind: a message is
+// either in the buffer (handed over here) or reaches steer after it, never both
+// and never neither. steer's outcome maps to the mailbox's delivery states (D9):
+// a turn that has not opened its inbox yet keeps the message for its first
+// request, a full inbox is ErrQueueFull, and a turn that is closing or gone is
+// ErrTaskClosing. A nil mailbox (a foreground run) binds nothing.
+func (p *parentMessages) bind(mb *tasks.Mailbox, steer func(msg personal.Steer) (preStart bool, err error)) {
+	if mb == nil || steer == nil {
+		return
+	}
+	refused := mb.Bind(func(text string) (tasks.DeliverState, error) {
+		preStart, err := steer(personal.Steer{Text: p.parentText(text), Source: steerSourceParent})
+		switch {
+		case err == nil:
+			p.addDelivered()
+			if preStart {
+				return tasks.DeliverQueuedNotStarted, nil
+			}
+			return tasks.DeliverQueued, nil
+		case errors.Is(err, personal.ErrSteerQueueFull):
+			return "", tasks.ErrQueueFull
+		case errors.Is(err, personal.ErrSteerClosing), errors.Is(err, personal.ErrSteerNoInbox):
+			return "", tasks.ErrTaskClosing
+		}
+		return "", err
+	})
+	if len(refused) == 0 {
+		return
+	}
+	// Nobody took these: they count as not delivered and go into the result.
+	p.mu.Lock()
+	p.refused = append(p.refused, refused...)
+	p.mu.Unlock()
+	if p.ch != nil {
+		p.ch.addReturned(len(refused))
+	}
+}
+
+// addDelivered counts a message the inbox took: in the change list of a worker,
+// or here for a read-only sub-agent.
+func (p *parentMessages) addDelivered() {
+	if p.ch != nil {
+		p.ch.addDelivered()
+		return
+	}
+	p.mu.Lock()
+	p.delivered++
+	p.mu.Unlock()
+}
+
+// takeRefused returns the messages no receiver took, worded like a delivered
+// one (the main agent's prefix) so a result reads the same either way.
+func (p *parentMessages) takeRefused() []string {
+	if p == nil {
+		return nil
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := p.refused
+	p.refused = nil
+	for i, text := range out {
+		out[i] = p.parentText(text)
+	}
+	return out
+}
+
+// report adds what task send did to a read-only sub-agent's result: the message
+// count and the texts no receiver took.
+func (p *parentMessages) report(rep *native.AgentReport) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	delivered := p.delivered
+	p.delivered = 0
+	p.mu.Unlock()
+	refused := p.takeRefused()
+	rep.SteersDelivered += delivered
+	rep.Returned = append(rep.Returned, refused...)
+	rep.SteersReturned += len(refused)
+}
+
 // workerRun is the per-run state the approver reads: the child session id is
 // known only after RunChild created it (OnSession).
 type workerRun struct {
@@ -158,15 +269,30 @@ func (s *subAgents) runWorker(ctx context.Context, req native.AgentRequest) (nat
 	if !req.Background {
 		progress = personal.AgentProgress(ctx)
 	}
+	// OnSession runs once the child session exists and before its first request:
+	// from there task send reaches the worker's inbox, and the messages the
+	// mailbox buffered until then are handed over in order.
+	msgs := &parentMessages{tr: s.translator, ch: ch}
+	onSession := func(id string) {
+		run.setSession(id)
+		msgs.bind(req.Mailbox, func(msg personal.Steer) (bool, error) { return child.SteerChild(id, msg) })
+	}
 	res, runErr := personal.RunChild(ctx, child, personal.ChildRequest{
 		ParentSession: req.ParentSession, ParentTurn: req.ParentTurn, ParentCall: req.CallID,
 		Type: req.Type, Description: req.Description, Prompt: req.Prompt, Background: req.Background,
 		Timeout: s.settings.Timeout, Emit: progress,
-		Clock: clock, Cwd: cwd, WriteRoots: workerWriteRoots(cwd, s.addDirs), OnSession: run.setSession,
+		Clock: clock, Cwd: cwd, WriteRoots: workerWriteRoots(cwd, s.addDirs), OnSession: onSession,
 	})
 	rep := native.AgentReport{SessionID: res.SessionID, Report: res.Report, Stop: res.Stop, Steps: res.Steps,
 		ToolCalls: res.ToolCalls, Usage: res.Usage, Duration: res.Duration, Tainted: res.Tainted,
 		Model: used.Ref, ModelChanged: used.Changed}
+	// Messages task send could not hand over (a full inbox, or a worker whose turn
+	// was closing when the message arrived) are reported like the steers the run
+	// handed back. bind already counted them as returned, so they are not
+	// counted again here.
+	for _, text := range msgs.takeRefused() {
+		rep.Returned = append(rep.Returned, text)
+	}
 	// Steers nobody took come back as text; the mailbox buffer that never
 	// reached a session is added by the agent task itself (not counted here).
 	for _, st := range res.Returned {

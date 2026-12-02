@@ -105,14 +105,31 @@ func (s *subAgents) RunAgent(ctx context.Context, req native.AgentRequest) (nati
 	if !req.Background {
 		progress = personal.AgentProgress(ctx)
 	}
+	// A read-only background sub-agent takes task send too (③): once its session
+	// exists, the mailbox hands what it buffered to the child's inbox. It has no
+	// change list, so the counts live in msgs.
+	msgs := &parentMessages{tr: s.translator}
+	var onSession func(string)
+	if req.Background {
+		onSession = func(id string) {
+			msgs.bind(req.Mailbox, func(msg personal.Steer) (bool, error) { return child.SteerChild(id, msg) })
+		}
+	}
 	res, runErr := personal.RunChild(ctx, child, personal.ChildRequest{
 		ParentSession: req.ParentSession, ParentTurn: req.ParentTurn, ParentCall: req.CallID,
 		Type: req.Type, Description: req.Description, Prompt: req.Prompt, Background: req.Background,
-		Timeout: s.settings.Timeout, Emit: progress, Meta: forkMeta(seed),
+		Timeout: s.settings.Timeout, Emit: progress, Meta: forkMeta(seed), OnSession: onSession,
 	})
 	rep := native.AgentReport{SessionID: res.SessionID, Report: res.Report, Stop: res.Stop, Steps: res.Steps,
 		ToolCalls: res.ToolCalls, Usage: res.Usage, Duration: res.Duration, Tainted: res.Tainted,
 		Model: used.Ref, ModelChanged: used.Changed}
+	msgs.report(&rep)
+	// Messages the sub-agent's inbox did not take before it ended come back as
+	// text (D9): the read-only types had none before task send reached them.
+	for _, st := range res.Returned {
+		rep.Returned = append(rep.Returned, st.Text)
+	}
+	rep.SteersReturned += len(res.Returned)
 	// A background report reaches the parent through a notice or the task
 	// tool, which carry no taint of their own: mark the parent here.
 	if req.Background && res.Tainted && req.ParentSession != "" {
