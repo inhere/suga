@@ -283,6 +283,130 @@ func TestChatWorker(t *testing.T) {
 		task := attrs(findEvent(traceEvents(t, binary, work, env, session), "task", "t1"))
 		check(t, "W6: the worker counted both", fnum(task["steers_delivered"]) == 2 && fnum(task["steers_returned"]) == 0)
 	})
+
+	// W9: a foreground worker's dangerous command asks in the terminal for a
+	// typed yes, like the main chain does.
+	t.Run("W9", func(t *testing.T) {
+		command := osCommand(`rm -rf "$SCRATCH/"`, `Remove-Item -Recurse -Force "$env:SCRATCH/"`)
+		fake := &fakeLLM{Mode: "worker", Delay: 200 * time.Millisecond,
+			MainScripts:  map[string][]toolCall{workerAsk: {agentWorkerCall("smoke danger", "", "run it")}},
+			WorkerScript: []toolCall{{"shell_exec", map[string]any{"command": command}}},
+		}
+		scratch := filepath.Join(t.TempDir(), "fakehome")
+		if err := os.MkdirAll(filepath.Join(scratch, "keep"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		s, _, _ := workerChat(t, binary, fake, chatOpts{ToolsExtra: "  approval: auto\n",
+			SetEnv: []string{"SCRATCH=" + scratch}})
+
+		m := s.Mark()
+		until(t, s, "W9: ❯ prompt", `❯ `, m)
+		m = s.Mark()
+		s.SendLine(workerAsk)
+		until(t, s, "W9: the foreground worker asks for the danger", `\[worker: smoke danger\].*输入 yes 执行`, m)
+		// "y" is not enough: only the typed yes runs a dangerous command. The
+		// worker's own report and change list are cut on the screen, so the file
+		// effect decides: the scratch directory survives the y.
+		s.SendLine("y")
+		until(t, s, "W9: turn ends", `tokens · `, m)
+		time.Sleep(300 * time.Millisecond)
+		if _, err := os.Stat(scratch); err != nil {
+			t.Errorf("W9: y ran the dangerous command: %v", err)
+		}
+		promptReady(t, s, m)
+		m = s.Mark()
+		s.SendLine(workerAsk)
+		until(t, s, "W9: asked again", `输入 yes 执行`, m)
+		s.SendLine("yes")
+		until(t, s, "W9: turn ends", `tokens · `, m)
+		time.Sleep(300 * time.Millisecond)
+		if _, err := os.Stat(scratch); !os.IsNotExist(err) {
+			t.Errorf("W9: yes did not run the dangerous command, %s: %v", scratch, err)
+		}
+		exitChat(t, s)
+	})
+
+	// W10: task deny refuses the request, and the worker's third refused call ends
+	// its turn (the same denial limit the main chain has).
+	t.Run("W10", func(t *testing.T) {
+		fake := &fakeLLM{Mode: "worker", Delay: 200 * time.Millisecond, MainDeny: true,
+			MainScripts: map[string][]toolCall{workerAsk: {backgroundWorkerCall("smoke writer", "")}},
+			WorkerScript: []toolCall{
+				{"file_write", map[string]any{"path": "denied.txt", "content": "ONE\n"}},
+				{"file_write", map[string]any{"path": "denied.txt", "content": "TWO\n"}},
+				{"file_write", map[string]any{"path": "denied.txt", "content": "THREE\n"}},
+			},
+		}
+		// The worker's writes need an approval in ask mode, so the notices are
+		// filed; the main session denies each of them (MainDeny).
+		s, work, env := workerChat(t, binary, fake, chatOpts{})
+
+		m := s.Mark()
+		until(t, s, "W10: ❯ prompt", `❯ `, m)
+		m = s.Mark()
+		s.SendLine(workerAsk)
+		until(t, s, "W10: the worker started", workerStarted, m)
+		until(t, s, "W10: turn ends at once", `tokens · `, m)
+		// Every notice is denied by the main session (MainDeny): the worker's third
+		// refused call ends its turn, since a turn may be refused three times.
+		until(t, s, "W10: the first request is denied", `已拒绝请求 r1`, m)
+		until(t, s, "W10: the third request is denied", `已拒绝请求 r3`, m)
+		until(t, s, "W10: the worker ends at the third denial", `agent "smoke writer" finished`, m)
+		time.Sleep(300 * time.Millisecond)
+		if _, err := os.Stat(filepath.Join(work, "denied.txt")); err == nil {
+			t.Errorf("W10: a denied write ran: %s", filepath.Join(work, "denied.txt"))
+		}
+		exit := s.Mark()
+		exitChat(t, s)
+		session := sessionFromText(s.Since(exit))
+		if !check2(t, "W10: session id", session != "") {
+			return
+		}
+		task := attrs(findEvent(traceEvents(t, binary, work, env, session), "task", "t1"))
+		check(t, "W10: the trace counts three denials", fnum(task["denied"]) == 3 && fnum(task["files_changed"]) == 0)
+	})
+
+	// W12: `suga run` and a --read-only chat offer no worker at all.
+	t.Run("W12", func(t *testing.T) {
+		fake := &fakeLLM{Mode: "worker", Delay: 200 * time.Millisecond,
+			MainScripts: map[string][]toolCall{workerAsk: {agentWorkerCall("smoke writer", "")}},
+		}
+		server := httptest.NewServer(fake)
+		t.Cleanup(server.Close)
+		work := t.TempDir()
+		home := t.TempDir()
+		o := chatOpts{Home: home, Work: work, URL: server.URL}
+		writeChatHome(t, o)
+		env := chatEnv(t, o)
+
+		// run: no worker in the type enum, so the call is refused before it runs.
+		stdout, _, code := sugaRun(t, binary, work, env, "run", "--allow-write", "--prompt", workerAsk)
+		check(t, "W12: run ends well", code == 0 && strings.Contains(stdout, "完成"))
+		check(t, "W12: run has no worker", workerRefused(fake))
+
+		// --read-only chat: the same refusal, in its own turn.
+		s, _ := startChatOpts(t, binary, chatOpts{Home: t.TempDir(), Work: work, URL: server.URL,
+			Args: []string{"--read-only"}})
+		m := s.Mark()
+		until(t, s, "W12: ❯ prompt", `❯ `, m)
+		m = s.Mark()
+		s.SendLine(workerAsk)
+		until(t, s, "W12: turn ends", `tokens · `, m)
+		check(t, "W12: the read-only chat has no worker", workerRefused(fake))
+		exitChat(t, s)
+	})
+}
+
+// workerRefused reports whether the model got the refusal of a worker call: the
+// pre-validation rejects the type before the tool runs ("type" must be one of
+// the entry's own list).
+func workerRefused(f *fakeLLM) bool {
+	for _, req := range f.Requests() {
+		if regexpMatch(`got "worker"`, req.Messages) {
+			return true
+		}
+	}
+	return false
 }
 
 const (
