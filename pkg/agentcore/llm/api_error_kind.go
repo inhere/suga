@@ -1,6 +1,8 @@
 package llm
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -26,6 +28,41 @@ type apiError struct {
 	Code    string `json:"code"`
 	Type    string `json:"type"`
 	Message string `json:"message"`
+}
+
+// UnmarshalJSON reads the error object leniently: some gateways send code as a
+// number (e.g. "code": 500) or null instead of a string. A number is kept as
+// its decimal text; any other non-string value leaves Code empty, so a
+// malformed code never hides the message behind a parse error.
+func (e *apiError) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Code    json.RawMessage `json:"code"`
+		Type    json.RawMessage `json:"type"`
+		Message json.RawMessage `json:"message"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	*e = apiError{Code: looseString(raw.Code), Type: looseString(raw.Type), Message: looseString(raw.Message)}
+	return nil
+}
+
+// looseString returns a JSON string's value, a number's literal text, and ""
+// for anything else (null, objects, arrays, booleans).
+func looseString(v json.RawMessage) string {
+	v = bytes.TrimSpace(v)
+	if len(v) == 0 {
+		return ""
+	}
+	var s string
+	if json.Unmarshal(v, &s) == nil {
+		return s
+	}
+	var n json.Number
+	if json.Unmarshal(v, &n) == nil {
+		return n.String()
+	}
+	return ""
 }
 
 // empty reports whether the error object carries nothing at all.

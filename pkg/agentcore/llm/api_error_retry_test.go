@@ -2,6 +2,7 @@ package llm
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -172,6 +173,16 @@ func TestStreamRetriesTransientAPIErrors(t *testing.T) {
 		assert.Eq(t, int32(2), hits.Load())
 		assert.Eq(t, "ok", res.Content)
 	})
+	t.Run("openai: a numeric error code still reads the message", func(t *testing.T) {
+		// suga-xsci: a gateway sent "code": 500; decoding it into a string failed
+		// the whole chunk with "cannot unmarshal number".
+		body := "data: {\"error\":{\"code\":500,\"message\":\"" + overloadMessage + "\"}}\n"
+		server, hits := scriptedServer(t, "text/event-stream", body, openaiWhole)
+		res, err := openai(server.URL).Stream(context.Background(), req, nil)
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, int32(2), hits.Load())
+		assert.Eq(t, "ok", res.Content)
+	})
 	t.Run("openai: an overload after some text restarts the reply", func(t *testing.T) {
 		// The refused attempt already streamed text: it is void, so the retry is
 		// announced with restart=true and the message is streamed again.
@@ -314,4 +325,22 @@ func TestAPIBodyErrorKinds(t *testing.T) {
 		_, err = p.parseResponse([]byte(`{"error":{"type":"invalid_request_error","message":"bad model"}}`))
 		assert.Eq(t, ErrorKindBadResponse, ErrorKind(err))
 	})
+}
+
+func TestAPIErrorLooseFields(t *testing.T) {
+	cases := []struct{ name, in, code, typ, msg string }{
+		{"string code", `{"code":"insufficient_quota","type":"x","message":"m"}`, "insufficient_quota", "x", "m"},
+		{"numeric code", `{"code":429,"message":"m"}`, "429", "", "m"},
+		{"null code", `{"code":null,"type":"t","message":"m"}`, "", "t", "m"},
+		{"object code", `{"code":{"a":1},"message":"m"}`, "", "", "m"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var e apiError
+			assert.Require(t, assert.NoErr(t, json.Unmarshal([]byte(c.in), &e)))
+			assert.Eq(t, c.code, e.Code)
+			assert.Eq(t, c.typ, e.Type)
+			assert.Eq(t, c.msg, e.Message)
+		})
+	}
 }
