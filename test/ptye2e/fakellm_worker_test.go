@@ -21,6 +21,8 @@ import (
 //		MainScript       the main session's calls, by its step
 //		WorkerScript     the worker's calls, by its tool result count
 //		MainDeny         the main session answers a request with task deny
+//		MainHold         the main session leaves a request notice unanswered, so
+//		                 a scenario can end the worker first
 //		WorkerWaitSend   the worker answers every request with a read-only
 //		                 listing until the main agent's message arrived, so a
 //		                 task send has a turn to land in
@@ -146,9 +148,10 @@ var startedTask = regexp.MustCompile(`background agent task (\w+) started`)
 // approveCall answers a worker's approval notice: task approve, or task deny
 // when MainDeny is set, for the first request of the notice that is still
 // unanswered. A notice carries every request still waiting (a newer notice
-// replaces the older one), so one notice can need several calls.
+// replaces the older one), so one notice can need several calls. MainHold leaves
+// the notice alone: the worker keeps waiting for an answer nobody gives.
 func (f *fakeLLM) approveCall(user string, step int, messages []fakeMessage) *toolCall {
-	if !strings.Contains(user, "有待批准的请求") {
+	if f.MainHold || !strings.Contains(user, "有待批准的请求") {
 		return nil
 	}
 	f.mu.Lock()

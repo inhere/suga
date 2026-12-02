@@ -284,6 +284,14 @@ func TestChatWorker(t *testing.T) {
 		check(t, "W6: the worker counted both", fnum(task["steers_delivered"]) == 2 && fnum(task["steers_returned"]) == 0)
 	})
 
+	// W7: the worker's checkpoints are listed under their own label and undone by
+	// it, and neither undo runs while the worker writes.
+	t.Run("W7", func(t *testing.T) { workerUndoScenario(t, binary) })
+
+	// W8: what the main session read off the web is refused to a worker that copies
+	// it into a command, until the person answers the origin question.
+	t.Run("W8", func(t *testing.T) { workerOriginScenario(t, binary) })
+
 	// W9: a foreground worker's dangerous command asks in the terminal for a
 	// typed yes, like the main chain does.
 	t.Run("W9", func(t *testing.T) {
@@ -365,6 +373,10 @@ func TestChatWorker(t *testing.T) {
 		task := attrs(findEvent(traceEvents(t, binary, work, env, session), "task", "t1"))
 		check(t, "W10: the trace counts three denials", fnum(task["denied"]) == 3 && fnum(task["files_changed"]) == 0)
 	})
+
+	// W11: a worker waiting for an approval is killed; its change list arrives
+	// quietly and its request is gone.
+	t.Run("W11", func(t *testing.T) { workerKillScenario(t, binary) })
 
 	// W12: `suga run` and a --read-only chat offer no worker at all.
 	t.Run("W12", func(t *testing.T) {

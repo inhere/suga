@@ -161,6 +161,9 @@ type fakeLLM struct {
 	MainScripts    map[string][]toolCall
 	MainDeny       bool
 	WorkerWaitSend bool
+	// MainHold leaves a worker's request notice unanswered, so the scenario can end
+	// the worker before anyone decides (W11).
+	MainHold bool
 	// answeredRequests are the request ids the main session already handled (a
 	// notice stays in the conversation, its request is answered once).
 	answeredRequests map[requestKey]bool
