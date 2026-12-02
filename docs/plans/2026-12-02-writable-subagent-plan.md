@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 可写子 agent（worker）实施计划
 
-> 状态：Draft 0.3
+> 状态：Draft 0.4
 > issue：suga-z23s
 
 - 思考模式：RIGOROUS；expansion_policy=DEFER_OR_REQUEST。
@@ -9,12 +9,13 @@
 - scope freeze：
   - 只做设计 0.6 的 D1–D10 与“验证”一节；设计“后续”与非目标不做。
   - 实现细节的补充写在“设计缺口的处理”（G1–G12）。
-  - 改动设计原文或验证方式的，写在“相对设计的偏离与新增”（V1–V10），批准时请用户逐项确认。
+  - 改动设计原文或验证方式的，写在“相对设计的偏离与新增”（V1–V11），批准时请用户逐项确认。
   - 实施中发现的语义变化返回计划 Gate。
 - review budget：
   - 两轴评审（standards / spec），报告与 `review-ledger.json` 放 `docs/review/2026-12-02-writable-subagent-plan/`。
   - 第 1、2 轮：standards 均 PASS，spec 均 BLOCKED，已在 0.2、0.3 处理。
-  - 用户 2026-12-02 选定：改成 0.3 后，再做一轮聚焦评审（第 3 轮）。第 3 轮若仍有 `CORE_BLOCKING`，交用户三选一（再评一轮 / scope-reset / 接受风险）。
+  - 第 3 轮（聚焦，用户 2026-12-02 选定）：spec BLOCKED（PS3-1、PS3-2），已在 0.4 处理；PS3-2 按用户选择 A。
+  - 0.4 的处理是否复核、或接受风险，由用户决定（三选一：再评一轮 / scope-reset / 接受风险）。
   - 停止条件：无开放 `CORE_BLOCKING`。
 
 ## 修订记录
@@ -24,6 +25,7 @@
 | 0.1 | 2026-12-02 | Claude | 初稿：5 个波次 12 个任务；按代码补齐设计未定义的签名（`AgentTool.SetWorker`、`tasks.Mailbox`、`tools.WorkerAsker`、`PausableClock`、预开收件箱、进程级写入账本等）；（同版本元数据修正）T4 移到 W2、不写桩；去掉 `SUGA_TEST_WORKER_APPROVAL_WAIT` 钩子，等待超时只做单测 |
 | 0.2 | 2026-12-02 | Claude | 处理第 1 轮（PS1–PS27、PG1–PG7）：<br>- 拆分：T5、T7 各拆 a/b，T9 排在 T7a 之后；<br>- 新增：D8 计数与审批事件、Mailbox 的 `Attach/Withdraw/Take(done)`、预开收件箱的交接锁、`runtime_worker.go` 与行数预算、`chat.go` 不改、偏离表、授权细化 |
 | 0.3 | 2026-12-02 | Claude | 处理第 2 轮（PS2-1–PS2-15、PG2-1–PG2-9 与第 1 轮的 6 项 PARTIAL）：<br>- worker 判定改为策略优先：规则拒绝永不转成 Ask，`task approve` 前后重判；<br>- Mailbox 不在锁内调 Reporter，`Withdraw` 返回是否撤回；<br>- 提前返回的消息进 `Returned`；运行判定改用心跳；<br>- 入口开关移到 `run.go`；账本处理已删除的文件；<br>- `:diff` 只记成功写入，后台用结构化文件列表；标签创建时固定；<br>- 偏离表加 V9、V10；任务数统一；GR108–GR110；真实模型夹具位置；篇幅压到 1150 行以内 |
+| 0.4 | 2026-12-02 | Claude | 处理第 3 轮（PS3-1–PS3-8）：<br>- 判定：只读工具也先过策略；危险删除与外部来源在 ACP、sugasdk 按用户选择 A 直接拒绝（V11）；按主链的顺序逐层问，每层的选项与效果同主链；<br>- `:diff` 在 tool_call 时算好；通知串行化；账本对不存在的文件一律放行；<br>- 测试接缝；标签在写事务内分配；`taskTool` 判 nil |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -44,11 +46,15 @@
 | 第 2 轮 | PS2-9 | 标签在创建时算好并写进 meta `worker_label`，冲突时加 `-2` 后缀，之后不再改（T3） |
 | 第 2 轮 | PS2-10、PG2-4 | 新增 V9（ACP 后台 worker 不用裁决模型）、V10（`steers` 拆成两个键）；V2 注明 `cwd` 不进 meta；“前台 Ask 走当前 prompt 的 hook”是设计 D5 原文，不算偏离 |
 | 第 2 轮 | PS2-12–PS2-14 | 调整 T3、T5b 的提交边界使每个提交都能编译；统一任务数（14 个，13 个由子 agent 做）；账本在首次调用时绑定；`typed` 经 `forkHost` 延迟取得 |
+| 第 3 轮 | PS3-1（阻断） | 判定第 3 步对所有工具（含只读）先跑策略，RuleDeny 直接拒绝（对照 `chat_approver.go:141`、`wiring/subagent.go:209`）；`TestWorkerDenyWins` 加只读工具一例，反向验证“只读提前放行”（T5b） |
+| 第 3 轮 | PS3-2（阻断，用户选 A） | ACP、sugasdk 没有 chat 审批器：非硬危险删除、外部来源命中（裁决不是 allow）直接拒绝，同 `danger_guard.go:75`、`origin_guard.go:158`；只有 chat 会问。V9 改写，新增 V11，T11 文案随之改；补“不发权限请求、不生成审批请求”的用例（T5b、T9） |
+| 第 3 轮 | PS3-3 | 不再合并成一个问题：按主链的顺序逐层问（外部来源 → 危险 → 目录外 → 策略），每层的选项与效果同主链；目录外的 r/w 同时更新主会话目录与 worker 的 `write_roots`；后台的 `task approve` 在一次强制 Ask 里逐层问；每次回答后重判策略（T1、T5a、T5b、T7a、T9） |
+| 第 3 轮 | PS3-4–PS3-8 | `:diff`：tool_call 时算好 `Change` 暂存，成功后再发（T3）；`notifyMu` 让通知串行化，加 100 轮并发用例（T1）；账本对不存在的文件一律放行（T8）；`run.go` 包级 `openCLI` 变量与可注入的心跳间隔（T3、T5b）；标签在 store 写事务里分配；`taskTool` 为 nil 时跳过（T3、T5b、T7a）；V9 类别名 |
 | 第 2 轮 | PG2-1–PG2-9 | 篇幅压缩；范围补 `Makefile` 与测试文件，V7 删掉 `runtime_methods.go`；Gate 点名 V2、V4 并给出仪式成本数字；`subagent_worker.go` ≤ 600 行；任务书写入 GR108–GR110；真实模型夹具位置；建 ledger |
 
 ## 目标与完成定义
 
-1. 设计 0.6 的 D1–D10 按“任务”一节全部实现，偏离只限 V1–V10。可追溯表逐项给出任务与验证。
+1. 设计 0.6 的 D1–D10 按“任务”一节全部实现，偏离只限 V1–V11。可追溯表逐项给出任务与验证。
 2. 设计“验证”一节全部完成（V1 例外）：
    - 单测；ptye2e W1–W12 进 `make smoke-go`；
    - ACP 用不自动允许的客户端测试；
@@ -220,8 +226,8 @@
   - G7：kill 时用 `QuietNotify`，不调 `OnNotice`。`markSeen` 只丢结束通知（`tasks.go:685-696`），agent 任务又是 `NoEndNotice`（`agent.go:330`）。
   - G8：ACP 每个 prompt 一个运行时，所以写入账本做成进程级单例，按主会话 id 分区。
   - G9：外部来源命中时，与主会话一样走裁决模型，用户请求取父会话的 `LatestTypedRequest`：
-    - chat、sugasdk、ACP 前台 worker：裁决模型属于与 worker 同寿的运行时，可用；
-    - ACP 后台 worker：派活那个 prompt 的运行时会关闭，不能用，命中即 Ask（V9）。
+    - 裁决 allow：本层通过；deny：规则拒绝；ask 或出错：chat 问人，ACP 与 sugasdk 拒绝（同 `origin_guard.go:158-161`，V11）；
+    - 没有裁决模型时按“ask”处理。chat、sugasdk、ACP 前台 worker 的裁决模型属于与 worker 同寿的运行时；ACP 后台 worker 派活那个 prompt 的运行时已关闭，没有裁决模型，所以命中即拒绝（V9）。
   - G10：`:rewind` 在有后台任务运行时已被拒绝（`rewind_target.go:196-206`）。只需补 `:undo` 主回合的拒绝，以及 `:rewind` 之后列出 worker 检查点的提示。
   - G11：新增 `(*Store).ListChildSessions`。
   - G12：撤销后经 personal 的进程级观察者 `SetRestoreObserver` 通知账本，覆盖恢复和删除两种结果，chat 不改。
@@ -245,7 +251,8 @@
 | V6 | 范围细化 | D6：`:diff` 按来源显示 worker 的写入 | 前台只记成功的写入，显示完整 diff；后台在结束时按 `files` 列表只列出文件 | 后台调用的参数不在 chat 进程里 |
 | V7 | 新增公共面 | 架构只列了五个新文件 | 另增：`tools/worker.go`、`native/agent_worker.go`、`native/task_worker.go`、`personal/child_clock.go`、`personal/subagent_worker.go`、`personal/undo_worker.go`、`store/children.go`、`wiring/runtime_worker.go`、`wiring/worker_changes.go`、`wiring/worker_judge.go`、`wiring/chat_approver_ask.go`、`acpserver/worker_ask.go`、`chat/chat_undo_worker.go`；新 API：`tasks.Mailbox`、`Reporter.QuietNotify`、`Runner.SteerChild`、`ListChildSessions`、`SetRestoreObserver`、`PausableClock` | 都是设计语义的展开 |
 | V8 | 新增约束 | — | `task send` 在 Bind 前最多缓冲 8 条；账本分区保留到进程退出 | 防止丢消息；ACP 没有会话关闭钩子通到 wiring |
-| V9 | 入口收窄 | D3.2：worker 的外部来源裁决用父会话的键盘请求，没有区分入口 | ACP 后台 worker 命中外部来源时不调裁决模型，直接 Ask | 派活那个 prompt 的运行时（含裁决模型）随 prompt 关闭 |
+| V9 | 裁决可用性 | D3.2：worker 的外部来源裁决用父会话的键盘请求，没有区分入口 | ACP 后台 worker 没有裁决模型，外部来源命中即拒绝（与 ACP 主链没有裁决时的行为相同） | 派活那个 prompt 的运行时（含裁决模型）随 prompt 关闭 |
+| V11 | 设计内部冲突的裁定 | D3.1：“危险命令和外部来源命中都算 Ask”，没有区分入口；D1（sugasdk“宿主能让主 agent 做的事，worker 也只能做这些”）与 D3.5（“外部来源拒绝（非交互入口）”）却要求与主链一致 | 按用户 2026-12-02 的选择 A（原话“A”）：ACP 与 sugasdk 下，非硬危险删除与外部来源命中（裁决不是 allow）直接拒绝，同主链（`danger_guard.go:75`、`origin_guard.go:158`）；只有 chat 问人。trust 档同主链：危险交给内层，外部来源检查关闭 | worker 的权限不超过主会话；gofer off 模式下不会出现主 agent 做不了、worker 却能做的调用。T12 回写设计时注明 D3.1 由此裁定 |
 | V10 | 字段名 | D8：父会话事件加 `steers` | 拆成 `steers_delivered` 与 `steers_returned` | 设计要求区分送达与未送达 |
 
 ## 波次与依赖
@@ -317,7 +324,10 @@
      type Mailbox struct { /* mu; r Reporter; deliver; buf; ended; reqs; seq; pending atomic.Int32 */ }
      func NewMailbox() *Mailbox
      func (b *Mailbox) Attach(r Reporter)
-     // Notify / QuietNotify compute under b.mu, call the Reporter after unlocking.
+     // Notify / QuietNotify hold notifyMu for the whole call: take the text under
+     // b.mu, release b.mu, call the Reporter, release notifyMu. notifyMu is never
+     // taken inside a Reporter callback, so it forms no cycle with t.mu; the last
+     // notice therefore always lists the latest pending set.
      func (b *Mailbox) Notify(text string)      // r.Notify, then r.Progress("awaiting approval (N)")
      func (b *Mailbox) QuietNotify(text string) // r.QuietNotify
      func (b *Mailbox) Deliver(text string) (DeliverState, error) // buffers up to MailboxCapacity before Bind
@@ -334,7 +344,7 @@
      ```
 
      - 锁：
-       - Mailbox 从不在持有 `b.mu` 时调用 Reporter，避免 `t.mu → b.mu` 反向加锁；
+       - Mailbox 从不在持有 `b.mu` 时调用 Reporter，避免 `t.mu → b.mu` 反向加锁；通知另用 `notifyMu` 串行化，顺序为 `notifyMu` → `b.mu`（取文字后即放）→ Reporter；
        - 未处理请求数存在原子变量 `pending` 里，`snapshot` 读它，不拿 `b.mu`。
      - 进度：每次 `Request`、`Take`、`Withdraw`、`answer`、`Close` 之后，按剩余未处理数重设 `Progress`，为 0 时清空。`Describe` 不改。
      - `Reporter` 接口加 `QuietNotify(text string)`：不调 `OnNotice`，替换同一任务未取走的运行中通知。
@@ -360,16 +370,19 @@
      type WorkerSource struct{ TaskID, RequestID, Description, ChildSession, ParentSession string }
      type WorkerVerdict int // WorkerAllow, WorkerRuleDeny, WorkerAsk
      // Call.Arguments path values are already absolute, resolved against Cwd (D3.3).
+     // One question is one layer of the main chain (asked in the chain's order).
      type WorkerQuestion struct {
-         Call    api.ToolCall
-         Tool    api.Tool
-         Cwd     string
-         Reasons []string // any of "policy", "outside", "danger", "origin"
-         Details []string // redacted: outside dir, danger reason, origin snippet and judge reason
-         Forced  bool     // task approve
-         Source  WorkerSource
+         Call   api.ToolCall
+         Tool   api.Tool
+         Cwd    string
+         Layer  string // "origin", "danger", "outside", "policy"
+         Detail string // redacted: origin snippet and judge reason, danger reason, or the outside dir
+         Forced bool   // task approve: the policy layer asks even when rules or auto allow
+         Source WorkerSource
      }
-     type WorkerReply string // WorkerReplyAllow, WorkerReplyAlways, WorkerReplyDeny
+     // WorkerReply per layer: origin allow/always(snippet); danger allow (typed yes);
+     // outside read/write; policy allow/always (session rule). Deny on any layer.
+     type WorkerReply string // WorkerReplyAllow, WorkerReplyAlways, WorkerReplyRead, WorkerReplyWrite, WorkerReplyDeny
      type WorkerAsker interface{ AskWorker(ctx context.Context, q WorkerQuestion) (WorkerReply, error) }
      type WorkerPolicy interface {
          DecideWorker(ctx context.Context, call api.ToolCall, tool api.Tool, cwd string) (WorkerVerdict, string)
@@ -387,6 +400,7 @@
     - `Close` 之后：请求得到 `AnswerEnded`；第二次 `Take` 报错；
     - `Notify` 会让并发的 `Wait` 以 `WaitUpdated` 返回；进度在请求清零后被清空；
     - `OnNotice` 回调里调 `Manager.Get`，`-race` 下不死锁；
+    - 100 轮并发 `Request`，最终的通知包含全部未处理请求；
     - `QuietNotify` 不调 `OnNotice`，并替换旧通知。
   - `go test -race ./pkg/agentcore/tools/native/ -run 'TestAgentWorker|TestTaskWorker' -v`，覆盖：
     - schema 开关；参数校验；
@@ -397,7 +411,8 @@
   - 反向验证：
     - `Bind` 不在锁内移交：交错用例失败；
     - `QuietNotify` 调了 `OnNotice`：对应用例失败；
-    - `Notify` 持锁调用 Reporter：死锁用例超时失败（用例自带 2 s 守卫）。
+    - `Notify` 持锁调用 Reporter：死锁用例超时失败（用例自带 2 s 守卫）；
+    - 去掉 `notifyMu`：并发通知用例失败。
   - 波次末：`go test -race ./pkg/...`、`go vet ./pkg/...`。
 - 完成标准：测试与反向验证符合预期；`tasks.go` ≤ 890 行；`layering_test.go` 通过。
 - 依赖：无。
@@ -456,16 +471,15 @@
   4. `subagent_worker.go`：
      - 进程内登记表：`WorkerRunning`、`RunningWorkers`；
      - meta 常量：`write_roots`、`worker_state`、`worker_seen_at`、`worker_label`；
-     - `func assignWorkerLabel(ctx, repo, parentID, childID string) string`：
-       - 取去掉 `sg_` 后的前 6 位；
-       - 同一父会话下已有相同标签时，依次加 `-2`、`-3`…；
-       - 结果写进 meta，之后不再改。
+     - 标签：在 `store/children.go` 加 `(*Store).AllocWorkerLabel(ctx, parentID, childID, prefix string) (string, error)`：
+       - 在同一个写事务（`BEGIN IMMEDIATE`）里查同父会话下已有的标签，取 `prefix`（去掉 `sg_` 后的前 6 位），冲突时依次加 `-2`、`-3`…，再写进子会话 meta；
+       - 写好之后不再改。
      - `func MetaWorkerRunning(sess store.Session, now time.Time) bool`：`worker_state=running`，且 `worker_seen_at` 在 5 分钟内。
   5. `subagent.go`：
-     - `ChildRequest` 加 `Clock`、`Cwd`、`WriteRoots`、`OnSession`；`ChildResult` 加 `Returned`。
+     - `ChildRequest` 加 `Clock`、`Cwd`、`WriteRoots`、`OnSession`、`Heartbeat time.Duration`；`ChildResult` 加 `Returned`。
      - worker 的 meta：
        - 开始时写 `write_roots`、`worker_state=running`、`worker_seen_at`、`worker_label`；
-       - 起一个心跳协程，每分钟刷新 `worker_seen_at`；
+       - 起一个心跳协程，按 `ChildRequest.Heartbeat` 刷新 `worker_seen_at`（0 表示 1 分钟；测试注入毫秒级间隔）；
        - `defer` 中，不论从哪条路径结束，都写 `worker_state=ended`、注销登记、停掉心跳。写入失败记 Warn。
      - 收件箱：
        - 建好会话后先 `preOpenSteerInbox`，再调 `OnSession`；
@@ -475,7 +489,7 @@
        - `out.Returned` 追加 `res.ReturnedSteers`。
      - `childProgress`：
        - `tool_call` 仍转发为 `agent_progress`；
-       - 有 `Cwd` 时，写工具的成功 `tool_result` 另发 `agent_change` 事件，`Change` 由该调用的参数经 `diffview.Call(req.Cwd, ...)` 算出；按 call id 暂存参数，失败的结果不发。
+       - 有 `Cwd` 时，写工具的 `tool_call` 时刻（写入之前）用 `diffview.Call(req.Cwd, name, args)` 算出 `Change`，按 call id 暂存；对应的 `tool_result` 成功时发 `agent_change` 事件带上它，失败时丢弃。
   6. `observe.go`：
      - `agentAttrKeys` 加 `files_changed`、`shell_runs`、`steers_delivered`、`steers_returned`、`denied`、`approvals`、`cwd`。
 - 提交边界：
@@ -489,12 +503,14 @@
     - meta：出错与取消两条路径也写 ended；暂停期间心跳仍在刷新；
     - 标签：前缀冲突时加 `-2`，旧标签不变；
     - `MetaWorkerRunning`：5 分钟边界的两侧；
-    - 只有成功的写入才发 `agent_change`。
+    - 只有成功的写入才发 `agent_change`，且它的 `Change.Old`/`New` 与写入前后的内容一致（`file_write`、`file_edit`、`file_remove` 各一例）；
+    - 两个子会话并发分配同前缀的标签，得到不同标签。
   - 回归：`-run 'TestSteer|TestSubAgent'` 下的既有用例不改即过。
   - 反向验证：
     - `openSteerInbox` 不锁旧收件箱：交错用例失败；
     - 去掉 `takePreOpened`：“开收件箱前失败”的用例失败；
-    - 去掉 `defer` 里的 ended：取消路径的用例失败。
+    - 去掉 `defer` 里的 ended：取消路径的用例失败；
+    - 改为在 tool_result 时才算 `Change`：内容一致的断言失败。
   - 波次末：`go test -race ./internal/personal/...`。
 - 完成标准：测试与反向验证符合预期；`runner.go` 未改。
 - 依赖：无。
@@ -565,17 +581,18 @@
      // classifyWorker: under a.mu, policy only (rules, session rules, approval tier,
      // ClampAllow for the main workspace and for cwd); args already absolute.
      func (a *chatApprover) classifyWorker(call agentcore.ToolCall, tool agentcore.Tool, cwd string) (tools.WorkerVerdict, string)
-     // askWorkerInPlace is chat's tools.WorkerAsker. Forced asks even under auto.
+     // askWorkerInPlace is chat's tools.WorkerAsker: one call asks one layer, with
+     // the same question, options and effects as that layer of the main chain.
      // It re-runs classifyWorker before asking and after the answer: a RuleDeny
      // wins over any answer (no question, or a refusal) - rule deny is never asked.
      func (a *chatApprover) askWorkerInPlace(ctx context.Context, q tools.WorkerQuestion) (tools.WorkerReply, error)
      ```
 
-     - 只问一次。问题列出全部原因：
-       - `danger`：要求输入 yes；
-       - `outside`：批准后把目录加进主会话；
-       - `origin`：可以选择“本会话允许这段文字”；
-       - `policy`：可以选择 always，按绝对路径写会话规则。
+     - 每层的问法与效果同主链：
+       - `origin`：同 `originGuard.confirm`（`origin_guard.go:193-238`），允许或“本会话允许这段文字”（`ExternalOrigin.Allow`）；确认后跳过本调用的 `policy` 层，同 `originConfirmed`；
+       - `danger`：同 `dangerGuard.confirm`，输入 yes 才放行，没有 always；
+       - `outside`：同 `askOutsideDir`（`chat_approver.go:492-521`），回答 r/w 把目录加进主会话；选 w 时还用 `PatchSessionMeta` 把目录追加进该 worker 子会话的 `write_roots`。worker 的工具与主会话共用同一个 `*native.AddDirs`，所以新目录即时生效；
+       - `policy`：走 `askAndApply` 的回答分支，always 沿用 `scope.allowAlways`（不允许时按拒绝）与 `PersistAsk` 追问；`Forced` 时即使规则或 auto 放行也问。
      - Ctrl-C（`errAskCancelled`）映射为拒绝，主回合不中止。
   3. `chat/ask.go`：
      - `q.Source != ""` 时，diff 用 `diffview.Call(q.Workspace, q.Tool, q.Args)` 计算；
@@ -590,9 +607,10 @@
     - Forced 在 auto 下仍然问；
     - 问之前已有 deny 规则：不问，直接拒绝；
     - 回答前新增了 deny 规则：允许被推翻，结果为拒绝；
-    - 选 always 时写绝对路径的会话规则；
+    - 选 always 时写绝对路径的会话规则；受保护路径（`allowAlways=false`）上选 always 按拒绝；
     - danger 要求输入 yes；
-    - outside 批准后目录加进主会话；
+    - origin 选“本会话允许”后记住片段，且不再问 `policy` 层；
+    - outside 回答 w：目录加进主会话，且进了 worker 的 `write_roots`；回答 r：只读加入；
     - Ctrl-C 映射为拒绝。
   - `go test -race ./internal/chat/ -run TestAskWorker -v`：diff 来自调用参数。
   - 反向验证：
@@ -612,7 +630,7 @@
   - `internal/wiring/`：
     - 新文件：`runtime_worker.go`、`subagent_worker.go`（≤ 600 行）、`worker_changes.go`、`worker_judge.go`，测试 `subagent_worker_test.go`、`worker_judge_test.go`；
     - 修改：`subagent.go`、`origin_guard.go`、`runtime.go`（≤ +7）、`manifest.go`（一行）、`tool_schema_budget_test.go`。
-  - `internal/cli/`：`run.go`（`wiringOptions` 中加 `Worker: wiring.WorkerOptions{Enabled: mode == "chat"}`）、`acp.go`（`Enabled: !readOnly`），新 `worker_entry_test.go`。
+  - `internal/cli/`：`run.go`（`wiringOptions` 中加 `Worker: wiring.WorkerOptions{Enabled: mode == "chat"}`；`OpenCLI` 调用改经包级变量 `openCLI`，+1 行）、`acp.go`（`Enabled: !readOnly`），新 `worker_entry_test.go`。
   - `pkg/sugasdk/`：`session.go`（`Enabled: opts.AllowWrite`），新 `worker_test.go`。
   - i18n：`model.ini`。
 - 动作：
@@ -635,7 +653,7 @@
        - `subAgents` 与 `taskTool` 各提成变量，在 `if agentSettings.Enabled` 之外声明（+2）；
        - 在 `origin`/`judge` 之后调一次 `wireWorker`（`runtime.go:634-640` 之后，+1）。
        - 完成后 `wc -l` ≤ 985。
-     - `SetWorker(opts.Worker.Enabled && settings.Worker && allowWrite && !opts.ReadOnly)`。
+     - `SetWorker(opts.Worker.Enabled && settings.Worker && allowWrite && !opts.ReadOnly)`；`agentTool` 或 `taskTool` 为 nil（`agents.enabled: false`、sugasdk 没有 Tasks、`tools.disabled` 去掉 `task`）时跳过对应接线，补一例。
   2. `subagent_worker.go`：
 
      ```go
@@ -670,28 +688,20 @@
      - `workerChanges`：记录文件与写入次数、shell 命令（`redact.Secrets` 后截断）、送达/退回的消息数、审批数、拒绝数；
      - 方法：`Text()`、`Fill(rep)`；
      - `changesRegistry`：只统计执行成功的调用。
-  4. `worker_judge.go`：`workerApprover.Decide`。判定顺序与主会话一致：拒绝优先；目录外与外部来源只能增加 Ask 原因，不能越过规则。参照 `chat_approver.go:128-189`：`askOutsideDir` 批准之后仍要走 `policy.Decide`，`originConfirmed` 只跳过提问这一步。
+  4. `worker_judge.go`：`workerApprover.Decide`。规则拒绝优先，之后按主链的层序逐层问（主链为 `originGuard` → `dangerGuard` → `chatApprover`，后者内部是目录外 → 策略，见 `runtime.go:640`、`chat_approver.go:128-189`）：
      1. `absArgs`：把路径参数按 `cwd` 改写成绝对路径。
-     2. 白名单内的只读工具：放行。
-     3. 硬危险删除：规则拒绝。
-     4. 策略判定：
-        - 入口：chat 用 `classifyWorker`；ACP 用 `policy.DecideWorker`；sugasdk 没有这一步，原因直接记 `policy`。
-        - 结果为 RuleDeny 时：立刻返回规则拒绝，不生成任何问题或请求。
-        - 结果为 Ask 时：原因记 `policy`。
-     5. 收集其他原因：
-        - 目录外：记 `outside`；
-        - 非硬危险：记 `danger`；
-        - 外部来源（按会话链 `[ctx 会话, parent]` 查）：
-          - 有 `judge` 时，用户请求取 `host.parent.get().LatestTypedRequest(parent)`；
-          - 裁决为 deny：规则拒绝；allow：不加原因；ask 或出错：记 `origin`；
-          - 没有 `judge`：记 `origin`。
-     6. 没有任何原因：放行。有原因时问一次（暂停时钟），问题带上全部原因：
-        - 前台：chat `askWorkerInPlace`；ACP `asker.AskWorker`；sugasdk `fallback.Decide`（为 nil 时拒绝）。
-        - 后台：调 `forward`（T7a 接线）；本任务里 `forward` 为 nil，直接拒绝。
-     7. 回答的处理：
-        - allow：只解除这些 Ask 原因，放行；
-        - deny、Ctrl-C、超时：`tools.Denied`，计入拒绝上限；
-        - 规则、白名单、非交互入口的外部来源拒绝：`workerRefusal`。
+     2. 白名单外的工具：白名单拒绝。
+     3. 策略预判（所有工具，含只读，同 `chat_approver.go:141`、`wiring/subagent.go:209`）：chat 用 `classifyWorker`，ACP 用 `policy.DecideWorker`，sugasdk 没有这一步。RuleDeny 立刻返回规则拒绝，不生成任何问题或请求。只读工具只再经过第 7 步（目录外）和第 8 步（策略 Ask），不经第 4–6 步。
+     4. 硬危险删除：规则拒绝。
+     5. 外部来源层（按会话链 `[ctx 会话, parent]` 查，命中且不是已记住的片段）：裁决用父会话的 `LatestTypedRequest`（`host.parent.get()`）。allow：本层通过；deny：规则拒绝；ask、出错或没有裁决：chat 问 `origin` 层，ACP 与 sugasdk 拒绝（V11、V9）。trust 档不查这一层（同 `guardExternalOrigin`）。
+     6. 非硬危险删除：chat 问 `danger` 层（输入 yes 后本调用放行，同 `danger_guard.go:79-81`，只多了第 3 步的规则预判）；ACP 与 sugasdk 拒绝（V11）；trust 档交给下一层。
+     7. 目录外（chat 且主会话开启 `chat.ask_outside_dirs`）：问 `outside` 层。ACP 与 sugasdk 不问，路径交给工具自己拒绝，同主链（`askOutsideDir` 在 `a.addDirs == nil` 时直接跳过，`chat_approver.go:493`）。
+     8. 策略层：预判结果为 Ask（或 sugasdk）时问 `policy` 层；第 5 步已由人确认的调用跳过本层（同 `originConfirmed`）。预判为 Allow 时放行。
+     - 每次提问前暂停时钟，回答后恢复，并在锁内重判策略：变成 RuleDeny 就拒绝。任何一层回答 deny 就停止。
+     - 提问的去向：
+       - 前台：chat `askWorkerInPlace`；ACP `asker.AskWorker`（只会是 `policy` 层）；sugasdk `fallback.Decide`（为 nil 时拒绝）。
+       - 后台：调 `forward`，把待问的层按顺序交给 T7a；本任务里 `forward` 为 nil，直接拒绝。
+     - 结果分类：人拒绝、Ctrl-C、超时为 `tools.Denied`，计入拒绝上限；规则、白名单、硬危险、ACP/sugasdk 下的危险与外部来源拒绝为 `workerRefusal`。
   5. `origin_guard.go`：在 ReadOnly/AgentState 早退之前加特判，`agent{type: worker}` 的 `prompt` 与 `task{action: send}` 的 `message` 按执行类调用各查一次。
   6. `TestToolSchemaBudget` 加子测 `with_tasks_and_worker`，并更新 `agent`、`task` 的上限。
 - 提交边界：
@@ -700,22 +710,26 @@
 - 验证（前缀 `TMPDIR=/tmp/sgotmp/worker-t5b`）：
   - `go test -race ./internal/wiring/ -run 'TestWorker|TestResolveWorkerCwd|TestOriginGuard|TestSubAgent|TestToolSchemaBudget' -v`，覆盖：
     - 工具集：不含 `web_fetch/web_search/agent/task`；
-    - 策略：三种判定；`TestWorkerDenyWins` 中有 deny 规则的写调用，即使在目录外、或命令带外部文字、或是危险命令，也被拒绝，且前台不提问、后台不生成请求（检查 `Mailbox.Pending` 为空）；
+    - 策略：三种判定；`TestWorkerDenyWins`：有 deny 规则的写调用，即使在目录外、或命令带外部文字、或是危险命令，也被拒绝；deny 规则命中的 `file_read` 被拒绝；前台不提问、后台不生成请求（检查 `Mailbox.Pending` 为空）；
+    - 逐层：chat 下“外部来源 + 策略 Ask”的调用先问 origin 层，确认后不再问 policy 层；危险命令输入 yes 后放行；
+    - `TestWorkerNonChatDeny`：ACP（自动允许的 `WorkerAsker` 替身）与 sugasdk（放行一切的 Approver）下，非硬危险删除与外部来源命中（裁决为 ask）都被拒绝，且 asker/Approver 没被调用、没有审批请求；
     - 拒绝分类：人拒绝、Ctrl-C 为 `ErrDenied`，规则拒绝不是；
-    - 外部来源：会话链能查到父会话读过的内容；裁决收到的是父会话的请求；没有 judge 时直接 Ask；
+    - 外部来源：会话链能查到父会话读过的内容；裁决收到的是父会话的请求；没有 judge 时 chat 问、ACP 拒绝；
     - 派活内容检查；
-    - 路径：问题里的路径与会话规则都用绝对路径；目录外的调用为 Ask；
-    - 危险命令：非硬为 Ask，硬为拒绝；
+    - 路径：问题里的路径与会话规则都用绝对路径；chat 下目录外的调用问 outside 层，ACP 下不问；
+    - 危险命令：chat 非硬为问 danger 层，硬为拒绝；
     - `cwd` 校验：工作区外、符号链接、`..`、目录不存在、只读附加目录、Windows 大小写；
     - 时钟在等待期间暂停；不设 `DeadlineEnv`；计数正确；
     - schema 预算子测。
-  - `go test -race ./internal/cli/ -run TestWorkerEntry -v`：经 `app.Run` 分发 chat 与 run 两种模式的选项，检查 chat 打开、run 与 `--read-only` 关闭（GR110）。
+  - `go test -race ./internal/cli/ -run TestWorkerEntry -v`（GR110）：`run.go` 把 `wiring.OpenCLI` 的调用改为包级变量 `openCLI`（+1 行），测试替换它来截获 `wiring.Options` 后返回错误；经 `app.Run` 分发 `chat`、`run`、`chat --read-only`，断言只有 chat 的 `Worker.Enabled` 为 true。
   - `go test -race ./pkg/sugasdk/ -run TestWorker -v`：
     - `AllowWrite=false`：没有 worker；
     - `AllowWrite=true`：有 worker、没有 `background` 参数，Ask 交给宿主的 Approver；
     - Approver 为 nil：Ask 被拒绝。
   - 反向验证：
-    - 把目录外、外部来源的 Ask 放到策略判定之前：`TestWorkerDenyWins` 失败；
+    - 把目录外、外部来源的 Ask 放到策略预判之前：`TestWorkerDenyWins` 失败；
+    - 只读工具在预判前放行：只读 deny 用例失败；
+    - ACP/sugasdk 下危险与外部来源改回 Ask：`TestWorkerNonChatDeny` 失败；
     - 改回快照审批器（W1 单测部分）；
     - 去掉父会话链（W8）；
     - 去掉危险判定（W9）；
@@ -784,12 +798,12 @@
   - 请求：
     - 用 `mb.Request` 登记；
     - `mb.Notify` 的文字列出该任务全部未处理的请求（G6），并提示使用 `task approve` / `task deny`；
-    - 请求只来自 Ask 判定。判定为 RuleDeny 的调用不会走到这里。
+    - 请求只来自 chat 下的待问层；RuleDeny 的调用与 ACP/sugasdk 下的危险、外部来源调用都不会走到这里。ACP 后台 worker 的请求只有 `policy` 层。
   - `Approve`：
     1. `Take`；
-    2. 用 `done` 派生 ctx，调 `ask.AskWorker(ctx, q{Forced: true})`；
-    3. `AskWorker` 在问之前和回答之后各重判一次策略（T5a、T9），这期间变成 deny 的，按拒绝处理；
-    4. 回答经 `answer` 送回 worker；`answer` 返回 false 或 `done` 先关闭时，结果写“worker 已结束”。
+    2. 用 `done` 派生 ctx，按 worker 交来的顺序逐层调 `ask.AskWorker`（origin → danger → outside → policy，`policy` 层带 `Forced: true`；origin 已确认时跳过 policy 层，但至少问一层）；任一层 deny 即停；
+    3. `AskWorker` 每层问之前和回答之后各重判一次策略（T5a、T9），这期间变成 deny 的，按拒绝处理；
+    4. 结果经 `answer` 送回 worker；`answer` 返回 false 或 `done` 先关闭时，结果写“worker 已结束”。
     - always 与目录外批准都作用于主会话（⑦）。
   - `Deny`：`AnswerDeny`，`By` 为 `main_agent`，带上 `reason`。
   - 等待：
@@ -802,6 +816,7 @@
 - 验证（前缀 `TMPDIR=/tmp/sgotmp/worker-t7a`）：
   - `go test -race ./internal/wiring/ -run 'TestForwardAsk|TestTaskApprovals|TestWorkerApproval' -v`，覆盖：
     - `auto` 下仍问人；
+    - 多层请求（origin + policy）按顺序问，origin 确认后不再问 policy；某层 deny 后不再问后续层；
     - 请求发出后、`approve` 之前新增了 deny 规则：不问人，直接拒绝；
     - `TestWorkerDenyWins` 的后台版：判为 RuleDeny 的调用不生成请求；
     - 带原因的 deny；
@@ -813,6 +828,7 @@
     - `task wait` 期间发出请求，wait 立即返回；
     - 时钟暂停；
     - ⑦：always 与目录外批准作用于主会话；
+    - `taskTool` 为 nil 时不接线、不 panic；
     - 事件内容。
   - 反向验证：
     - approve 不强制 Ask（W3）；
@@ -876,7 +892,7 @@
   - 每个路径的记录：最后写入者、写后的 SHA256 或“已删除”、序号；每个读者读到的序号（分段读也算读过）。
   - 写入检查（D7）：
     - 最后写入者是别人，且当前写入者在那之后没读过：拒绝，提示“<路径> 已被 <写入者> 改过，先读再写”。
-    - 例外：文件当前不存在，且记录为“已删除”或没有记录：放行。
+    - 例外：文件当前不存在时一律放行，不看记录（被 shell 或外部进程删除的文件同样可以重建）。
   - `file_remove` 记为写入者删除。
   - 并发：检查、执行、记账都在 `l.mu` 内完成。
   - 激活：
@@ -893,7 +909,7 @@
     - 主会话同样受约束（⑥）；
     - 同一个包装下两个会话 id 分到正确的分区；
     - 并发写 50 轮，每轮恰好一方被拒绝；
-    - 被删除后由另一方重建：放行；
+    - 被删除后由另一方重建：放行；记录为 A 写过、文件被 shell 删除后，B 可以创建；
     - 撤销删除后再建：放行；
     - 撤销恢复后：需要先读。
   - 回归：`go test -race ./internal/chat/ -run TestUndo` 不改即过。
@@ -928,7 +944,7 @@
     - 每次判定都读当前 mode，`read_only` 时一律规则拒绝；
     - 其余按最近一次的 `policy` 加 `always` 判定；
     - 不引用已关闭运行时的资源。
-  - `AskWorker`：
+  - `AskWorker`（ACP 只会收到 `policy` 层；危险与外部来源在 T5b 第 5、6 步已拒绝，目录外不问）：
     1. 问之前调 `DecideWorker`，判为 deny 就直接拒绝；
     2. 宣告 `tool_call`，id 为 `worker-<task>-<req>`（前台为 `worker-<child>-<call>`）；
     3. 发 `RequestPermission`：
@@ -950,7 +966,8 @@
     - 切到 `read_only` 后，worker 的写调用被拒绝；
     - prompt 1 关闭之后不访问已关闭的资源；
     - 请求在途时 kill：状态为 failed；
-    - 请求发出后、回答前新增 deny 规则：结果为拒绝。
+    - 请求发出后、回答前新增 deny 规则：结果为拒绝；
+    - 前台、后台 worker 的非硬危险删除与外部来源命中：被拒绝，客户端收不到权限请求，任务上没有审批请求（V11）。
   - 反向验证：
     - 标题加上来源前缀：标题断言失败；
     - `DecideWorker` 用派活时的 mode：`read_only` 用例失败。
@@ -1018,7 +1035,7 @@
   - ⑧：gofer off 模式下 worker 无人审批；
   - `tasks.max_duration` 按真实时间计；
   - worker 不接收作业截止（V5）；
-  - ACP 后台 worker 的外部来源命中直接 Ask（V9）；
+  - ACP 与 sugasdk 下，worker 的非硬危险删除与外部来源命中直接拒绝，与主 agent 相同；只有 chat 会问（V11）；ACP 后台 worker 没有裁决模型，外部来源命中即拒绝（V9）；
   - `agents.worker: false` 对 chat、ACP、sugasdk 都生效。
 - 提交边界：一个提交。
 - 验证：
@@ -1044,7 +1061,7 @@
      - chat：主 agent 在夹具仓库里建两个 git worktree，各派一个后台 worker 修一处并跑测试；中途 `task send` 一次；处理一次审批请求；检查 trace 与改动清单。
      - acpprobe：冒烟一次，只验证链路。
      - 做不到时，在交付说明写 UNVERIFIED_REAL_ENV。
-  5. 设计文档追加实施记录：V1–V10 与对应提交，不改已批准的正文。
+  5. 设计文档追加实施记录：V1–V11 与对应提交，不改已批准的正文。
   6. 合并：
      - 主机 job 先确认 main 干净；
      - 执行 `merge --no-ff -F <主机绝对路径> feat/worker`；
@@ -1064,19 +1081,20 @@
 
 ## 人工 Gate
 
-1. 计划批准（第 3 轮评审后）。批准时披露：
+1. 计划批准。批准时披露：
    - 分工：共 14 个任务，13 个由 sonnet 子 agent 完成，每个一次运行，不超过 5400 s；七个波次，W1 三个任务并行，W2–W6 各两个；T12 由我执行。
-   - 偏离与新增 V1–V10，请逐项确认，重点是：
+   - 偏离与新增 V1–V11，请逐项确认，重点是：
      - V1：W10 的等待超时改由单测覆盖；
      - V2：用 `worker_state`、心跳与 `worker_label` 代替设计里的 `status`；
      - V4：判定落在 `classifyWorker`，不改 `approval_policy.go`；
      - V5：worker 不接收作业截止；
      - V6：后台 worker 的 `:diff` 只列文件；
-     - V9：ACP 后台 worker 不用裁决模型。
-   - 设计缺口 G1–G12 的处理方式；0.3 的修订未经复核。
+     - V9：ACP 后台 worker 没有裁决模型，外部来源命中即拒绝；
+     - V11：设计 D3.1 的“都算 Ask”按用户选择 A 裁定为只在 chat 问，ACP 与 sugasdk 拒绝。
+   - 设计缺口 G1–G12 的处理方式；0.4 的修订未经复核。
    - 仪式成本：
      - 设计评审两轮，报告共 530 行；
-     - 计划评审已做两轮，报告共 842 行，第 3 轮待做；
+     - 计划评审已做三轮，前两轮报告共 842 行，第 3 轮 spec 报告 208 行；
      - 计划本身不超过 1150 行；
      - 批准请求用 `validate_document --companion` 的 ceremony 输出填写数字。
 2. 执行请求：逐项覆盖“授权”一节列出的动作。
@@ -1087,7 +1105,7 @@
 | 设计条目 | 任务 | 验证 | 设计反向验证 → 任务反向验证 |
 |---|---|---|---|
 | D1、D2 类型、开关、提示（含 sugasdk） | T1、T2、T5b | `TestAgentWorkerSchema`、`TestWorkerEntry`、sugasdk `TestWorker`、W12 | W12 → T5b、T10；`agents.worker` 受保护 → T2 |
-| D3.1 主会话策略，拒绝优先 | T5a、T5b、T7a、T9 | `TestClassifyWorker`、`TestWorkerDenyWins`、`TestAskWorkerInPlace`、W1、W3 | W1 → T5b、T10 |
+| D3.1 主会话策略，拒绝优先，逐层问（V11） | T5a、T5b、T7a、T9 | `TestClassifyWorker`、`TestWorkerDenyWins`、`TestWorkerNonChatDeny`、`TestAskWorkerInPlace`、W1、W3 | W1 → T5b、T10 |
 | D3.2 外部来源（会话链、派活检查、裁决） | T5b | `TestWorkerOriginChain`、`TestWorkerDispatchOrigin`、W8（V9） | W8 → T5b、T10 |
 | D3.3、D3.4 调用方工作区、目录外、前台 Ask | T5a、T5b、T9 | `TestWorkerCallerWorkspace`、ACP locations、W1、W4 | W4 → T10 |
 | D3.5 拒绝分类 | T5b、T7a | `TestWorkerJudgeDenialClass`、W10 | — |
