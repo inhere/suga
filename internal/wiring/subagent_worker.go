@@ -46,6 +46,9 @@ type workerHost struct {
 	judge    *originJudge // nil for an ACP background worker (V9)
 	parent   *forkHost    // late-bound parent Runner: LatestTypedRequest
 	tasks    *tasks.Manager
+	// approvals carries out task approve / deny and owns the request cap; nil
+	// (no task tool): a background worker has nobody to forward a question to.
+	approvals *taskApprovals
 	// approval is the start-up tier: trust skips the external-origin layer and
 	// hands non-hard dangerous deletes to the next layer, like the main chain.
 	approval   tools.ApprovalMode

@@ -50,7 +50,6 @@ func wireWorker(opts Options, sa *subAgents, agentTool *native.AgentTool, taskTo
 	// sub-session.
 	chat.SetExternalOrigin(origin)
 	chat.SetSessionMetaAppender(appendSessionMetaList)
-	_ = taskTool
 }
 
 // appendSessionMetaList appends value to a session meta list through a store
@@ -76,4 +75,19 @@ func taskToolOf(registry *tools.Registry) *native.TaskTool {
 	}
 	task, _ := t.(*native.TaskTool)
 	return task
+}
+
+// wireTaskApprovals connects task approve / deny to the forced Ask of the entry:
+// chat asks in place; ACP's asker (the prompt's gate) comes with T9. A nil
+// taskTool (tools.disabled dropped task) or no task manager wires nothing.
+func wireTaskApprovals(host *workerHost, taskTool *native.TaskTool, chat *chatApprover) {
+	if taskTool == nil || host.tasks == nil {
+		return
+	}
+	var ask tools.WorkerAsker = host.asker
+	if chat != nil {
+		ask = workerAskFunc(chat.askWorkerInPlace)
+	}
+	host.approvals = &taskApprovals{tasks: host.tasks, ask: ask, wait: workerApprovalWait, tr: host.translator}
+	taskTool.SetApprovals(host.approvals)
 }
