@@ -68,6 +68,9 @@ type subAgents struct {
 	// tools. Production leaves it empty (children only read); it is the seam
 	// that lets tests give a child a write tool to prove the origin guard.
 	extraTools []agentcore.Tool
+	// worker is the main session's side of writable sub-agents (type worker);
+	// nil when the entry or the settings do not offer them.
+	worker *workerHost
 }
 
 var _ native.SubAgents = (*subAgents)(nil)
@@ -83,6 +86,9 @@ var subAgentTools = map[string][]string{
 func (s *subAgents) Scope(ctx context.Context) (string, string) { return personal.CurrentTurn(ctx) }
 
 func (s *subAgents) RunAgent(ctx context.Context, req native.AgentRequest) (native.AgentReport, error) {
+	if req.Type == native.AgentWorker {
+		return s.runWorker(ctx, req)
+	}
 	var seed *personal.ForkSeed
 	if req.Type == native.AgentFork {
 		var err error
