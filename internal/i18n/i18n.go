@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/gookit/goutil/strutil"
 	gookiti18n "github.com/gookit/i18n"
 )
 
@@ -155,6 +156,9 @@ func NewWithLogger(lang Language, warn WarningFunc) (catalog *Catalog, err error
 }
 
 // T translates key with named {placeholders}; literal backslash-n is a newline.
+// The template's own `\n` is expanded before the arguments are substituted: an
+// argument is text, not template, so a Windows path such as "C:\new\report.txt"
+// keeps its backslash instead of turning into a newline in an approval prompt.
 func (c *Catalog) T(key string, args ...map[string]any) string {
 	if c == nil || c.manager == nil || !c.manager.HasLang(string(c.lang)) {
 		return key
@@ -162,13 +166,19 @@ func (c *Catalog) T(key string, args ...map[string]any) string {
 	if !c.manager.HasKey(string(c.lang), key) {
 		c.warnMissing(key)
 	}
-	var value string
-	if len(args) > 0 {
-		value = c.manager.Tr(string(c.lang), key, args[0])
-	} else {
-		value = c.manager.Tr(string(c.lang), key)
+	value := strings.ReplaceAll(c.manager.Tr(string(c.lang), key), `\n`, "\n")
+	if len(args) == 0 || len(args[0]) == 0 {
+		return value
 	}
-	return strings.ReplaceAll(value, `\n`, "\n")
+	pairs := make([]string, 0, len(args[0])*2)
+	for name, v := range args[0] {
+		str, err := strutil.ToString(v)
+		if err != nil {
+			str = fmt.Sprint(v)
+		}
+		pairs = append(pairs, "{"+name+"}", str)
+	}
+	return strings.NewReplacer(pairs...).Replace(value)
 }
 
 // Fallback returns the legacy Chinese catalog for components that have not yet
