@@ -143,6 +143,27 @@ func shellCall(command string) agentcore.ToolCall {
 	return agentcore.ToolCall{CallID: "s", Name: "shell_exec", Arguments: map[string]any{"command": command}}
 }
 
+// dangerCommands returns one hard and one non-hard dangerous delete written in
+// the syntax of the shell shell_exec really runs here: PowerShell on Windows
+// reads `rm -rf /` as an unknown parameter, so a sh fixture would not be a
+// dangerous delete at all there. Candidate pairs are probed with dangerOf, the
+// same check the approver uses, so a wrong fixture cannot silently weaken a test.
+func dangerCommands(t *testing.T, tool agentcore.Tool) (hard, soft string) {
+	t.Helper()
+	for _, pair := range [][2]string{
+		{"rm -rf /", "rm -rf $UNSET_DIR/build"},
+		{`Remove-Item -Recurse -Force C:\`, `Remove-Item -Recurse -Force $UNSET_DIR\build`},
+	} {
+		hardReason, isHard := dangerOf(shellCall(pair[0]), tool)
+		softReason, isSoftHard := dangerOf(shellCall(pair[1]), tool)
+		if hardReason != "" && isHard && softReason != "" && !isSoftHard {
+			return pair[0], pair[1]
+		}
+	}
+	t.Fatalf("no dangerous-delete fixture for the shell of %q", native.ShellName(""))
+	return "", ""
+}
+
 func writeCall(path string) agentcore.ToolCall {
 	return agentcore.ToolCall{CallID: "w", Name: "file_write", Arguments: map[string]any{"path": path, "content": "x\n"}}
 }
@@ -286,7 +307,8 @@ func TestWorkerDenialClass(t *testing.T) {
 	})
 	t.Run("rules, whitelist and hard danger are refusals", func(t *testing.T) {
 		e := newChatWorkerEnv(t, func(tools.Question) string { return "yes" }, false)
-		assert.True(t, isRefusal(e.decide(shellCall("rm -rf /"), e.shell())))
+		hard, _ := dangerCommands(t, e.shell())
+		assert.True(t, isRefusal(e.decide(shellCall(hard), e.shell())))
 		assert.True(t, isRefusal(e.decide(agentcore.ToolCall{Name: "agent"}, &nativeStubTool{name: "agent"})))
 	})
 }
@@ -320,7 +342,7 @@ func TestWorkerChatLayers(t *testing.T) {
 	})
 	t.Run("a non-hard dangerous delete asks the danger layer; typed yes runs it", func(t *testing.T) {
 		e := newChatWorkerEnv(t, func(tools.Question) string { return "yes" }, false)
-		command := "rm -rf $UNSET_DIR/build"
+		_, command := dangerCommands(t, e.shell())
 		reason, hard := dangerOf(shellCall(command), e.shell())
 		assert.Require(t, assert.True(t, reason != "" && !hard), "fixture must be a non-hard dangerous delete: %q hard=%v", reason, hard)
 		assert.NoErr(t, e.decide(shellCall(command), e.shell()))
@@ -331,7 +353,8 @@ func TestWorkerChatLayers(t *testing.T) {
 	})
 	t.Run("a hard dangerous delete is refused without a question", func(t *testing.T) {
 		e := newChatWorkerEnv(t, func(tools.Question) string { return "yes" }, false)
-		err := e.decide(shellCall("rm -rf /"), e.shell())
+		hard, _ := dangerCommands(t, e.shell())
+		err := e.decide(shellCall(hard), e.shell())
 		assert.True(t, isRefusal(err), "%v", err)
 		assert.Len(t, e.cc.asker.questions, 0)
 	})
@@ -339,10 +362,11 @@ func TestWorkerChatLayers(t *testing.T) {
 		e := newChatWorkerEnv(t, func(tools.Question) string { return "n" }, true)
 		e.host.approval = tools.ApprovalModeTrust
 		e.origin.Record(testParentSession, "web_fetch", fetchedPage)
-		assert.NoErr(t, e.decide(shellCall("rm -rf $UNSET_DIR/build"), e.shell()))
+		hard, soft := dangerCommands(t, e.shell())
+		assert.NoErr(t, e.decide(shellCall(soft), e.shell()))
 		assert.NoErr(t, e.decide(shellCall(copiedCommand), e.shell()))
 		assert.Len(t, e.cc.asker.questions, 0)
-		assert.True(t, isRefusal(e.decide(shellCall("rm -rf /"), e.shell())), "hard stays refused")
+		assert.True(t, isRefusal(e.decide(shellCall(hard), e.shell())), "hard stays refused")
 	})
 }
 
@@ -356,7 +380,10 @@ func TestWorkerOutsideLayer(t *testing.T) {
 		target := filepath.Join(c.outside, "new.txt")
 		assert.NoErr(t, e.decide(writeCall(target), writeTool()))
 		assert.Len(t, asker.questions, 1)
-		assert.StrContains(t, strings.Join(asker.questions[0].Details, "\n"), "new.txt")
+		// The question names the file the call would really touch, with the path's
+		// own backslashes intact: it is shown to a person verbatim.
+		details := strings.Join(asker.questions[0].Details, "\n")
+		assert.StrContains(t, details, target)
 
 		policy := &fakeWorkerPolicy{verdict: tools.WorkerAllow}
 		wa := &fakeWorkerAsker{reply: tools.WorkerReplyAllow}
@@ -386,7 +413,12 @@ func TestWorkerPathsAbsolute(t *testing.T) {
 }
 
 func TestWorkerNonChatDeny(t *testing.T) {
-	dangerous := "rm -rf $UNSET_DIR/build"
+	// dangerous is a non-hard dangerous delete of the shell the tools really use
+	// here (PowerShell on Windows, sh elsewhere).
+	dangerous := func(e *workerEnv) string {
+		_, soft := dangerCommands(t, e.shell())
+		return soft
+	}
 	run := func(t *testing.T, kind string) (*workerEnv, func() int) {
 		switch kind {
 		case "acp":
@@ -402,7 +434,7 @@ func TestWorkerNonChatDeny(t *testing.T) {
 	for _, kind := range []string{"acp", "sdk"} {
 		t.Run(kind+": a non-hard dangerous delete is refused and nobody is asked", func(t *testing.T) {
 			e, asked := run(t, kind)
-			err := e.decide(shellCall(dangerous), e.shell())
+			err := e.decide(shellCall(dangerous(e)), e.shell())
 			assert.True(t, isRefusal(err), "%v", err)
 			assert.Eq(t, 0, asked())
 		})
