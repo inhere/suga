@@ -106,14 +106,6 @@ func (s *sessionShared) decideWorker(call agentcore.ToolCall, tool agentcore.Too
 	return judgeWorkerCall(policy, always, call, tool)
 }
 
-// lastPolicy is the decision function of the runtime that opened last, nil
-// before the first prompt.
-func (s *sessionShared) lastPolicy() PolicyDecision {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.policy
-}
-
 // judgeWorkerCall applies the policy function and the session's always rules to
 // one call, the way permissionHook.decide does for the main chain: a deny can
 // never be weakened by an always allow, and an always allow never covers a

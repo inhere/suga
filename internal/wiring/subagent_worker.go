@@ -290,9 +290,7 @@ func (s *subAgents) runWorker(ctx context.Context, req native.AgentRequest) (nat
 	// was closing when the message arrived) are reported like the steers the run
 	// handed back. bind already counted them as returned, so they are not
 	// counted again here.
-	for _, text := range msgs.takeRefused() {
-		rep.Returned = append(rep.Returned, text)
-	}
+	rep.Returned = append(rep.Returned, msgs.takeRefused()...)
 	// Steers nobody took come back as text; the mailbox buffer that never
 	// reached a session is added by the agent task itself (not counted here).
 	// They went through bind (counted delivered there), so they move from
