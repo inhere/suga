@@ -19,6 +19,16 @@ type Question struct {
 	Details []string
 	// Prompt is the line the answer is typed on.
 	Prompt string
+	// Source labels a question that comes from a worker sub-agent (e.g.
+	// "worker: fix the parser"); empty for the main chain's own questions.
+	Source string
+	// Workspace is the root the call's relative paths resolve against (a
+	// worker's cwd); the asker renders the diff of Args with it. Empty = the
+	// session workspace.
+	Workspace string
+	// Args are the call's arguments (paths already absolute for a worker), so
+	// the asker can show the change the call would make.
+	Args map[string]any
 }
 
 // Asker asks the person a question and returns the typed answer line.
