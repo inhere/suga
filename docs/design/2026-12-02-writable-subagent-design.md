@@ -543,3 +543,63 @@ suga-z23s。现在的子 agent 都是只读的，主会话没法把一件改动�
     - 0.5 按用户决定改写了 D3–D5，并处理了第 2 轮的纠正项，这些修订未复核。
 
 批准记录：2026-12-02 用户原话“批准设计 0.6”。回应的批准请求披露了：第 2 轮两轴 PASS；0.5（审批转交）与 0.6（sugasdk 跟随 `AllowWrite`）的修订未复核；待确认 ②–⑧ 七处细化。
+
+## 实施记录
+
+按计划 `docs/plans/2026-12-02-writable-subagent-plan.md` 0.5（2026-12-02 批准）实施，集成分支 `feat/worker`。本节只追加，上文已批准正文不改。
+
+### 任务合并
+
+| 任务 | 合并提交 | 内容 |
+|---|---|---|
+| T2 | `b5c321bf` | `agents.worker` 配置键 |
+| T3 | `5cdb64ee` | personal 运行侧：可暂停计时、预开收件箱、子会话 meta |
+| T1 | `0c6fefba` | pkg 契约：`tasks.Mailbox`、`tools/worker.go`、`agent`/`task` 的 worker 面 |
+| T5a | `991d7119` | chat 审批器拆出提问半段，worker 提问 |
+| T4 | `457c8c2e` | worker 检查点、撤销与淘汰 |
+| T5b | `430308ee` | wiring：worker 构建、逐层判定、入口开关、改动清单 |
+| T8 | `705bd1e3` | 写入账本 |
+| T7a | `25db9ad5` | 后台审批转交（`task approve` 强制问人） |
+| T9 | `d047aa82` | ACP 会话级状态与 worker 提问 |
+| T6 | `6565daf4` | chat 的 worker 检查点、`:undo`、`:tasks`、`:diff` |
+| — | `7d20714a` | Windows 修复：worker 测试的 shell 语义与路径大小写；i18n 模板先展开 `\n` 再代入参数（参数里的 Windows 路径曾被切碎） |
+| T7b | `58599253` | `task send` 绑定子 agent 收件箱 |
+| T11 | `15da9b48` | README、suga-guide、gofer 接入文档、CHANGELOG |
+| T10 | `7f7fd1d5` | ptye2e W1–W12 |
+| — | `4589a532` | 修复：被退回的 `task send` 消息不再同时计入已送达（D8 送达与未送达分开计数） |
+| — | `a9106161` | staticcheck：删除未用的 `lastPolicy`，简化追加 |
+| T13 | `95b7d7f1` | 修复：经人批准的目录外调用按判定时的绝对路径执行（此前相对路径 `../..` 仍被工具判为 path escape） |
+
+### 偏离与新增（计划 V1–V11，均经计划批准）
+
+| ID | 内容摘要 | 落点 |
+|---|---|---|
+| V1 | 等待审批 30 分钟上限只在单测验证；W10 端到端改测 `task deny` 与 3 次拒绝上限 | T7a `25db9ad5`；T10 `7f7fd1d5` |
+| V2 | 子会话不写 `cwd`/`status` meta，改用 `Cwd` 列与 `worker_state`、`worker_seen_at`、`worker_label` | T3 `5cdb64ee`；T4 `457c8c2e` |
+| V3 | 撤销只看进程内登记表；淘汰看登记表或 5 分钟心跳 | T4 `457c8c2e` |
+| V4 | 判定放在 `classifyWorker` 与 `worker_judge.go`，`approval_policy.go` 不改 | T5a `991d7119`；T5b `430308ee` |
+| V5 | worker 的 Runner 不设作业截止（`DeadlineEnv`） | T5b `430308ee` |
+| V6 | 前台 `:diff` 显示完整 diff；后台结束时只列文件 | T6 `6565daf4` |
+| V7 | 新增文件与公共 API（`tasks.Mailbox`、`Reporter.QuietNotify`、`Runner.SteerChild`、`PausableClock` 等） | T1、T3、T4、T5b、T6、T9 |
+| V8 | `task send` 在 Bind 前最多缓冲 8 条；账本分区保留到进程退出 | T1 `0c6fefba`；T7b `58599253`；T8 `705bd1e3` |
+| V9 | ACP 后台 worker 无裁决模型，外部来源命中即拒绝 | T9 `d047aa82` |
+| V10 | 事件字段 `steers` 拆为 `steers_delivered`、`steers_returned` | T1 `0c6fefba`；T3 `5cdb64ee` |
+| V11 | D3.1 由用户 2026-12-02 选择 A 裁定：ACP 与 sugasdk 下非硬危险删除与外部来源命中直接拒绝，同主链；只有 chat 问人 | T5b `430308ee`；T9 `d047aa82` |
+
+### 实施中发现
+
+- i18n：`Catalog.T` 原先在代入参数后才展开模板里的 `\n`，参数中的 Windows 路径（如 `C:\new\...`）被切成两行。已改为先展开再代入（`7d20714a`），与 worker 无关但由 worker 的 Windows 测试暴露。
+- W10 端到端：worker 第三次被拒后的结束通知，可能在拒绝 r3 的那个主回合里由运行时注入（下一次模型请求之前），也可能单独起一个通知回合，取决于时序；只有后者在屏幕上显示。W10 改为检查模型请求里收到了结束通知（T10 `bb55e08f`）。
+- 真实模型验证发现两处缺陷并已修复：
+  - `task send` 的消息在 worker 最后一次请求之后才进收件箱，被退回，却同时记成 `steers_delivered=1`、`steers_returned=1`（`4589a532`）；
+  - worker 用相对路径 `../../NOTES.md` 写自己 cwd 外的文件，人经 `task approve` 回答 `[w]` 后，工具仍报 path escape：判定用的是绝对路径，工具拿到的仍是相对路径（T13 `95b7d7f1`）。
+- 登记的后续 issue：suga-fukd（`task deny` 的原因与等待超时没有传给 worker 模型）、suga-npqy（ptye2e 的一个已有用例在 Windows 负载下偶发失败）。
+
+### 验证（T12）
+
+- 容器：`go test -race ./...`、`go vet`、staticcheck、`make smoke-go`（ptye2e 全包，1430 s）通过。
+- 主机 `suga-verify`（`95b7d7f1`）：linux-race、linux-ci-sim、fmt-vet-staticcheck、windows、staticcheck、smoke-chat 全部通过（29m34s）。
+- Windows autocrlf clone（`tmp/suga-z23s/win/`）：`go test ./...` 与 ptye2e 全包由 suga-verify 的 windows 步骤覆盖。另在该 clone 上把 `TMP` 设到工作空间仓库内补跑过一次：`TestChatAddDirCommands`、`TestChatPTYSmokeHistoryScope` 及若干读祖先规则 / git 根的单测失败，基线 `d44b299e` 同样失败，`TMP` 恢复系统默认后全部通过，属测试环境（临时目录落在外层 git 仓库内、路径过长导致折行），与本批无关。
+- 真实模型（command-code `deepseek-v4.1-flash`，夹具 `tmp/suga-z23s/real/`，隔离 `SUGA_HOME`）：
+  - chat 共 5 轮，每轮 10–15 次主会话模型调用：主 agent 建两个 git worktree，派两个后台 worker 并行修复、跑测试、提交；`task send` 送达（`steers_delivered=1`）；worker 写 cwd 外文件经 `task approve` 转人、回答 `[w]` 后写入成功（`approvals=1`，第 5 轮）；
+  - acpprobe：前台 worker 经 ACP 权限请求（标题为原工具名）写入并读回文件，1 个 prompt，`end_turn`。

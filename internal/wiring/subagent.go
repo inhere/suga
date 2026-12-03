@@ -68,6 +68,9 @@ type subAgents struct {
 	// tools. Production leaves it empty (children only read); it is the seam
 	// that lets tests give a child a write tool to prove the origin guard.
 	extraTools []agentcore.Tool
+	// worker is the main session's side of writable sub-agents (type worker);
+	// nil when the entry or the settings do not offer them.
+	worker *workerHost
 }
 
 var _ native.SubAgents = (*subAgents)(nil)
@@ -83,6 +86,9 @@ var subAgentTools = map[string][]string{
 func (s *subAgents) Scope(ctx context.Context) (string, string) { return personal.CurrentTurn(ctx) }
 
 func (s *subAgents) RunAgent(ctx context.Context, req native.AgentRequest) (native.AgentReport, error) {
+	if req.Type == native.AgentWorker {
+		return s.runWorker(ctx, req)
+	}
 	var seed *personal.ForkSeed
 	if req.Type == native.AgentFork {
 		var err error
@@ -99,14 +105,34 @@ func (s *subAgents) RunAgent(ctx context.Context, req native.AgentRequest) (nati
 	if !req.Background {
 		progress = personal.AgentProgress(ctx)
 	}
+	// A read-only background sub-agent takes task send too (③): once its session
+	// exists, the mailbox hands what it buffered to the child's inbox. It has no
+	// change list, so the counts live in msgs.
+	msgs := &parentMessages{tr: s.translator}
+	var onSession func(string)
+	if req.Background {
+		onSession = func(id string) {
+			msgs.bind(req.Mailbox, func(msg personal.Steer) (bool, error) { return child.SteerChild(id, msg) })
+		}
+	}
 	res, runErr := personal.RunChild(ctx, child, personal.ChildRequest{
 		ParentSession: req.ParentSession, ParentTurn: req.ParentTurn, ParentCall: req.CallID,
 		Type: req.Type, Description: req.Description, Prompt: req.Prompt, Background: req.Background,
-		Timeout: s.settings.Timeout, Emit: progress, Meta: forkMeta(seed),
+		Timeout: s.settings.Timeout, Emit: progress, Meta: forkMeta(seed), OnSession: onSession,
 	})
 	rep := native.AgentReport{SessionID: res.SessionID, Report: res.Report, Stop: res.Stop, Steps: res.Steps,
 		ToolCalls: res.ToolCalls, Usage: res.Usage, Duration: res.Duration, Tainted: res.Tainted,
 		Model: used.Ref, ModelChanged: used.Changed}
+	msgs.report(&rep)
+	// Messages the sub-agent's inbox did not take before it ended come back as
+	// text (D9): the read-only types had none before task send reached them.
+	for _, st := range res.Returned {
+		rep.Returned = append(rep.Returned, st.Text)
+	}
+	rep.SteersReturned += len(res.Returned)
+	// Those steers went through the inbox, which msgs counted as delivered: the
+	// run ended before a request carried them, so they were not delivered.
+	rep.SteersDelivered = max(0, rep.SteersDelivered-len(res.Returned))
 	// A background report reaches the parent through a notice or the task
 	// tool, which carry no taint of their own: mark the parent here.
 	if req.Background && res.Tainted && req.ParentSession != "" {

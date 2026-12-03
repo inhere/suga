@@ -140,12 +140,34 @@ type permissionHook struct {
 	// translator renders the questions this hook asks the client (memory write
 	// confirmation); set right after the runtime opens.
 	translator i18n.Translator
+	// shared is the session-level state (design D5): the external-origin set, the
+	// last runtime's policy and the current mode live there, so a worker question
+	// is judged by the session and not by this prompt's runtime alone.
+	shared *sessionShared
 
 	mu    sync.Mutex
 	calls map[acp.ToolCallId]*pendingCall
 }
 
 var _ tools.Approver = (*permissionHook)(nil)
+
+// Origin is the session-level external-origin set the worker's origin layer
+// reads (SessionGate).
+func (h *permissionHook) Origin() *tools.ExternalOrigin {
+	if h.shared == nil {
+		return nil
+	}
+	return h.shared.Origin()
+}
+
+// WorkerPolicy is the session-level worker judgement of this session
+// (SessionGate); nil without a shared state.
+func (h *permissionHook) WorkerPolicy() tools.WorkerPolicy {
+	if h.shared == nil {
+		return nil
+	}
+	return h.shared
+}
 
 // maxDiffBytes caps each side of a diff; larger files only report locations.
 // The change itself is built by internal/diffview, which chat shows too.

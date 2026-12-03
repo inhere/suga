@@ -13,6 +13,11 @@ import (
 type AgentSettings struct {
 	// Enabled registers the agent tool (agents.enabled, default true).
 	Enabled bool
+	// Worker allows the agent tool to start workers - sub-agents that may write
+	// files and run shell commands (agents.worker, default true). It widens what
+	// a sub-agent may do, so it is a protected key: a suga session cannot change
+	// it through `config set`, a human at a terminal outside suga still can.
+	Worker bool
 	// Model is the sub-agents' model, <provider>/<model> (agents.model; empty:
 	// the main model).
 	Model string
@@ -25,7 +30,7 @@ type AgentSettings struct {
 }
 
 // DefaultAgentSettings are the agents.* defaults.
-var DefaultAgentSettings = AgentSettings{Enabled: true, MaxSteps: 30, MaxTokens: 400_000, Timeout: 10 * time.Minute}
+var DefaultAgentSettings = AgentSettings{Enabled: true, Worker: true, MaxSteps: 30, MaxTokens: 400_000, Timeout: 10 * time.Minute}
 
 // ReadNudgeSetting reads agents.nudge (default on): whether a turn that looks
 // finished too early is checked (personal.CheckNudge). "on"/"true" and
@@ -91,6 +96,13 @@ func ReadAgentSettings() (AgentSettings, error) {
 			return out, fmt.Errorf("agents.enabled must be true or false, got %v", raw)
 		}
 		out.Enabled = b
+	}
+	if raw := gkconfig.Get("agents.worker"); raw != nil {
+		b, ok := raw.(bool)
+		if !ok {
+			return out, fmt.Errorf("agents.worker must be true or false, got %v", raw)
+		}
+		out.Worker = b
 	}
 	out.Model = strings.TrimSpace(gkconfig.String("agents.model"))
 	for key, dst := range map[string]*int{"agents.max_steps": &out.MaxSteps, "agents.max_tokens": &out.MaxTokens} {

@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -9,6 +10,8 @@ import (
 	"github.com/inhere/suga/internal/diffview"
 	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/internal/output/termtext"
+	"github.com/inhere/suga/internal/personal"
+	"github.com/inhere/suga/pkg/agentcore/tasks"
 )
 
 const diffCmd = ":diff"
@@ -134,8 +137,53 @@ func (r *Renderer) showToolResult(change *diffview.Change, tool string) {
 	if !r.diffOn() || change == nil || change.Tool != tool {
 		return
 	}
-	r.changes = append(r.changes, change)
+	r.addChange(change, changeSource{})
 	printLayout(r.opts.Out, r.opts.Color, buildDiffLines(r.tr(), change, r.diffLimit(), 0))
+}
+
+// addChange remembers one entry of this session's :diff list, with where it came
+// from. ShowDiff reads the list while a background worker's goroutine may append
+// to it, so both take changesMu.
+func (r *Renderer) addChange(change *diffview.Change, source changeSource) {
+	r.changesMu.Lock()
+	defer r.changesMu.Unlock()
+	r.changes = append(r.changes, change)
+	r.changeSources = append(r.changeSources, source)
+}
+
+// noteWorkerChange records what a writable sub-agent changed. personal sends the
+// event only after the tool_result of the call said ok, so a failed write never
+// reaches the :diff list (V6); the worker's description names the source.
+func (r *Renderer) noteWorkerChange(event personal.Event) {
+	if !r.diffOn() || event.Change == nil || event.Change.Rel == "" {
+		return
+	}
+	r.addChange(event.Change, changeSource{worker: cleanText(event.Agent)})
+}
+
+// noteTaskFiles adds one entry for the files a background worker wrote, read from
+// the "files" label of its task when that task ended (V6): the calls of a
+// background worker run on another goroutine, so chat has their paths and not
+// their diffs. Each task is listed once.
+func (r *Renderer) noteTaskFiles(info tasks.Info) {
+	if !r.diffOn() {
+		return
+	}
+	files := taskFilesLabel(info)
+	if len(files) == 0 {
+		return
+	}
+	r.changesMu.Lock()
+	defer r.changesMu.Unlock()
+	if r.taskFiles[info.ID] {
+		return
+	}
+	if r.taskFiles == nil {
+		r.taskFiles = map[string]bool{}
+	}
+	r.taskFiles[info.ID] = true
+	r.changes = append(r.changes, nil) // a file list has no diff of its own
+	r.changeSources = append(r.changeSources, changeSource{worker: taskWorkerName(info), files: files})
 }
 
 // ApprovalDiff returns the pending file change before the approval question.
@@ -162,19 +210,98 @@ func (r *Renderer) ShowDiff(arg string) {
 		r.Hint(commandUsageText(r.tr(), diffCmd))
 		return
 	}
-	if len(r.changes) == 0 {
+	changes, sources := r.snapshotChanges()
+	if len(changes) == 0 {
 		r.Hint(r.tr().T(diffNoneHintKey))
 		return
 	}
 	if index == 0 {
-		index = len(r.changes)
+		index = len(changes)
 	}
-	if index > len(r.changes) {
-		r.Hint(r.tr().T("cmd.diff.count", map[string]any{"count": len(r.changes)}))
+	if index > len(changes) {
+		r.Hint(r.tr().T("cmd.diff.count", map[string]any{"count": len(changes)}))
 		return
 	}
 	r.stopThinking()
-	printLayout(r.opts.Out, r.opts.Color, buildDiffLines(r.tr(), r.changes[index-1], 0, index))
+	source := changeSource{}
+	if index-1 < len(sources) {
+		source = sources[index-1]
+	}
+	if len(source.files) > 0 {
+		// A background worker's entry: chat never saw its calls, only the paths its
+		// task reported when it ended (V6).
+		printLayout(r.opts.Out, r.opts.Color, buildTaskFilesLines(r.tr(), source, index))
+		return
+	}
+	change := changes[index-1]
+	if change == nil {
+		r.Hint(r.tr().T(diffNoneHintKey))
+		return
+	}
+	lines := buildDiffLines(r.tr(), change, 0, index)
+	if source.worker != "" {
+		// The head line names the worker that made the change (design D6).
+		lines = append([]LayoutLine{buildWorkerChangeHead(r.tr(), source.worker)}, lines...)
+	}
+	printLayout(r.opts.Out, r.opts.Color, lines)
+}
+
+// snapshotChanges copies the :diff list and its sources under the lock, so the
+// rendering below works on a stable pair.
+func (r *Renderer) snapshotChanges() ([]*diffview.Change, []changeSource) {
+	r.changesMu.Lock()
+	defer r.changesMu.Unlock()
+	return append([]*diffview.Change(nil), r.changes...), append([]changeSource(nil), r.changeSources...)
 }
 
 func (r *Renderer) diffOn() bool { return r.opts.Diff }
+
+// buildWorkerChangeHead is the line above a change a worker made: the source
+// marker of design D6, "[worker: <description>]".
+func buildWorkerChangeHead(tr i18n.Translator, worker string) LayoutLine {
+	return LayoutLine{Text: "  " + tr.T("cmd.diff.worker", map[string]any{"worker": worker}), Color: color.Gray}
+}
+
+// buildTaskFilesLines is the :diff entry of a background worker that ended: its
+// files only, since its diffs were computed on its own goroutine (V6).
+func buildTaskFilesLines(tr i18n.Translator, source changeSource, index int) []LayoutLine {
+	head := tr.T("cmd.diff.worker_files", map[string]any{
+		"number": fmt.Sprintf("#%d ", index), "worker": source.worker, "count": len(source.files),
+	})
+	lines := make([]LayoutLine, 0, len(source.files)+1)
+	lines = append(lines, LayoutLine{Text: "  " + head, Color: color.Gray})
+	for _, file := range source.files {
+		lines = append(lines, LayoutLine{Text: "  " + diffPathText(file), Color: color.Gray})
+	}
+	return lines
+}
+
+// taskFilesLabel reads the files a worker's task recorded at its end: the "files"
+// label holds a JSON array (native.endWorkerReport). An unreadable label lists
+// nothing.
+func taskFilesLabel(info tasks.Info) []string {
+	raw := info.Labels["files"]
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var files []string
+	if err := json.Unmarshal([]byte(raw), &files); err != nil {
+		return nil
+	}
+	out := make([]string, 0, len(files))
+	for _, file := range files {
+		if file = strings.TrimSpace(file); file != "" {
+			out = append(out, file)
+		}
+	}
+	return out
+}
+
+// taskWorkerName is how a background worker's task is named in :diff: its cwd
+// when the task recorded one, else the agent name of its summary.
+func taskWorkerName(info tasks.Info) string {
+	if cwd := cleanText(info.Labels["cwd"]); cwd != "" {
+		return cwd
+	}
+	return cleanText(strings.TrimPrefix(info.Summary, "agent: "))
+}

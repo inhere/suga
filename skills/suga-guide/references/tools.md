@@ -15,14 +15,14 @@
 | `skill` | 读 | 加载 skill、读取其文件，或检索 skills（`query`；`"*"` 列出全部名字） |
 | `session_search` | 读 | 全文检索过往消息与摘要（`scope`：workspace、current、all，`kind`：user、assistant、compaction、handoff）；tool 输出不进索引，用 `recall` 读；带 `ref=out:...` 时在那份已保存的输出内检索 |
 | `recall` | 读 | 按 ref 读取命中附近内容：`<session>/<seq>` 起的消息，或已保存输出 `out:<session>:<hex>` 的带行号文本 |
-| `agent` | 读 | 把一件独立的任务交给子 agent：它在自己的上下文里大量读取，只把报告带回来（`description`、`prompt`、`type`：`explore` 或 `research`、`background`）；见下文“子 agent” |
+| `agent` | 读 | 把一件独立的任务交给子 agent：它在自己的上下文里大量读取，只把报告带回来（`description`、`prompt`、`type`：`explore`、`research` 或可写的 `worker`、`background`；`cwd` 只给 worker）；见下文“子 agent” |
 | `suga_manifest` | 读 | 以 JSON 返回本实例的能力清单（与 `suga inspect manifest` 相同） |
 | `memory` | 状态 | 对长期记忆 `add`、`replace`、`remove`、`get`、`search`（`scope` 为 project 或 user），条目可选 `applies_when` 适用条件，见 `references/sessions.md` 的“记忆” |
 | `file_write` | 写 | 整文件写入 |
 | `file_edit` | 写 | 替换一处唯一的字符串（`replace_all` 替换全部），或用 `edits` 一次替换多处（全部成功或全部不改）；保留 CRLF |
 | `file_remove` | 写 | 删除文件，或带 `recursive` 删除目录（细节见下） |
 | `shell_exec` | 写 | 执行命令（Windows 用 PowerShell，其他系统用 `sh`），带超时；返回输出与退出码。`run` 与 chat 里传 `background: true` 会把它作为后台任务启动，立即返回任务 id |
-| `task` | 状态 | 本会话的后台任务：`list`、`output`（末尾若干行，可带 `offset`/`limit`、`grep`）、`wait`（可带 `timeout`）、`kill`（整个进程树） |
+| `task` | 状态 | 本会话的后台任务：`list`、`output`（末尾若干行，可带 `offset`/`limit`、`grep`）、`wait`（可带 `timeout`）、`kill`（整个进程树）、`send`（给后台子 agent 一条消息）、`approve` / `deny`（把 worker 的审批请求转给人或拒绝，见下文“worker”） |
 
 - `file_remove`：移入 `$SUGA_HOME/trash/` 保留 7 天（`origin.json` 记录原路径），单次最多 1000 个文件。被 `.gitignore` 忽略的目录（以及 `node_modules`、`vendor`、`dist`），如被忽略的 `tmp/` 下的测试仓库，视为可再生：不遍历、不计数、直接永久删除，并在结果中列出；被忽略的单个文件（如 `.env`）仍进回收区。拒绝工作区根、工作区自己的 `.git`、用户主目录、通配符与工作区外路径。
 - 忽略规则：`file_grep`、`file_find` 与递归的 `file_list` 跳过 `.git`、`node_modules`、`vendor`、`dist` 和 `.gitignore` 匹配的路径（各级目录的 `.gitignore`，支持 `!` 与 `**`）；结果末尾一行注明跳过了什么，传 `no_ignore: true` 可包含它们（`.git` 除外）。
@@ -261,10 +261,10 @@ suga session undo <session> [--turn <turn-id> | -n <count>] [--force] [--yes] [-
 
 ## 子 agent
 
-`agent` 工具把一件独立的任务交给子 agent：它是一个在自己的会话里运行的模型，只有只读工具，最终回答就是带回给主 agent 的报告。要大量阅读的任务——追调用链、比对多个实现、查清一个依赖的用法——因此只花掉父上下文一份报告，而不是每个读过的文件。
+`agent` 工具把一件独立的任务交给子 agent：它是一个在自己的会话里运行的模型，只有只读工具（`worker` 例外，见下文），最终回答就是带回给主 agent 的报告。要大量阅读的任务——追调用链、比对多个实现、查清一个依赖的用法——因此只花掉父上下文一份报告，而不是每个读过的文件。
 
-- **三种类型**：`explore`（默认）拿到工作区只读工具（`file_read`、`file_list`、`file_grep`、`file_find`）；`research` 再加 `web_fetch` 与 `web_search`；`fork` 是下面说的分身。`explore` 与 `research` 从零开始，看不到本会话的任何内容；分身相反，从本对话的全部上下文起步。子 agent 不能写文件、不能执行命令、不能询问用户，也不能再派子 agent。调用里的 `description` 就是它在 chat、ACP 与 trace 里的名字。
-- **后台**：传 `background: true` 时它作为任务（种类 `agent`）运行：调用立刻返回任务 id，`task wait` 等它结束，报告就是该任务的输出（结束时还有一条带报告开头的通知）。可以一次派几个并行探索（与 shell 任务共用 `tasks.max_running` 槽位）。只读会话也有 `task` 工具，因为它只用到 `list`/`output`/`wait`/`kill`（`shell_exec` 仍只在写模式后台运行）。
+- **三种只读类型**：`explore`（默认）拿到工作区只读工具（`file_read`、`file_list`、`file_grep`、`file_find`）；`research` 再加 `web_fetch` 与 `web_search`；`fork` 是下面说的分身。`explore` 与 `research` 从零开始，看不到本会话的任何内容；分身相反，从本对话的全部上下文起步。它们不能写文件、不能执行命令；子 agent 都不能询问用户，也不能再派子 agent。调用里的 `description` 就是它在 chat、ACP 与 trace 里的名字。
+- **后台**：传 `background: true` 时它作为任务（种类 `agent`）运行：调用立刻返回任务 id，`task wait` 等它结束，报告就是该任务的输出（结束时还有一条带报告开头的通知）。可以一次派几个并行探索（与 shell 任务共用 `tasks.max_running` 槽位）。只读会话也有 `task` 工具，因为它只用到 `list`/`output`/`wait`/`kill` 与 `send`（`shell_exec` 仍只在写模式后台运行）。
 - **上限**：`agents.max_steps`（30）、`agents.max_tokens`（400000，按未命中缓存的输入加输出累计，长上下文命中缓存不会很快耗尽它）、`agents.timeout`（10m，软截止，之后 60 秒宽限）。到任一个上限时子 agent 被要求收尾，基于已有信息给出报告。
 - **报告尾行**：`[sub-agent <会话> · N steps · in … / out … · <耗时> · stop=<原因>]`，原因有 `final`、`max_steps`、`max_tokens`、`timeout`、`cancelled`、`failed`；所选模型与默认子 agent 模型不同时，`]` 前多一段 ` · <provider>/<model>`。
 - **模型与开关**：`agents.model` 可让子 agent 跑在更便宜的模型上；`agents.enabled: false` 则不注册该工具。配置了 2 个及以上可选模型（即 `:model` 能切换的集合）时，调用可以带 `model` 按次指定子 agent 用哪个模型，取值只能是该集合里的 `<provider>/<model>`，`type: fork` 不能带（分身用本会话的模型以复用缓存）；provider 与 key 随所选模型，`fallback_models`/`compact_model` 仍按父模型解析。实际模型记在 trace 的 `model=` 与后台任务的 label `model`（按次传入的引用另记 `model_param`）。
@@ -286,3 +286,16 @@ suga session undo <session> [--turn <turn-id> | -n <count>] [--force] [--yes] [-
 - **缓存与费用**：首个请求是主会话整段上下文，命中按缓存价、未命中按全价；用量计入主会话累计，gofer 的预算照常生效。
 - **与 `:fork N` 的区别**：`:fork N` 把历史复制到一个新会话里供人接着聊（`suga chat --resume <新会话ID>`），分身只是一次性只读执行、最后变成一篇报告。
 - **deferred**：分身的白名单暂不包含 `recall`（读不到主会话上下文里的 spill ref），实测有需要再评估加入。
+
+### worker（可写子 agent，`type: worker`）
+
+`worker` 是同一条 `agent` 通道上的可写子 agent（设计 `docs/design/2026-12-02-writable-subagent-design.md`）：它在自己的会话里改代码、跑命令，只把一份带改动清单的报告带回来。
+
+- **可用条件**：写模式（chat 的 `tools.allow_write`、ACP `default` mode、SDK 的 `AllowWrite`）、非 `--read-only`、`agents.enabled` 与受保护的 `agents.worker`（默认 `true`）同时成立时，`agent` 的 `type` 才多出 `worker` 并接受 `cwd`；`suga run` 不提供 worker，`agents.worker: false` 对 chat、ACP、SDK 都生效。
+- **`cwd`**：worker 的工作区根，必须是已存在的目录且在会话工作区内或 `:rw` 附加目录里（`..` 与符号链接逃逸都按真实路径拒绝）；不传时用本会话的工作区。可写范围是 `cwd` 加本会话其它 `:rw` 附加目录，只读附加目录只读。
+- **工具**：只有 `file_read`、`file_list`、`file_grep`、`file_find`、`file_symbols`、`file_refs` 与 `file_write`、`file_edit`、`file_remove`、`shell_exec`；没有 `web_*`、`agent`、`task`、`memory`，也不能自己问人，需要别的就在报告里说明。
+- **审批**：每次写文件与执行命令都按主会话的策略判定，顺序同主链：规则 `deny`（直接拒绝，不会变成询问）→ 硬危险删除（拒绝）→ 外部来源检查 → 非硬危险删除 → 目录外 → 策略层。前台 worker 在 chat 里当场问人，问句以 `[worker: <描述>]` 开头并附这次调用的 diff；后台 worker 的请求写成通知唤醒主会话（通知列出它的全部未处理请求），由模型用 `task approve`（`request` 加任务 `id`，`auto` 下也强制问人）或 `task deny`（可带 `reason`）转交。逐层回答里“总是允许”与目录外批准作用于主会话的会话规则与附加目录（与主 agent 自己回答效果相同）；最多等 30 分钟，期间暂停 worker 自己的时间限制，被拒或超时算一次拒绝（每回合 3 次拒绝结束回合），kill 任务让在途请求作废。
+- **只有 chat 会问**：ACP 与 SDK 下，非硬危险删除与外部来源命中直接拒绝（同主 agent）；ACP 后台 worker 没有裁决模型，外部来源命中同样直接拒绝。gofer `permission_policy: off` 时 worker 的写入与命令也无人审批，与主 agent 相同。
+- **改动清单与计数**：每条结束路径（完成、失败、超时、kill、前台）都带改动清单与 `files_changed`、`shell_runs`、`steers_delivered`、`steers_returned`、`denied`、`approvals` 计数；后台运行还把写过的文件记在任务 label `files`（最多 50 条）与 `agent_type=worker`、`cwd`，`:diff` 据此列出后台 worker 的文件。
+- **`task send`**：`send`（`id` + `message`）把消息随本会话任意后台子 agent 的下一次请求送出，worker 看到的是 `[来自主 agent 的消息] …`；它还没开始时先缓冲（至多 8 条）随首个请求送达。返回：已排队（尚未开始）、已排队（下一步送达），或“已结束”“正在收尾”“队列满”“不能收消息”；未送达的消息列在任务结果里。
+- **写入账本**：会话派出过 worker 之后，主会话与各 worker 的四个文件工具记下每个路径的最后写入者与写后内容；别人写过而当前写入者之后没读过时，写入被拒绝并提示先读再写（内容已被删除时一律放行）。`shell_exec` 与外部进程的写入不在保护范围内。`:undo` 之后这些路径记为 `undo`，再写之前需重读。

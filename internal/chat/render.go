@@ -153,6 +153,13 @@ type Renderer struct {
 	// changes are the file changes this chat showed, in order, numbered from 1:
 	// the :diff command shows one of them again in full (diff.go).
 	changes []*diffview.Change
+	// changeSources runs parallel to changes: where a change came from - a worker
+	// that made it, or the files a background task reported when it ended (design
+	// D6/V6). A zero entry is a change of this session's own turn.
+	changeSources []changeSource
+	// taskFiles records the background tasks whose written files already joined the
+	// :diff list, so an ended task is not listed twice.
+	taskFiles map[string]bool
 	// pending is the change the running tool call announced (its tool_call event
 	// arrived, its result not yet): the approval question shows it and the result
 	// prints it.
@@ -172,6 +179,9 @@ type Renderer struct {
 	// goroutine of the turn that started it while chat's own main loop (:tasks -k,
 	// a task notice) reads and ends entries.
 	agentMu sync.Mutex
+	// changesMu guards changes, changeSources and taskFiles: a background worker's
+	// change reaches the renderer while the person may already run :diff.
+	changesMu sync.Mutex
 }
 
 // agentProgressState is one running agent tool call: the call ID is the key and
@@ -186,6 +196,15 @@ type agentProgressState struct {
 	// taskID is the background task the call started (empty: a foreground call
 	// or one whose result never arrived).
 	taskID string
+}
+
+// changeSource is where one entry of the :diff list came from. worker is the
+// description of the writable sub-agent that wrote the files; files is the list
+// a background task reported when it ended, whose tool calls happened in another
+// goroutine and are gone by then (V6: such an entry only lists the files).
+type changeSource struct {
+	worker string
+	files  []string
 }
 
 // newRenderer returns a renderer that shows no waiting line yet: the first turn
@@ -413,6 +432,13 @@ func (r *Renderer) Handle(event personal.Event) {
 			}
 			fmt.Fprintln(r.opts.Out, line)
 		}
+		r.startThinking() // the model waits for the sub-agent
+	case "agent_change":
+		// A worker's successful file write (personal.childProgress sends it only
+		// after the tool_result said ok): it joins this session's changes under the
+		// description of the worker that made it (V6).
+		r.live.Finish()
+		r.noteWorkerChange(event)
 		r.startThinking() // the model waits for the sub-agent
 	case "plan":
 		if event.Plan != nil {

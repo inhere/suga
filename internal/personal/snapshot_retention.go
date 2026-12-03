@@ -410,6 +410,13 @@ func (s *SessionSnapshots) cleanupSessionLocked(sessionID, preserveTurn string, 
 		}
 		report.RepairedPartials += repaired
 	}
+	// A running session keeps its checkpoints. Only a pass without a turn of its
+	// own (CleanupSession, CleanupAll) is skipped: the pass that opens a turn still
+	// repairs its half-written records above, and its retention window already
+	// counts that new turn.
+	if preserveTurn == "" && s.sessionRunning(sessionID) {
+		return report, nil
+	}
 	cutoff := s.nowTime().Add(-time.Duration(limits.KeepDays) * 24 * time.Hour)
 	completed := make([]snapshotCheckpoint, 0, len(checkpoints))
 	keepTurns := limits.KeepTurns
@@ -601,6 +608,12 @@ func (s *SessionSnapshots) collectEligibleCheckpoints() ([]snapshotCheckpoint, e
 		}
 		if err := validateSnapshotID(entry.Name(), "session"); err != nil {
 			return nil, err
+		}
+		// A session that is still running (a worker sub-agent) keeps every
+		// checkpoint: the global quota pass must not take what an undo of that
+		// worker needs.
+		if s.sessionRunning(entry.Name()) {
+			continue
 		}
 		checkpoints, _, err := s.collectSessionCheckpoints(entry.Name())
 		if err != nil {

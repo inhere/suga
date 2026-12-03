@@ -537,7 +537,9 @@ func shortenWorkspace(s, workspace string) string {
 
 // agentAttrKeys are the agent tool's result metadata kept on its tool event.
 var agentAttrKeys = []string{"child_session_id", "agent_type", "model", "steps", "tool_calls", "input_tokens",
-	"cache_read_tokens", "output_tokens", "cost_usd", "stop"}
+	"cache_read_tokens", "output_tokens", "cost_usd", "stop",
+	// A worker sub-agent's extra result metadata.
+	"files_changed", "shell_runs", "steers_delivered", "steers_returned", "denied", "approvals", "cwd"}
 
 // exitCodePattern finds shell_exec's "[exit code: N]" trailer.
 var exitCodePattern = regexp.MustCompile(`\[exit code: (-?\d+)\]`)

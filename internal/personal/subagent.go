@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/inhere/suga/internal/diffview"
 	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/pkg/agentcore"
 )
@@ -57,6 +59,21 @@ type ChildRequest struct {
 	// Emit receives the sub-agent's progress ("agent_progress" events: its
 	// tool calls); nil drops them.
 	Emit EmitFunc
+	// Clock, when set, measures the hard deadline (Timeout + grace) in its own
+	// time, so a worker waiting for an approval does not run it down.
+	Clock *PausableClock
+	// Cwd is the worker's workspace: with it, the file tools' changes are
+	// computed before each write and reported as "agent_change" events.
+	Cwd string
+	// WriteRoots are the roots a worker may write under; non-empty marks the
+	// session as a worker (meta write_roots, worker_state, heartbeat, label).
+	WriteRoots []string
+	// OnSession is called with the new session's id, after its steer inbox is
+	// open and before the run starts: the caller can steer it from then on.
+	OnSession func(sessionID string)
+	// Heartbeat is how often a worker refreshes worker_seen_at; 0 means a
+	// minute. Tests inject a millisecond interval.
+	Heartbeat time.Duration
 }
 
 // ChildResult is the outcome of a sub-agent run.
@@ -72,6 +89,9 @@ type ChildResult struct {
 	Duration  time.Duration
 	// Tainted: the sub-agent read external content (its session is marked).
 	Tainted bool
+	// Returned are the steers nobody took: sent before the run opened its
+	// inbox, or left over when it ended (RunResult.ReturnedSteers).
+	Returned []Steer
 }
 
 // RunChild runs req on child, a Runner built for sub-agents, in a new session
@@ -91,19 +111,44 @@ func RunChild(ctx context.Context, child *Runner, req ChildRequest) (ChildResult
 	} {
 		meta[key] = value
 	}
+	worker := len(req.WriteRoots) > 0
+	if worker {
+		meta[metaWriteRoots] = req.WriteRoots
+		meta[metaWorkerState] = workerStateRun
+		meta[metaWorkerSeenAt] = time.Now().UTC().Format(time.RFC3339Nano)
+	}
 	sess, err := child.NewSessionWithMeta(ctx, "", req.Description, meta)
 	if err != nil {
 		return ChildResult{}, fmt.Errorf("sub-agent session: %w", err)
 	}
 	out := ChildResult{SessionID: sess.ID}
+	if worker {
+		// Whatever way RunChild ends, the deferred end writes worker_state=ended,
+		// drops the registry entry and stops the heartbeat.
+		defer startWorker(ctx, child, req, sess.ID)()
+	}
+	// The inbox exists before the caller learns the session id, so a steer
+	// sent right away is kept for the first request instead of refused.
+	child.preOpenSteerInbox(sess.ID)
+	if req.OnSession != nil {
+		req.OnSession(sess.ID)
+	}
 	runCtx := withChildOf(ctx, req.ParentSession)
 	runCtx = withChildBackground(runCtx, req.Background)
 	if req.Timeout > 0 {
 		var cancel context.CancelFunc
-		runCtx, cancel = context.WithTimeout(runCtx, req.Timeout+childHardGrace)
+		if req.Clock != nil {
+			runCtx, cancel = req.Clock.Deadline(runCtx, req.Timeout+childHardGrace)
+		} else {
+			runCtx, cancel = context.WithTimeout(runCtx, req.Timeout+childHardGrace)
+		}
 		defer cancel()
 	}
 	res, runErr := child.Run(runCtx, RunRequest{SessionID: sess.ID, Prompt: req.Prompt, Emit: childProgress(req)})
+	// A Run that returned before it opened its own inbox leaves the pre-opened
+	// one holding the steers; take them back so none is lost.
+	out.Returned = append(out.Returned, child.takePreOpened(sess.ID)...)
+	out.Returned = append(out.Returned, res.ReturnedSteers...)
 	out.Duration = time.Since(start)
 	out.Steps, out.ToolCalls, out.Usage = res.ModelCalls, res.RunUsage.ToolCalls, res.RunUsage.Usage
 	out.Tainted = child.sessionTainted(context.WithoutCancel(ctx), sess.ID)
@@ -144,16 +189,89 @@ func RunChild(ctx context.Context, child *Runner, req ChildRequest) (ChildResult
 // childProgress forwards the sub-agent's tool calls as "agent_progress" events
 // (Description in Agent for display, the agent tool call's id in CallID so chat
 // counts them on the right entry; the turn's other events are dropped).
+//
+// With req.Cwd it also reports what a file tool changed: the change is computed
+// at the tool_call (before the write, when the old content is still on disk),
+// kept by call id, and sent as "agent_change" only when the tool_result says the
+// write succeeded; a failed call's change is dropped.
 func childProgress(req ChildRequest) EmitFunc {
 	if req.Emit == nil {
 		return nil
 	}
+	var mu sync.Mutex
+	pending := map[string]*diffview.Change{}
 	return func(ctx context.Context, e Event) error {
-		if e.Kind != "tool_call" {
-			return nil
+		switch e.Kind {
+		case "tool_call":
+			if req.Cwd != "" && e.CallID != "" {
+				if change, ok := diffview.Call(req.Cwd, e.ToolName, e.ToolArgs); ok {
+					mu.Lock()
+					pending[e.CallID] = change
+					mu.Unlock()
+				}
+			}
+			return req.Emit(ctx, Event{Kind: "agent_progress", ToolName: e.ToolName, CallID: req.ParentCall,
+				Text: e.Text, ToolArgs: e.ToolArgs, Agent: req.Description})
+		case "tool_result":
+			mu.Lock()
+			change := pending[e.CallID]
+			delete(pending, e.CallID)
+			mu.Unlock()
+			if change == nil || e.IsError {
+				return nil
+			}
+			return req.Emit(ctx, Event{Kind: "agent_change", ToolName: e.ToolName, CallID: req.ParentCall,
+				Agent: req.Description, Change: change})
 		}
-		return req.Emit(ctx, Event{Kind: "agent_progress", ToolName: e.ToolName, CallID: req.ParentCall,
-			Text: e.Text, ToolArgs: e.ToolArgs, Agent: req.Description})
+		return nil
+	}
+}
+
+// startWorker marks the worker session running (registry plus the heartbeat that
+// keeps worker_seen_at fresh) and returns the function that ends all of it. The
+// heartbeat runs on the real clock, so it keeps beating while the worker's own
+// clock is paused for an approval; a crashed process stops beating and the
+// leftover "running" goes stale (MetaWorkerRunning).
+func startWorker(ctx context.Context, child *Runner, req ChildRequest, sessionID string) (end func()) {
+	if req.ParentSession != "" {
+		// The label lands in the session meta (metaWorkerLabel); a failure leaves
+		// the worker unlabelled, which only costs its display name.
+		if _, err := child.cfg.Repository.AllocWorkerLabel(ctx, req.ParentSession, sessionID, sessionID); err != nil {
+			slog.Warn("allocate worker label", "session_id", sessionID, "err", err)
+		}
+	}
+	unregister := registerWorker(sessionID, req.ParentSession)
+	interval := req.Heartbeat
+	if interval <= 0 {
+		interval = time.Minute
+	}
+	beatCtx, stop := context.WithCancel(context.WithoutCancel(ctx))
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		tick := time.NewTicker(interval)
+		defer tick.Stop()
+		for {
+			select {
+			case <-beatCtx.Done():
+				return
+			case <-tick.C:
+				patch := map[string]any{metaWorkerSeenAt: time.Now().UTC().Format(time.RFC3339Nano)}
+				if err := child.cfg.Repository.PatchSessionMeta(beatCtx, sessionID, patch); err != nil && beatCtx.Err() == nil {
+					slog.Warn("worker heartbeat", "session_id", sessionID, "err", err)
+				}
+			}
+		}
+	}()
+	return func() {
+		stop()
+		<-done
+		unregister()
+		// The caller's context may be cancelled already (that is one way to end).
+		if err := child.cfg.Repository.PatchSessionMeta(context.WithoutCancel(ctx), sessionID,
+			map[string]any{metaWorkerState: workerStateEnded}); err != nil {
+			slog.Warn("write worker_state=ended", "session_id", sessionID, "err", err)
+		}
 	}
 }
 

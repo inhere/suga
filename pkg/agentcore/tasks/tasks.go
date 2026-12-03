@@ -92,6 +92,10 @@ type Reporter interface {
 	// (e.g. a watch whose result changed). A newer notice of the same task
 	// replaces one the host has not taken yet.
 	Notify(text string)
+	// QuietNotify is Notify without waking the host: OnNotice is not called,
+	// the notice just waits for the next TakeNotices (and replaces the task's
+	// pending one the same way).
+	QuietNotify(text string)
 	// Progress sets a short state shown with the task (e.g. "run 5, exit 0").
 	Progress(text string)
 	// Count sets a named counter reported with the task (Info.Counters).
@@ -132,6 +136,9 @@ type Spec struct {
 	NoEndNotice bool
 	// MaxDuration caps this task in addition to the manager limit (zero = manager limit).
 	MaxDuration time.Duration
+	// Mailbox, when set, is the task's channel for messages in and approval
+	// requests out (function tasks); finish closes it, Manager.Mailbox returns it.
+	Mailbox *Mailbox
 	// Clean turns raw output into text for the file and the tail, one line
 	// at a time (no trailing newline); nil keeps the bytes as they are.
 	Clean func(line []byte) string
@@ -164,6 +171,8 @@ type Info struct {
 	// Notice is set on a notice of a running task (TakeNotices): its text.
 	// Empty on an end notice.
 	Notice string `json:"notice,omitempty"`
+	// Approvals is how many approval requests of the task wait for an answer.
+	Approvals int `json:"approvals,omitempty"`
 }
 
 // Duration is how long the task ran (so far, while running).
@@ -300,6 +309,7 @@ func (m *Manager) Start(ctx context.Context, spec Spec) (Info, error) {
 		done:    make(chan struct{}),
 		updated: make(chan struct{}),
 		seen:    spec.NoEndNotice,
+		mailbox: spec.Mailbox,
 	}
 	t.out = newLineWriter(file, spec.Clean, m.limits.MaxOutputBytes)
 	if spec.Run != nil {
@@ -481,6 +491,9 @@ func (m *Manager) finish(s *session, t *task, status Status, code int, errMsg st
 		t.info.Error = errMsg
 	}
 	t.mu.Unlock()
+	if t.mailbox != nil {
+		t.mailbox.Close() // open requests end; the buffer was returned by the task itself
+	}
 	// The end is recorded before Wait and Kill return: a host that exits
 	// right after Kill (run) still gets it into its store.
 	if fn := m.onEnd.Load(); fn != nil && *fn != nil {
@@ -511,19 +524,27 @@ type reporter struct {
 }
 
 func (r reporter) Notify(text string) {
+	if r.queueNotice(text) && r.m.cfg.OnNotice != nil {
+		info := r.t.snapshot()
+		info.Notice = text
+		r.m.cfg.OnNotice(info)
+	}
+}
+
+// QuietNotify queues the notice like Notify but does not call OnNotice.
+func (r reporter) QuietNotify(text string) { r.queueNotice(text) }
+
+// queueNotice makes text the task's pending running notice; false for an empty text.
+func (r reporter) queueNotice(text string) bool {
 	if text == "" {
-		return
+		return false
 	}
 	r.m.mu.Lock()
 	// A newer notice replaces the task's pending one (not its end notice).
 	r.s.notices = slices.DeleteFunc(r.s.notices, func(p pending) bool { return p.id == r.t.info.ID && p.text != "" })
 	r.s.notices = append(r.s.notices, pending{id: r.t.info.ID, text: text})
 	r.m.mu.Unlock()
-	if r.m.cfg.OnNotice != nil {
-		info := r.t.snapshot()
-		info.Notice = text
-		r.m.cfg.OnNotice(info)
-	}
+	return true
 }
 
 func (r reporter) Progress(text string) {
@@ -820,6 +841,7 @@ type task struct {
 	cancel context.CancelFunc // a function's context
 	// limitNotice is asked for the line a limit leaves in the output.
 	limitNotice func(terminated bool, exitCode int, output string) string
+	mailbox     *Mailbox // a function task's channel (Spec.Mailbox)
 	// updated is closed (and replaced) when a function task reports.
 	updated chan struct{}
 	out     *lineWriter
@@ -855,6 +877,9 @@ func (t *task) snapshot() Info {
 	info.Counters = maps.Clone(t.info.Counters)
 	info.Labels = maps.Clone(t.info.Labels)
 	t.mu.Unlock()
+	if t.mailbox != nil {
+		info.Approvals = int(t.mailbox.pending.Load()) // atomic: no mailbox lock under a task path
+	}
 	info.Bytes, info.Lines, info.Truncated, info.Tail = t.out.stats()
 	return info
 }

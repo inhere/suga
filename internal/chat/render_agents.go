@@ -218,7 +218,12 @@ func (r *Renderer) dropAgentTask(taskID string) {
 
 // AgentTaskSummaries prints completions of background agents before their task
 // notice. The task manager owns their counters because they outlive the turn.
+// A worker's written files join the :diff list here (V6): this is where a
+// background task that ended becomes visible to chat.
 func (r *Renderer) AgentTaskSummaries(infos []tasks.Info) {
+	for _, info := range infos {
+		r.noteTaskFiles(info)
+	}
 	if r.agentProgressMode() != "summary" {
 		return
 	}

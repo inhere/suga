@@ -75,12 +75,21 @@ func runGC(ctx context.Context, out io.Writer, cutoff time.Time, apply bool) err
 	if err != nil {
 		return err
 	}
+	// The store is opened before the snapshot cleanup: that cleanup now reads the
+	// store to find the workers that still run, whose checkpoints it keeps (design
+	// D6).
+	repo, err := openCoreStore()
+	if err != nil {
+		return err
+	}
+	defer repo.Close()
 	// GC owns the sessions root, so it also performs the global checkpoint
 	// cleanup. Existing snapshots are cleaned even when new snapshotting is off.
 	snapshots := personal.NewSessionSnapshotsWithLimits(sessionsDir, personal.SnapshotLimits{
 		MaxFileBytes: snapshotSettings.MaxFileBytes, MaxSessionBytes: snapshotSettings.MaxSessionBytes,
 		MaxGlobalBytes: snapshotSettings.MaxGlobalBytes, KeepTurns: snapshotSettings.KeepTurns, KeepDays: snapshotSettings.KeepDays,
 	})
+	snapshots.SetRunningCheck(snapshotRunningCheck(repo))
 	snapshotReport, err := snapshots.CleanupAll()
 	if err != nil {
 		if snapshotSettings.OnError == appconfig.SnapshotOnErrorDeny {
@@ -89,12 +98,6 @@ func runGC(ctx context.Context, out io.Writer, cutoff time.Time, apply bool) err
 		fmt.Fprintf(out, "warning: clean snapshots: %v\n", err)
 	}
 	reportSnapshotCleanupWithTranslator(out, snapshotReport, cliTranslator())
-
-	repo, err := openCoreStore()
-	if err != nil {
-		return err
-	}
-	defer repo.Close()
 
 	// Never touch a session a live process uses: open chats are listed under
 	// run/, and a running turn (chat or `run`) holds run/locks/<id>.lock.
@@ -131,6 +134,25 @@ func runGC(ctx context.Context, out io.Writer, cutoff time.Time, apply bool) err
 	}
 	writeGCReport(out, report, cutoff)
 	return nil
+}
+
+// snapshotRunningCheck is the running-session report the snapshot eviction of a
+// CLI command installs: the workers of this process plus the ones whose meta
+// heartbeat is still fresh. The store comes from the caller, which opens it once.
+func snapshotRunningCheck(repo *store.Store) func(sessionID string) bool {
+	return func(sessionID string) bool {
+		if personal.WorkerRunning(sessionID) {
+			return true
+		}
+		if repo == nil {
+			return false
+		}
+		sess, err := repo.GetSession(context.Background(), sessionID)
+		if err != nil {
+			return false
+		}
+		return personal.MetaWorkerRunning(sess, time.Now())
+	}
 }
 
 // reportSnapshotCleanup prints what the snapshot cleanup found in the tree:

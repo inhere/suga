@@ -229,6 +229,7 @@ var protectedClassification = map[string]string{
 	"tools.origin_judge.timeout":                "relax",
 	"tools.read_deny":                           "relax",
 	"tools.read_deny_defaults":                  "relax",
+	"agents.worker":                             "relax",
 
 	// exec_limit: the limits a shell or task may consume.
 	"tools.shell_limits.memory":    "exec_limit",

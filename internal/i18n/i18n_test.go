@@ -177,6 +177,26 @@ func TestCatalogDuplicateKeys(t *testing.T) {
 	assert.ErrMsgContains(t, err, "duplicate catalog key")
 }
 
+// TestCatalogKeepsArgumentBackslashes: a substituted argument is text, not
+// template, so a Windows path keeps its backslash-n instead of becoming a
+// newline in an approval prompt.
+func TestCatalogKeepsArgumentBackslashes(t *testing.T) {
+	catalog, err := New(LanguageZH)
+	assert.Require(t, assert.NoErr(t, err))
+	path := `C:\new\report.txt`
+	got := catalog.T("approval.outside.detail.target", map[string]any{"target": path})
+	assert.Eq(t, "要访问："+path, got)
+	assert.False(t, strings.Contains(got, "\n"), "the path's backslash-n is not a line break")
+
+	t.Run("a template's own literal \\n still becomes a newline", func(t *testing.T) {
+		assert.Eq(t, "第一行\n第二行", catalog.T("common.multiline"))
+	})
+	t.Run("a value is substituted into a template's line break", func(t *testing.T) {
+		got := catalog.T("approval.outside.detail.directory", map[string]any{"path": path})
+		assert.Eq(t, "目录："+path, got)
+	})
+}
+
 func TestCatalogTranslationAndFallback(t *testing.T) {
 	var mu sync.Mutex
 	warnings := make([]string, 0)

@@ -165,7 +165,7 @@ hooks:
 
 ### 子 agent 与后台任务
 
-- 子 agent（`agent` 工具）：`agents.enabled: false` 不注册；`agents.model` 让子 agent 跑更便宜的模型（写法同 `model`，裸 id 用主模型 provider）；上限 `agents.max_steps`(30)、`agents.max_tokens`(400000)、`agents.timeout`(10m)。子 agent 只读、不能再派子 agent。
+- 子 agent（`agent` 工具）：`agents.enabled: false` 不注册；`agents.model` 让子 agent 跑更便宜的模型（写法同 `model`，裸 id 用主模型 provider）；上限 `agents.max_steps`(30)、`agents.max_tokens`(400000)、`agents.timeout`(10m)。`explore`、`research`、`fork` 只读；写模式下另有 `type: worker`（可写子 agent：能写文件、执行命令，用 `cwd` 指定工作区根，受保护的 `agents.worker`（默认 true）控制，chat / ACP `default` / SDK `AllowWrite` 才有，`run` 没有）。子 agent 都不能再派子 agent。
 - 后台任务：`shell_exec` 传 `background: true`（写模式）或 `agent` 传 `background: true`（任何模式）；`tasks.max_running`(4)、`tasks.max_duration`(2h)、`tasks.max_output_bytes`(64MiB)、`tasks.wake_on_exit`(true，chat 里任务结束会唤醒空闲提示符)。
 - 前台 `shell_exec` 默认运行超过 `tools.shell_background_after`（默认 `120s`）会转成后台任务，已产生的输出会随工具结果返回，并明确给出任务 id；任务完成后通过现有通知机制唤醒模型。设置为 `0` 可关闭，`tools.shell_timeout_max` 仍会终止超过硬上限的任务。
 - 资源限制（`tools.shell_limits`）：每次 `shell_exec` 与它整棵进程树默认受 `memory`（`4GiB`）与 `processes`（`256`）限制，可选 `cpu_time`；`0` 关闭单项、`off: true` 全关。超限时结果里会明确写出「超出 suga 的资源限制」，不是沙箱（详见 `references/tools.md`）。
@@ -188,6 +188,7 @@ hooks:
 
 - 在 Gofer 的 `agents` 下加 `suga`（cli-agent，跑一次性 job）与 `suga-acp`（acp-agent，常驻会话 + 逐次审批）；两种 agent 都用启动它的用户的 `$SUGA_HOME` 配置与密钥。
 - 只读 job 需要在 suga 配置里补 `tools.read_only_allow`，否则 MCP 工具全被拒；job 环境里设 `SUGA_HOOKS=off`。
+- worker（可写子 agent）只在 ACP `default` mode 下出现：权限请求的标题仍是工具名，来源在 `_meta.suga.worker`；后台 worker 的请求要主 agent 用 `task approve` 转交，`permission_policy: off` 时无人审批（与主 agent 相同）。
 - 完整的 `agents.yaml` 示例、送话、观测与升级迁移见 `references/gofer.md`。
 
 ## 参考文档（按需读一个）
@@ -196,7 +197,7 @@ hooks:
 
 - `references/config.md`：完整配置项参考（全部键、默认值、取值、作用范围）、环境变量、目录布局、命令与常用 flag。
 - `references/providers.md`：provider 与模型细节：类型、兼容适配、地址拼接、`model_id`、上下文窗口、价格、思考档位、`prompt_cache`、模型引用解析、网关示例、从旧配置迁移。
-- `references/gofer.md`：接入 gofer：`agents.yaml` 配置、只读/可写、审批与拒绝语义、chat 送话、观测命令、升级迁移要点。
+- `references/gofer.md`：接入 gofer：`agents.yaml` 配置、只读/可写、审批与拒绝语义（含 worker 的 `task approve` 与 `_meta.suga.worker`）、chat 送话、观测命令、升级迁移要点。
 - `references/chat.md`：chat 交互：`:` 本地命令（`:diff`、`:model`、`:add-dir`/`:dirs`、`:help`/`:usage`/`:tasks`）、输入历史与多行输入、插话（steering）与 Esc/Ctrl-C 语义、`!`/`!!` 本地命令、续接预览与崩溃恢复、`suga send` 投递。用户问 chat 里某个按键或命令怎么用时读。
 - `references/tools.md`：工具与权限：工具清单、写权限与审批、`--add-dir` 与越界授权、只读根（依赖/idev-std）、危险删除拦截、大输出外置与输出规则、后台/监听任务、后台 Stop hook、MCP、子 agent。用户问某个工具能做什么、为什么被拒、怎么放行时读。
 - `references/rules.md`：suga 的四种规则文件（审批、输出整理、收工检查、语言）的完整参考：文件位置与分层、替换语义、逐字段表、每种一个完整示例、核对命令与受保护路径（先给用户看再写）。用户或你要加/改规则文件时读它。

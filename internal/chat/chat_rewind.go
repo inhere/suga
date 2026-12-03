@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/i18n"
@@ -112,6 +113,50 @@ func (s *chatState) runRewind(command rewindCommand) {
 	}
 	s.clearNudgeEvidence() // the history it described is rewound
 	fmt.Fprintln(s.source, BuildRewindResult(s.tr(), plan, result))
+	// The rewind does not touch what a worker wrote (design D6): the person sees
+	// the worker checkpoints after the point it rewound to, and the :undo that
+	// takes them back.
+	if note := s.rewindWorkerNote(plan); note != "" {
+		fmt.Fprintln(s.source, note)
+	}
+}
+
+// rewindWorkerNote lists the worker checkpoints that are still newer than the
+// rewind point, with the command that undoes each. A rewind of the conversation
+// only does not touch files, so it needs no such note.
+func (s *chatState) rewindWorkerNote(plan personal.RewindPlan) string {
+	if !scopeHas(plan.Scope, personal.RewindScopeFiles) {
+		return ""
+	}
+	rows, err := s.workerCheckpoints()
+	if err != nil {
+		// The rewind itself already happened: a failed listing is a warning, not a
+		// failed rewind.
+		fmt.Fprintln(s.errWriter(), formatCommandError(s.tr(), rewindCmd, err))
+		return ""
+	}
+	kept := workerCheckpointsSince(rows, s.rewindPoint(plan))
+	if len(kept) == 0 {
+		return ""
+	}
+	return BuildRewindWorkerNote(s.tr(), kept)
+}
+
+// rewindPoint is when the rewound user turn started: the worker checkpoints from
+// then on are the ones the rewind left in place. A turn the listing cannot find
+// drops to the zero time, which keeps every checkpoint in the note rather than
+// hiding a worker whose writes are still on disk.
+func (s *chatState) rewindPoint(plan personal.RewindPlan) time.Time {
+	turns, err := s.runner.RewindTurns(s.ctx, s.sessionID)
+	if err != nil {
+		return time.Time{}
+	}
+	for _, turn := range turns {
+		if turn.TurnID == plan.TargetTurn {
+			return turn.StartedAt
+		}
+	}
+	return time.Time{}
 }
 
 func (s *chatState) listRewindTurns() {

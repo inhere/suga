@@ -7,6 +7,8 @@ import (
 
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
+
+	"github.com/inhere/suga/pkg/agentcore/tasks"
 )
 
 // toolSchemaBudget caps every native tool schema the turn sends. The cap is
@@ -45,7 +47,7 @@ var toolSchemaBudget = map[string]int{
 	"file_edit":        1350,
 	"file_symbols":     1350,
 	"session_message":  1250,
-	"task":             1150,
+	"task":             1750, // 2026-12-02: send, approve and deny actions (measured 1709)
 	"recall":           1150,
 	"web_fetch":        900,
 	"file_find":        880,
@@ -101,4 +103,38 @@ func TestToolSchemaBudget(t *testing.T) {
 		assert.True(t, seen[name], "tool %s did not register; update the budget", name)
 	}
 	assert.True(t, total <= toolSchemaBudgetTotal, "tool schemas total %d chars, budget %d", total, toolSchemaBudgetTotal)
+
+	t.Run("with_tasks_and_worker", func(t *testing.T) {
+		mgr, _, err := NewTaskManager(func(tasks.Info) {})
+		assert.Require(t, assert.NoErr(t, err))
+		t.Cleanup(mgr.Close)
+		rt, err := OpenCLI(context.Background(), Options{AllowWrite: true, ChatMode: true, Tasks: mgr, Worker: WorkerOptions{Enabled: true}})
+		assert.Require(t, assert.NoErr(t, err))
+		t.Cleanup(func() { _ = rt.Close() })
+		schemas, err := rt.Registry.ListTools(context.Background())
+		assert.Require(t, assert.NoErr(t, err))
+		// The worker paragraph and the cwd argument grow agent; the send/approve/
+		// deny actions grow task. Their caps with worker on are measured here.
+		withWorker := map[string]int{"agent": toolSchemaBudgetWorker["agent"], "task": toolSchemaBudgetWorker["task"]}
+		found := map[string]bool{}
+		for _, s := range schemas {
+			capSize, ok := withWorker[s.Name]
+			if !ok {
+				continue
+			}
+			wire, mErr := json.Marshal(map[string]any{"type": "function", "function": map[string]any{
+				"name": s.Name, "description": s.Description, "parameters": s.InputSchema}})
+			assert.Require(t, assert.NoErr(t, mErr))
+			t.Logf("%s schema with worker: %d chars (cap %d)", s.Name, len(wire), capSize)
+			assert.True(t, len(wire) <= capSize, "%s schema is %d chars, budget %d", s.Name, len(wire), capSize)
+			found[s.Name] = true
+		}
+		assert.True(t, found["agent"] && found["task"], "agent and task must be registered")
+	})
 }
+
+// toolSchemaBudgetWorker are the caps of the two tools whose schema grows when
+// workers are on (agent: type worker, cwd, the worker paragraph; task: send,
+// approve, deny). 2026-12-02: measured in with_tasks_and_worker, rounded up to
+// the next 50; the base caps above stay for the default (no worker) schemas.
+var toolSchemaBudgetWorker = map[string]int{"agent": 2800, "task": 1750}

@@ -31,6 +31,9 @@ const (
 type undoCommand struct {
 	n     int
 	force bool
+	// worker is the label of the worker checkpoint to undo (":undo w:<label>",
+	// design D6); empty undoes turns of the main session.
+	worker string
 }
 
 func isCheckpointCommand(line string) bool {
@@ -38,6 +41,9 @@ func isCheckpointCommand(line string) bool {
 	return name == checkpointsCmd
 }
 
+// parseUndoCommand reads ":undo [N] [force]" and ":undo w:<label>[.<turn>] [force]":
+// the first form selects recent turns of this session, the second one checkpoint
+// turns of a writable sub-agent (parseWorkerUndoArg validates the label).
 func parseUndoCommand(line string) (undoCommand, bool) {
 	name, arg := splitCommand(line)
 	if name != undoCmd {
@@ -52,7 +58,13 @@ func parseUndoCommand(line string) (undoCommand, bool) {
 		switch {
 		case field == undoForceArg && !seenForce:
 			command.force, seenForce = true, true
-		case !seenN:
+		case command.worker == "" && !seenN && strings.HasPrefix(field, workerUndoPrefix):
+			label, ok := parseWorkerUndoArg(field)
+			if !ok {
+				return undoCommand{}, false
+			}
+			command.worker, seenN = label, true
+		case command.worker == "" && !seenN:
 			n, err := strconv.Atoi(field)
 			if err != nil || n < 1 {
 				return undoCommand{}, false
@@ -109,7 +121,8 @@ func (s *chatState) selectUndo(command undoCommand) ([]personal.Checkpoint, *per
 }
 
 // runCheckpoints lists the write snapshots of this session; arg is the optional
-// number of turns to show (:checkpoints [N]).
+// number of turns to show (:checkpoints [N]). The checkpoint turns of this
+// session's workers are merged into the same list, oldest turn last (design D6).
 func (s *chatState) runCheckpoints(arg string) {
 	limit, ok := checkpointLimit(arg)
 	if !ok {
@@ -121,7 +134,13 @@ func (s *chatState) runCheckpoints(arg string) {
 		fmt.Fprintln(s.errWriter(), formatCommandError(s.tr(), checkpointsCmd, err))
 		return
 	}
-	fmt.Fprintln(s.source, BuildCheckpoints(s.tr(), rows))
+	// A listing of the main session must still print when the worker list cannot
+	// be read: the failure is reported and the main checkpoints are shown alone.
+	workers, err := s.workerCheckpoints()
+	if err != nil {
+		fmt.Fprintln(s.errWriter(), formatCommandError(s.tr(), checkpointsCmd, err))
+	}
+	fmt.Fprintln(s.source, BuildCheckpointsAll(s.tr(), rows, workers))
 }
 
 // checkpointLimit reads the :checkpoints argument: no argument lists every turn,
@@ -142,6 +161,20 @@ func checkpointLimit(arg string) (int, bool) {
 }
 
 func (s *chatState) runUndo(command undoCommand) {
+	if command.worker != "" {
+		s.runUndoWorker(command)
+		return
+	}
+	// A worker of this process writes while it runs, so its files are not the
+	// turn's to restore yet (design D6): the main undoTurns waits until every
+	// worker of this session ended. Only this process's registry counts: a worker
+	// lives in the process that started it (G4).
+	if workers := runningWorkers(s.sessionID); len(workers) > 0 {
+		fmt.Fprintln(s.errWriter(), s.tr().T(undoWorkerBusyKey, map[string]any{
+			"workers": strings.Join(workers, "\u3001"), "count": len(workers),
+		}))
+		return
+	}
 	rows, snapshots, err := s.selectUndo(command)
 	if err != nil {
 		fmt.Fprintln(s.errWriter(), formatCommandError(s.tr(), undoCmd, err))
@@ -200,38 +233,51 @@ func BuildCheckpoints(tr i18n.Translator, rows []personal.Checkpoint) string {
 	b.WriteString(tr.T("cmd.undo.checkpoints.header") + "\n")
 	totalFiles, totalBytes := 0, int64(0)
 	for _, row := range rows {
-		b.WriteString("  " + tr.T("cmd.undo.checkpoints.row", map[string]any{
-			"turn":    cleanText(row.TurnID),
-			"started": row.StartedAt.Local().Format("01-02 15:04"),
-			"calls":   row.Calls,
-			"files":   row.Files,
-			"bytes":   formatBytes(row.Bytes),
-		}))
-		if row.State == personal.SnapshotStateUndone {
-			b.WriteString("  " + tr.T("cmd.undo.state.undone"))
-		} else if row.State == personal.SnapshotStatePartial {
-			b.WriteString("  " + tr.T("cmd.undo.state.partial"))
-		}
-		if row.ShellOnly {
-			b.WriteString("  " + tr.T("cmd.undo.state.shell_only"))
-		}
-		b.WriteByte('\n')
-		for _, item := range row.Items {
-			fmt.Fprintf(&b, "    %s %s%s%s\n", actionLabel(tr, item.Action), cleanText(item.Meta.Rel), sizeSuffix(item.Meta.Size), reasonSuffix(item.Reason))
-		}
-		for _, shell := range row.Shell {
-			b.WriteString("    " + shellRow(tr, shell.Command, shell.TaskID) + "\n")
-		}
+		b.WriteString(checkpointRowText(tr, row))
 		totalFiles += row.Files
 		totalBytes += row.Bytes
 	}
-	b.WriteString(tr.T("cmd.undo.checkpoints.total", map[string]any{
-		"files": totalFiles,
-		"bytes": formatBytes(totalBytes),
+	b.WriteString(checkpointTotalText(tr, totalFiles, totalBytes))
+	return b.String()
+}
+
+// checkpointRowText is one row of the listing and the items and shell commands it
+// holds; the merged worker listing writes the same row.
+func checkpointRowText(tr i18n.Translator, row personal.Checkpoint) string {
+	var b strings.Builder
+	b.WriteString("  " + tr.T("cmd.undo.checkpoints.row", map[string]any{
+		"turn":    cleanText(row.TurnID),
+		"started": row.StartedAt.Local().Format("01-02 15:04"),
+		"calls":   row.Calls,
+		"files":   row.Files,
+		"bytes":   formatBytes(row.Bytes),
+	}))
+	if row.State == personal.SnapshotStateUndone {
+		b.WriteString("  " + tr.T("cmd.undo.state.undone"))
+	} else if row.State == personal.SnapshotStatePartial {
+		b.WriteString("  " + tr.T("cmd.undo.state.partial"))
+	}
+	if row.ShellOnly {
+		b.WriteString("  " + tr.T("cmd.undo.state.shell_only"))
+	}
+	b.WriteByte('\n')
+	for _, item := range row.Items {
+		fmt.Fprintf(&b, "    %s %s%s%s\n", actionLabel(tr, item.Action), cleanText(item.Meta.Rel), sizeSuffix(item.Meta.Size), reasonSuffix(item.Reason))
+	}
+	for _, shell := range row.Shell {
+		b.WriteString("    " + shellRow(tr, shell.Command, shell.TaskID) + "\n")
+	}
+	return b.String()
+}
+
+// checkpointTotalText is the closing line of the listing.
+func checkpointTotalText(tr i18n.Translator, files int, bytes int64) string {
+	return tr.T("cmd.undo.checkpoints.total", map[string]any{
+		"files": files,
+		"bytes": formatBytes(bytes),
 		"turns": personal.DefaultSnapshotKeepTurns,
 		"days":  personal.DefaultSnapshotKeepDays,
-	}))
-	return b.String()
+	})
 }
 
 func BuildUndoPlan(tr i18n.Translator, rows []personal.Checkpoint, command undoCommand) string {

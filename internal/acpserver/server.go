@@ -93,6 +93,10 @@ type sessionState struct {
 	// always is intentionally kept in memory only. LoadSession can retain it
 	// while this Agent process lives; a new process starts with no snapshot.
 	always *sessionPolicy
+	// shared is the session-level state worker questions read (design D5): the
+	// external-origin set, the last runtime's policy and the current mode. It
+	// outlives every prompt's runtime.
+	shared *sessionShared
 }
 
 // Agent owns ACP connection state; personal.Runner owns persisted conversation state.
@@ -201,7 +205,9 @@ func (a *Agent) NewSession(ctx context.Context, req acp.NewSessionRequest) (acp.
 	}
 	id := acp.SessionId(model.ID)
 	a.mu.Lock()
-	a.sessions[id] = &sessionState{cwd: cwd, servers: servers, mode: "default", always: newSessionPolicy()}
+	state := &sessionState{cwd: cwd, servers: servers, mode: "default", always: newSessionPolicy()}
+	state.shared = a.newSessionShared(id, state)
+	a.sessions[id] = state
 	a.mu.Unlock()
 	// The option list is built before the runtime closes: it carries the
 	// configured model catalog (session/set_config_option, design 2026-10-20).
@@ -261,6 +267,7 @@ func (a *Agent) LoadSession(ctx context.Context, req acp.LoadSessionRequest) (ac
 		always = current.always
 	}
 	a.sessions[req.SessionId] = &sessionState{cwd: cwd, servers: servers, mode: "default", always: always}
+	a.sessions[req.SessionId].shared = a.newSessionShared(req.SessionId, a.sessions[req.SessionId])
 	a.mu.Unlock()
 	return acp.LoadSessionResponse{Modes: sessionModes("default"), ConfigOptions: configOptions}, nil
 }
@@ -310,13 +317,17 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 	}()
 
 	hook := &permissionHook{conn: a.connection(), sessionID: req.SessionId, cwd: cwd, readOnly: readOnly,
-		session: always, approval: a.approval}
+		session: always, approval: a.approval, shared: state.shared}
 	runtime, err := a.open(turnCtx, cwd, readOnly, servers, hook)
 	if err != nil {
 		return acp.PromptResponse{}, err
 	}
 	hook.lookup = runtime.LookupTool
 	hook.policy = runtime.Policy
+	// The worker of this prompt is judged by this session's view (design D5): the
+	// policy function of the runtime just opened and its tool lookup are recorded
+	// on the shared state, and only those (no handle of the runtime itself).
+	state.shared.setRuntime(runtime.Policy, runtime.LookupTool)
 	// The confirmation question (memory write) is shown in the person's language.
 	hook.translator = runtime.Translator
 	a.setTranslator(runtime.Translator)
