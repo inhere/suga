@@ -3,6 +3,7 @@ package wiring
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -157,7 +158,7 @@ func TestAskWorkerInPlace(t *testing.T) {
 		assert.Require(t, assert.Len(t, c.asker.questions, 1))
 	})
 
-	t.Run("always records an absolute-path session rule", func(t *testing.T) {
+	t.Run("always records a session rule relative to the workspace", func(t *testing.T) {
 		c := newWorkerCase(t, func(tools.Question) string { return "a" }, false)
 		reply, err := c.askWorker(ctx, tools.WorkerQuestion{Call: c.write("a.txt"), Tool: writeTool(), Cwd: filepath.Join(c.ws, "sub"), Layer: "policy"})
 		assert.NoErr(t, err)
@@ -166,7 +167,9 @@ func TestAskWorkerInPlace(t *testing.T) {
 		rule := c.approver.policy.Rules[0]
 		assert.Eq(t, approvalrules.SourceSession, rule.Source)
 		assert.Eq(t, approvalrules.Allow, rule.Action)
-		assert.Eq(t, []string{filepath.ToSlash(filepath.Join(c.ws, "sub", "**"))}, rule.Path)
+		// Relative, not absolute: an allow must match both the path as written
+		// and its real spelling, which differ under a short (8.3) workspace name.
+		assert.Eq(t, []string{"sub/**"}, rule.Path)
 		assert.Eq(t, c.ws, rule.Root)
 		// The remembered rule covers the next call of the same directory at once.
 		reply, err = c.askWorker(ctx, tools.WorkerQuestion{Call: c.write("b.txt"), Tool: writeTool(), Cwd: filepath.Join(c.ws, "sub"), Layer: "policy"})
@@ -308,4 +311,33 @@ func adddirList(value any) ([]string, error) {
 		out = append(out, text)
 	}
 	return out, nil
+}
+
+// An "always" answer in a workspace spelled another way than its real path (a
+// symlink here; a Windows short name such as RUNNER~1 on CI) covers the next
+// call: the allow rule must match the path as written and its real spelling.
+func TestAskWorkerAlwaysAliasWorkspace(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("SUGA_HOME", t.TempDir())
+	ws := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(t.TempDir(), ws); err != nil {
+		t.Skipf("no symlinks: %v", err)
+	}
+	policy := approvalPolicy{Mode: approvalrules.ModeChat, Workspace: ws, compiled: true, rulesEnabled: true,
+		Defaults: defaultApprovalDefaults(approvalrules.ModeChat, false, tools.ApprovalModeDefault)}
+	// The directory exists: below a symlinked root a missing one is never
+	// allowed (the link itself is not a directory), unlike a short name.
+	assert.NoErr(t, os.MkdirAll(filepath.Join(ws, "sub"), 0o755))
+	asker := &hookAsker{answer: func(tools.Question) string { return "a" }}
+	approver := newChatApprover(chatApproverOptions{gate: newCLIMCPGateWithPolicy(policy), asker: asker, workspace: ws})
+	c := &workerCase{t: t, ws: ws, asker: asker, approver: approver}
+	q := tools.WorkerQuestion{Call: c.write("a.txt"), Tool: writeTool(), Cwd: filepath.Join(ws, "sub"), Layer: "policy"}
+	reply, err := c.askWorker(ctx, q)
+	assert.NoErr(t, err)
+	assert.Eq(t, tools.WorkerReplyAllow, reply)
+	q.Call = c.write("b.txt")
+	reply, err = c.askWorker(ctx, q)
+	assert.NoErr(t, err)
+	assert.Eq(t, tools.WorkerReplyAllow, reply)
+	assert.Len(t, asker.questions, 1)
 }

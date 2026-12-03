@@ -394,14 +394,14 @@ func TestWorkerOutsideLayer(t *testing.T) {
 }
 
 func TestWorkerPathsAbsolute(t *testing.T) {
-	t.Run("the policy question and the session rule use the absolute path", func(t *testing.T) {
+	t.Run("the policy question uses the absolute path, the session rule the workspace-relative one", func(t *testing.T) {
 		e := newChatWorkerEnv(t, func(tools.Question) string { return "a" }, false)
 		assert.NoErr(t, e.decide(writeCall("pkg/a.txt"), writeTool()))
 		assert.Require(t, assert.Len(t, e.cc.asker.questions, 1))
 		assert.StrContains(t, strings.Join(e.cc.asker.questions[0].Details, "\n"), filepath.Join(e.cwd, "pkg", "a.txt"))
 		assert.Require(t, assert.True(t, len(e.cc.approver.policy.Rules) == 1))
 		rule := e.cc.approver.policy.Rules[0]
-		assert.True(t, strings.HasPrefix(rule.Path[0], filepath.ToSlash(e.cwd)), "rule path %v", rule.Path)
+		assert.Eq(t, []string{"sub/pkg/**"}, rule.Path) // the worker cwd is <ws>/sub
 	})
 	t.Run("absArgs rewrites path arguments only", func(t *testing.T) {
 		e := newChatWorkerEnv(t, func(tools.Question) string { return "y" }, true)
@@ -527,15 +527,16 @@ func TestWorkerClockPausedWhileAsking(t *testing.T) {
 	var e *workerEnv
 	e = newChatWorkerEnv(t, func(tools.Question) string {
 		before = e.clock.Now()
-		time.Sleep(30 * time.Millisecond)
+		time.Sleep(500 * time.Millisecond)
 		after = e.clock.Now()
 		return "y"
 	}, false)
 	start := e.clock.Now()
 	assert.NoErr(t, e.decide(writeCall("a.txt"), writeTool()))
 	assert.True(t, before.Equal(after), "the clock stood still during the question")
-	// The wait is not part of the worker's time: it stays well below the sleep.
-	assert.True(t, e.clock.Now().Sub(start) < 25*time.Millisecond, "elapsed %v", e.clock.Now().Sub(start))
+	// The wait is not part of the worker's time: it stays well below the sleep
+	// (the rest of the judging resolves paths, slow on a Windows short name).
+	assert.True(t, e.clock.Now().Sub(start) < 400*time.Millisecond, "elapsed %v", e.clock.Now().Sub(start))
 }
 
 // TestWorkerDispatchOriginCheck: the text handed to a worker (agent prompt, task

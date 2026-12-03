@@ -29,8 +29,10 @@ const (
 // NormalizeDir renders a working directory in the form two directories are
 // compared in: absolute, cleaned, with symbolic links resolved. A path that
 // cannot be resolved - the directory is gone, or a link does not lead anywhere
-// - falls back to its cleaned absolute form, so a session whose directory was
-// deleted still compares by name instead of never matching. "" stays "".
+// - resolves its deepest existing ancestor and keeps the rest by name, so a
+// session whose directory was deleted still compares by name instead of never
+// matching, and spells its parent the way an existing sibling's is spelled
+// (a symlink or a Windows short name such as RUNNER~1 resolved). "" stays "".
 func NormalizeDir(path string) string {
 	p := strings.TrimSpace(path)
 	if p == "" {
@@ -40,10 +42,18 @@ func NormalizeDir(path string) string {
 		p = abs
 	}
 	p = filepath.Clean(p)
-	if resolved, err := filepath.EvalSymlinks(p); err == nil {
-		p = filepath.Clean(resolved)
+	var tail []string
+	for dir := p; ; {
+		if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+			return filepath.Join(append([]string{filepath.Clean(resolved)}, tail...)...)
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return p
+		}
+		tail = append([]string{filepath.Base(dir)}, tail...)
+		dir = parent
 	}
-	return p
 }
 
 // SameDir reports whether two working directories are the same directory: both

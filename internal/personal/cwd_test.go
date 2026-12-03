@@ -47,7 +47,8 @@ func TestSameDir(t *testing.T) {
 
 	t.Run("a directory that is gone still compares by name", func(t *testing.T) {
 		gone := filepath.Join(base, "gone")
-		assert.Eq(t, gone, NormalizeDir(gone))
+		// Its existing parent is resolved (a short name such as RUNNER~1 too).
+		assert.Eq(t, filepath.Join(NormalizeDir(base), "gone"), NormalizeDir(gone))
 		assert.Eq(t, true, SameDir(gone, gone))
 		assert.Eq(t, false, SameDir(gone, dir))
 	})

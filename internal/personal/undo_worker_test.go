@@ -374,3 +374,24 @@ func TestRestoreObserver(t *testing.T) {
 		assert.Eq(t, []string{created}, got[0].paths)
 	})
 }
+
+// A root below a directory spelled another way than its real path (a symlink
+// here; a Windows short name such as RUNNER~1 on CI) is still trusted when the
+// root itself no longer exists.
+func TestWorkerRootTrustedAlias(t *testing.T) {
+	real := t.TempDir()
+	alias := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(real, alias); err != nil {
+		t.Skipf("no symlinks: %v", err)
+	}
+	parentCwd := t.TempDir()
+	parent := store.Session{ID: "p", Cwd: parentCwd, Meta: map[string]any{
+		adddir.MetaKey: adddir.ToMeta([]adddir.Dir{{Path: alias, Writable: true}}),
+	}}
+	work := filepath.Join(alias, "work") // never created
+	child := store.Session{ID: "c", Cwd: work, Meta: map[string]any{
+		store.MetaParentSession: "p", metaWriteRoots: []any{alias},
+	}}
+	assert.True(t, workerRootTrusted(parent, child, work))
+	assert.Eq(t, filepath.Join(NormalizeDir(real), "work"), NormalizeDir(work))
+}

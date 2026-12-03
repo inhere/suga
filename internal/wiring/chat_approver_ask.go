@@ -402,16 +402,29 @@ func (a *chatApprover) workerScope(call agentcore.ToolCall, tool agentcore.Tool)
 	scope.rule.Root = a.policy.Workspace
 	if call.Name == "file_remove" {
 		scope.key = absolute
-		scope.rule.Path = []string{filepath.ToSlash(absolute)}
+		scope.rule.Path = []string{a.workerRulePath(absolute)}
 		scope.description = approvalTr(a.translator).T("approval.scope.target")
 		return scope
 	}
 	// A write or edit names a file: "always" covers the directory it is in.
 	dir := filepath.Dir(absolute)
 	scope.key = dir
-	scope.rule.Path = []string{filepath.ToSlash(filepath.Join(dir, "**"))}
+	scope.rule.Path = []string{a.workerRulePath(filepath.Join(dir, "**"))}
 	scope.description = approvalTr(a.translator).T("approval.scope.directory", map[string]any{"path": displaySafe(redact.Secrets(dir))})
 	return scope
+}
+
+// workerRulePath is the rule pattern for an absolute worker path: relative to
+// the workspace (the rule's root) when it lies inside it, else the absolute
+// path. An allow rule must match both the path as written and its real
+// spelling; an absolute pattern holds only one of them when the workspace has
+// a short (8.3) or symlinked spelling, a relative one holds for both.
+func (a *chatApprover) workerRulePath(absolute string) string {
+	if rel, err := filepath.Rel(a.policy.Workspace, absolute); err == nil && rel != ".." &&
+		!strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel) {
+		return filepath.ToSlash(rel)
+	}
+	return filepath.ToSlash(absolute)
 }
 
 // workerSource labels a worker's question for the asker ("worker: <描述>").
