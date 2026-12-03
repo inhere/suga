@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+## [0.62.1] - 2026-12-03
+
+补丁版：修复 Windows 上工作区路径带短名时 worker 的两处路径比较（v0.62.0 的 windows-latest CI 失败）。
+
 ### 修复
 
 - Windows 上工作区或附加目录的路径带短名（如 `C:\Users\RUNNER~1\...`）时：worker 写入选「本会话总是允许」后，同目录的下一次写入仍会再问（记下的规则改为相对工作区的路径）；worker 的检查点在其目录已删除后被判为不可信、`:undo w:<标签>` 拒绝执行（目录比较时先解析最深的已存在上级）。v0.62.0 的 CI 在 windows-latest 上由此失败。
@@ -1570,7 +1574,8 @@ OpenAI Responses API provider 与网关适配层、`suag trace --web` 时间线�
 
 - 首个标记版本（旧控制面，代码保留在此 tag）。
 
-[未发布]: https://github.com/inhere/suga/compare/v0.62.0...HEAD
+[未发布]: https://github.com/inhere/suga/compare/v0.62.1...HEAD
+[0.62.1]: https://github.com/inhere/suga/compare/v0.62.0...v0.62.1
 [0.62.0]: https://github.com/inhere/suga/compare/v0.61.0...v0.62.0
 [0.61.0]: https://github.com/inhere/suga/compare/v0.60.0...v0.61.0
 [0.60.0]: https://github.com/inhere/suga/compare/v0.59.0...v0.60.0
