@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+## [0.62.0] - 2026-12-03
+
+本版新增可写子 agent（`agent` 工具 `type: worker`，审批经主 agent 转给人）与 `task send/approve/deny`，chat 输入历史默认按会话区分，忽略规则读取所在仓库上层的 `.gitignore`（`file_remove` 不再把仓库忽略的大目录放进回收区），另含若干修复与依赖升级。
+
 ### 新增
 
 - 可写子 agent（设计 `docs/design/2026-12-02-writable-subagent-design.md`，issue `suga-z23s`）：`agent` 工具新增 `type: worker`，能写文件、执行命令的子 agent。`cwd` 指定它的工作区根（默认本会话工作区，只接受工作区内或 `:rw` 附加目录里已存在的目录），工具只有文件工具与 `shell_exec`（没有 `web_*`、`agent`、`task`、`memory`）；每条结束路径（完成、失败、超时、kill、前台）都带改动清单与 `files_changed`、`shell_runs`、`steers_delivered`、`steers_returned`、`denied`、`approvals` 计数，后台运行在任务上标 `agent_type=worker`、`cwd` 与写过的文件（label `files`）。入口是 chat、ACP `default` mode 与 SDK `AllowWrite`，并须写模式、非 `--read-only`、`agents.enabled` 与新配置 `agents.worker`（受保护键，默认 `true`）成立；`suga run` 没有 worker，`agents.worker: false` 对 chat、ACP、SDK 都生效。权限不超过主会话：每次写与执行按主会话策略判定，规则 `deny` 是拒绝、不会变成询问，危险删除、外部来源与目录外规则同主链；前台 worker 在 chat 里当场问（问句以 `[worker: <描述>]` 开头并附这次调用的 diff），后台 worker 的请求先通知主 agent，由 `task approve`（`auto` 档也强制问人）或 `task deny` 转交，等待上限 30 分钟且暂停 worker 自己的时间限制，被拒与超时计入每回合 3 次拒绝，kill 让在途请求作废；ACP 与 SDK 下非硬危险删除与外部来源命中直接拒绝（只有 chat 会问），ACP 后台 worker 没有裁决模型，外部来源命中同样拒绝。ACP 的权限请求标题仍是工具名，来源在 `_meta.suga.worker`；gofer `permission_policy: off` 下 worker 的写入与命令无人审批，与主 agent 相同。
@@ -28,6 +32,7 @@
 - `suga config set tools.spill.compression` / `tools.spill.on_quota` 不再一律报 "no enum values registered"：两者的可选值（gzip/off、refuse）已登记。
 - 模型网关把错误对象的 `code` 发成数字（如 `"code": 500`）时，不再报 `cannot unmarshal number ... apiError.error.code` 而中断回合；数字按文本读取，错误照常分类与重试（suga-xsci）。
 - chat 回合开始时，扣下的会话消息、以及与键盘插话一起退回的 `suga send --steer` 消息，不再并进你键盘输入的那一行按“人写”入库：它们作为单独的注入消息（`RunRequest.PreInjected`，来源 `held` / `send:<发送方>`）排在你的请求之前，中途停下判定、`LatestTypedRequest`、turnPrompt、会话标题与 rewind 只把你打的字当请求；发给模型的内容不变（来源标签仍在），UserPromptSubmit hook 的 `prompt` 只含键盘输入（suga-c6v2）。
+- 测试稳定性：`TestChatSteer` 的 status 场景改为由测试放行工具结束，不再依赖固定的 8 秒（suga-1ahv）。
 - 测试稳定性：`TestSessionsCommand` 的关键词会匹配到检出路径（suga-3tip）；`TestManager/limits` 的截断用例不再受 300ms 时长限制（suga-02le）；`TestChatSessionMessage`、`TestChatMemory` 在 Windows 负载下的等待改为字节流或屏幕任一满足，失败时输出屏幕行（suga-5xlk、suga-11q6）。
 
 ### 依赖
@@ -1561,7 +1566,8 @@ OpenAI Responses API provider 与网关适配层、`suag trace --web` 时间线�
 
 - 首个标记版本（旧控制面，代码保留在此 tag）。
 
-[未发布]: https://github.com/inhere/suga/compare/v0.61.0...HEAD
+[未发布]: https://github.com/inhere/suga/compare/v0.62.0...HEAD
+[0.62.0]: https://github.com/inhere/suga/compare/v0.61.0...v0.62.0
 [0.61.0]: https://github.com/inhere/suga/compare/v0.60.0...v0.61.0
 [0.60.0]: https://github.com/inhere/suga/compare/v0.59.0...v0.60.0
 [0.59.0]: https://github.com/inhere/suga/compare/v0.58.1...v0.59.0
