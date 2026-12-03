@@ -212,7 +212,7 @@ func steerStatus(t *testing.T, binary string) {
 	ws := t.TempDir()
 	fake := &fakeLLM{
 		Mode: "tool", ToolDoneRule: true, Delay: 3 * time.Second, Reply: steerStatusReply,
-		Command: steerToolCommand(8), Chunk: 6, ChunkDelay: 300 * time.Millisecond,
+		Command: steerHeldCommand(), Chunk: 6, ChunkDelay: 300 * time.Millisecond,
 	}
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)
@@ -261,6 +261,7 @@ func steerStatus(t *testing.T, binary string) {
 		waitSteerRows(t, s, 100, func(rows []string) bool {
 			return slices.Equal(steerStatusRows(rows), []int{len(rows) - 2})
 		}))
+	releaseSteerTool(t, ws)
 
 	// The result is in: the model is asked again (Delay) and the status line goes
 	// back to the model's own wording.
@@ -333,7 +334,7 @@ func waitSteerRows(t *testing.T, s *ptytest.Session, cols int, ok func(rows []st
 //	tool result / the turn answers / turn ends    until(⎿ ok: TOOL_DONE) / until(answer) / until(tokens ·)
 func steerStatusOff(t *testing.T, binary string) {
 	ws := t.TempDir()
-	fake := &fakeLLM{Mode: "tool", ToolDoneRule: true, Delay: 500 * time.Millisecond, Reply: steerReply, Command: steerToolCommand(4)}
+	fake := &fakeLLM{Mode: "tool", ToolDoneRule: true, Delay: 500 * time.Millisecond, Reply: steerReply, Command: steerHeldCommand()}
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)
 	o := steerChatOpts(t.TempDir(), ws, server.URL, "chat:\n  spinner: false\n")
@@ -360,6 +361,7 @@ func steerStatusOff(t *testing.T, binary string) {
 			return len(rows) > 0 && rows[len(rows)-1] == steerPrompt+typed
 		}))
 	check(t, "status-off: no status line anywhere", !s.Contains(`思考中`, m))
+	releaseSteerTool(t, ws)
 
 	m2 := s.Mark()
 	until(t, s, "status-off: tool result shown", `⎿ ok: TOOL_DONE`, m2)

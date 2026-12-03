@@ -67,6 +67,26 @@ func steerToolCommand(seconds int) string {
 		fmt.Sprintf("New-Item -ItemType File -Path %s | Out-Null; Start-Sleep %d; echo TOOL_DONE", steerStarted, seconds))
 }
 
+// steerReleased is the file that lets steerHeldCommand end.
+const steerReleased = "steer-tool-release"
+
+// steerHeldCommand is steerToolCommand that runs until the scenario writes
+// steerReleased (at most a minute) instead of for fixed seconds: under load the
+// checks made while the tool runs took longer than its sleep (suga-1ahv).
+func steerHeldCommand() string {
+	return osCommand(
+		fmt.Sprintf("touch %s; i=0; while [ ! -f %s ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i+1)); done; echo TOOL_DONE", steerStarted, steerReleased),
+		fmt.Sprintf("New-Item -ItemType File -Path %s | Out-Null; $i=0; while (-not (Test-Path %s) -and $i -lt 600) { Start-Sleep -Milliseconds 100; $i++ }; echo TOOL_DONE", steerStarted, steerReleased))
+}
+
+// releaseSteerTool lets the running steerHeldCommand in ws end.
+func releaseSteerTool(t *testing.T, ws string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(ws, steerReleased), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // steerChatOpts is the config the steer scenarios share: the fake provider as the
 // only one, the approval override (or "" for the approval scenario) and the
 // scenario's own extras.
