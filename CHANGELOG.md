@@ -21,6 +21,7 @@
 
 ### 修复
 
+- 工作区是某个 git 仓库的子目录时，忽略规则也读仓库根到工作区之间各级 `.gitignore` 与仓库的 `info/exclude`（原先只读工作区及以下）：`file_remove` 删除仓库忽略的目录（如 `tmp/`）时直接删除、不再进回收区，`grep`、`find`、`file_list`、`file_symbols` 同样跳过这些目录。会把工作区自身判为忽略的上层规则不生效，工作区放在仓库忽略的目录里也照常搜索（suga-nhu7）。
 - Windows 上审批提示里的路径不再被切成两行：i18n 模板先展开自己的 `\n` 再替换实参（实参按文本处理），`C:\new\report.txt` 这类路径里的反斜杠 n 不再变成换行；模板的 `\n` 语义不变（suga-z23s）。
 - 同一进程多个会话并发写库时，事件、会话、回合等单条写入在锁等待超过 `busy_timeout`（15s）后会直接报 `SQLITE_BUSY`；现在与事务写入一样退避重试（Windows CI 上两次 `TestManySessionsOneProcessNeverBusy` 失败，suga-1phh）。
 - 模型给出无法解析的工具参数后，该调用在历史里回放成 `"arguments": "null"`，OpenAI 兼容网关（Chat Completions / Responses）回 400 `Assistant tool call function.arguments must be a JSON object`，之后每次请求都失败、会话无法继续；现在回放为 `{}`，已卡住的会话升级后即可继续（suga-cy2q）。

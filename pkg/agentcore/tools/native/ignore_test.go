@@ -68,3 +68,77 @@ func TestIgnoreMatcher(t *testing.T) {
 			"(.gitignore and node_modules/vendor/dist); pass no_ignore: true to include them]", m.note())
 	})
 }
+
+// suga-nhu7: a workspace inside a git repository also follows the repository's
+// ignore files above it.
+func TestIgnoreMatcherOuterRules(t *testing.T) {
+	repo := t.TempDir()
+	write := func(rel, text string) {
+		full := filepath.Join(repo, filepath.FromSlash(rel))
+		assert.NoErr(t, os.MkdirAll(filepath.Dir(full), 0o755))
+		assert.NoErr(t, os.WriteFile(full, []byte(text), 0o644))
+	}
+	write(".git/info/exclude", "secret.txt\n")
+	write(".gitignore", "tmp/\n*.log\n!keep.log\n/build/\nsvc/tmp/wt/T1/anchored.txt\n")
+	write("svc/.gitignore", "*.gen.go\n")
+	write("svc/tmp/wt/T1/.gitignore", "!z.log\n")
+	ws := filepath.Join(repo, "svc", "tmp", "wt", "T1") // itself inside the ignored tmp/
+
+	match := func(t *testing.T, ws string, cases map[string]bool, dirs ...string) {
+		t.Helper()
+		root, err := os.OpenRoot(ws)
+		assert.Require(t, assert.NoErr(t, err))
+		defer root.Close()
+		for rel, want := range cases {
+			isDir := false
+			for _, d := range dirs {
+				isDir = isDir || d == rel
+			}
+			assert.Eq(t, want, newIgnoreMatcher(root, false).ignored(rel, isDir), rel)
+		}
+	}
+	t.Run("a workspace below the repository root", func(t *testing.T) {
+		match(t, ws, map[string]bool{
+			"main.go":      false, // the rule that ignores the workspace itself is dropped
+			"src/a.go":     false,
+			"tmp":          true, // non-anchored tmp/ from the repository root
+			"x/tmp":        true,
+			"a.log":        true,
+			"keep.log":     false, // "!" from the same file
+			"z.log":        false, // the workspace's own .gitignore comes last
+			"build":        false, // /build/ is anchored to the repository root
+			"x.gen.go":     true,  // from svc/.gitignore, between the two roots
+			"secret.txt":   true,  // .git/info/exclude
+			"anchored.txt": true,  // an anchored path that reaches into the workspace
+		}, "tmp", "x/tmp", "build")
+	})
+	t.Run("the workspace is the repository root", func(t *testing.T) {
+		match(t, repo, map[string]bool{"secret.txt": true, "a.log": true, "build": true, "main.go": false}, "build")
+	})
+	t.Run("no_ignore reads nothing above", func(t *testing.T) {
+		root, err := os.OpenRoot(ws)
+		assert.Require(t, assert.NoErr(t, err))
+		defer root.Close()
+		assert.False(t, newIgnoreMatcher(root, true).ignored("tmp", true))
+	})
+	t.Run("a linked worktree reads the common info/exclude", func(t *testing.T) {
+		wt := filepath.Join(repo, "wt")
+		gitDir := filepath.Join(repo, ".git", "worktrees", "wt")
+		assert.NoErr(t, os.MkdirAll(gitDir, 0o755))
+		assert.NoErr(t, os.WriteFile(filepath.Join(gitDir, "commondir"), []byte("../..\n"), 0o644))
+		assert.NoErr(t, os.MkdirAll(wt, 0o755))
+		assert.NoErr(t, os.WriteFile(filepath.Join(wt, ".git"), []byte("gitdir: "+gitDir+"\n"), 0o644))
+		assert.Eq(t, filepath.Join(repo, ".git"), commonGitDir(filepath.Join(wt, ".git")))
+		match(t, filepath.Join(wt), map[string]bool{"secret.txt": true, "a.log": false}) // the main tree's .gitignore is not the worktree's
+	})
+	t.Run("file_remove deletes a directory the repository ignores for good", func(t *testing.T) {
+		write("svc/tmp/wt/T1/tmp/data/wal.bin", "x")
+		write("svc/tmp/wt/T1/src/a.go", "package a\n")
+		plan, err := PlanRemove(ws, map[string]any{"path": "tmp", "recursive": true})
+		assert.Require(t, assert.NoErr(t, err))
+		assert.True(t, plan.Purge)
+		plan, err = PlanRemove(ws, map[string]any{"path": "src", "recursive": true})
+		assert.Require(t, assert.NoErr(t, err))
+		assert.False(t, plan.Purge)
+	})
+}
