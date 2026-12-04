@@ -237,7 +237,7 @@ func resumeCwdQuestionScenario(t *testing.T, binary, wsA, wsB string, env []stri
 // current directory's sessions by default.
 func resumeSessionCwd(t *testing.T, binary, cwd string, env []string, id string) string {
 	t.Helper()
-	out, _, _ := sugaRun(t, binary, cwd, env, "session", "list", "--json", "-n", "0", "--all")
+	out, _, _ := sugaRun(t, binary, cwd, env, "session", "list", "--json", "-n", "0", "--all", "--origin", "all")
 	var rows []struct {
 		ID  string `json:"id"`
 		Cwd string `json:"cwd"`

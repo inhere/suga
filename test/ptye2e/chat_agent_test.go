@@ -357,7 +357,7 @@ func agentStep(t *testing.T, s *ptytest.Session, mark int, line, name, pattern s
 // reports them (--agents adds the sub-agent ones); it is empty on a bad listing.
 func agentSessionRows(t *testing.T, binary, work string, env []string, extra ...string) []map[string]any {
 	t.Helper()
-	args := append([]string{"session", "list", "--json", "-n", "0", "--all"}, extra...)
+	args := append([]string{"session", "list", "--json", "-n", "0", "--all", "--origin", "all"}, extra...)
 	out, _, _ := sugaRun(t, binary, work, env, args...)
 	var rows []map[string]any
 	_ = json.Unmarshal([]byte(out), &rows)

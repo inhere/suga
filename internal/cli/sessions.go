@@ -30,7 +30,8 @@ type sessionsOptions struct {
 	// to the session that started them).
 	agents bool
 	// origin keeps only the sessions of one entry point (chat, run, acp or agent);
-	// "all" lists every origin.
+	// "all" lists every origin; empty means chat (older sessions without an
+	// origin count as chat), plus sub-agent sessions with --agents.
 	origin string
 	// pin keeps only sessions explicitly marked as pinned.
 	pin bool
@@ -62,7 +63,7 @@ func newSessionListCommand(ctx context.Context, stdout, stderr io.Writer) *capp.
 	cmd.BoolVar(&opts.all, "all", false, "list sessions of every directory (default: the current directory only)")
 	cmd.BoolVar(&opts.asJSON, "json", false, "write a JSON array")
 	cmd.BoolVar(&opts.agents, "agents", false, "list sub-agent sessions too (each names its parent session)")
-	cmd.StringVar(&opts.origin, "origin", "", "only sessions this entry point created: chat, run, acp or agent; 'all' lists every origin")
+	cmd.StringVar(&opts.origin, "origin", "", "only sessions this entry point created: chat, run, acp or agent; default chat (sessions without an origin count as chat); 'all' lists every origin")
 	cmd.BoolVar(&opts.pin, "pin", false, "only pinned sessions")
 	cmd.AddArg("keywords", "keywords, like --query", false, nil, true)
 	return cmd
@@ -192,8 +193,11 @@ func runSessions(ctx context.Context, out, errOut io.Writer, opts sessionsOption
 			continue
 		}
 		// Origin: --origin names one entry point, --origin all every one of them.
-		origin := store.SessionOrigin(s)
-		if opts.origin != "" && opts.origin != "all" && origin != opts.origin {
+		// No --origin means chat, plus the sub-agent sessions (origin agent) when
+		// --agents asks for them; run and ACP sessions stay out. A session without
+		// meta.origin (created by an older suga) counts as chat so an upgrade does
+		// not hide it.
+		if !originWanted(store.SessionOrigin(s), opts.origin, opts.agents) {
 			continue
 		}
 		if opts.pin && !store.PinnedSession(s) {
@@ -201,7 +205,7 @@ func runSessions(ctx context.Context, out, errOut io.Writer, opts sessionsOption
 		}
 		// Older sessions stored the whole first prompt as the title.
 		pinned := store.PinnedSession(s)
-		row := sessionRow{ID: s.ID, Title: personal.SessionTitle(s.Title), Cwd: s.Cwd, Status: s.Status, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt, Origin: origin, Pin: store.SessionPin(s), Pinned: pinned}
+		row := sessionRow{ID: s.ID, Title: personal.SessionTitle(s.Title), Cwd: s.Cwd, Status: s.Status, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt, Origin: store.SessionOrigin(s), Pin: store.SessionPin(s), Pinned: pinned}
 		row.Provider, _ = s.Meta["provider"].(string)
 		row.Model, _ = s.Meta["model"].(string)
 		row.SugaVersion, _ = s.Meta["suga_version"].(string)
@@ -416,4 +420,19 @@ func orDash(s string) string {
 		return "-"
 	}
 	return s
+}
+
+// originWanted reports whether a session of origin is listed for the --origin
+// value want ("" = the default) and --agents.
+func originWanted(origin, want string, agents bool) bool {
+	if origin == "" {
+		origin = store.OriginChat // an older session without meta.origin
+	}
+	switch want {
+	case "all":
+		return true
+	case "":
+		return origin == store.OriginChat || agents && origin == store.OriginAgent
+	}
+	return origin == want
 }
