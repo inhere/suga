@@ -36,12 +36,16 @@ opencode-go 上的 `jev-1.14` 本地区不可用（403），`gpt-6-luna-decision
       models:
         typesafe/jev-1.14.0: {type: systemone}   # 与对话同一个 base_url
   models:
-    judge: command-code/typesafe/jev-1.14.0
+    decision: command-code/typesafe/jev-1.14.0   # 新增：判断模型，只能指向 systemone 类型
+    judge: command-code/deepseek-v4.1-flash      # 不变：对话小模型，回退与需要文本的判断用它
   ```
 
-- 不新增 `models.decision`，沿用 `models.judge`：它指向 `systemone` 类型的模型时，两个判断器走 System One，否则保持现状。
-- 校验：`systemone` 模型不能做主模型、`fallback_models`、`models.compact|idle|handoff`、`agents.model`，也不能被 `agent` 工具的 `model` 参数选中。违反时配置报错，并说明它只能用于 `models.judge`。
-- `models.judge_thinking` 对 `systemone` 无效，忽略即可，不报错。
+- 新增 `models.decision`，与 `models.judge` 分开：
+  - `models.decision` 只能指向 `systemone` 类型的模型；设了它，两个判断器先走 System One。
+  - `models.judge` 保持现有含义：对话接口的小模型，用于 System One 失败时的回退，以及以后需要模型写出文本（理由、总结）的判断场景。
+  - 两者分开的原因：判断模型不能生成文本，不能替代对话小模型；合在一个键里，指向判断模型后就没法再指定回退用的小模型。
+- 校验：`systemone` 模型只能用于 `models.decision`；用作主模型、`fallback_models`、`models.compact|idle|handoff|judge`、`agents.model` 或被 `agent` 工具的 `model` 参数选中时，配置报错并说明原因。`models.decision` 指向非 `systemone` 模型时同样报错。
+- `models.decision` 与 `models.judge` 一样是受保护键，`config set` 需要人确认。
 
 ### D2 客户端
 
@@ -65,7 +69,8 @@ opencode-go 上的 `jev-1.14` 本地区不可用（403），`gpt-6-luna-decision
 
 ### D4 失败回退与观测
 
-- System One 调用出错、超时（判断器原有的超时：stall 20s，origin 45s）或返回无法识别的结果时，本次改用对话判断，选型同 `models.judge` 未设时的回退：`models.compact`，再回退到主模型，思考档位 `low`。回退后的超时时长另行计算。
+- 选型顺序：`models.decision`（System One）→ `models.judge` → `models.compact` → 主模型；后三个走对话接口，思考档位沿用 `models.judge_thinking`（默认 `low`）。未设 `models.decision` 时与现在完全一致。
+- System One 调用出错、超时（判断器原有的超时：stall 20s，origin 45s）或返回无法识别的结果时，本次改用上面的对话判断，回退后的超时另行计算。
 - trace 的判断事件新增 `api=systemone|chat`、`p_<选项>`（各选项的概率，保留三位小数），以及回退时的 `fallback=<原因>`。`in_tokens`、`out_tokens`、`ms` 照旧记录。
 - `suga inspect manifest` 显示判断模型及其类型。
 
@@ -91,12 +96,12 @@ opencode-go 上的 `jev-1.14` 本地区不可用（403），`gpt-6-luna-decision
 ## 测试
 
 - systemone 客户端：请求形状、各类 answer 的解析、`refusal` 与未知类型报错、HTTP 错误分类（用 httptest）。
-- 配置：`type: systemone` 被选作主模型等用途时报错；`models.judge` 指向它时两个判断器走 System One。
+- 配置：`type: systemone` 被选作主模型、`models.judge` 等用途时报错，`models.decision` 指向对话模型时报错；设了 `models.decision` 时两个判断器走 System One，失败回退到 `models.judge`。
 - 判断器：阈值映射（概率处在阈值两侧）、生成的理由、回退到对话判断、trace 的新增字段。
 - 评测按 D5 执行，报告放在 `docs/review/2026-12-xx-decision-judge/`。
 
 ## 待定（请确认）
 
-1. 不新增 `models.decision`，沿用 `models.judge` 加模型 `type: systemone` 来选择，是否可以？
+1. ~~沿用 `models.judge`~~：改为新增 `models.decision`，`models.judge` 保留为对话小模型（用户 2026-12-04 指出回退与需要总结的场景仍要小模型）。
 2. 两个判断器的阈值初值（stall `continue` 0.7；origin `allow` 0.8、`deny` 0.6）先按这个跑评测，再按结果调整，是否可以？
-3. 评测通过后，要不要把你主机上的 `models.judge` 默认切到 `command-code/typesafe/jev-1.14.0`？这会改你的 `~/.suga/config.yaml`，需要你同意。
+3. 评测通过后，要不要在你主机的 `~/.suga/config.yaml` 加上 `models.decision: command-code/typesafe/jev-1.14.0`？这会改你的配置，需要你同意。
