@@ -8,9 +8,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"math"
 	"strings"
 
 	"github.com/inhere/suga/pkg/agentcore/api"
+	"github.com/inhere/suga/pkg/agentcore/llm"
 )
 
 // ErrEmpty marks a provider call that returned no result.
@@ -75,4 +78,83 @@ func DecodeStrict(text string, v any) error {
 		return errors.New("trailing content")
 	}
 	return nil
+}
+
+// QuestionID is the id of the one question a decision request carries.
+const QuestionID = "q"
+
+// ProbTolerance is how far the probabilities of an answer may sum from 1
+// before the answer is rejected as unrecognisable (design 2026-12-04).
+const ProbTolerance = 0.02
+
+// ErrUnrecognized marks a System One answer that fails validation: the host
+// must not map it to a verdict and falls back to the chat judge instead.
+var ErrUnrecognized = errors.New("judgecall: unrecognized decision answer")
+
+// Decider is the System One call the judges need; *llm.DecisionClient
+// implements it, tests use a fake.
+type Decider interface {
+	Decide(ctx context.Context, req llm.DecisionRequest) (llm.DecisionResponse, error)
+}
+
+// Decide sends one choice question about state to the decision model and
+// returns that question's answer with the call's usage. A response with any
+// answer other than QuestionID, a missing one, or one whose type is not the
+// question's returns ErrUnrecognized.
+func Decide(ctx context.Context, d Decider, model string, state map[string]any, q llm.DecisionQuestion) (ans llm.DecisionAnswer, in, out int, err error) {
+	res, err := d.Decide(ctx, llm.DecisionRequest{
+		Model:     model,
+		State:     state,
+		Questions: map[string]llm.DecisionQuestion{QuestionID: q},
+	})
+	if err != nil {
+		return llm.DecisionAnswer{}, 0, 0, err
+	}
+	if len(res.Answers) != 1 {
+		return llm.DecisionAnswer{}, res.InputTokens, res.OutputTokens, fmt.Errorf("%w: %d answers", ErrUnrecognized, len(res.Answers))
+	}
+	a, ok := res.Answers[QuestionID]
+	if !ok {
+		return llm.DecisionAnswer{}, res.InputTokens, res.OutputTokens, fmt.Errorf("%w: answer for another question", ErrUnrecognized)
+	}
+	if a.Type != q.Type {
+		return llm.DecisionAnswer{}, res.InputTokens, res.OutputTokens, fmt.Errorf("%w: answer type %q, want %q", ErrUnrecognized, a.Type, q.Type)
+	}
+	return a, res.InputTokens, res.OutputTokens, nil
+}
+
+// ValidateChoice checks a choice answer against the question's options and
+// returns its probabilities. It fails (ErrUnrecognized) unless: the type is
+// choice; the choice is one of options; every option has a probability and no
+// other id appears; each probability is finite and within [0,1]; and they sum
+// to 1 within ProbTolerance. Judges map only a validated answer to a verdict.
+func ValidateChoice(ans llm.DecisionAnswer, options map[string]string) (map[string]float64, error) {
+	if ans.Type != "choice" {
+		return nil, fmt.Errorf("%w: type %q", ErrUnrecognized, ans.Type)
+	}
+	if _, ok := options[ans.Choice]; !ok {
+		return nil, fmt.Errorf("%w: choice %q is not an option", ErrUnrecognized, ans.Choice)
+	}
+	if len(ans.Probabilities) != len(options) {
+		return nil, fmt.Errorf("%w: %d probabilities for %d options", ErrUnrecognized, len(ans.Probabilities), len(options))
+	}
+	sum := 0.0
+	for id := range options {
+		p, ok := ans.Probabilities[id]
+		if !ok {
+			return nil, fmt.Errorf("%w: no probability for %q", ErrUnrecognized, id)
+		}
+		if math.IsNaN(p) || math.IsInf(p, 0) || p < 0 || p > 1 {
+			return nil, fmt.Errorf("%w: probability of %q is %v", ErrUnrecognized, id, p)
+		}
+		sum += p
+	}
+	if math.Abs(sum-1) > ProbTolerance {
+		return nil, fmt.Errorf("%w: probabilities sum to %v", ErrUnrecognized, sum)
+	}
+	probs := make(map[string]float64, len(options))
+	for id := range options {
+		probs[id] = ans.Probabilities[id]
+	}
+	return probs, nil
 }
