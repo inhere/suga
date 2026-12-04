@@ -14,6 +14,7 @@ import (
 	"github.com/inhere/suga/pkg/agentcore/tasks"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 	"github.com/inhere/suga/pkg/agentcore/tools/native"
+	approvalrules "github.com/inhere/suga/pkg/agentcore/tools/rules"
 )
 
 // trashFixture is a workspace with a 1.2KB directory "big" and a file_remove
@@ -71,6 +72,20 @@ func TestTrashOverflowGuard(t *testing.T) {
 			assert.ErrMsgContains(t, err, "declined")
 			assert.True(t, exists(big), answer)
 		}
+	})
+	t.Run("an explicit deny rule refuses before the question", func(t *testing.T) {
+		ws := t.TempDir()
+		tool, big, args := trashFixture(t, ws)
+		asker := &scriptedAsker{answers: []string{"y"}}
+		deny := approvalrules.Rule{Source: approvalrules.SourceProject, Tool: "file_remove", Path: []string{"big"},
+			Root: ws, Modes: []approvalrules.Mode{approvalrules.ModeChat}, Action: approvalrules.Deny}
+		policy := approvalPolicy{Mode: approvalrules.ModeChat, Workspace: ws, Rules: []approvalrules.Rule{deny}, compiled: true, rulesEnabled: true,
+			Defaults: defaultApprovalDefaults(approvalrules.ModeChat, true, tools.ApprovalModeDefault)}
+		approver := newChatApprover(chatApproverOptions{gate: newCLIMCPGateWithPolicy(policy), auto: true, asker: asker, workspace: ws})
+		_, err := removeVia(tool, guardDangerous(approver, tools.ApprovalModeDefault), context.Background(), args)
+		assert.ErrMsgContains(t, err, "拒绝执行 file_remove")
+		assert.Len(t, asker.questions, 0)
+		assert.True(t, exists(big))
 	})
 	t.Run("trust still asks", func(t *testing.T) {
 		ws := t.TempDir()

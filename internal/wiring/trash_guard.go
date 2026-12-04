@@ -3,6 +3,7 @@ package wiring
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 	"github.com/inhere/suga/pkg/agentcore/tools/native"
+	approvalrules "github.com/inhere/suga/pkg/agentcore/tools/rules"
 )
 
 // trashOverflowChecker is implemented by file_remove (native.FileRemoveTool):
@@ -53,11 +55,17 @@ func permanentYes(answer string) bool {
 // confirmation into the call's context (tools.ConfirmPermanentRemove), and the
 // tool deletes for good only with it, so a path that never got here (approval
 // turned off) is refused by the tool itself.
-func (g *dangerGuard) trashOverflow(ctx context.Context, call agentcore.ToolCall, o native.TrashOverflow) error {
+func (g *dangerGuard) trashOverflow(ctx context.Context, call agentcore.ToolCall, tool agentcore.Tool, o native.TrashOverflow) error {
 	if g.chat == nil {
 		return tools.Denied(o.Refusal())
 	}
 	a := g.chat
+	// An explicit deny rule still wins: the question replaces the ordinary
+	// "allow file_remove?" step, not the rules that refuse the call outright.
+	if action, hit, _ := a.policy.Decide(a.policy.targetFor(call, tool), tools.MetaOf(tool)); action == approvalrules.Deny && hit != nil {
+		tools.ReportRule(ctx, hit.Summary(), "")
+		return tools.Denied(fmt.Sprintf("规则 %s 拒绝执行 %s", hit.Summary(), call.Name))
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	detail, prompt := trashQuestionText(approvalTr(a.translator), o)

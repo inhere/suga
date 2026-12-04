@@ -48,7 +48,7 @@ func guardDangerous(approver tools.Approver, approval tools.ApprovalMode) tools.
 
 func (g *dangerGuard) Decide(ctx context.Context, call agentcore.ToolCall, tool agentcore.Tool) error {
 	if over, ok := trashOverflowOf(call, tool); ok {
-		return g.trashOverflow(ctx, call, over)
+		return g.trashOverflow(ctx, call, tool, over)
 	}
 	checker, ok := tool.(dangerChecker)
 	if !ok {
