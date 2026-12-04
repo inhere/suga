@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+### 修复
+
+- 后台 worker 的审批请求被 `task deny` 拒绝或等待超时时，worker 模型收到的工具结果现在写明原因：`task deny` 带的 reason（脱敏、截断到 200 字，没给原因时是一句通用说明），或「审批等待超时」；此前只写进事件与主 agent 的 task 结果，worker 不知道为什么被拒。kill 让请求作废、用户在 `task approve` 里拒绝的文案不变（suga-fukd）。
+
 ## [0.62.1] - 2026-12-03
 
 补丁版：修复 Windows 上工作区路径带短名时 worker 的两处路径比较（v0.62.0 的 windows-latest CI 失败）。

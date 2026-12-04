@@ -31,6 +31,10 @@ const workerApprovalWait = 30 * time.Minute
 // workerRequestSummaryRunes bounds the one-line summary of a request.
 const workerRequestSummaryRunes = 200
 
+// workerDenyReasonRunes caps the main agent's task deny reason before it goes
+// into the refusal the worker model reads.
+const workerDenyReasonRunes = 200
+
 // workerRequest is the payload stored with a filed request. task approve asks
 // the person from this stored question, never from what the main agent says.
 type workerRequest struct {
@@ -61,7 +65,10 @@ const (
 // On the cap or ctx end it calls Withdraw. Only a true result ends the wait
 // (as timeout / ended): a false one means the request was taken, somebody is
 // asking the person right now, and the wait goes on for that answer (or for ctx).
-func forwardAsk(ctx context.Context, mb *tasks.Mailbox, ev workerEvents, clock *personal.PausableClock, q tools.WorkerQuestion, wait time.Duration) (tools.WorkerReply, error) {
+//
+// The answer is returned next to the reply: the approver words the refusal for
+// the worker from its outcome (timeout) and the main agent's reason (task deny).
+func forwardAsk(ctx context.Context, mb *tasks.Mailbox, ev workerEvents, clock *personal.PausableClock, q tools.WorkerQuestion, wait time.Duration) (tools.WorkerReply, tasks.ApprovalAnswer, error) {
 	id, answer := mb.Request(tasks.ApprovalRequest{Tool: q.Call.Name, Summary: requestSummary(q), Payload: workerRequest{Question: q}})
 	if ev != nil {
 		ev.Record(workerEventRequest, requestAttrs(q, id, "", ""))
@@ -77,21 +84,22 @@ func forwardAsk(ctx context.Context, mb *tasks.Mailbox, ev workerEvents, clock *
 	for {
 		select {
 		case a := <-answer:
-			return answerReply(ev, q, id, a), nil
+			return answerReply(ev, q, id, a), a, nil
 		case <-timeout:
 			timeout = nil // the cap fires once; a taken request keeps waiting
 			if mb.Withdraw(id, tasks.AnswerTimeout) {
-				return answerReply(ev, q, id, <-answer), nil
+				a := <-answer
+				return answerReply(ev, q, id, a), a, nil
 			}
 		case <-done:
 			done = nil
 			if mb.Withdraw(id, tasks.AnswerEnded) {
 				answerReply(ev, q, id, <-answer)
-				return "", ctx.Err()
+				return "", tasks.ApprovalAnswer{}, ctx.Err()
 			}
 			// Taken: the person's answer is coming, but nobody will read it
 			// once the worker has gone. Mailbox.Close resolves the entry.
-			return "", ctx.Err()
+			return "", tasks.ApprovalAnswer{}, ctx.Err()
 		}
 	}
 }
@@ -129,10 +137,16 @@ func requestSummary(q tools.WorkerQuestion) string {
 	if q.Detail != "" {
 		parts = append(parts, "["+q.Detail+"]")
 	}
-	s := displaySafe(redact.Secrets(strings.Join(parts, " ")))
+	return cleanLine(strings.Join(parts, " "), workerRequestSummaryRunes)
+}
+
+// cleanLine is the model- and screen-safe form of free text: secrets redacted,
+// control sequences removed, one line, cut to max runes.
+func cleanLine(s string, max int) string {
+	s = displaySafe(redact.Secrets(s))
 	s = strings.Join(strings.Fields(s), " ")
-	if utf8.RuneCountInString(s) > workerRequestSummaryRunes {
-		s = string([]rune(s)[:workerRequestSummaryRunes]) + "…"
+	if utf8.RuneCountInString(s) > max {
+		s = string([]rune(s)[:max]) + "…"
 	}
 	return s
 }
@@ -293,7 +307,7 @@ func (s *subAgents) wireForward(approver tools.Approver, req native.AgentRequest
 		return
 	}
 	mb, wait := req.Mailbox, s.worker.approvals.wait
-	ap.forward = func(ctx context.Context, q tools.WorkerQuestion) (tools.WorkerReply, error) {
+	ap.forward = func(ctx context.Context, q tools.WorkerQuestion) (tools.WorkerReply, tasks.ApprovalAnswer, error) {
 		return forwardAsk(ctx, mb, ev, clock, q, wait)
 	}
 }
