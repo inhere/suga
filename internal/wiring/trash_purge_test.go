@@ -44,7 +44,9 @@ func TestTrashPurgeAtStart(t *testing.T) {
 		t.Setenv("SUGA_HOME", home)
 		trash := filepath.Join(home, "trash")
 		assert.NoErr(t, os.MkdirAll(trash, 0o700))
-		old := mk(t, trash, time.Now().Add(-native.TrashRetention-time.Hour))
+		// Entry names are UTC stamps (remove.go), so the test must stamp UTC too:
+		// a local stamp east of UTC looks newer than it is.
+		old := mk(t, trash, time.Now().UTC().Add(-native.TrashRetention-time.Hour))
 		trashPurgeOnce = sync.Once{} // this test is the first start of its "process"
 		select {
 		case <-StartTrashPurge():
