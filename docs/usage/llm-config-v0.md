@@ -76,6 +76,8 @@ providers:
     base_url: "https://api.commandcode.ai/provider/v1"
     api_key: "${COMMAND_CODE_API_KEY}"
     models:
+      deepseek-v4.1-flash:                # 对话小模型，回退时用它
+        thinking: low
       typesafe/jev-1.14.0:
         type: systemone                     # 与对话接口同一个 base_url，可以省略 base_url
 models:
