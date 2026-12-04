@@ -20,9 +20,8 @@ import (
 // expired 2000-byte one, and two fresh ones (500 and 300 bytes, the 500-byte one
 // 3 days old).
 type trashHome struct {
-	trash                                  string
-	expired, fresh1, fresh2                string
-	expiredBytes, fresh1Bytes, fresh2Bytes int64
+	trash                   string
+	expired, fresh1, fresh2 string
 }
 
 func newTrashHome(t *testing.T) trashHome {
