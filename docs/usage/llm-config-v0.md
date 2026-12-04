@@ -38,7 +38,7 @@ fallback_models:
 - `providers.<id>.models.<model>.context_window`：该模型的上下文窗口。取值顺序：模型级 > provider 级 > 按模型名推断（claude 200k、gpt-4.1 1M、gpt-5 400k、gpt-4o/deepseek 128k，未知为 128k）。
 - `providers.<id>.max_output_tokens` 与 `providers.<id>.models.<model>.max_output_tokens`：模型回答的输出 token 上限，取值顺序为模型级 > provider 级；未配置时由协议决定。Anthropic/Claude 默认发送 32000，OpenAI chat/completions 与 Responses 不发送该字段而使用服务端默认。`--max-output-tokens` > `SUGA_MAX_OUTPUT_TOKENS` > 模型级 > provider 级，可覆盖本次运行。
 - `providers.<id>.models.<model>.model_id`：实际发给 provider 的模型 id；不设时发送 `<model>` 本身。用它给很长的上游 id 起一个短名：引用、trace、统计、价格与上下文窗口都按短名，只有请求里用 `model_id`。用完整的上游 id 引用也会对应到这个短名。
-- `providers.<id>.models.<model>.type`、`base_url`：该模型自己的协议与地址，覆盖 provider 的。同一个网关（command-code、opencode 等）常把 Claude 模型放在 Anthropic 协议的端点、其余模型放在 OpenAI 兼容端点，这时在 Claude 模型上写 `type: anthropic` 和对应的 `base_url` 即可，不必再拆一个 provider；`api_key`、`headers` 等仍沿用 provider 的。
+- `providers.<id>.models.<model>.type`、`base_url`：该模型自己的协议与地址，覆盖 provider 的。同一个网关（command-code、opencode 等）常把 Claude 模型放在 Anthropic 协议的端点、其余模型放在 OpenAI 兼容端点，这时在 Claude 模型上写 `type: anthropic` 和对应的 `base_url` 即可，不必再拆一个 provider；`api_key`、`headers` 等仍沿用 provider 的。模型级 `type` 还可以写 `systemone`（判断模型，见下面「判断模型」一节）。
 - `providers.<id>.thinking_style` 与 `providers.<id>.models.<model>.thinking_style`：声明思考请求形状而不按模型名推断，取值 `budget`（`thinking: {type: enabled, budget_tokens}`）、`adaptive`（`thinking: {type: adaptive}` 与 `output_config.effort`）与 `none`（不发送思考参数，即使档位已设置）。优先级：模型级 > provider 级；都不设时保持原来的模型名推断（Claude 4.5 及更早用 budget，更新的用 adaptive）。只影响 `anthropic` 类型的请求形状；`suga inspect manifest` 显示主模型生效的值。
 - `providers.<id>.stream_required` 与 `providers.<id>.models.<model>.stream_required`：布尔值，声明只接受流式请求的网关；为 true 时该 provider（或该模型）的所有请求都带 `stream: true`，包括压缩摘要等内部请求（`stream_required: true` 自身隐含支持流式）。模型级显式写 `false` 可关掉 provider 级的默认；不声明时保持原来的调用路径。`suga models` 与 `suga inspect manifest` 显示生效值。
 - `providers.<id>.thinking` 与 `providers.<id>.models.<model>.thinking`：思考档位，取值 `off`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`、`auto`（与 omp 相同）。优先级：命令行 `--thinking`（只作用于主模型）> 模型级 > provider 级；都不设或 `auto` 时不发送，用 provider 的默认。`openai` 类型作为请求字段 `reasoning_effort` 原样发送，各 provider 支持的取值不同（如 command-code 为 `off|low|medium|high|xhigh|max`，OpenAI 为 `none|minimal|low|medium|high`），不支持的取值由 provider 报错。`anthropic` 类型走 extended thinking：Claude 4.6 及以后的模型发送 `thinking: {type: adaptive, display: summarized}` 与 `output_config.effort`（`minimal` 按 `low`），4.5 及更早的模型发送 `thinking: {type: enabled, budget_tokens}`（minimal 1024 … max 31000）并带 interleaved-thinking beta 头；设置档位且请求未指定时 `max_tokens` 为 32000；`off`、`auto` 与不设都不发送思考参数（部分新模型默认就会思考，也不接受关闭）。带签名的 thinking 块随工具调用保存，并在之后的请求里原样回传。签名绑定请求前缀，所以主模型为 `anthropic` 类型时不做历史折叠（`context.fold_every` 不生效）。`suga inspect manifest` 显示主模型生效的档位。
@@ -56,6 +56,47 @@ fallback_models:
 
 - `timeouts`：一次模型请求的超时，对所有 provider 生效。`request`（默认 `120s`）限制**非流式**请求的整体耗时（连接、TLS、响应头与读正文）；`response_header`（默认 `60s`）限制**流式**请求等待响应头的时间，流式正文本身不设超时（长回答可以流很久，中止仍可用 Esc/Ctrl-C）。两者都可写 `off` 或 `0` 表示不限制；`providers.<id>.timeouts.request` / `.response_header` 覆盖该 provider 的对应值。时长写成 `90s`、`2m`，或直接写秒数。`stream_idle` 守的是流式正文“两次收到数据之间”的静默（文本增量、工具参数、心跳注释都算一次数据）：超过就取消这次 HTTP 请求，当作可重试错误重新流式请求——`retry` 事件与 stderr 的提示写 `stream idle for Ns`，已流出的文本作废重来。默认普通请求 `120s`，请求里带思考参数（`thinking`、`reasoning_effort`、`reasoning`）时 `300s`（只想不说的阶段可能很长）；写 `off` 关闭，`providers.<id>.timeouts.stream_idle` 按 provider 覆盖。
   - 超时后按上面的 `retry` 重试：一次请求最多 `max_attempts` 次尝试，每次都可能等满超时，所以一次卡住的时长约为“超时 × 尝试次数 + 退避”。默认值下（响应头 60s、`reset_after` 10m）连续超时会正常退避（1s→2s→4s→8s→16s），最坏约 6×60s + 31s ≈ 6.5 分钟。注意两个值的相对大小：若某个超时大于 `retry.reset_after`，退避档位会在每次尝试前被重置（表现为每次重试只等约 `base_delay`）——这就是为什么默认响应头超时取 60s 而 `reset_after` 取 10m。连接阶段（DNS、建立 TCP 连接、TLS 握手）另有固定的 10s 上限，与这两个值分开计时：连不上的 endpoint 不会一直等到整体请求超时；配了 `fallback_models` 时它更是只发一次尝试就换模型（见上面的 `retry`）。`retry.max_elapsed` 是这套组合的总闸：默认 3 分钟到点就结束本次请求，所以上面那个 6.5 分钟的最坏值实际不会发生（除非把 `max_elapsed` 写成 `off` 或调大）。
+
+### 判断模型（`models.decision`）
+
+判断模型只回答带类型的问题（是/否、多选一、打分），返回各选项的概率，不生成文本也没有思考过程，一次判断约 1 秒，比对话判断快。suga 有两处判断只需要“从几个选项里选一个”：中途停下判定（`agents.nudge_judge`，判断一个回合是不是没干完就停下了）与外部来源裁决（`tools.origin_judge.*`，判断一次写入或执行是不是在照做网页、MCP 内容里的指令）。设了 `models.decision` 时它们先问判断模型，失败或答复不合规再回退到原来的对话判断。
+
+```yaml
+providers:
+  opencode-go:
+    type: openai
+    base_url: "https://opencode.ai/zen/go/v1"
+    api_key: "${OPENCODE_API_KEY}"          # 写在 $SUGA_HOME/.env，不要写进 config.yaml
+    models:
+      gemini-decision-1:
+        type: systemone                     # 判断模型的根地址与对话接口不同
+        base_url: "https://opencode.ai/inference/go/systemone/v1"
+  command-code:
+    type: openai
+    base_url: "https://api.commandcode.ai/provider/v1"
+    api_key: "${COMMAND_CODE_API_KEY}"
+    models:
+      typesafe/jev-1.14.0:
+        type: systemone                     # 与对话接口同一个 base_url，可以省略 base_url
+models:
+  decision: command-code/typesafe/jev-1.14.0  # 判断模型，只能指向 type: systemone 的模型
+  judge: command-code/deepseek-v4.1-flash     # 对话小模型：回退路径用它
+```
+
+- 请求发到 `<base_url>/systemone`。`base_url`、`api_key`、`headers` 与出网代理沿用该 provider 的设置（`providers.<id>.models.<model>.base_url` 按模型覆盖，见上面的字段说明）；判断模型不重试，超时或出错就直接回退。
+- `models.judge` 保持原义（对话小模型），是回退用的模型：判断模型不能写文字，所以两者分开。回退选型与以前相同：`models.judge` → `models.compact` → 主模型，思考档位按 `models.judge_thinking`。
+- 约束：
+  - `systemone` 只能写在模型上（`providers.<id>.models.<model>.type`）；写在 `providers.<id>.type` 报错，避免整组模型都变成判断模型。
+  - 判断模型只能用于 `models.decision`。指向它的主模型、`fallback_models`、`compact_model` / `models.compact`、`models.idle`、`models.handoff`、`models.judge`、`agents.model` 都报错（`<键>: <模型> 是判断模型，只能用于 models.decision`）；`models.decision` 指向普通的对话模型也报错。检查按解析后的模型算，所以用简写宽松匹配到判断模型同样报错；改 `providers.<id>.models.<model>.type` 时 `suga config set` 当场就查。
+  - 判断模型不会出现在 `:model` 的切换列表里（ACP 模型列表、`agent` 工具的 `model` 参数同理），`suga models` 里标 `switch=no`。
+  - `models.decision` 是受保护键，与其他判定模型相关的键一样，改动需要人确认。
+- 行为：
+  - 两个判断器都先把材料（可信的用户请求与待判断的数据）交给判断模型，提一道 `choice` 题，再按各选项概率与固定阈值落到原有的判定上；理由由 suga 生成，形如 `判断模型 continue（p=0.93）`。拿不准时的处理与对话判断一致：中途停下判定判 `done`、外部来源裁决判 `ask`。
+  - 判断模型 5 秒内没有结果、出错、客户端建不起来或答复异常（缺项、多余项、概率不在 `[0,1]`、总和不为 1、选项与概率矛盾等）时，本次改用对话判断，判断器原有的超时预算不变（中途停下 20s、外部来源 45s）。回合被取消时不回退，按原来的路径处理（中途停下记为 `canceled` 不推回，外部来源中止回合）。
+  - 未设 `models.decision` 时行为与以前完全一致。删掉它即回到对话判断。
+  - trace：中途停下判定的判定事件新增 `api`（`systemone` 或 `chat`）、`p_<选项>`（保留三位小数）与 `fallback`（回退原因）；外部来源裁决写在工具事件的 attrs 上，字段带前缀：`origin_judge_api`、`origin_judge_p_<选项>`、`origin_judge_fallback`、`origin_judge_ms`。回退原因先脱敏再截断到 200 字符。判断模型的用量只记在这些事件里，不计入会话预算。
+  - `suga inspect manifest` 在模型列表里多一行 `decision  <provider>/<model> (type systemone)`。
+- 注意：判断模型的端点会收到用户请求与工具参数。这两处材料先脱敏、再按原有上限截断，但配置前要知道请求发到了哪个地址（opencode-go 的判断模型端点与它的对话端点不是同一个）。
 
 ### 内置预设
 
@@ -79,6 +120,7 @@ fallback_models:
 
 - `openai` 类型：在 `base_url` 后拼 `/chat/completions`。
 - `anthropic` 类型：`base_url` 后拼 `/v1/messages`；`base_url` 已以 `/v1` 结尾时拼 `/messages`。Claude 使用流式（SSE）请求。
+- `systemone` 类型（判断模型）：在 `base_url` 后拼 `/systemone`。
 
 ## headers
 
