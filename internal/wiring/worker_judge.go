@@ -157,7 +157,7 @@ func (a *workerApprover) denialText(name string, ans tasks.ApprovalAnswer) strin
 	switch {
 	case ans.Outcome == tasks.AnswerTimeout:
 		return tr("timeout", map[string]any{"name": name})
-	case ans.Outcome == tasks.AnswerDeny && ans.By == "main_agent":
+	case ans.Outcome == tasks.AnswerDeny && ans.By == answeredByMainAgent:
 		if reason := cleanLine(ans.Reason, workerDenyReasonRunes); reason != "" {
 			return tr("reason", map[string]any{"name": name, "reason": reason})
 		}

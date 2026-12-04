@@ -31,6 +31,10 @@ const workerApprovalWait = 30 * time.Minute
 // workerRequestSummaryRunes bounds the one-line summary of a request.
 const workerRequestSummaryRunes = 200
 
+// answeredByMainAgent marks an approval answer given by the main agent with
+// task deny (ApprovalAnswer.By).
+const answeredByMainAgent = "main_agent"
+
 // workerDenyReasonRunes caps the main agent's task deny reason before it goes
 // into the refusal the worker model reads.
 const workerDenyReasonRunes = 200
@@ -275,7 +279,7 @@ func (a *taskApprovals) Deny(ctx context.Context, sessionID, taskID, requestID, 
 		return ended, err
 	}
 	args := map[string]any{"request": requestID, "tool": req.Tool}
-	if !answer(tasks.ApprovalAnswer{Outcome: tasks.AnswerDeny, By: "main_agent", Reason: reason}) {
+	if !answer(tasks.ApprovalAnswer{Outcome: tasks.AnswerDeny, By: answeredByMainAgent, Reason: reason}) {
 		return text("ended", args), nil
 	}
 	return text("main_denied", args), nil
