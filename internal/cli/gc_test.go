@@ -47,8 +47,14 @@ func TestGCCommand(t *testing.T) {
 		return err == nil
 	}
 
-	t.Run("usage", func(t *testing.T) {
-		_, err := runCLI(t, ctx, "data", "gc")
+	t.Run("a bare gc only looks at the trash, never at sessions", func(t *testing.T) {
+		out, err := runCLI(t, ctx, "data", "gc")
+		assert.NoErr(t, err)
+		assert.StrContains(t, out, "回收区：将删除 0 个条目")
+		assert.True(t, exists("gc-idle"))
+	})
+	t.Run("an invalid --older-than is refused", func(t *testing.T) {
+		_, err := runCLI(t, ctx, "data", "gc", "--older-than", "soon")
 		assert.ErrMsgContains(t, err, "--older-than")
 	})
 

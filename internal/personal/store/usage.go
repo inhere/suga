@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/inhere/suga/internal/i18n"
 )
@@ -156,14 +157,41 @@ type UsageReport struct {
 	Events   UsageEvents   `json:"events"`
 	FTS      UsageFTS      `json:"fts"`
 	Sessions UsageSessions `json:"sessions"`
+	// Trash is the file_remove trash (<SUGA_HOME>/trash). It is not in the store
+	// or the sessions root: the CLI measures it and fills it in.
+	Trash UsageTrash `json:"trash"`
 	// Tables holds the dbstat page usage (largest first) and DBStat says
 	// whether this build of SQLite has the virtual table.
 	Tables []UsageTable `json:"tables,omitempty"`
 	DBStat bool         `json:"dbstat"`
 	// Top is the N every list was cut at.
 	Top int `json:"top"`
-	// TotalBytes is the database file plus the files below the sessions root.
+	// TotalBytes is the database file plus the files below the sessions root
+	// (the CLI adds Trash.Bytes after it fills Trash in).
 	TotalBytes int64 `json:"total_bytes"`
+}
+
+// UsageTrash is the trash section of the usage report.
+type UsageTrash struct {
+	Dir     string `json:"dir"`
+	Entries int    `json:"entries"`
+	Bytes   int64  `json:"bytes"`
+	// Expired entries are older than the trash retention: gc removes them.
+	ExpiredEntries int   `json:"expired_entries"`
+	ExpiredBytes   int64 `json:"expired_bytes"`
+	// Largest are the biggest entries (at most 3), biggest first.
+	Largest []UsageTrashEntry `json:"largest,omitempty"`
+	// Suggestion is the gc command that frees it, "" when there is nothing to do.
+	Suggestion string `json:"suggestion,omitempty"`
+}
+
+// UsageTrashEntry is one trash entry: its size, when it was removed and the
+// path it came from (origin.json).
+type UsageTrashEntry struct {
+	Name      string    `json:"name"`
+	Bytes     int64     `json:"bytes"`
+	RemovedAt time.Time `json:"removed_at"`
+	Origin    string    `json:"origin,omitempty"`
 }
 
 // usageDefaultTop is the list length without --top.

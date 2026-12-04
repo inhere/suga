@@ -466,6 +466,10 @@ func trashLimit(key string) int64 {
 	return int64(n)
 }
 
+// TrashDir is the file_remove trash directory (<SUGA_HOME>/trash), "" when
+// SUGA_HOME cannot be resolved; `suga data usage` / `data gc` read it.
+func TrashDir() string { return trashDir() }
+
 // nativeEnv reads the tools.* settings native tools are built with. dirs is
 // the session's additional-directory set (--add-dir), which the tools read at
 // every call, so it may still be empty here (nil = none).

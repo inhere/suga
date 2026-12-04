@@ -9,6 +9,8 @@
 - 回收区单次上限（设计 `docs/design/2026-12-04-trash-limits-design.md`，issue `suga-ybqk`）：新配置 `tools.remove.trash_max_bytes`（默认 `256MB`，可带 `KB/MB/GB` 后缀，`0` 不限）。`file_remove` 一次要移进回收区的内容超过它时，不再无声移进回收区，而是直接问人「回收区放不下 <路径>（<大小>，<N> 个文件，上限 <上限>）：永久删除？不可撤销 [y/N]」：问的链路同危险删除（`tools.approval: auto`、`trust` 也问；后台 worker 经 `task approve` 转人），答 `y` 永久删除（不进回收区，`:undo` 显示已永久删除），答 `n`/超时则拒绝；没有人可问的入口（`run`、ACP、SDK 的 Approver）和审批整体关闭时一律拒绝，结果里写明大小与上限并建议拆小。工具只在审批层给出「人已确认永久删除这条路径」的标记（调用上下文里的值，模型无法伪造）时才永久删除；trace 的 `file_remove` 事件记 `remove_permanent=confirmed` 与 `remove_permanent_bytes`。
 - 回收区总量上限：新配置 `tools.remove.trash_max_total`（默认 `2GB`，`0` 不限）。每次 `file_remove` 移入后，回收区总量超过上限时按删除时间从旧到新淘汰条目，直到降到上限以下，刚移入的条目不淘汰；被淘汰的条目在 `:undo` 时按「回收区条目已过期或不存在」处理。清理与淘汰在 `<SUGA_HOME>/trash/.purge.lock` 下进行，拿不到锁就跳过。
 - 回收区启动清理：`chat`、`run`、ACP 进程启动时在后台清一次过期（超过 7 天）的回收区条目，不阻塞启动、出错只记日志、拿不到锁就跳过；以前只有下一次 `file_remove` 才会顺带清理，没人再删除时过期条目会一直留着。
+- `suga data usage` 新增「回收区」一节：条目数、总大小、其中已过期的大小，以及最大的 3 个条目（大小、删除时间、来源路径，取自 `origin.json`）；合计行含回收区；「可处理」给出命令（有过期条目提示 `suga data gc --apply`，总量 ≥ 256MB 再提示 `suga data gc --trash --apply`）；`--json` 新增 `trash` 对象。
+- `suga data gc` 同时处理回收区：不带 `--trash` 时列出并清理过期条目（不带 `--apply` 只预览，与会话部分的语义一致）；`--trash` 清理全部回收区条目，可配合 `--older-than <时长>` 只清早于该时长的条目（带 `--trash` 时 `--older-than` 只作用于回收区、不动会话）；报告里单列「回收区」的条目数与释放字节数。单独运行 `suga data gc`（不带 `--older-than`/`--retention`）现在只处理回收区，不再报用法错误；回收区正被另一个进程清理时跳过。
 
 ### 变更
 

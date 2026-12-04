@@ -152,6 +152,8 @@ MCP 工具默认一律不放行，由 YAML 中两个 glob 列表控制，条目�
 
 ### 写操作快照与回滚
 
+`file_remove` 的回收区（`$SUGA_HOME/trash/`，保留 7 天）有两个上限：`tools.remove.trash_max_bytes`（单次，默认 256MB；超过时 chat 里直接问「永久删除？[y/N]」，`run`、ACP 与审批关闭时拒绝）与 `tools.remove.trash_max_total`（总量，默认 2GB，超过按时间淘汰最旧条目，`0` 不限）；`chat`、`run`、ACP 启动时后台清一次过期条目，`suga data usage` 统计回收区，`suga data gc [--trash] [--apply]` 清理。
+
 可写的 `suga run`、chat 和 ACP 共享同一套写操作快照配置；`file_write`、`file_edit`、`file_remove` 在实际 I/O 前保存写前状态，快照位于 `$SUGA_HOME/sessions/<session-id>/snapshots/`。默认单次 16 MiB、会话 256 MiB、全局 1 GiB，保留 20 个已完成回合或 7 天。默认 `tools.snapshots.on_error: deny` 时快照不可写、清理或状态不确定会在写盘前拒绝；只有显式 `continue` 才允许写入并标明不可恢复，因此 Gofer 派发的 `suga run` 也遵守 fail-closed。
 
 ACP 没有内置 undo 命令，但它的文件写操作照常创建快照；可在同一用户的 Suga 环境中用 `suga session undo <session>` 列出或回滚。`shell_exec`（含后台任务）不自动回滚，`file_remove` 的回收区仍只保留 7 天。快照不进模型上下文、transcript 或 export；回滚后的 `suga.undo` 通知在下一次显式回合投递，`suga inspect trace <session> --json` 可查看 undo 事件和工具事件的 `attrs.snapshot`。关闭 `tools.snapshots.enabled` 只停止新快照，不删除已有数据或命令面。

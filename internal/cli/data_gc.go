@@ -16,39 +16,60 @@ import (
 	"github.com/inhere/suga/internal/personal"
 	personalprocess "github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/internal/personal/store"
+	"github.com/inhere/suga/internal/wiring"
 )
 
 // newDataGCCommand builds `suga data gc`: remove sessions idle for longer than
-// --older-than, or by origin class with --retention (only reports by default;
+// --older-than, or by origin class with --retention, and the file_remove trash
+// entries past their retention (--trash: all of them) (only reports by default;
 // --apply deletes). The ledger maintenance jobs that used to be switches of
 // this command now have their own subcommands (data shrink-fts, data vacuum,
 // data compress-spill). A deletion no longer VACUUMs by itself: the two
 // results are reported separately (design 0.3, P3).
 func newDataGCCommand(ctx context.Context, stdout, stderr io.Writer) *capp.Cmd {
 	var olderThan string
-	var apply, retention bool
-	cmd := capp.NewCmd("gc", "Remove sessions idle within --older-than or by origin class with --retention (dry run unless --apply)", func(c *capp.Cmd) error {
+	var apply, retention, trash bool
+	cmd := capp.NewCmd("gc", "Remove sessions idle within --older-than or by origin class with --retention, and expired trash entries (dry run unless --apply)", func(c *capp.Cmd) error {
 		if len(c.RemainArgs()) > 0 {
-			return fmt.Errorf("usage: suga data gc --older-than 30d [--apply] | suga data gc --retention [--apply]")
+			return fmt.Errorf("usage: suga data gc [--older-than 30d | --retention] [--trash] [--apply]")
 		}
 		if retention && olderThan != "" {
 			return fmt.Errorf("--retention and --older-than are two different selection rules; pass one of them")
 		}
-		if retention {
-			return runGCRetention(ctx, stdout, apply)
+		var age time.Duration
+		if olderThan != "" {
+			var err error
+			if age, err = parseSince(olderThan); err != nil {
+				return fmt.Errorf("invalid --older-than %q: want <n>h or <n>d", olderThan)
+			}
 		}
-		if olderThan == "" {
-			return fmt.Errorf("usage: suga data gc --older-than 30d [--apply]")
+		// Sessions: --retention, or --older-than (which with --trash selects trash
+		// entries instead and leaves the sessions alone).
+		sessionsRan := false
+		switch {
+		case retention:
+			sessionsRan = true
+			if err := runGCRetention(ctx, stdout, apply); err != nil {
+				return err
+			}
+		case olderThan != "" && !trash:
+			sessionsRan = true
+			if err := runGC(ctx, stdout, time.Now().Add(-age), apply); err != nil {
+				return err
+			}
 		}
-		age, err := parseSince(olderThan)
-		if err != nil {
-			return fmt.Errorf("invalid --older-than %q: want <n>h or <n>d", olderThan)
+		// The trash: the expired entries always; every entry with --trash, or
+		// those older than --older-than.
+		sel := trashGCSelect{all: trash}
+		if trash {
+			sel.olderThan = age
 		}
-		return runGC(ctx, stdout, time.Now().Add(-age), apply)
+		return runTrashGC(stdout, wiring.TrashDir(), time.Now(), sel, apply, !sessionsRan, olderThan)
 	})
 	cmd.SetOutput(stderr)
 	cmd.StringVar(&olderThan, "older-than", "", "remove sessions not updated within this age, e.g. 30d or 12h")
 	cmd.BoolVar(&apply, "apply", false, "delete for real (default: only list what would be removed)")
+	cmd.BoolVar(&trash, "trash", false, "empty the whole file_remove trash, expired or not (with --older-than: only entries older than that); without it only expired trash entries are removed")
 	cmd.BoolVar(&retention, "retention", false, "remove by origin class: gc.retention.interactive for chats, gc.retention.noninteractive for run/ACP/SDK sessions")
 	return cmd
 }
