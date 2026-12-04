@@ -11,6 +11,7 @@
 ### 修复
 
 - 后台 worker 的审批请求被 `task deny` 拒绝或等待超时时，worker 模型收到的工具结果现在写明原因：`task deny` 带的 reason（脱敏、截断到 200 字，没给原因时是一句通用说明），或「审批等待超时」；此前只写进事件与主 agent 的 task 结果，worker 不知道为什么被拒。kill 让请求作废、用户在 `task approve` 里拒绝的文案不变（suga-fukd）。
+- 测试稳定性：`TestChatHeldSessionMessageStoredInjected` 不再靠字节流里的提示符和固定的 300ms 判断 B 的上一回合已结束，改为等 trace 的回合数（B 的首个回合结束后才敲入行，敲入行的回合结束后才导出核对）；排队提示的等待沿用字节或屏幕任一满足（suga-npqy）。
 
 ## [0.62.1] - 2026-12-03
 
@@ -50,7 +51,6 @@
 - chat 回合开始时，扣下的会话消息、以及与键盘插话一起退回的 `suga send --steer` 消息，不再并进你键盘输入的那一行按“人写”入库：它们作为单独的注入消息（`RunRequest.PreInjected`，来源 `held` / `send:<发送方>`）排在你的请求之前，中途停下判定、`LatestTypedRequest`、turnPrompt、会话标题与 rewind 只把你打的字当请求；发给模型的内容不变（来源标签仍在），UserPromptSubmit hook 的 `prompt` 只含键盘输入（suga-c6v2）。
 - 测试稳定性：`TestChatSteer` 的 status 场景改为由测试放行工具结束，不再依赖固定的 8 秒（suga-1ahv）。
 - 测试稳定性：`TestSessionsCommand` 的关键词会匹配到检出路径（suga-3tip）；`TestManager/limits` 的截断用例不再受 300ms 时长限制（suga-02le）；`TestChatSessionMessage`、`TestChatMemory` 在 Windows 负载下的等待改为字节流或屏幕任一满足，失败时输出屏幕行（suga-5xlk、suga-11q6）。
-- 测试稳定性：`TestChatHeldSessionMessageStoredInjected` 不再靠字节流里的提示符和固定的 300ms 判断 B 的上一回合已结束，改为等 trace 的回合数（B 的首个回合结束后才敲入行，敲入行的回合结束后才导出核对）；排队提示的等待沿用字节或屏幕任一满足（suga-npqy）。
 
 ### 依赖
 
