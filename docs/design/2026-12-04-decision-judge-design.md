@@ -72,7 +72,7 @@ suga 有两处“小模型判断”：
 - 现有观测：stall 有独立判定事件，记录 `in_tokens`、`out_tokens`、`ms`；origin 写在工具事件的 attrs 上，即 `origin_judge`、`origin_judge_reason`、`origin_judge_tokens`，没有 `ms`（`internal/personal/observe.go`、`pkg/agentcore/tools/approval.go` 的 `ApprovalReport`/`ReportOriginJudge`）。
 - origin judge 有两处调用：工具执行前的 `origin_guard.go`，以及 worker 审批的 `worker_judge.go`。两处都经 `originJudge.run`。
 - 现有对话判断严格解析一行 JSON，不合规就不放行（`internal/originjudge/judge.go`）。
-- 模型目录里每个 provider 模型都标为可切换（`internal/wiring/model_catalog.go`）。同一份目录供 chat 的 `:model`、ACP 模型列表、agent 与 fork 工具的 `SetModels`、`SwitchModel` 使用。`agents.model` 经 `ReadModelSettings` 的同一套解析；解析会宽松匹配简写（`internal/config/providers.go`）。
+- 模型目录里每个 provider 模型都标为可切换（`internal/config/model_catalog.go`）。同一份目录供 chat 的 `:model`、ACP 模型列表、agent 与 fork 工具的 `SetModels`、`SwitchModel` 使用。`agents.model` 经 `ReadModelSettings` 的同一套解析；解析会宽松匹配简写（`internal/config/providers.go`）。
 - `pkg/agentcore/llm` 的 HTTP 客户端、请求头、错误分类辅助函数都未导出；客户端拒绝跟随重定向，避免 api_key 泄露（`provider_client.go`）。
 - 现有评测器是带 `judgeeval` 构建标签、由环境变量驱动的 go test：`internal/wiring/stall_judge_eval_test.go`、`origin_judge_eval_test.go`。用例在 `scripts/eval/stalljudge/cases.json`（34 例）与 `scripts/eval/originjudge/cases.json`，stall 已支持 `STALL_EVAL_SPLIT` 分出调参集与验收集。验收线沿用 `docs/design/2026-11-30-stall-judge-design.md` 的“验证与评测”一节。
 - 分层：`pkg/agentcore` 不得依赖 `internal/*`（`pkg/agentcore/layering_test.go`）。适用规范：GR108（装配只装配）、GR109（不吞写入错误）、SR2002（测试断言）。
