@@ -8,6 +8,10 @@
 
 - `suga session list`（`ls`）的 `--origin` 默认改为只列 chat 会话，`run`/`acp`/`agent` 等会话不再混进默认列表；没有来源记录（`meta.origin` 为空）的旧会话按 chat 算，升级后不会消失。恢复旧行为（列出全部来源）用 `--origin all`；`--origin run|acp|agent|chat` 不变。`--agents` 未给 `--origin` 时列 chat 会话及其子 agent 会话（来源 `agent`）。`--json` 读取 run/acp 会话的脚本需加 `--origin all`（suga-s4wt）。
 
+### 修复
+
+- 后台 worker 的审批请求被 `task deny` 拒绝或等待超时时，worker 模型收到的工具结果现在写明原因：`task deny` 带的 reason（脱敏、截断到 200 字，没给原因时是一句通用说明），或「审批等待超时」；此前只写进事件与主 agent 的 task 结果，worker 不知道为什么被拒。kill 让请求作废、用户在 `task approve` 里拒绝的文案不变（suga-fukd）。
+
 ## [0.62.1] - 2026-12-03
 
 补丁版：修复 Windows 上工作区路径带短名时 worker 的两处路径比较（v0.62.0 的 windows-latest CI 失败）。

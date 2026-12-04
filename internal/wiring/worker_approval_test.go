@@ -139,7 +139,7 @@ type askResult struct {
 func (h *approvalHarness) ask(q tools.WorkerQuestion, wait time.Duration) <-chan askResult {
 	out := make(chan askResult, 1)
 	go func() {
-		reply, err := forwardAsk(h.wctx, h.mb, h.ev, h.clock, q, wait)
+		reply, _, err := forwardAsk(h.wctx, h.mb, h.ev, h.clock, q, wait)
 		out <- askResult{reply, err}
 	}()
 	return out
@@ -514,7 +514,7 @@ func forwardedEnv(t *testing.T, h *approvalHarness, answer func(q tools.Question
 	e := newChatWorkerEnv(t, answer, auto)
 	e.ap.background = true
 	e.ap.clock = h.clock
-	e.ap.forward = func(ctx context.Context, q tools.WorkerQuestion) (tools.WorkerReply, error) {
+	e.ap.forward = func(ctx context.Context, q tools.WorkerQuestion) (tools.WorkerReply, tasks.ApprovalAnswer, error) {
 		return forwardAsk(ctx, h.mb, h.ev, h.clock, q, approvalGuard)
 	}
 	return e
@@ -701,7 +701,7 @@ func TestWorkerApprovalEvents(t *testing.T) {
 	cwd := t.TempDir()
 	h.ev = &recEvents{}
 	go func() {
-		_, _ = forwardAsk(h.wctx, h.mb, ev, h.clock, policyQuestion(writeCall(filepath.Join(cwd, "a.txt")), cwd), approvalGuard)
+		_, _, _ = forwardAsk(h.wctx, h.mb, ev, h.clock, policyQuestion(writeCall(filepath.Join(cwd, "a.txt")), cwd), approvalGuard)
 	}()
 	reqs := h.waitPending(1)
 	assert.NoErr(t, mustDeny(t, h, reqs[0].ID, "no"))
