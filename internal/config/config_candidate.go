@@ -54,7 +54,7 @@ func Reload() error {
 
 func isModelSelectionKey(key string) bool {
 	switch key {
-	case "model", "compact_model", "fallback_models", "models.compact", "models.idle", "models.handoff", "models.judge":
+	case "model", "compact_model", "fallback_models", "models.compact", "models.idle", "models.handoff", "models.judge", "models.decision":
 		return true
 	}
 	return false

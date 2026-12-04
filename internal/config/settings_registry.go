@@ -114,6 +114,10 @@ var configKeyDescriptors = []ConfigKey{
 	// models.judge_thinking: the thinking level of the judge models; it does not
 	// pick a model, so it is not a model selection key. Protected like models.judge.
 	{Pattern: "models.judge_thinking", Type: ConfigTypeEnum, Writable: true, Reader: "model", Protected: true},
+	// models.decision: the decision (System One) model the stall and origin judges
+	// ask first; it must point at a type: systemone model and unset keeps the
+	// dialogue judge alone. Protected: it picks who decides a flagged call.
+	{Pattern: "models.decision", Type: ConfigTypeString, Writable: true, Reader: "model", Protected: true},
 	{Pattern: "max_steps", Type: ConfigTypeInt, Writable: true, Reader: "max_steps"},
 	{Pattern: "chat.max_steps", Type: ConfigTypeInt, Writable: true, Reader: "chat_max_steps"},
 	{Pattern: "run.max_steps", Type: ConfigTypeInt, Writable: true, Reader: "run_max_steps"},
@@ -592,7 +596,9 @@ func ConfigEnumValues(key string) []string {
 	case key == "language":
 		return []string{string(i18n.SettingAuto), string(i18n.SettingZH), string(i18n.SettingEN)}
 	case strings.HasSuffix(key, ".type"):
-		return []string{ProviderTypeOpenAI, ProviderTypeOpenAIResponses, ProviderTypeAnthropic}
+		// systemone is a model-level type only; ReadProviders rejects it in
+		// providers.<id>.type.
+		return []string{ProviderTypeOpenAI, ProviderTypeOpenAIResponses, ProviderTypeAnthropic, ProviderTypeSystemOne}
 	case strings.HasSuffix(key, ".thinking"), key == "models.judge_thinking":
 		return ThinkingLevels
 	case strings.HasSuffix(key, ".thinking_style"):
@@ -676,7 +682,24 @@ func ValidateConfigKey(key string) error {
 		}
 		return validateSimpleConfigValue(key, descriptor)
 	}
-	return dispatchConfigReader(descriptor.Reader)
+	if err := dispatchConfigReader(descriptor.Reader); err != nil {
+		return err
+	}
+	// A model-level type decides whether the model is a decision model, so the
+	// model reader's cross-check runs with it: `config set
+	// providers.<id>.models.<name>.type systemone` fails at once when that model is
+	// used somewhere only a conversation model may be (see checkDecisionModels).
+	if isProviderModelTypeKey(key) && mainModelConfigured() {
+		return dispatchConfigReader("model")
+	}
+	return nil
+}
+
+// isProviderModelTypeKey reports whether key is the model-level protocol type
+// of one model (providers.<id>.models.<name>.type).
+func isProviderModelTypeKey(key string) bool {
+	_, modelName, field, nested, ok := parseProviderKey(key)
+	return ok && modelName != "" && !nested && field == "type"
 }
 
 func validateSimpleConfigValue(key string, descriptor ConfigKey) error {
