@@ -24,9 +24,9 @@ func TestFromDecision(t *testing.T) {
 			ans  llm.DecisionAnswer
 			want string
 		}{
-			{"continue at threshold", choiceAns("continue", 0.7, 0.2, 0.1), DecisionContinue},
+			{"continue at threshold", choiceAns("continue", 0.55, 0.4, 0.05), DecisionContinue},
 			{"continue above", choiceAns("continue", 0.93, 0.05, 0.02), DecisionContinue},
-			{"continue below threshold is done", choiceAns("continue", 0.69, 0.3, 0.01), DecisionDone},
+			{"continue below threshold is done", choiceAns("continue", 0.54, 0.45, 0.01), DecisionDone},
 			{"high p_continue but choice done", choiceAns("done", 0.75, 0.2, 0.05), DecisionDone},
 			{"wait strictly highest", choiceAns("wait", 0.1, 0.3, 0.6), DecisionWait},
 			{"wait strictly highest below continue choice", choiceAns("continue", 0.3, 0.2, 0.5), DecisionWait},

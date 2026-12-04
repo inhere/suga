@@ -90,7 +90,10 @@ const (
 // Thresholds of the decision model path (design 2026-12-04, initial values to
 // be tuned by the eval). continue needs the model's own choice and enough
 // probability; anything unsure ends as done, as the chat judge does.
-const tauContinue = 0.7
+// 0.55 (initial 0.7) was set on the tune split of the 2026-12-04 eval with
+// jev-1.14.0: the stopped cases sat at 0.53-0.66 while the finished ones of the
+// tune split stayed at or below 0.37 (docs/review/2026-12-04-decision-judge).
+const tauContinue = 0.55
 
 const systemPrompt = Marker + `
 你是 suga 的“中途停下”判定员。一个 agent 回合刚刚结束，最后一段回答是一句陈述（不是提问）。你要判断：这个 agent 是不是活还没干完就停下了。
