@@ -238,7 +238,7 @@ suga inspect trace <session> [--turn <id>] [--json]            # timeline: model
 suga inspect timeline <session> [--limit N] [--kinds request,reply,...] [--json]  # key moments: requests, replies, plan and memory changes, segments
 suga inspect trace <session> --analyze | --web                 # loop analysis / local web page
 suga inspect trace <session> --transcript [--turn <id>] [-o <file>]  # model-readable transcript (see below)
-suga session list [keywords] [--since 7d] [--agents] [--all | --cwd <path>] [--origin <name>]  # session list; default: the current directory only; --origin all lists every origin
+suga session list [keywords] [--since 7d] [--agents] [--all | --cwd <path>] [--origin <name>]  # session list; default: the current directory and chat sessions only (sessions without an origin count as chat); --origin all lists every origin
 suga inspect stats [--session <id>] [--json]                   # calls, latency, tokens, cache, cost
 suga session compact <session> [--json]                        # start a new segment now (the CLI form of chat :compact)
 suga inspect export <session> | suga data gc --older-than 30d  # export / clean up

@@ -279,3 +279,40 @@ func TestSessionsCommandAgentSessions(t *testing.T) {
 	assert.Require(t, assert.NoErr(t, err))
 	assert.StrContains(t, out, "[agent of parent] find callers")
 }
+
+// TestSessionsOriginDefault: no --origin lists chat sessions (and those from
+// before meta.origin existed); --origin all lists every origin; a name filters.
+func TestSessionsOriginDefault(t *testing.T) {
+	t.Setenv("SUGA_HOME", shortCLIHome(t))
+	t.Setenv("SUGA_HOOKS", "off")
+	cwd, err := os.Getwd()
+	assert.Require(t, assert.NoErr(t, err))
+	dbPath, err := appconfig.ResolveCoreStorePath()
+	assert.Require(t, assert.NoErr(t, err))
+	repo, err := store.Open(dbPath)
+	assert.Require(t, assert.NoErr(t, err))
+	ctx := context.Background()
+	now := time.Now()
+	seeds := []struct{ id, origin string }{{"o-chat", "chat"}, {"o-legacy", ""}, {"o-run", "run"}, {"o-acp", "acp"}}
+	for i, sd := range seeds {
+		meta := map[string]any{}
+		if sd.origin != "" {
+			meta[store.MetaOrigin] = sd.origin
+		}
+		at := now.Add(-time.Duration(i) * time.Minute)
+		assert.Require(t, assert.NoErr(t, repo.CreateSession(ctx, store.Session{ID: sd.id, Title: sd.id, Cwd: cwd, CreatedAt: at, UpdatedAt: at, Meta: meta})))
+	}
+	assert.Require(t, assert.NoErr(t, repo.Close()))
+
+	t.Run("default lists chat and sessions without origin", func(t *testing.T) {
+		assert.Eq(t, []string{"o-chat", "o-legacy"}, listed(t, ctx))
+	})
+	t.Run("--origin all lists every origin", func(t *testing.T) {
+		assert.Eq(t, []string{"o-chat", "o-legacy", "o-run", "o-acp"}, listed(t, ctx, "--origin", "all"))
+	})
+	t.Run("a single origin filters", func(t *testing.T) {
+		assert.Eq(t, []string{"o-run"}, listed(t, ctx, "--origin", "run"))
+		assert.Eq(t, []string{"o-acp"}, listed(t, ctx, "--origin", "acp"))
+		assert.Eq(t, []string{"o-chat", "o-legacy"}, listed(t, ctx, "--origin", "chat"))
+	})
+}

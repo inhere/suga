@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+### 变更
+
+- `suga session list`（`ls`）的 `--origin` 默认改为只列 chat 会话，`run`/`acp`/`agent` 等会话不再混进默认列表；没有来源记录（`meta.origin` 为空）的旧会话按 chat 算，升级后不会消失。恢复旧行为（列出全部来源）用 `--origin all`；`--origin run|acp|agent|chat` 不变。`--agents` 未给 `--origin` 时仍不按来源过滤（子 agent 会话的来源就是 `agent`）。`--json` 读取 run/acp 会话的脚本需加 `--origin all`（suga-s4wt）。
+
 ## [0.62.1] - 2026-12-03
 
 补丁版：修复 Windows 上工作区路径带短名时 worker 的两处路径比较（v0.62.0 的 windows-latest CI 失败）。

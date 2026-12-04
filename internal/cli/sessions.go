@@ -30,7 +30,8 @@ type sessionsOptions struct {
 	// to the session that started them).
 	agents bool
 	// origin keeps only the sessions of one entry point (chat, run, acp or agent);
-	// "all" lists every origin.
+	// "all" lists every origin; empty means chat (older sessions without an
+	// origin count as chat), or every origin when --agents asks for sub-agents.
 	origin string
 	// pin keeps only sessions explicitly marked as pinned.
 	pin bool
@@ -62,7 +63,7 @@ func newSessionListCommand(ctx context.Context, stdout, stderr io.Writer) *capp.
 	cmd.BoolVar(&opts.all, "all", false, "list sessions of every directory (default: the current directory only)")
 	cmd.BoolVar(&opts.asJSON, "json", false, "write a JSON array")
 	cmd.BoolVar(&opts.agents, "agents", false, "list sub-agent sessions too (each names its parent session)")
-	cmd.StringVar(&opts.origin, "origin", "", "only sessions this entry point created: chat, run, acp or agent; 'all' lists every origin")
+	cmd.StringVar(&opts.origin, "origin", "", "only sessions this entry point created: chat, run, acp or agent; default chat (sessions without an origin count as chat); 'all' lists every origin")
 	cmd.BoolVar(&opts.pin, "pin", false, "only pinned sessions")
 	cmd.AddArg("keywords", "keywords, like --query", false, nil, true)
 	return cmd
@@ -191,9 +192,16 @@ func runSessions(ctx context.Context, out, errOut io.Writer, opts sessionsOption
 		if !inScope(s) {
 			continue
 		}
-		// Origin: --origin names one entry point, --origin all every one of them.
+		// Origin: --origin names one entry point, --origin all every one of them,
+		// no --origin means chat. A session without meta.origin (created by an
+		// older suga) counts as chat so an upgrade does not hide it. --agents
+		// without --origin keeps every origin: sub-agent sessions are origin agent.
 		origin := store.SessionOrigin(s)
-		if opts.origin != "" && opts.origin != "all" && origin != opts.origin {
+		wantOrigin := opts.origin
+		if wantOrigin == "" && !opts.agents {
+			wantOrigin = store.OriginChat
+		}
+		if wantOrigin != "" && wantOrigin != "all" && (origin != wantOrigin && !(origin == "" && wantOrigin == store.OriginChat)) {
 			continue
 		}
 		if opts.pin && !store.PinnedSession(s) {
