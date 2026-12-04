@@ -316,3 +316,23 @@ func TestSessionsOriginDefault(t *testing.T) {
 		assert.Eq(t, []string{"o-chat", "o-legacy"}, listed(t, ctx, "--origin", "chat"))
 	})
 }
+
+func TestOriginWanted(t *testing.T) {
+	t.Run("the default is chat, sessions without an origin included", func(t *testing.T) {
+		assert.True(t, originWanted("chat", "", false))
+		assert.True(t, originWanted("", "", false))
+		assert.False(t, originWanted("run", "", false))
+		assert.False(t, originWanted("agent", "", false))
+	})
+	t.Run("--agents adds sub-agent sessions, not run or acp", func(t *testing.T) {
+		assert.True(t, originWanted("agent", "", true))
+		assert.True(t, originWanted("chat", "", true))
+		assert.False(t, originWanted("run", "", true))
+		assert.False(t, originWanted("acp", "", true))
+	})
+	t.Run("all and a named origin", func(t *testing.T) {
+		assert.True(t, originWanted("acp", "all", false))
+		assert.True(t, originWanted("run", "run", false))
+		assert.False(t, originWanted("chat", "run", true))
+	})
+}
