@@ -175,6 +175,11 @@ func applyEvalDecisionModel(t *testing.T) string {
 	provider, model, ok := strings.Cut(ref, "/")
 	assert.Require(t, assert.True(t, ok, "JUDGE_EVAL_DECISION_MODEL must be provider/model"))
 	alias := map[string]any{"model_id": model, "type": appconfig.ProviderTypeSystemOne}
+	// A provider whose System One root differs from its chat endpoint
+	// (opencode-go) needs the model's own base_url.
+	if base := os.Getenv("JUDGE_EVAL_DECISION_BASE_URL"); base != "" {
+		alias["base_url"] = base
+	}
 	assert.Require(t, assert.NoErr(t, gkconfig.Set("providers."+provider+".models.decision-eval", alias)))
 	assert.Require(t, assert.NoErr(t, gkconfig.Set("models.decision", provider+"/decision-eval")))
 	return ref
