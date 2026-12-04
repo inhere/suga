@@ -17,6 +17,7 @@ var configKeyDescriptions = map[string]string{
 	"models.handoff":                            "--from 交接摘要专用模型，未设回落 compact 模型",
 	"models.judge":                              "外部来源裁决模型，未设回落 compact 模型再回落主模型（受保护键）",
 	"models.judge_thinking":                     "两个判定模型的思考档位（受保护键）",
+	"models.decision":                           "两个判定优先询问的判断模型（type: systemone），未设只用对话判断（受保护键）",
 	"max_steps":                                 "旧的全局步数上限；未设 chat.max_steps / run.max_steps 时作为回退",
 	"chat.max_steps":                            "chat 一轮的最大 ReAct 循环步数",
 	"run.max_steps":                             "run 一轮的最大 ReAct 循环步数",
