@@ -239,6 +239,16 @@ type ApprovalReport struct {
 	OriginJudge       string
 	OriginJudgeReason string
 	OriginJudgeTokens int
+	// OriginJudgeAPI says which kind of model answered: "systemone" (a decision
+	// model) or "chat" ("" when not reported). OriginJudgeProbs holds the option
+	// probabilities of a decision model answer (nil for chat). OriginJudgeFallback
+	// is why a decision model attempt was given up for the chat judge (already
+	// redacted and truncated by the host). OriginJudgeMS is the judgement's
+	// duration in milliseconds (0 when not reported).
+	OriginJudgeAPI      string
+	OriginJudgeProbs    map[string]float64
+	OriginJudgeFallback string
+	OriginJudgeMS       int64
 	// OriginRemembered says how the external-origin question was answered: "added"
 	// when this call's answer was "allow this snippet for the session" (the shown
 	// windows are now remembered), "hit" when windows the person allowed earlier
@@ -292,8 +302,32 @@ func ReportDanger(ctx context.Context, reason string) {
 // ReportOriginJudge records the external-origin judge's verdict ("allow",
 // "deny", "ask" or "error"), its reason and the tokens it spent in ctx's report.
 func ReportOriginJudge(ctx context.Context, decision, reason string, tokens int) {
+	ReportOriginJudgeDetail(ctx, OriginJudgeDetail{Decision: decision, Reason: reason, Tokens: tokens})
+}
+
+// OriginJudgeDetail is what ReportOriginJudgeDetail records: the fields of
+// ReportOriginJudge plus the decision model path's (API, Probs, Fallback) and
+// the judgement's duration.
+type OriginJudgeDetail struct {
+	// Decision is "allow", "deny", "ask" or "error"; Reason its redacted,
+	// truncated reason; Tokens the tokens spent (input + output).
+	Decision string
+	Reason   string
+	Tokens   int
+	// API is "systemone" or "chat"; Probs the option probabilities of a
+	// System One answer; Fallback why a System One attempt fell back to chat.
+	API      string
+	Probs    map[string]float64
+	Fallback string
+	// MS is the duration of the whole judgement in milliseconds.
+	MS int64
+}
+
+// ReportOriginJudgeDetail is ReportOriginJudge with the decision model fields.
+func ReportOriginJudgeDetail(ctx context.Context, d OriginJudgeDetail) {
 	if r, _ := ctx.Value(approvalReportKey{}).(*ApprovalReport); r != nil {
-		r.OriginJudge, r.OriginJudgeReason, r.OriginJudgeTokens = decision, reason, tokens
+		r.OriginJudge, r.OriginJudgeReason, r.OriginJudgeTokens = d.Decision, d.Reason, d.Tokens
+		r.OriginJudgeAPI, r.OriginJudgeProbs, r.OriginJudgeFallback, r.OriginJudgeMS = d.API, d.Probs, d.Fallback, d.MS
 	}
 }
 

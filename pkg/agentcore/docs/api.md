@@ -304,6 +304,8 @@ type ToolRegistry interface {
 
 不传 `Config.Tools` 时 runtime 使用私有空注册表（不列出工具，调用一律返回未注册的 `*ToolError`）。现成实现在 `agentcore/tools`：`tools.NewRegistry()`、审批层 `tools.NewApproval`、延迟加载 `tools.NewVisibility`，以及工具元数据 `tools.MetaOf` / `tools.KindOf` / `tools.IsMCP`；每次调用的 ID 用 `tools.InvocationID(ctx)` 读取（钩子与工具内一致，会话内唯一），见 [README](../README.md#工具)。
 
+宿主的外部来源判断器（origin judge）把裁决写进审批报告：`tools.ReportOriginJudgeDetail(ctx, tools.OriginJudgeDetail{...})` 填入 `ApprovalReport` 的 `OriginJudge*` 字段——`Decision`/`Reason`/`Tokens` 之外，新增 `API`（`systemone` 或 `chat`，哪类模型作答）、`Probs`（判断模型各选项概率，chat 为空）、`Fallback`（判断模型失败回退到对话判断的原因，宿主应先脱敏再截断）和 `MS`（耗时毫秒）。原 `tools.ReportOriginJudge(ctx, decision, reason, tokens)` 保持不变，内部调用新函数；`ApprovalReport` 只新增字段，旧宿主不受影响。
+
 ## 7. ToolExecutionPolicy
 
 `ToolExecutionPolicy` 负责 tool loop 中两类最容易继续扩散进 hook 的主路径语义：

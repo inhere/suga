@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -395,6 +396,20 @@ func (o *observedTools) ExecuteTool(ctx context.Context, call agentcore.ToolCall
 		if approval.OriginJudgeTokens > 0 {
 			e.Attrs["origin_judge_tokens"] = approval.OriginJudgeTokens
 		}
+		// Decision model path (suga-nsht): which API answered, the option
+		// probabilities, why a System One attempt fell back, and the duration.
+		if approval.OriginJudgeAPI != "" {
+			e.Attrs["origin_judge_api"] = approval.OriginJudgeAPI
+		}
+		for id, p := range approval.OriginJudgeProbs {
+			e.Attrs["origin_judge_p_"+id] = roundProb(p)
+		}
+		if approval.OriginJudgeFallback != "" {
+			e.Attrs["origin_judge_fallback"] = truncateRunes(redact.Secrets(approval.OriginJudgeFallback), 200)
+		}
+		if approval.OriginJudgeMS > 0 {
+			e.Attrs["origin_judge_ms"] = approval.OriginJudgeMS
+		}
 	}
 	if approval.OriginRemembered != "" {
 		// The external-origin question was answered with "allow this snippet for
@@ -606,3 +621,6 @@ func lineCount(v any) int {
 	}
 	return strings.Count(strings.TrimSuffix(s, "\n"), "\n") + 1
 }
+
+// roundProb keeps a probability to three decimals for trace attrs.
+func roundProb(p float64) float64 { return math.Round(p*1000) / 1000 }

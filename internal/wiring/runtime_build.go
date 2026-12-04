@@ -5,6 +5,7 @@ package wiring
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
 	"sync"
@@ -105,7 +106,7 @@ func newOriginJudge(settings appconfig.ModelSettings, main agentcore.Provider, e
 		built    agentcore.Provider
 		buildErr error
 	)
-	return &originJudge{timeout: cfg.Timeout, provider: func() (agentcore.Provider, error) {
+	return &originJudge{timeout: cfg.Timeout, decision: newDecisionJudge(settings), provider: func() (agentcore.Provider, error) {
 		if !ok {
 			return main, nil
 		}
@@ -134,12 +135,34 @@ func newStallJudge(settings appconfig.ModelSettings, main agentcore.Provider, es
 		once.Do(func() { built, buildErr = buildProviderWithEstimate(spec, estimate) })
 		return built, buildErr
 	}
+	decision := newDecisionJudge(settings)
 	return func(ctx context.Context, in stalljudge.Input) (stalljudge.Verdict, error) {
+		fallback := ""
+		if decision != nil {
+			ans, inTok, outTok, err := decision.ask(ctx, stalljudge.DecisionState(in), stalljudge.DecisionQuestion())
+			if err == nil {
+				var v stalljudge.Verdict
+				if v, err = stalljudge.FromDecision(ans); err == nil {
+					v.InTokens, v.OutTokens = inTok, outTok
+					return v, nil
+				}
+			}
+			// ctx is the caller's budget (personal's 20s, or a cancelled turn):
+			// when it has ended there is nothing left to fall back with, and the
+			// error goes back as it is.
+			if cerr := ctx.Err(); cerr != nil {
+				return stalljudge.Verdict{}, cerr
+			}
+			slog.Warn("stall decision model failed; falling back to the chat judge", "err", err)
+			fallback = fallbackReason(err)
+		}
 		p, err := provider()
 		if err != nil {
-			return stalljudge.Verdict{}, err
+			return stalljudge.Verdict{Fallback: fallback}, err
 		}
-		return stalljudge.Judge(ctx, p, in)
+		v, err := stalljudge.Judge(ctx, p, in)
+		v.Fallback = fallback
+		return v, err
 	}
 }
 

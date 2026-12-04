@@ -77,19 +77,48 @@ type originGuard struct {
 type originJudge struct {
 	provider func() (api.Provider, error)
 	timeout  time.Duration
+	// decision is the decision model asked before the chat judge; nil when
+	// models.decision is unset (the chat judge alone, as before).
+	decision *decisionJudge
 }
 
 // run judges one flagged call. err is non-nil for every failure to get a
 // verdict (provider unavailable, timeout, model error, unparsable reply); the
 // caller tells a cancelled turn apart by ctx.Err().
+//
+// With a decision model the System One answer is tried first (it has its own
+// short timeout inside jctx); an error, a short timeout, a client that cannot
+// be built or an unrecognizable answer falls back to the chat judge, which is
+// the whole of the old path. The fallback lives here so both callers (the
+// tool guard and the worker approval) share it. When jctx has ended (the turn
+// was cancelled or the 45s budget ran out) there is no fallback and the
+// context error is returned as it is.
 func (j *originJudge) run(ctx context.Context, in originjudge.Input) (originjudge.Verdict, error) {
-	p, err := j.provider()
-	if err != nil {
-		return originjudge.Verdict{}, err
-	}
 	jctx, cancel := context.WithTimeout(ctx, j.timeout)
 	defer cancel()
-	return originjudge.Judge(jctx, p, in)
+	fallback := ""
+	if j.decision != nil {
+		ans, inTok, outTok, err := j.decision.ask(jctx, originjudge.DecisionState(in), originjudge.DecisionQuestion())
+		if err == nil {
+			var v originjudge.Verdict
+			if v, err = originjudge.FromDecision(ans); err == nil {
+				v.InTokens, v.OutTokens = inTok, outTok
+				return v, nil
+			}
+		}
+		if cerr := jctx.Err(); cerr != nil {
+			return originjudge.Verdict{}, cerr
+		}
+		slog.Warn("origin decision model failed; falling back to the chat judge", "err", err)
+		fallback = fallbackReason(err)
+	}
+	p, err := j.provider()
+	if err != nil {
+		return originjudge.Verdict{Fallback: fallback}, err
+	}
+	v, err := originjudge.Judge(jctx, p, in)
+	v.Fallback = fallback
+	return v, err
 }
 
 // guardExternalOrigin wraps approver (which may already be a wrapper of the
@@ -130,6 +159,7 @@ func (g *originGuard) Decide(ctx context.Context, call agentcore.ToolCall, tool 
 	tools.ReportDanger(ctx, reason)
 	judgeReason := ""
 	if g.judge != nil {
+		judgeStart := time.Now()
 		v, err := g.judge.run(ctx, originjudge.Input{
 			UserRequest: api.TurnPromptFrom(ctx),
 			Untrusted: originjudge.Material{
@@ -147,10 +177,11 @@ func (g *originGuard) Decide(ctx context.Context, call agentcore.ToolCall, tool 
 			// Timeout, model unavailable, unparsable reply: behave as without a
 			// judge (chat asks, everywhere else refuses) and say so in the trace.
 			slog.Warn("origin judge failed; falling back to the plain screen", "tool", call.Name, "err", err)
-			tools.ReportOriginJudge(ctx, "error", "", tokens)
+			tools.ReportOriginJudgeDetail(ctx, tools.OriginJudgeDetail{Decision: "error", Tokens: tokens,
+				Fallback: v.Fallback, MS: time.Since(judgeStart).Milliseconds()})
 		} else {
 			judgeReason = displaySafe(redact.Secrets(v.Reason))
-			tools.ReportOriginJudge(ctx, v.Decision, judgeReason, tokens)
+			tools.ReportOriginJudgeDetail(ctx, originJudgeDetail(v, judgeReason, time.Since(judgeStart)))
 			switch v.Decision {
 			case originjudge.DecisionAllow:
 				return g.inner.Decide(ctx, call, tool)
@@ -181,6 +212,15 @@ func (g *originGuard) Decide(ctx context.Context, call agentcore.ToolCall, tool 
 	// The person said yes to this very call: an ordinary "ask" further down
 	// must not put the same call to them a second time.
 	return g.inner.Decide(context.WithValue(ctx, originConfirmedKey{}, true), call, tool)
+}
+
+// originJudgeDetail is the trace record of a verdict: the reason is the
+// already displaySafe one.
+func originJudgeDetail(v originjudge.Verdict, reason string, took time.Duration) tools.OriginJudgeDetail {
+	return tools.OriginJudgeDetail{
+		Decision: v.Decision, Reason: reason, Tokens: v.InTokens + v.OutTokens,
+		API: v.API, Probs: v.Probs, Fallback: v.Fallback, MS: took.Milliseconds(),
+	}
 }
 
 // originConfirmedKey marks a context whose call the person already allowed in
