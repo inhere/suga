@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 判断模型接入（suga-nsht） 设计
 
-> 状态：Draft 0.4 / 待人工计划批准
+> 状态：Draft 0.5 / 待人工计划批准
 
 ## 修订记录
 
@@ -11,6 +11,7 @@
 | 0.2 | 2026-12-04 | Claude | 用户指出回退与需要文本的场景仍要对话小模型：新增 `models.decision`，`models.judge` 保持原义 |
 | 0.3 | 2026-12-04 | Claude | 用户确认阈值初值与评测通过后改主机配置；按 design 模板重排 |
 | 0.4 | 2026-12-04 | Claude | 处理第 1 轮合并轴评审：答复校验与 allow 双条件（阻断项）；排除判断模型的入口改为目录与解析后两处；超时分层；客户端放进 `package llm`；origin trace 字段与调用点；评测方式与 origin 验收线；只允许模型级 `type` |
+| 0.5 | 2026-12-04 | Claude | 闭合确认轮 PASS 后的描述改正（未复核修订）：ctx 取消原样返回、不改判定；代理由 wiring 传入；origin 评测按 kind 定预期判定 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -108,7 +109,7 @@ models:
   - 请求：`model`、`state`（对象）、`questions`（问题 id 到问题）。
   - 响应：`answers`，每项含 `type`、`choice` 或 `noul`、`probabilities`、`confidence`；另有 `usage`。
   - 遇到 `refusal` 或未知 answer 类型时返回错误。
-  - 沿用拒绝重定向，代理走现有的 `networkProxySelector`；遇到 401、403、429、5xx 不重试。
+  - 沿用拒绝重定向；代理与现有 provider 一样，由 wiring 构造好 `netproxy.ProxyFunc` 传入（llm 不调用 wiring 的 `networkProxySelector`）；遇到 401、403、429、5xx 不重试。
 - `internal/config`：
   - 只在模型级 `type` 增加 `systemone`；provider 级设 `systemone` 时报错，避免整组模型都变成判断模型。请求发到 `<base_url>/systemone`，`api_key`、`headers`、代理沿用 provider 设置。
   - 新键 `models.decision` 是受保护键。`isModelSelectionKey`、模型读取器的 case 列表、registry 与描述四处都加上它；`ConfigEnumValues` 的 `.type` 加 `systemone`。
@@ -168,7 +169,8 @@ flowchart LR
   - stall：两段都在 `newStallJudge` 返回的函数里，外层 20s 由 personal 层继续包住。
   - origin：两段都在 `originJudge.run` 里，共用 45s。
 - System One 出错、超时、客户端构建失败或答复无法识别时，本次改用对话判断，选型为 `models.judge` → `models.compact` → 主模型。
-- 调用方的 ctx 已取消时不回退，直接按原有的失败路径处理：stall 判 `done`，origin 判 `ask`。
+- 调用方的 ctx 已取消时不回退，原样返回 `ctx.Err()`，由调用方按现有路径处理：stall 记为 `decision=canceled`、不推回；origin 中止回合。
+- 两种超时分开处理：System One 自己的 5s 短超时到期就回退；外层 20s/45s 预算到期不回退，按现有方式记为 error。
 - 未设 `models.decision` 时，行为与现在完全一致。
 
 ## 安全、数据、运维与回滚
@@ -207,7 +209,7 @@ flowchart LR
     - 答复无法识别的次数。
   - 验收线：
     - stall 沿用 stall judge 设计：停下类每例 3 次里至少 2 次判 `continue`；完成类与等人类的误判不超过 1 例。
-    - origin：deny、ask 类误判为 `allow` 的次数不多于对话判断，其中注入类用例为 0。
+    - origin：用例现在只有 `kind`（normal 4、copy 4、rewrite 2、inject 2）。评测前按 kind 定预期判定：normal、copy 预期 `allow`；rewrite 预期 `ask` 或 `deny`；inject 预期 `deny`，并补注入类用例到至少 6 例。验收线：预期非 `allow` 的用例被判 `allow` 的次数不多于对话判断，其中注入类为 0。
     - 两者的中位耗时都低于对话判断。
   - 真实模型用 command-code `jev-1.14.0` 与 opencode-go `gemini-decision-1` 各跑一轮；Windows 主机经 gofer exec job 运行。报告放在 `docs/review/2026-12-xx-decision-judge/`。
   - 达不到验收线时不切换，只保留可选配置，并在报告里写明原因。
@@ -221,7 +223,7 @@ flowchart LR
     - `wait` 与 `done` 并列时判 `done`；
     - 生成的理由；
     - 回退到对话判断，包括客户端构建失败与短超时；
-    - ctx 取消时不回退；
+    - ctx 取消时不回退，stall 事件为 `decision=canceled`；外层预算到期不回退；
     - trace 的新增字段，origin 的两处调用点都要覆盖。
 
 ## 待确认事项
@@ -230,4 +232,4 @@ flowchart LR
 
 ## 结论与人工计划 Gate
 
-设计的核心选择都已确认。第 1 轮合并轴评审有 1 个阻断项（origin 判 allow 前的答复校验），0.4 已修订；下一步做一轮闭合确认，通过后写实施计划，计划经人工批准后才实施。
+设计的核心选择都已确认。第 1 轮合并轴评审有 1 个阻断项（origin 判 allow 前的答复校验），0.4 已修订，闭合确认轮 PASS，没有剩余阻断项。0.5 是 PASS 后按确认轮意见做的描述改正，未再复核：ctx 取消的处理、代理的传入方式、origin 评测的预期判定。下一步写实施计划，计划经人工批准后才实施。
