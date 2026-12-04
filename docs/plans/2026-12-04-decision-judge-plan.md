@@ -9,7 +9,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-04 | Claude | 初稿 |
 | 0.2 | 2026-12-04 | Claude | 处理计划评审（PASS，7 条修正）：Verdict 承载 trace 字段；origin 上报用新增函数保持兼容，两处调用点列明；SDK 文档；外层预算与构建失败用例；两条路径都脱敏；origin 阈值只许收紧；T5 用临时 SUGA_HOME、T7 先补 type 再设 decision |
-| 0.3 | 2026-12-04 | Claude | T5：origin copy 类预期改为 `ask|deny`（随设计 0.6，验收收紧） |
+| 0.3 | 2026-12-04 | Claude | T5：origin copy 类预期改为 `ask` 或 `deny`（随设计 0.6，验收收紧） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
