@@ -93,6 +93,12 @@ func BuildProviderWithProxy(spec ModelSpec, proxy netproxy.ProxyFunc) (llm.Provi
 			StreamIdleTimeout: p.StreamIdleTimeout,
 			Proxy:             proxy,
 		}), nil
+	case ProviderTypeSystemOne:
+		// A System One endpoint answers typed questions with probabilities; it
+		// cannot serve a chat request (see ProviderTypeSystemOne). Only
+		// models.decision may name such a model; it is reached through the System
+		// One client instead.
+		return nil, fmt.Errorf("%s: type systemone 是判断模型，不能构建为对话 provider", spec.Ref())
 	default:
 		return nil, fmt.Errorf("providers.%s: unsupported type %q (want openai|openai-responses|anthropic)", p.ID, p.Type)
 	}

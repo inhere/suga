@@ -69,6 +69,9 @@ func writeManifestText(out io.Writer, m wiring.Manifest) error {
 	if c := m.Models.Handoff; c != nil {
 		fmt.Fprintf(&b, "  handoff   %s/%s\n", c.Provider, c.Model)
 	}
+	if c := m.Models.Decision; c != nil {
+		fmt.Fprintf(&b, "  decision  %s/%s (type %s)\n", c.Provider, c.Model, c.Type)
+	}
 	for _, f := range m.Models.Fallbacks {
 		fmt.Fprintf(&b, "  fallback  %s/%s\n", f.Provider, f.Model)
 	}

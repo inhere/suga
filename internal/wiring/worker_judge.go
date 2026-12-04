@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/inhere/suga/internal/originjudge"
 	"github.com/inhere/suga/internal/personal"
@@ -386,6 +387,7 @@ func (a *workerApprover) judgeOrigin(ctx context.Context, call agentcore.ToolCal
 	if runner == nil || a.parentSession == "" {
 		return "", "", nil
 	}
+	judgeStart := time.Now()
 	v, jerr := h.judge.run(ctx, originjudge.Input{
 		UserRequest: runner.LatestTypedRequest(ctx, a.parentSession),
 		Untrusted: originjudge.Material{Tool: call.Name, Category: string(meta.Category), Args: call.Arguments,
@@ -397,11 +399,12 @@ func (a *workerApprover) judgeOrigin(ctx context.Context, call agentcore.ToolCal
 	tokens := v.InTokens + v.OutTokens
 	if jerr != nil {
 		slog.Warn("worker origin judge failed; falling back to the plain screen", "tool", call.Name, "err", jerr)
-		tools.ReportOriginJudge(ctx, "error", "", tokens)
+		tools.ReportOriginJudgeDetail(ctx, tools.OriginJudgeDetail{Decision: "error", Tokens: tokens,
+			Fallback: v.Fallback, MS: time.Since(judgeStart).Milliseconds()})
 		return "", "", nil
 	}
 	reason = displaySafe(redact.Secrets(v.Reason))
-	tools.ReportOriginJudge(ctx, v.Decision, reason, tokens)
+	tools.ReportOriginJudgeDetail(ctx, originJudgeDetail(v, reason, time.Since(judgeStart)))
 	return v.Decision, reason, nil
 }
 

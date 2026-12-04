@@ -148,7 +148,11 @@ func addCatalogRole(models map[string]*ModelCatalogModel, spec ModelSpec, role s
 	}
 	// A referenced model is a deliberate local candidate even when it has no
 	// providers.<id>.models entry; arbitrary unreferenced preset names are not.
-	model.CanSwitch = true
+	// A decision model is no candidate for a conversation, so models.decision
+	// must not make it switchable either.
+	if !isDecisionModel(spec) {
+		model.CanSwitch = true
+	}
 }
 
 func addCatalogModel(models map[string]*ModelCatalogModel, spec ModelSpec, configured bool) *ModelCatalogModel {
@@ -165,8 +169,15 @@ func addCatalogModel(models map[string]*ModelCatalogModel, spec ModelSpec, confi
 		}
 		models[ref] = model
 	}
-	model.CanSwitch = model.CanSwitch || configured
+	model.CanSwitch = model.CanSwitch || (configured && !isDecisionModel(spec))
 	return model
+}
+
+// isDecisionModel reports whether spec is a decision (System One) model: it
+// answers typed questions only, so it is never a conversation model the model
+// switcher may offer.
+func isDecisionModel(spec ModelSpec) bool {
+	return spec.Provider.Type == ProviderTypeSystemOne
 }
 
 func sortedModelRefs(models map[string]*ModelCatalogModel) []string {

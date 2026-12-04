@@ -84,6 +84,9 @@ type ManifestModel struct {
 	StreamRequired bool `json:"stream_required,omitempty"`
 	// Vision reports whether the model accepts images (see appconfig.VisionFor).
 	Vision bool `json:"vision"`
+	// Type is the provider type, set only for the decision model
+	// (models.decision, always "systemone"); "" for every other model.
+	Type string `json:"type,omitempty"`
 }
 
 // ManifestModels is the effective model selection.
@@ -95,6 +98,9 @@ type ManifestModels struct {
 	Idle      *ManifestModel  `json:"idle,omitempty"`
 	Handoff   *ManifestModel  `json:"handoff,omitempty"`
 	Fallbacks []ManifestModel `json:"fallbacks,omitempty"`
+	// Decision is models.decision: the decision (System One) model the stall and
+	// origin judges ask first; nil when unset.
+	Decision *ManifestModel `json:"decision,omitempty"`
 }
 
 // ManifestTool is one registered tool with its metadata.
@@ -395,6 +401,11 @@ func BuildManifest(in ManifestInput) Manifest {
 	if in.Settings.Handoff != nil {
 		h := manifestModel(*in.Settings.Handoff)
 		m.Models.Handoff = &h
+	}
+	if in.Settings.Decision != nil {
+		d := manifestModel(*in.Settings.Decision)
+		d.Type = in.Settings.Decision.Provider.Type
+		m.Models.Decision = &d
 	}
 	for _, f := range in.Settings.Fallbacks {
 		m.Models.Fallbacks = append(m.Models.Fallbacks, manifestModel(f))
