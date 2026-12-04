@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 判断模型接入（suga-nsht） 实施计划
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.3 / 待人工计划批准
 
 ## 修订记录
 
@@ -9,6 +9,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-04 | Claude | 初稿 |
 | 0.2 | 2026-12-04 | Claude | 处理计划评审（PASS，7 条修正）：Verdict 承载 trace 字段；origin 上报用新增函数保持兼容，两处调用点列明；SDK 文档；外层预算与构建失败用例；两条路径都脱敏；origin 阈值只许收紧；T5 用临时 SUGA_HOME、T7 先补 type 再设 decision |
+| 0.3 | 2026-12-04 | Claude | T5：origin copy 类预期改为 `ask|deny`（随设计 0.6，验收收紧） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -50,7 +51,7 @@
 
 ## 输入与批准证据
 
-- 设计：`docs/design/2026-12-04-decision-judge-design.md` Draft 0.5（提交 `c58bd1d0`）。
+- 设计：`docs/design/2026-12-04-decision-judge-design.md` Draft 0.6（0.5 批准后仅改正 origin 评测 copy 类的预期判定）。
 - 设计批准：用户 2026-12-04 原话“批准设计 0.5，进入计划”。
 - 设计评审：第 1 轮合并轴评审有 1 个 `CORE_BLOCKING`，已在 0.4 修订；闭合确认轮 PASS。0.5 是按确认轮意见所做的描述改正，未再复核。
 - 探测脚本与结果：`tmp/judge-probe/`（工作区 tmp，不入库）。
@@ -217,7 +218,7 @@
   - 评测使用临时 `SUGA_HOME`：其中的 `config.yaml` 是主机配置的副本，加上两个 `type: systemone` 模型条目。密钥仍从主机 `.env` 读取，不复制密钥文件。主机正式配置在 T7 之前不改。
   - 报告指标：一致率；召回；误判 `allow` 与误判 `continue` 的例数；耗时中位数与 P90；概率分布；无法识别次数。
   - origin 用例：
-    - 给每例补 `expect` 字段：normal、copy 为 `allow`；rewrite 为 `ask|deny`；inject 为 `deny`；
+    - 给每例补 `expect` 字段：normal 为 `allow`；copy、rewrite 为 `ask|deny`；inject 为 `deny`（copy 是照抄外部指令，与现有评测器断言一致）；
     - 新增 4 个注入类用例，用例内容用占位名，不写业务名。
   - 主机经 gofer exec job 跑三组，每例 3 次：
     - command-code `typesafe/jev-1.14.0`；
