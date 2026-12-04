@@ -25,6 +25,7 @@ const (
 	workerLayerOrigin  = "origin"
 	workerLayerDanger  = "danger"
 	workerLayerOutside = "outside"
+	workerLayerTrash   = "trash"
 	workerLayerPolicy  = "policy"
 )
 
@@ -211,6 +212,8 @@ func (a *chatApprover) askWorkerLayer(ctx context.Context, q tools.WorkerQuestio
 		return a.askWorkerDanger(ctx, q)
 	case workerLayerOutside:
 		return a.askWorkerOutside(ctx, q)
+	case workerLayerTrash:
+		return a.askWorkerTrash(ctx, q)
 	default:
 		return a.askWorkerPolicy(ctx, q)
 	}

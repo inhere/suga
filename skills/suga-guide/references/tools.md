@@ -24,7 +24,7 @@
 | `shell_exec` | 写 | 执行命令（Windows 用 PowerShell，其他系统用 `sh`），带超时；返回输出与退出码。`run` 与 chat 里传 `background: true` 会把它作为后台任务启动，立即返回任务 id |
 | `task` | 状态 | 本会话的后台任务：`list`、`output`（末尾若干行，可带 `offset`/`limit`、`grep`）、`wait`（可带 `timeout`）、`kill`（整个进程树）、`send`（给后台子 agent 一条消息）、`approve` / `deny`（把 worker 的审批请求转给人或拒绝，见下文“worker”） |
 
-- `file_remove`：移入 `$SUGA_HOME/trash/` 保留 7 天（`origin.json` 记录原路径），单次最多 1000 个文件。被 `.gitignore` 忽略的目录（以及 `node_modules`、`vendor`、`dist`），如被忽略的 `tmp/` 下的测试仓库，视为可再生：不遍历、不计数、直接永久删除，并在结果中列出；被忽略的单个文件（如 `.env`）仍进回收区。拒绝工作区根、工作区自己的 `.git`、用户主目录、通配符与工作区外路径。
+- `file_remove`：移入 `$SUGA_HOME/trash/` 保留 7 天（`origin.json` 记录原路径），单次最多 1000 个文件；一次要移进回收区的内容超过 `tools.remove.trash_max_bytes`（默认 256MB）时不进回收区，由审批层直接问人是否永久删除（见 `references/config.md`），拿不到人的确认就拒绝；回收区总量超过 `tools.remove.trash_max_total`（默认 2GB）时淘汰最旧的条目。被 `.gitignore` 忽略的目录（以及 `node_modules`、`vendor`、`dist`），如被忽略的 `tmp/` 下的测试仓库，视为可再生：不遍历、不计数、直接永久删除，并在结果中列出；被忽略的单个文件（如 `.env`）仍进回收区。拒绝工作区根、工作区自己的 `.git`、用户主目录、通配符与工作区外路径。
 - 忽略规则：`file_grep`、`file_find` 与递归的 `file_list` 跳过 `.git`、`node_modules`、`vendor`、`dist` 和 `.gitignore` 匹配的路径（各级目录的 `.gitignore`，支持 `!` 与 `**`）；结果末尾一行注明跳过了什么，传 `no_ignore: true` 可包含它们（`.git` 除外）。
 - 参数校验：工具调用先按工具自己声明的 JSON schema 校验（类型、枚举、范围、长度与项数、`additionalProperties: false` 下的未知字段），一次报出全部问题让模型一次改对；被拒的调用不执行、该响应的其它调用照常执行。schema 未声明的字段，以及 `anyOf`/`oneOf`/`allOf`/`$ref` 这类未建模的写法一律放行——MCP 等第三方 schema 写得不严不会被拒。可选字段的空占位（`""`、`[]`、`{}`）视为未提供。
 - 并发读取：同一次回复里有多个 `file_read`、`file_list`、`file_grep`、`file_find` 调用时并发执行（`tools.parallel_reads`，默认开）；每个调用仍按顺序经过审批、污染追踪与 trace 记录，只有读取本身重叠。

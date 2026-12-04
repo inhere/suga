@@ -14,7 +14,8 @@ suga inspect stats [--session <id>] [--since 7d] [--json] # 调用次数、耗�
 suga inspect export <session> [--redact] [-o <file>]      # 以 jsonl 导出会话内容与事件
 suga data gc --older-than 30d [--apply]                   # 列出（默认）或删除长期未活动的会话
 suga data gc --retention [--apply]                        # 按来源套用保留期（chat 180 天 / run+ACP+SDK 30 天，默认只报告）；宿主长期保留 SDK 会话请用 Engine.Pin
-suga data usage [--json] [--top N]                        # 只读：库文件/空闲页/WAL、entries 与 events 的字节构成、全文索引、会话目录
+suga data gc [--trash [--older-than 7d]] [--apply]        # 回收区（file_remove）：默认列出/清理过期条目（单独运行不动会话），--trash 清全部，--older-than 只清早于该时长的；不带 --apply 只预览
+suga data usage [--json] [--top N]                        # 只读：库文件/空闲页/WAL、entries 与 events 的字节构成、全文索引、会话目录、回收区（条目数、总量、过期量、最大 3 项；--json 有 trash 对象）
 suga ps                                                   # 正在运行的 chat 进程（含短名称）
 suga inspect manifest [--json] [--model <p/m>]            # 模型、工具、MCP、skills、记忆后端、输出上限
 ```

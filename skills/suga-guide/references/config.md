@@ -165,6 +165,8 @@ SUGA_LANGUAGE=zh suga inspect manifest
 | `tools.spill.on_quota` | `refuse` | 超配额时拒写新输出（仅支持 `refuse`） |
 | `tools.spill.keep_days` | `0` | 额外的按天淘汰规则；`0` 只用 `max_age` |
 | `tools.parallel_reads` | `true` | 同一次回复里的多个本地读调用（file_read/list/grep/find）并发执行 |
+| `tools.remove.trash_max_bytes` | `256MB` | `file_remove` 单次移进回收区的字节上限（`KB`/`MB`/`GB` 后缀或字节数；`0`/`off` 不限）。超过时不进回收区，而是直接问人「永久删除？不可撤销 [y/N]」（`tools.approval: auto`、`trust` 也问；后台 worker 经 `task approve`），`y` 永久删除（`:undo` 显示已永久删除，trace 记 `remove_permanent=confirmed`），`n`/超时拒绝；`run`、ACP、SDK 的 Approver 与审批整体关闭时一律拒绝，结果里写明大小与上限、建议拆小 |
+| `tools.remove.trash_max_total` | `2GB` | 回收区总量上限（`0`/`off` 不限）。每次移入后超过则按删除时间从旧到新淘汰条目（刚移入的不淘汰）；被淘汰条目的 `:undo` 报「回收区条目已过期或不存在」 |
 | `tools.read_page_bytes` | `32768` | `file_read` 每页字节数（它自己分页，不受 `max_output_bytes` 限制） |
 | `tools.minimize_output` | `true` | shell 结果进上下文前整理（去色、折叠重复行、按输出规则裁剪测试/构建/git/grep 输出），原文留 ref |
 | `tools.loop_guard` | `true` | 循环调用检测：键是“工具 + 规范化参数 + 结果摘要（是否出错与结果正文的哈希）”，结果变了不算重复。一个回合内连续 3 次（R1）或累计 4 次（R2）同一个键，或同一条 `shell_exec` 命令失败 3 次（R3；中间有编辑也计数，而成功的 `file_edit`/`file_write`/`file_remove` 会把 R1/R2 计数清零，所以改完重跑不会误报）时，在该次结果末尾追加提醒（换方法或停下说明原因），trace 记 `loop_guard` 事件（`rule` 为 `R1`/`R2`/`R3`）、chat 显示一行灰色提示；同一组每回合最多提醒 2 次（`update_plan`/`session_message`/`agent` 不计入） |
@@ -406,7 +408,7 @@ suga models --json
 | `sessions/<session-id>/snapshots/` | 文件工具的敏感写前快照；按会话、回合和调用保存，不进入上下文、transcript 或 export |
 | `memory/user/` | 用户级记忆（files 后端） |
 | `projects/<key>/memory/` | 项目记忆（files 后端，非仓库模式） |
-| `trash/` | `file_remove` 的回收区（保留 7 天，`origin.json` 记录来源） |
+| `trash/` | `file_remove` 的回收区（保留 7 天，`origin.json` 记录来源；进程启动时后台清过期条目，`.purge.lock` 保证同时只有一个进程在清；`suga data usage` 统计、`suga data gc [--trash]` 清理） |
 | `run/` | chat 进程登记与锁（`suga ps`、`suga send` 用；进程记录里的 `name` 是会话短名称 `<目录名>-xy`，如 `suga-k7`） |
 | `skills/` | 释放的内置 skill 与用户自己的 skill |
 | `transcripts/` | chat 会话记录（`transcripts: false` 关闭） |
@@ -442,6 +444,7 @@ suga inspect stats [--session <id>] [--since 7d] [--json]
 suga inspect export <session> [--redact] [-o <file>]
 suga data gc --older-than 30d [--apply]
 suga data gc --retention [--apply]
+suga data gc [--trash [--older-than 7d]] [--apply]
 suga data bodies [--status|--move|--undo|--check|--remove-files]
 suga data vacuum
 suga data usage [--json] [--top N]

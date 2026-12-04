@@ -54,6 +54,7 @@ func runDataUsage(ctx context.Context, out io.Writer, asJSON bool, top int) erro
 	if err != nil {
 		return err
 	}
+	fillTrashUsage(&report)
 	if asJSON {
 		return json.NewEncoder(out).Encode(report)
 	}
@@ -130,6 +131,7 @@ func writeDataUsage(out io.Writer, rep store.UsageReport) error {
 	if rep.Sessions.Other.Files > 0 {
 		fmt.Fprintf(tw, "  %s\t%s\t%s\n", cliText(tr, "cli.data.usage.other"), usageCount(tr, usageCellFiles, rep.Sessions.Other.Files), humanBytes(rep.Sessions.Other.Bytes))
 	}
+	writeUsageTrash(tw, rep.Trash, tr)
 	// dbstat: the real page usage of each table and index.
 	if rep.DBStat {
 		fmt.Fprintln(tw, cliText(tr, "cli.data.usage.tables")+"\t\t")
@@ -145,7 +147,16 @@ func writeDataUsage(out io.Writer, rep store.UsageReport) error {
 	if err := writeUsageTopSessions(out, rep.Sessions.Top); err != nil {
 		return err
 	}
-	fmt.Fprintln(out, cliText(tr, "cli.data.usage.total", map[string]any{"total": humanBytes(rep.TotalBytes), "file": humanBytes(rep.File.Bytes), "sessions": humanBytes(rep.TotalBytes - rep.File.Bytes)}))
+	if err := writeUsageTrashLargest(out, rep.Trash, tr); err != nil {
+		return err
+	}
+	sessionBytes := rep.TotalBytes - rep.File.Bytes - rep.Trash.Bytes
+	if rep.Trash.Bytes > 0 {
+		fmt.Fprintln(out, cliText(tr, "cli.data.usage.total_trash", map[string]any{"total": humanBytes(rep.TotalBytes), "file": humanBytes(rep.File.Bytes),
+			"sessions": humanBytes(sessionBytes), "trash": humanBytes(rep.Trash.Bytes)}))
+	} else {
+		fmt.Fprintln(out, cliText(tr, "cli.data.usage.total", map[string]any{"total": humanBytes(rep.TotalBytes), "file": humanBytes(rep.File.Bytes), "sessions": humanBytes(sessionBytes)}))
+	}
 	if !rep.DBStat {
 		fmt.Fprintln(out, cliText(tr, "cli.data.usage.no_dbstat"))
 	}
@@ -201,7 +212,7 @@ func writeUsageSuggestions(out io.Writer, rep store.UsageReport, tr i18n.Transla
 	var hints []string
 	for _, hint := range []string{
 		rep.File.Suggestion, rep.Entries.Suggestion, rep.Events.Suggestion,
-		rep.FTS.Suggestion, rep.Sessions.Suggestion,
+		rep.FTS.Suggestion, rep.Sessions.Suggestion, rep.Trash.Suggestion,
 	} {
 		if hint != "" {
 			hints = append(hints, hint)

@@ -94,6 +94,7 @@ type fakeLLM struct {
 
 	EditPath, EditOld, EditNew string // edit mode (target.txt, "SMOKE_TARGET old" -> "... new")
 	RemovePath                 string // edit mode: file_remove target (delete.txt)
+	RemoveRecursive            bool   // edit mode: file_remove gets recursive=true (a directory target)
 	ShellCommand               string // edit mode: shell_exec command (echo SMOKE_SHELL)
 	WritePath, WriteBody       string // edit mode "附加" / adddir / empty-final: file_write target
 	ReadPath                   string // adddir mode: file_read target
@@ -313,7 +314,11 @@ func (f *fakeLLM) editCalls(user string) []toolCall {
 	case strings.Contains(user, "回滚通知"):
 		return nil
 	case strings.Contains(user, "删除"):
-		return []toolCall{{"file_remove", map[string]any{"path": or(f.RemovePath, "delete.txt")}}}
+		args := map[string]any{"path": or(f.RemovePath, "delete.txt")}
+		if f.RemoveRecursive {
+			args["recursive"] = true
+		}
+		return []toolCall{{"file_remove", args}}
 	case strings.Contains(user, "新建"):
 		return []toolCall{{"file_write", map[string]any{"path": "new.txt", "content": "SMOKE_NEW"}}}
 	case strings.Contains(user, "附加"):

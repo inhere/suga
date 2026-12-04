@@ -381,6 +381,10 @@ func (o *observedTools) ExecuteTool(ctx context.Context, call agentcore.ToolCall
 	if approval.Danger != "" {
 		e.Attrs["danger"] = approval.Danger
 	}
+	if approval.PermanentRemove {
+		e.Attrs["remove_permanent"] = "confirmed"
+		e.Attrs["remove_permanent_bytes"] = approval.PermanentBytes
+	}
 	if approval.OriginJudge != "" {
 		// The external-origin judge's verdict; its usage is recorded here only
 		// and never counted into the session budget.

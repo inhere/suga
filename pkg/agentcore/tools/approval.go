@@ -153,6 +153,9 @@ func (a *Approval) ExecuteTool(ctx context.Context, call api.ToolCall) (*api.Too
 		}
 		return nil, &abortedError{err: err}
 	}
+	// A fresh permanent-remove slot per call: only an Approver that got a
+	// person's yes fills it (permanent_remove.go).
+	ctx = withPermanentRemoveSlot(ctx)
 	if err := a.approver.Decide(ctx, call, tool); err != nil {
 		if errors.Is(err, ErrDenied) {
 			return nil, err
@@ -214,6 +217,10 @@ type ApprovalReport struct {
 	// Danger is why the call needed a stricter decision (a dangerous delete
 	// command), "" for an ordinary call.
 	Danger string
+	// PermanentRemove marks a file_remove a person confirmed to delete for
+	// good because it was over the trash size limit; PermanentBytes is its size.
+	PermanentRemove bool
+	PermanentBytes  int64
 	// Rule is the stable summary of the representative approval rule. An empty
 	// value means no declarative rule matched the call (the policy default ran).
 	Rule string

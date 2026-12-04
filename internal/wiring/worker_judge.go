@@ -36,6 +36,9 @@ import (
 //     snippet passes, without counting as confirmed).
 //  6. non-hard dangerous delete: chat asks the danger layer (a typed yes lets
 //     the call run); ACP and sugasdk refuse (V11); trust leaves it to the next layer.
+//     A file_remove too big for the trash (tools.remove.trash_max_bytes) is
+//     asked the same way, in every tier (trash layer); only a yes lets it
+//     delete for good.
 //  7. outside directory (chat with chat.ask_outside_dirs): the outside layer.
 //  8. policy layer: asked when the pre-judgement said Ask (always in sugasdk,
 //     through the host Approver) and the origin question did not already
@@ -112,6 +115,10 @@ func (a *workerApprover) Decide(ctx context.Context, call agentcore.ToolCall, to
 		}
 		if dangerReason != "" && a.host.approval != tools.ApprovalModeTrust {
 			return a.dangerLayer(ctx, call, tool, dangerReason, st)
+		}
+		// Too big for the trash: asked in every approval tier, like a danger.
+		if over, ok := trashOverflowOf(call, tool); ok {
+			return a.trashLayer(ctx, call, tool, over, st)
 		}
 	}
 	if err := a.outsideLayer(ctx, call, tool, st); err != nil {
