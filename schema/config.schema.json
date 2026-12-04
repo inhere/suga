@@ -1214,6 +1214,19 @@
           },
           "type": "array"
         },
+        "remove": {
+          "properties": {
+            "trash_max_bytes": {
+              "description": "file_remove 单次移入回收区的字节上限（默认 256MB，可带 KB/MB/GB 后缀，0 不限）；超过时只有用户确认才永久删除，否则拒绝",
+              "type": "string"
+            },
+            "trash_max_total": {
+              "description": "回收区总量上限（默认 2GB，0 不限）；超过时按时间从旧到新淘汰条目",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
         "session_message": {
           "properties": {
             "enabled": {

@@ -232,6 +232,10 @@ var configKeyDescriptors = []ConfigKey{
 	{Pattern: "tools.spill.compression", Type: ConfigTypeEnum, Writable: true, Reader: "spill"},
 	{Pattern: "tools.spill.on_quota", Type: ConfigTypeEnum, Writable: true, Reader: "spill"},
 	{Pattern: "tools.spill.keep_days", Type: ConfigTypeInt, Writable: true, Reader: "spill"},
+	// tools.remove.trash_max_bytes / trash_max_total: the size limits of the
+	// file_remove trash (a size such as 256MB, or 0 for no limit).
+	{Pattern: "tools.remove.trash_max_bytes", Type: ConfigTypeString, Writable: true},
+	{Pattern: "tools.remove.trash_max_total", Type: ConfigTypeString, Writable: true},
 	{Pattern: "tools.read_page_bytes", Type: ConfigTypeInt, Writable: true},
 	{Pattern: "tools.parallel_reads", Type: ConfigTypeBool, Writable: true},
 	{Pattern: "tools.minimize_output", Type: ConfigTypeBool, Writable: true},

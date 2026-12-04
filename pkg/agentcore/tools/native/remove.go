@@ -48,12 +48,26 @@ type FileRemoveTool struct {
 	addDirs   *AddDirs
 	snapshots Snapshotter
 	now       func() time.Time
+	// trashMaxBytes is tools.remove.trash_max_bytes: a delete whose trash part
+	// is bigger is refused unless a person confirmed deleting it for good
+	// (tools.PermanentRemoveConfirmed); 0 = no limit.
+	trashMaxBytes int64
+	// trashMaxTotal is tools.remove.trash_max_total: the oldest entries are
+	// evicted when the trash grows past it; 0 = no limit.
+	trashMaxTotal int64
+}
+
+// SetTrashLimits sets the per-call and total trash size limits
+// (tools.remove.trash_max_bytes / trash_max_total); 0 or less = no limit.
+func (t *FileRemoveTool) SetTrashLimits(maxBytes, maxTotal int64) {
+	t.trashMaxBytes, t.trashMaxTotal = max(maxBytes, 0), max(maxTotal, 0)
 }
 
 // NewFileRemoveTool builds file_remove; trashDir must be an absolute directory
 // outside the workspace (e.g. <SUGA_HOME>/trash).
 func NewFileRemoveTool(workspace, trashDir string) *FileRemoveTool {
-	return &FileRemoveTool{workspace: filepath.Clean(workspace), trashDir: trashDir, now: time.Now}
+	return &FileRemoveTool{workspace: filepath.Clean(workspace), trashDir: trashDir, now: time.Now,
+		trashMaxBytes: DefaultTrashMaxBytes, trashMaxTotal: DefaultTrashMaxTotal}
 }
 
 func (t *FileRemoveTool) Name() string { return "file_remove" }
@@ -230,6 +244,18 @@ func (t *FileRemoveTool) Execute(ctx context.Context, call api.ToolCall) (*api.T
 		return nil, fmt.Errorf("file_remove: %w", err)
 	}
 
+	// Too big for the trash: deleted for good, but only when a person said so
+	// for this very path (the approval layer's slot in ctx). Everything else
+	// (approval off, no approver, run, ACP) refuses; the plan is computed
+	// again here, so a path that grew after the question is still checked.
+	overflow, over := t.overflowOf(plan)
+	if over {
+		if !tools.PermanentRemoveConfirmed(ctx, plan.Abs) {
+			return nil, errors.New(overflow.Refusal())
+		}
+		plan.Purge = true
+	}
+
 	var snapshotReq SnapshotRequest
 	var beforeResult SnapshotBefore
 	if t.snapshots != nil {
@@ -287,6 +313,10 @@ func (t *FileRemoveTool) Execute(ctx context.Context, call api.ToolCall) (*api.T
 			return nil, fmt.Errorf("file_remove: snapshot after failed after removing %s: %w", plan.Abs, err)
 		}
 		out := fmt.Sprintf("removed %s permanently: it is ignored (regenerable) content, which does not go to the trash", plan.Rel)
+		if over {
+			out = fmt.Sprintf("removed %s permanently (%s, %d files): over the trash limit of %s and confirmed by the user; it cannot be restored",
+				plan.Rel, HumanBytes(overflow.Bytes), overflow.Files, HumanBytes(overflow.Limit))
+		}
 		if notice := snapshotNotice(beforeResult); notice != "" {
 			out += "\n" + notice
 		}
@@ -324,6 +354,7 @@ func (t *FileRemoveTool) Execute(ctx context.Context, call api.ToolCall) (*api.T
 		return incomplete(fmt.Errorf("write trash origin: %w", err), []string{entry}, purgedDirs)
 	}
 	trashEntries := []string{entry}
+	evictTrash(t.trashDir, t.now(), t.trashMaxTotal, entry)
 	if err := finishSnapshot(SnapshotStatusComplete, trashEntries, purgedDirs); err != nil {
 		return nil, fmt.Errorf("file_remove: snapshot after failed after removing %s: %w", plan.Abs, err)
 	}
@@ -385,23 +416,11 @@ func (t *FileRemoveTool) newTrashEntry() (string, error) {
 	return dir, os.MkdirAll(dir, 0o700)
 }
 
-// purgeTrash deletes trash entries older than TrashRetention (best-effort).
-// Entries are recognised by their name stamp; anything else is left alone.
+// purgeTrash deletes trash entries older than TrashRetention (best-effort,
+// under the trash lock). Entries are recognised by their name stamp; anything
+// else is left alone.
 func (t *FileRemoveTool) purgeTrash() {
-	entries, err := os.ReadDir(t.trashDir)
-	if err != nil {
-		return
-	}
-	cutoff := t.now().Add(-TrashRetention)
-	for _, e := range entries {
-		if !e.IsDir() || len(e.Name()) < len(trashStampLayout) {
-			continue
-		}
-		at, err := time.Parse(trashStampLayout, e.Name()[:len(trashStampLayout)])
-		if err == nil && at.Before(cutoff) {
-			_ = os.RemoveAll(filepath.Join(t.trashDir, e.Name()))
-		}
-	}
+	PurgeExpiredTrash(t.trashDir, t.now())
 }
 
 // renamePath is os.Rename; tests replace it to simulate a trash on another

@@ -126,6 +126,8 @@ var configKeyDescriptions = map[string]string{
 	"tools.shell_timeout_max":                   "shell_exec 前台单次 timeout 的上限秒数（受保护键）",
 	"tools.task_timeout_max":                    "后台 shell_exec 任务的硬上限秒数（受保护键）",
 	"tools.shell_background_after":              "前台 shell_exec 超过此时长后转为后台任务",
+	"tools.remove.trash_max_bytes":              "file_remove 单次移入回收区的字节上限（默认 256MB，可带 KB/MB/GB 后缀，0 不限）；超过时只有用户确认才永久删除，否则拒绝",
+	"tools.remove.trash_max_total":              "回收区总量上限（默认 2GB，0 不限）；超过时按时间从旧到新淘汰条目",
 	"tools.shell_limits.memory":                 "shell_exec 进程树的内存上限（如 4GiB），0 / off 不限（受保护键）",
 	"tools.shell_limits.processes":              "shell_exec 进程树的进程数上限，0 不限（受保护键）",
 	"tools.shell_limits.cpu_time":               "shell_exec 单进程 CPU 时间上限，0 不限（受保护键）",

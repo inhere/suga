@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+### 新增
+
+- 回收区单次上限（设计 `docs/design/2026-12-04-trash-limits-design.md`，issue `suga-ybqk`）：新配置 `tools.remove.trash_max_bytes`（默认 `256MB`，可带 `KB/MB/GB` 后缀，`0` 不限）。`file_remove` 一次要移进回收区的内容超过它时，不再无声移进回收区，而是直接问人「回收区放不下 <路径>（<大小>，<N> 个文件，上限 <上限>）：永久删除？不可撤销 [y/N]」：问的链路同危险删除（`tools.approval: auto`、`trust` 也问；后台 worker 经 `task approve` 转人），答 `y` 永久删除（不进回收区，`:undo` 显示已永久删除），答 `n`/超时则拒绝；没有人可问的入口（`run`、ACP、SDK 的 Approver）和审批整体关闭时一律拒绝，结果里写明大小与上限并建议拆小。工具只在审批层给出「人已确认永久删除这条路径」的标记（调用上下文里的值，模型无法伪造）时才永久删除；trace 的 `file_remove` 事件记 `remove_permanent=confirmed` 与 `remove_permanent_bytes`。
+
 ### 变更
 
 - `suga session list`（`ls`）的 `--origin` 默认改为只列 chat 会话，`run`/`acp`/`agent` 等会话不再混进默认列表；没有来源记录（`meta.origin` 为空）的旧会话按 chat 算，升级后不会消失。恢复旧行为（列出全部来源）用 `--origin all`；`--origin run|acp|agent|chat` 不变。`--agents` 未给 `--origin` 时列 chat 会话及其子 agent 会话（来源 `agent`）。`--json` 读取 run/acp 会话的脚本需加 `--origin all`（suga-s4wt）。

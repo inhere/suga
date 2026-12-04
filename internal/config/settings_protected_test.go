@@ -113,6 +113,8 @@ var protectedClassification = map[string]string{
 	"tools.spill.on_quota":           "runtime",
 	"tools.spill.keep_days":          "runtime",
 	"tools.read_page_bytes":          "runtime",
+	"tools.remove.trash_max_bytes":   "runtime",
+	"tools.remove.trash_max_total":   "runtime",
 	"tools.parallel_reads":           "runtime",
 	"tools.minimize_output":          "runtime",
 	"tools.shell_background_after":   "runtime",

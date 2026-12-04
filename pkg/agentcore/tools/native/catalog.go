@@ -17,6 +17,10 @@ type Env struct {
 	// TrashDir is where file_remove moves removed paths (kept TrashRetention);
 	// empty leaves file_remove unavailable.
 	TrashDir string
+	// TrashMaxBytes / TrashMaxTotal are tools.remove.trash_max_bytes /
+	// trash_max_total: 0 = the default (DefaultTrashMaxBytes /
+	// DefaultTrashMaxTotal), negative = no limit.
+	TrashMaxBytes, TrashMaxTotal int64
 	// ReadRoots are directories outside the workspace the read-only file tools
 	// may read too (dependency sources, tools.read_roots). Writes never go there.
 	ReadRoots []string
@@ -163,6 +167,12 @@ func Catalog() []Spec {
 			t := NewFileRemoveTool(env.Workspace, env.TrashDir)
 			t.addDirs = env.AddDirs
 			t.snapshots = env.Snapshots
+			if env.TrashMaxBytes != 0 {
+				t.trashMaxBytes = max(env.TrashMaxBytes, 0)
+			}
+			if env.TrashMaxTotal != 0 {
+				t.trashMaxTotal = max(env.TrashMaxTotal, 0)
+			}
 			return t
 		}},
 		{Name: "shell_exec", New: func(env Env) api.Tool {
