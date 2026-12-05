@@ -1,0 +1,704 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "commit": "fee3b2dc3fb7f6ee8f47851d1398de405963ed7f",
+  "subject_path": "docs/design/2026-12-05-command-check-design.md",
+  "document_revision": "0.2"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1,
+  2
+ ],
+ "required_sections": [
+  "修订记录",
+  "背景与目标",
+  "名词",
+  "范围与非目标",
+  "已确认事实与规范",
+  "总体方案",
+  "架构",
+  "关键流程",
+  "安全、数据、运维与回滚",
+  "验证（计划阶段细化）",
+  "决策",
+  "待确认事项",
+  "结论与人工计划 Gate"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "602d1c529a62156d31db8847d2a7ee523b40f6a1",
+    "subject_path": "docs/design/2026-12-05-command-check-design.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-05-command-check-design.md",
+    "docs/review/2026-12-05-command-check/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-05-command-check/standards-review.md",
+    "source_report_commit_oid": "fee3b2dc3fb7f6ee8f47851d1398de405963ed7f",
+    "source_report_blob_oid": "7a86131e177d59a94f7d01532fececd2ddf45700",
+    "direct_repo_paths": [
+     "docs/design/2026-12-05-command-check-design.md",
+     "docs/review/2026-12-05-command-check/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "验证（计划阶段细化）",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只收紧不放宽",
+    "人确认过的调用不复核",
+    "宿主审批的入口（ACP、SDK）不启用",
+    "默认关闭"
+   ],
+   "findings": [
+    {
+     "finding_id": "N-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "验证要求缺失",
+     "impact": "验证要求缺失",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "N-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "决策与待确认混写",
+     "impact": "决策与待确认混写",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "N-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "预筛未说明复用",
+     "impact": "预筛未说明复用",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "N-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "代码组织与挂载点",
+     "impact": "代码组织与挂载点",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "N-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "事实缺证据源",
+     "impact": "事实缺证据源",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "N-6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "未交代替代关系",
+     "impact": "未交代替代关系",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "N-7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "使用方影响",
+     "impact": "使用方影响",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "N-8",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "样本数据处理",
+     "impact": "样本数据处理",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-1",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "受保护键引用",
+     "impact": "受保护键引用",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-2",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "Source 空串",
+     "impact": "Source 空串",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-3",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "ledger schema",
+     "impact": "ledger schema",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-4",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "用法文档路径",
+     "impact": "用法文档路径",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-5",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "耗时口径",
+     "impact": "耗时口径",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "602d1c529a62156d31db8847d2a7ee523b40f6a1",
+    "subject_path": "docs/design/2026-12-05-command-check-design.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-05-command-check-design.md",
+    "docs/review/2026-12-05-command-check/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-05-command-check/spec-review.md",
+    "source_report_commit_oid": "fee3b2dc3fb7f6ee8f47851d1398de405963ed7f",
+    "source_report_blob_oid": "118a43a815f12c4691375427a5fdc05713be49ac",
+    "direct_repo_paths": [
+     "docs/design/2026-12-05-command-check-design.md",
+     "docs/review/2026-12-05-command-check/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "验证（计划阶段细化）",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只收紧不放宽",
+    "人确认过的调用不复核",
+    "宿主审批的入口（ACP、SDK）不启用",
+    "默认关闭"
+   ],
+   "findings": [
+    {
+     "finding_id": "S-1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "SDK 宿主放行记为 rule，复核越过宿主审批",
+     "impact": "[SAFETY_OR_FEASIBILITY] SDK 宿主放行记为 rule，复核越过宿主审批",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "宿主审批不被越过",
+     "necessary_causal_chain": [
+      "不修→宿主已批的命令被拒"
+     ],
+     "minimal_owner": [
+      "D8 入口"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "S-2",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "worker 的用户请求取自主模型派活说明",
+     "impact": "[SAFETY_OR_FEASIBILITY] worker 的用户请求取自主模型派活说明",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "用户请求来自用户",
+     "necessary_causal_chain": [
+      "不修→主模型自我授权"
+     ],
+     "minimal_owner": [
+      "P3 材料"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "S-3",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "ACP 放行后复核拒绝仍报 completed",
+     "impact": "[SAFETY_OR_FEASIBILITY] ACP 放行后复核拒绝仍报 completed",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "状态与 trace 一致",
+     "necessary_causal_chain": [
+      "不修→客户端显示已执行"
+     ],
+     "minimal_owner": [
+      "D8 入口"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "S-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "无人确认定义与代码不符",
+     "impact": "无人确认定义与代码不符",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "gofer ACP 自动应答前提",
+     "impact": "gofer ACP 自动应答前提",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "trust 下行为",
+     "impact": "trust 下行为",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "worker 问人路径",
+     "impact": "worker 问人路径",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-8",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "预筛绕过与分词",
+     "impact": "预筛绕过与分词",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-9",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "受保护键代际",
+     "impact": "受保护键代际",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-10",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "未配置提示与取消",
+     "impact": "未配置提示与取消",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-11",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "允许记为人确认",
+     "impact": "允许记为人确认",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-12",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "材料与截断",
+     "impact": "材料与截断",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-13",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "注释诱导",
+     "impact": "注释诱导",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-14",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "审批计数",
+     "impact": "审批计数",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "fee3b2dc3fb7f6ee8f47851d1398de405963ed7f",
+    "subject_path": "docs/design/2026-12-05-command-check-design.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r2",
+   "session_id": "reviewer-standards-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-05-command-check-design.md",
+    "docs/review/2026-12-05-command-check/standards-review-r2.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-05-command-check/standards-review-r2.md",
+    "source_report_commit_oid": "9fb4f036e997c94da2b3df727d4281dc295ee60b",
+    "source_report_blob_oid": "cbc90a5d0d9645335c148e210e3df2ef1704d43b",
+    "direct_repo_paths": [
+     "docs/design/2026-12-05-command-check-design.md",
+     "docs/review/2026-12-05-command-check/standards-review-r2.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "验证（计划阶段细化）",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只收紧不放宽",
+    "人确认过的调用不复核",
+    "宿主审批的入口（ACP、SDK）不启用",
+    "默认关闭"
+   ],
+   "findings": [
+    {
+     "finding_id": "N2-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "ApprovedByTrust 注释静默扩围",
+     "impact": "ApprovedByTrust 注释静默扩围",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "N2-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "native 新增导出与接口不变矛盾",
+     "impact": "native 新增导出与接口不变矛盾",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "N2-S1",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "ledger 未建",
+     "impact": "ledger 未建",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "N2-S2",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "验证双路与 Windows",
+     "impact": "验证双路与 Windows",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "N2-S3",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "旧设计状态标注",
+     "impact": "旧设计状态标注",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "fee3b2dc3fb7f6ee8f47851d1398de405963ed7f",
+    "subject_path": "docs/design/2026-12-05-command-check-design.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r2",
+   "session_id": "reviewer-spec-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-05-command-check-design.md",
+    "docs/review/2026-12-05-command-check/spec-review-r2.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-05-command-check/spec-review-r2.md",
+    "source_report_commit_oid": "9fb4f036e997c94da2b3df727d4281dc295ee60b",
+    "source_report_blob_oid": "054bf98440c2ebde7e279aeee1186b0af70239ca",
+    "direct_repo_paths": [
+     "docs/design/2026-12-05-command-check-design.md",
+     "docs/review/2026-12-05-command-check/spec-review-r2.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "验证（计划阶段细化）",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只收紧不放宽",
+    "人确认过的调用不复核",
+    "宿主审批的入口（ACP、SDK）不启用",
+    "默认关闭"
+   ],
+   "findings": [
+    {
+     "finding_id": "S2-1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "启用门控未写明，ACP/SDK 及其 worker 会重现越权",
+     "impact": "[SAFETY_OR_FEASIBILITY] 启用门控未写明，ACP/SDK 及其 worker 会重现越权",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "宿主审批不被越过",
+     "necessary_causal_chain": [
+      "不修→ACP/SDK 命令被复核拒绝"
+     ],
+     "minimal_owner": [
+      "D8 入口"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "S2-2",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "trust 按 Source 判断做不到，run --yolo 仍被复核",
+     "impact": "[SAFETY_OR_FEASIBILITY] trust 按 Source 判断做不到，run --yolo 仍被复核",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "trust 不复核",
+     "necessary_causal_chain": [
+      "不修→yolo job 被拒"
+     ],
+     "minimal_owner": [
+      "D6"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "S2-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "子 agent 链无 shell_exec",
+     "impact": "子 agent 链无 shell_exec",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S2-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "worker 询问层与选项",
+     "impact": "worker 询问层与选项",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S2-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "嵌套 shell 与管道到 shell",
+     "impact": "嵌套 shell 与管道到 shell",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S2-6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "回滚措辞与代际",
+     "impact": "回滚措辞与代际",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S2-7",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "空用户请求",
+     "impact": "空用户请求",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S2-8",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "T2 前置",
+     "impact": "T2 前置",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "BLOCKED"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "总体方案",
+   "to": "架构"
+  },
+  {
+   "from": "总体方案",
+   "to": "关键流程"
+  },
+  {
+   "from": "决策",
+   "to": "结论与人工计划 Gate"
+  }
+ ],
+ "global_invariants": [
+  "只收紧不放宽",
+  "人确认过的调用不复核",
+  "宿主审批的入口（ACP、SDK）不启用",
+  "默认关闭"
+ ],
+ "open_core_blockers": [
+  "S2-1",
+  "S2-2"
+ ],
+ "status": "BLOCKED"
+}
