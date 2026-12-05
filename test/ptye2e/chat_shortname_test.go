@@ -14,9 +14,9 @@ import (
 )
 
 // "Smoke_WS" is cleaned to "smokews", so the banner proves the directory is the
-// source of the name; the suffix is two characters of [a-z0-9].
+// source of the name; the suffix is three characters of [a-z0-9].
 const (
-	shortNamePattern = `smokews-[a-z0-9]{2}`
+	shortNamePattern = `smokews-[a-z0-9]{3}`
 	shortNameBanner  = `Suga chat · fake/m1[^\n]*会话 ` + shortNamePattern
 	shortNameReply   = "收到啦"
 )

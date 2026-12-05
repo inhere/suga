@@ -7,18 +7,18 @@ import (
 	"time"
 )
 
-// A chat process registers under a short name — "<workspace directory>-<xy>",
-// like "suga-k7" — so it can be addressed as an address instead of a session ID:
-// `suga send --session suga-k7 你好`. The name is generated when the session
+// A chat process registers under a short name — "<workspace directory>-<xyz>",
+// like "suga-k7m" — so it can be addressed as an address instead of a session ID:
+// `suga send --session suga-k7m 你好`. The name is generated when the session
 // first registers its local session socket, from the directory chat runs in plus
 // a short random suffix, and is unique among the live chat processes of one
 // process root (the SUGA_HOME that `suga ps` and `suga send` read).
 const (
 	// shortNameMaxDirLen caps the directory part of a short name in characters.
 	shortNameMaxDirLen = 20
-	// shortNameSuffixLen is the length of the random suffix: 36² = 1296 names
-	// per directory.
-	shortNameSuffixLen = 2
+	// shortNameSuffixLen is the length of the random suffix: 36³ = 46656 names
+	// per directory (two characters, 1296, collided too easily).
+	shortNameSuffixLen = 3
 	// shortNameAttempts is how many suffixes are tried before the generator stops
 	// insisting on uniqueness and returns a longer name anyway (see NewShortName).
 	shortNameAttempts = 32
@@ -74,7 +74,7 @@ func NewShortName(dir string, taken func(string) bool, suffix SuffixSource) stri
 }
 
 // RandomSuffix returns shortNameSuffixLen random characters of the short name
-// alphabet: 1296 possible suffixes.
+// alphabet: 46656 possible suffixes.
 func RandomSuffix() string {
 	var raw [shortNameSuffixLen]byte
 	if _, err := crand.Read(raw[:]); err != nil {
@@ -88,7 +88,7 @@ func RandomSuffix() string {
 	out := make([]byte, len(raw))
 	for i, v := range raw {
 		// The modulo is slightly biased (256 is not a multiple of 36), which is
-		// immaterial for picking one of 1296 names.
+		// immaterial for picking one of 46656 names.
 		out[i] = shortNameAlphabet[int(v)%len(shortNameAlphabet)]
 	}
 	return string(out)

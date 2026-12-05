@@ -16,6 +16,7 @@
 ### 变更
 
 - `suga session list`（`ls`）的 `--origin` 默认改为只列 chat 会话，`run`/`acp`/`agent` 等会话不再混进默认列表；没有来源记录（`meta.origin` 为空）的旧会话按 chat 算，升级后不会消失。恢复旧行为（列出全部来源）用 `--origin all`；`--origin run|acp|agent|chat` 不变。`--agents` 未给 `--origin` 时列 chat 会话及其子 agent 会话（来源 `agent`）。`--json` 读取 run/acp 会话的脚本需加 `--origin all`（suga-s4wt）。
+- chat 会话短名称的随机后缀由 2 位改为 3 位（如 `suga-k7m`，每个目录 46656 个，原来 1296 个容易撞名）。已存的短名称不变，续接沿用。
 
 ### 修复
 

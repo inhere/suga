@@ -61,9 +61,9 @@ func TestChatSpinner(t *testing.T) {
 		// saved first, then the session named (no session title before the first
 		// message).
 		expectRaw(t, s, titleSave, 0)
-		expectRaw(t, s, spinnerTitle+`ws-[a-z0-9]{2}\x07`, 0)
+		expectRaw(t, s, spinnerTitle+`ws-[a-z0-9]{3}\x07`, 0)
 		check(t, "title: no session title before the first message",
-			!regexpMatch(spinnerTitle+`ws-[a-z0-9]{2} · `, s.RawText()))
+			!regexpMatch(spinnerTitle+`ws-[a-z0-9]{3} · `, s.RawText()))
 
 		turnMark := s.Mark()
 		rawMark := len(s.RawText())
@@ -71,7 +71,7 @@ func TestChatSpinner(t *testing.T) {
 		expect(t, s, spinnerHint, turnMark)
 		// The first message is the session title, so the terminal title changes with
 		// it (the same title the session stores).
-		expectRaw(t, s, spinnerTitle+`ws-[a-z0-9]{2} · 你好\x07`, rawMark)
+		expectRaw(t, s, spinnerTitle+`ws-[a-z0-9]{3} · 你好\x07`, rawMark)
 		// The repaint: the background style, the prompt, the typed text on it.
 		expectRaw(t, s, inputBg, rawMark)
 		expectRaw(t, s, inputBg+`[^\n]*❯ [^\n]*你好`, rawMark)
