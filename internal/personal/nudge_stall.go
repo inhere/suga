@@ -87,15 +87,27 @@ func (r *Runner) StallJudge(ctx context.Context, sessionID string, result RunRes
 			decision = "canceled"
 		}
 	}
+	attrs := map[string]any{
+		"decision":   decision,
+		"reason":     truncateRunes(nudgeOneLine(redact.Secrets(verdict.Reason)), stallEventReasonRunes),
+		"in_tokens":  verdict.InTokens,
+		"out_tokens": verdict.OutTokens,
+		"ms":         time.Since(start).Milliseconds(),
+	}
+	// Decision model path (suga-nsht): the API that answered, the option
+	// probabilities and why a System One attempt fell back to the chat judge.
+	if verdict.API != "" {
+		attrs["api"] = verdict.API
+	}
+	for id, p := range verdict.Probs {
+		attrs["p_"+id] = roundProb(p)
+	}
+	if verdict.Fallback != "" {
+		attrs["fallback"] = truncateRunes(nudgeOneLine(redact.Secrets(verdict.Fallback)), stallEventReasonRunes)
+	}
 	r.RecordEvent(ctx, sessionID, HostEvent{
 		Kind: store.EventNudge, Name: "judge", Status: "ok",
-		Attrs: map[string]any{
-			"decision":   decision,
-			"reason":     truncateRunes(nudgeOneLine(redact.Secrets(verdict.Reason)), stallEventReasonRunes),
-			"in_tokens":  verdict.InTokens,
-			"out_tokens": verdict.OutTokens,
-			"ms":         time.Since(start).Milliseconds(),
-		},
+		Attrs: attrs,
 	})
 	if err != nil || decision != stalljudge.DecisionContinue {
 		return StallVerdict{Decision: decision}

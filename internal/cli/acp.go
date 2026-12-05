@@ -95,6 +95,7 @@ func RunPersonalACP(ctx context.Context, input io.Reader, output io.Writer, appr
 		if err != nil {
 			return acpserver.Runtime{}, err
 		}
+		wiring.StartTrashPurge() // background, once per process
 		registry := runtime.Registry
 		lookup := func(name string) agentcore.Tool {
 			tool, err := registry.Get(name)

@@ -113,6 +113,8 @@ var protectedClassification = map[string]string{
 	"tools.spill.on_quota":           "runtime",
 	"tools.spill.keep_days":          "runtime",
 	"tools.read_page_bytes":          "runtime",
+	"tools.remove.trash_max_bytes":   "runtime",
+	"tools.remove.trash_max_total":   "runtime",
 	"tools.parallel_reads":           "runtime",
 	"tools.minimize_output":          "runtime",
 	"tools.shell_background_after":   "runtime",
@@ -253,6 +255,9 @@ var protectedClassification = map[string]string{
 	// judge: which model decides a flagged external-origin call.
 	"models.judge":          "judge",
 	"models.judge_thinking": "judge",
+	// models.decision picks the System One model the judges ask first, so it
+	// decides a flagged call just as much as models.judge does.
+	"models.decision": "judge",
 	// The judge's level comes from the provider/model thinking, so those two
 	// are as protected as models.judge_thinking.
 	"providers.<id>.thinking":               "judge",

@@ -152,6 +152,8 @@ MCP 工具默认一律不放行，由 YAML 中两个 glob 列表控制，条目�
 
 ### 写操作快照与回滚
 
+`file_remove` 的回收区（`$SUGA_HOME/trash/`，保留 7 天）有两个上限：`tools.remove.trash_max_bytes`（单次，默认 256MB；超过时 chat 里直接问「永久删除？[y/N]」，`run`、ACP 与审批关闭时拒绝）与 `tools.remove.trash_max_total`（总量，默认 2GB，超过按时间淘汰最旧条目，`0` 不限）；`chat`、`run`、ACP 启动时后台清一次过期条目，`suga data usage` 统计回收区，`suga data gc [--trash] [--apply]` 清理。
+
 可写的 `suga run`、chat 和 ACP 共享同一套写操作快照配置；`file_write`、`file_edit`、`file_remove` 在实际 I/O 前保存写前状态，快照位于 `$SUGA_HOME/sessions/<session-id>/snapshots/`。默认单次 16 MiB、会话 256 MiB、全局 1 GiB，保留 20 个已完成回合或 7 天。默认 `tools.snapshots.on_error: deny` 时快照不可写、清理或状态不确定会在写盘前拒绝；只有显式 `continue` 才允许写入并标明不可恢复，因此 Gofer 派发的 `suga run` 也遵守 fail-closed。
 
 ACP 没有内置 undo 命令，但它的文件写操作照常创建快照；可在同一用户的 Suga 环境中用 `suga session undo <session>` 列出或回滚。`shell_exec`（含后台任务）不自动回滚，`file_remove` 的回收区仍只保留 7 天。快照不进模型上下文、transcript 或 export；回滚后的 `suga.undo` 通知在下一次显式回合投递，`suga inspect trace <session> --json` 可查看 undo 事件和工具事件的 `attrs.snapshot`。关闭 `tools.snapshots.enabled` 只停止新快照，不删除已有数据或命令面。
@@ -223,7 +225,7 @@ gofer job resume <job-id> --prompt "继续上个问题"
 - Suga 的进程日志写在 worker 的 `$SUGA_HOME/logs/suga-<YYYYMMDD>.log`（文件名带日期，按大小切分，`log.keep` 份保留），默认不写 stderr（job 的 `stderr` 里只有面向人的提示与 Gofer 自己的事件行）；要在 job 日志里同时看到 suga 的详细日志，给该 agent 加 `env: {SUGA_DEBUG: "1"}`（或配 `log.level: debug` + `log.stderr: always`）。
 - `--from <session>`：`suga run --from <旧会话> --prompt ...` 新建会话并继承来源的摘要、计划与已加载工具（来源只读，不能与 `--resume` 同用）。可同时传 `--session-id` 指定新会话 ID；交接失败（如生成摘要失败）时不会创建会话，同一 ID 可直接重试。Gofer 目前没有对应的模板变量（Gofer 侧计划以 `--from-session` 参数支持），在此之前需要在 job 的 agent args 中手工写入 `--from <session-id>`。
 - 会话不存在：`run`/`chat` 的 `--resume` 目标或 `--from` 来源不存在时，退出码为 4，stderr 输出 `session not found: <id>`；被 Ctrl-C / SIGTERM 中断时退出码为 130，stderr 输出 `已中断`；其他失败为 1。旧版本的会话 ID 在新库中都属于这种情况，可据此改用 `--from` 或新建会话。
-- `suga session list [关键词] [-n 10] [--since 7d|日期] [--until …] [--cwd 路径|.] [--json]`：列出会话，按最近活动排序，默认 10 条（`-n 0` 全部）；关键词全部命中才列出，匹配标题、id、目录、模型，或对话内容（全文索引，显示命中片段）；`--cwd` 按目录前缀过滤（不区分大小写，`.` 为当前目录）。表格含更新时间、id、模型、suga 版本、标题、目录。
+- `suga session list [关键词] [-n 10] [--since 7d|日期] [--until …] [--cwd 路径|.] [--json]`：列出会话，按最近活动排序，默认 10 条（`-n 0` 全部）；关键词全部命中才列出，匹配标题、id、目录、模型，或对话内容（全文索引，显示命中片段）；`--cwd` 按目录前缀过滤（不区分大小写，`.` 为当前目录）；默认只列 chat 会话（没有来源记录的旧会话按 chat 算），`--origin run|acp|agent|sdk` 只列该来源，`--origin all` 列出全部来源（`--agents` 未给 `--origin` 时另列子 agent 会话，来源 `agent`）。表格含更新时间、id、模型、suga 版本、标题、目录。
 - `suga session compact <session> [--model <ref>] [--json]`：立即给会话开新段（chat `:compact` 的命令行形式，`--json` 输出换段前后的 token 估算与新段序号）；不传 `--model` 时用会话已选的模型写摘要，脚本可以在两轮 `suga run` 之间调用，用于长会话的强制压缩。
 - `suga inspect trace <session> --web [--addr 127.0.0.1:0]`：在本机起一个只绑回环地址的网页，按时间线查看会话（瀑布图、按类型/错误/慢节点筛选与搜索、点开看完整参数与结果、思考与正文、审批与前缀对比；每回合上下文组成的堆叠条与各部分原文；每次调用的缓存命中；`--analyze` 结果），地址带 `#ev=<事件 id>` 或 `#tab=context` 可直接定位；页面以只读方式打开会话库（库不存在或未初始化时报错，不创建、不迁移），头部带“自动刷新”开关（默认关闭），打开后只拉取新增：回合进行中每 5 秒，空闲时每 15 秒检查新回合，页面手动刷新仍是最新。
 - `suga inspect trace <session> [--turn id] [--json] [--analyze]`（`--analyze` 输出循环分析：步数、并行调用、重复读、写后回读、重复命令、首次通过后的测试次数、阶段拆分（探索 / 首次写入到转绿 / 转绿后）、单处编辑步、未命中缓存输入的来源拆分等）、`suga inspect stats [--session id] [--since 7d] [--json]`、`suga inspect export <session> [--redact] [-o file]` 读取同一个会话库，在运行 Suga 的主机上执行（Gofer worker 所在用户的 `SUGA_HOME`）；`export --redact` 去掉工具参数，适合外发。

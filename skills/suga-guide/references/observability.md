@@ -6,7 +6,7 @@
 
 ```text
 suga inspect trace <session> [--turn <id>] [--json]                                          # 时间线：模型调用、工具、拒绝、计划
-suga session list [关键词] [-n 10] [--since 7d] [--until 2026-10-01] [--all/--cwd .] [--agents] [--origin <name>] [--json]  # 会话列表，最新在前；默认只列当前目录的会话，--origin all 列出全部来源
+suga session list [关键词] [-n 10] [--since 7d] [--until 2026-10-01] [--all/--cwd .] [--agents] [--origin <name>] [--json]  # 会话列表，最新在前；默认只列当前目录的 chat 会话（没有来源记录的旧会话按 chat 算），--origin all 列出全部来源（run/acp/agent/sdk 等），--origin <名> 只列一种；带 --agents 且未给 --origin 时另列子 agent 会话（来源 agent）
 suga inspect trace <session> --analyze [--json]                                              # 循环分析：步数、并行调用、重复读、重复命令、首次通过后的测试、子 agent
 suga inspect trace <session> --transcript [--turn <id>] [--no-reasoning] [--max-observation <字节>] [-o <文件>]  # 给模型/人看的纯文本轨迹（见下）
 suga inspect trace <session> --web [--addr 127.0.0.1:0]                                      # 本机网页：时间线（后台任务横条、任务通知标注、子 agent 行及其子会话 trace 命令）、详情、上下文组成、分析、本机环境（Ctrl-C 结束）
@@ -14,7 +14,8 @@ suga inspect stats [--session <id>] [--since 7d] [--json] # 调用次数、耗�
 suga inspect export <session> [--redact] [-o <file>]      # 以 jsonl 导出会话内容与事件
 suga data gc --older-than 30d [--apply]                   # 列出（默认）或删除长期未活动的会话
 suga data gc --retention [--apply]                        # 按来源套用保留期（chat 180 天 / run+ACP+SDK 30 天，默认只报告）；宿主长期保留 SDK 会话请用 Engine.Pin
-suga data usage [--json] [--top N]                        # 只读：库文件/空闲页/WAL、entries 与 events 的字节构成、全文索引、会话目录
+suga data gc [--trash [--older-than 7d]] [--apply]        # 回收区（file_remove）：默认列出/清理过期条目（单独运行不动会话），--trash 清全部，--older-than 只清早于该时长的；不带 --apply 只预览
+suga data usage [--json] [--top N]                        # 只读：库文件/空闲页/WAL、entries 与 events 的字节构成、全文索引、会话目录、回收区（条目数、总量、过期量、最大 3 项；--json 有 trash 对象）
 suga ps                                                   # 正在运行的 chat 进程（含短名称）
 suga inspect manifest [--json] [--model <p/m>]            # 模型、工具、MCP、skills、记忆后端、输出上限
 ```

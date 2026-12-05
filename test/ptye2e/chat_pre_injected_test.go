@@ -54,6 +54,25 @@ func userOf(users []exportedUser, want string) (exportedUser, int) {
 	return exportedUser{}, -1
 }
 
+// waitSessionTurns polls a session's trace until it records n turns (a turn event
+// is written when the turn ends), so a scenario waits for the turn itself and not
+// for how it is drawn or for a fixed time.
+func waitSessionTurns(t *testing.T, binary, work string, env []string, session string, n int, name string) bool {
+	t.Helper()
+	end := time.Now().Add(sessionMsgTimeout)
+	got := 0
+	for {
+		if got = sessionTurns(t, binary, work, env, session); got >= n {
+			break
+		}
+		if time.Now().After(end) {
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return check2(t, fmt.Sprintf("%s (%d turns)", name, got), got >= n)
+}
+
 // TestChatHeldSessionMessageStoredInjected: a session message held at the hop
 // limit joins the next turn the person starts, but is stored as an injected
 // message of its own in front of the typed line, which stays the turn's request
@@ -94,14 +113,20 @@ func TestChatHeldSessionMessageStoredInjected(t *testing.T) {
 	checkHeldHint(t, b, "held: the 3rd hop is queued in B",
 		fmt.Sprintf("来自会话 %s 的消息已排队", aName), mb, sessionMsgTimeout)
 	checkWithin(t, a, "held: A read B's answer", regexp.QuoteMeta(fmt.Sprintf("[来自会话 %s（%s）的消息]", bName, bID)), m, sessionMsgTimeout)
-	promptReady(t, b, mb)
+	// B's own turn (the one A's first message started) must be over before the
+	// person types: a line typed during it would be steered into it instead of
+	// starting the turn that takes the held message. The signal is the trace's
+	// turn count, not a prompt in the bytes (an earlier prompt, or a repaint,
+	// would match too) and not a sleep (suga-npqy).
+	waitSessionTurns(t, binary, work, env, bID, 1, "held: B's first turn is over")
+	waitInputRow(t, b, chatCols, "❯", sessionMsgTimeout)
 
 	// The held message waits for the person's next input in B.
 	const typed = "收到请回复一个字"
-	mb = b.Mark()
 	b.SendLine(typed)
-	waitTurnEnd(t, b, mb)
-	promptReady(t, b, mb)
+	// The typed line starts B's second turn; its trace record is the turn end.
+	waitSessionTurns(t, binary, work, env, bID, 2, "held: the typed line's turn is over")
+	waitInputRow(t, b, chatCols, "❯", sessionMsgTimeout)
 	exitChat(t, a)
 	exitChat(t, b)
 

@@ -618,6 +618,10 @@
           "description": "分段摘要（自动压缩、:compact）专用模型",
           "type": "string"
         },
+        "decision": {
+          "description": "两个判定优先询问的判断模型（type: systemone），未设只用对话判断（受保护键）",
+          "type": "string"
+        },
         "handoff": {
           "description": "--from 交接摘要专用模型，未设回落 compact 模型",
           "type": "string"
@@ -774,7 +778,8 @@
                   "enum": [
                     "openai",
                     "openai-responses",
-                    "anthropic"
+                    "anthropic",
+                    "systemone"
                   ],
                   "type": "string"
                 },
@@ -894,7 +899,8 @@
             "enum": [
               "openai",
               "openai-responses",
-              "anthropic"
+              "anthropic",
+              "systemone"
             ],
             "type": "string"
           },
@@ -1213,6 +1219,19 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "remove": {
+          "properties": {
+            "trash_max_bytes": {
+              "description": "file_remove 单次移入回收区的字节上限（默认 256MB，可带 KB/MB/GB 后缀，0 不限）；超过时只有用户确认才永久删除，否则拒绝",
+              "type": "string"
+            },
+            "trash_max_total": {
+              "description": "回收区总量上限（默认 2GB，0 不限）；超过时按时间从旧到新淘汰条目",
+              "type": "string"
+            }
+          },
+          "type": "object"
         },
         "session_message": {
           "properties": {

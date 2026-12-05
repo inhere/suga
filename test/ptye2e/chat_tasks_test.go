@@ -74,7 +74,7 @@ func TestChatTasks(t *testing.T) {
 	check(t, "run: did not wait for the 30s task", took < 20*time.Second)
 	// sessions lists the current directory's sessions by default: ask from the
 	// directory the run worked in.
-	listing, _, _ := sugaRun(t, binary, work, env, "session", "list", "--json", "-n", "1")
+	listing, _, _ := sugaRun(t, binary, work, env, "session", "list", "--json", "-n", "1", "--origin", "all")
 	id := ""
 	if m := sessionJSONID.FindStringSubmatch(listing); m != nil {
 		id = m[1]

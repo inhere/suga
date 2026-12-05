@@ -22,6 +22,12 @@ const (
 	// ProviderTypeOpenAIResponses is the OpenAI Responses API
 	// (POST {base_url}/responses), see llm.ResponsesProvider.
 	ProviderTypeOpenAIResponses = "openai-responses"
+	// ProviderTypeSystemOne is a decision model: a System One endpoint that
+	// answers typed questions with per-option probabilities instead of
+	// generating text. It is a model-level type only
+	// (providers.<id>.models.<name>.type), and only models.decision may point at
+	// it (see checkDecisionModels); it cannot serve a chat request.
+	ProviderTypeSystemOne = "systemone"
 )
 
 // ModelConfig is the per-model override under providers.<id>.models.<model>.
@@ -169,7 +175,11 @@ type ModelSettings struct {
 	// models (origin and stall judge), applied on the models.judge path and on
 	// the fallback path alike; "" leaves each path's own level.
 	JudgeThinking string
-	Fallbacks     []ModelSpec
+	// Decision is models.decision: the decision (System One) model the stall and
+	// origin judges ask first, see ProviderTypeSystemOne. nil leaves them to the
+	// dialogue judge; unset is the same as nil.
+	Decision  *ModelSpec
+	Fallbacks []ModelSpec
 }
 
 // presetProviders are the built-in provider ids. api_key comes from KeyEnv.
@@ -295,11 +305,16 @@ func ReadProviders() (map[string]ProviderConfig, error) {
 		if merged.Type == "" {
 			return nil, fmt.Errorf("providers.%s: type is required for a non-preset provider (openai|openai-responses|anthropic)", id)
 		}
+		if merged.Type == ProviderTypeSystemOne {
+			// A provider level systemone would turn every one of its models into a
+			// decision model; the type belongs on the single model.
+			return nil, fmt.Errorf("providers.%s.type: systemone 只能设在模型上", id)
+		}
 		if !validProviderType(merged.Type) {
 			return nil, fmt.Errorf("providers.%s: unsupported type %q (want openai|openai-responses|anthropic)", id, merged.Type)
 		}
 		for key, cfg := range merged.Models {
-			if cfg.Type != "" && !validProviderType(cfg.Type) {
+			if cfg.Type != "" && !validModelType(cfg.Type) {
 				return nil, fmt.Errorf("providers.%s.models.%s: unsupported type %q (want openai|openai-responses|anthropic)", id, key, cfg.Type)
 			}
 		}
@@ -310,6 +325,13 @@ func ReadProviders() (map[string]ProviderConfig, error) {
 
 func validProviderType(t string) bool {
 	return t == ProviderTypeOpenAI || t == ProviderTypeOpenAIResponses || t == ProviderTypeAnthropic
+}
+
+// validModelType is the model-level providers.<id>.models.<name>.type
+// vocabulary: the provider types plus the decision type, which only exists per
+// model.
+func validModelType(t string) bool {
+	return t == ProviderTypeSystemOne || validProviderType(t)
 }
 
 // PromptCacheRetention* are the values providers.<id>.prompt_cache_retention
@@ -664,14 +686,16 @@ func ReadModelSettings(flagModel string) (ModelSettings, error) {
 	if w := unlistedModelWarning("model", main); w != "" {
 		slog.Warn(w)
 	}
-
+	// compactKey is the key that selected the compact model, so a rejection can
+	// name the key the user wrote (compact_model or models.compact).
+	compactKey := ""
 	for _, key := range compactRefKeys {
 		spec, err := resolveModelRef(key, providers, main.Provider.ID)
 		if err != nil {
 			return ModelSettings{}, err
 		}
 		if spec != nil {
-			settings.Compact = spec
+			settings.Compact, compactKey = spec, key
 		}
 	}
 	if settings.Idle, err = resolveModelRef("models.idle", providers, main.Provider.ID); err != nil {
@@ -681,6 +705,9 @@ func ReadModelSettings(flagModel string) (ModelSettings, error) {
 		return ModelSettings{}, err
 	}
 	if settings.Judge, err = resolveModelRef("models.judge", providers, main.Provider.ID); err != nil {
+		return ModelSettings{}, err
+	}
+	if settings.Decision, err = resolveModelRef("models.decision", providers, main.Provider.ID); err != nil {
 		return ModelSettings{}, err
 	}
 	if raw := gkconfig.String("models.judge_thinking"); raw != "" {
@@ -695,7 +722,73 @@ func ReadModelSettings(flagModel string) (ModelSettings, error) {
 		}
 		settings.Fallbacks = append(settings.Fallbacks, spec)
 	}
+	// The decision model is exclusive: it may be used by models.decision and
+	// nowhere else. The checks read the resolved provider type, because the loose
+	// model matching can resolve a short name to a decision model.
+	if err := checkDecisionModels(settings, firstNonEmpty(compactKey, "models.compact"), providers, main.Provider.ID); err != nil {
+		return ModelSettings{}, err
+	}
 	return settings, nil
+}
+
+// checkDecisionModels enforces the decision model's exclusivity: models.decision
+// must resolve to a type: systemone model, and every key that makes a model
+// write text (the main model, the fallbacks, the scenarios, the judge and the
+// sub-agents' model) must not. defaultProvider is the main model's provider.
+func checkDecisionModels(settings ModelSettings, compactKey string, providers map[string]ProviderConfig, defaultProvider string) error {
+	if settings.Decision != nil && settings.Decision.Provider.Type != ProviderTypeSystemOne {
+		return fmt.Errorf("models.decision: %s 不是判断模型，只能指向 type: systemone 的模型", settings.Decision.Ref())
+	}
+	positions := []struct {
+		key  string
+		spec *ModelSpec
+	}{
+		{"model", &settings.Main},
+		{compactKey, settings.Compact},
+		{"models.idle", settings.Idle},
+		{"models.handoff", settings.Handoff},
+		{"models.judge", settings.Judge},
+	}
+	for _, position := range positions {
+		if position.spec == nil {
+			continue
+		}
+		if err := checkNotDecisionModel(position.key, *position.spec); err != nil {
+			return err
+		}
+	}
+	for i, spec := range settings.Fallbacks {
+		if err := checkNotDecisionModel(fmt.Sprintf("fallback_models[%d]", i), spec); err != nil {
+			return err
+		}
+	}
+	// agents.model is resolved by the agent tool itself (internal/wiring); an
+	// unresolvable reference stays that reader's error to report, but a
+	// decision model must be refused here like the other text positions.
+	if ref := strings.TrimSpace(gkconfig.String("agents.model")); ref != "" {
+		if spec, err := ResolveModel(ref, providers, defaultProvider); err == nil {
+			if err := checkNotDecisionModel("agents.model", spec); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkNotDecisionModel rejects a model key that resolved to a decision (System
+// One) model: those models answer typed questions only and cannot write text.
+func checkNotDecisionModel(key string, spec ModelSpec) error {
+	if spec.Provider.Type != ProviderTypeSystemOne {
+		return nil
+	}
+	return fmt.Errorf("%s: %s 是判断模型，只能用于 models.decision", key, spec.Ref())
+}
+
+// mainModelConfigured reports whether the environment or the configuration
+// selects a main model (see ReadModelSettings). Without one the model reader has
+// nothing to resolve, so its cross-checks are skipped.
+func mainModelConfigured() bool {
+	return firstNonEmpty(os.Getenv("SUGA_MODEL"), strings.TrimSpace(gkconfig.String("model"))) != ""
 }
 
 // ContextWindowFor returns providers.<id>.models.<model>.context_window when

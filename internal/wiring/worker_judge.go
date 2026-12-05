@@ -7,12 +7,14 @@ import (
 	"log/slog"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/inhere/suga/internal/originjudge"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/api"
 	"github.com/inhere/suga/pkg/agentcore/redact"
+	"github.com/inhere/suga/pkg/agentcore/tasks"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 	"github.com/inhere/suga/pkg/agentcore/tools/native"
 )
@@ -35,6 +37,9 @@ import (
 //     snippet passes, without counting as confirmed).
 //  6. non-hard dangerous delete: chat asks the danger layer (a typed yes lets
 //     the call run); ACP and sugasdk refuse (V11); trust leaves it to the next layer.
+//     A file_remove too big for the trash (tools.remove.trash_max_bytes) is
+//     asked the same way, in every tier (trash layer); only a yes lets it
+//     delete for good.
 //  7. outside directory (chat with chat.ask_outside_dirs): the outside layer.
 //  8. policy layer: asked when the pre-judgement said Ask (always in sugasdk,
 //     through the host Approver) and the origin question did not already
@@ -50,7 +55,9 @@ type workerApprover struct {
 	background    bool
 	// forward hands a question of a background worker to the person (T7a);
 	// nil refuses: there is no terminal of the main turn to ask on.
-	forward func(ctx context.Context, q tools.WorkerQuestion) (tools.WorkerReply, error)
+	// The answer comes back too, so a refusal can say why (task deny reason,
+	// approval wait timeout).
+	forward func(ctx context.Context, q tools.WorkerQuestion) (tools.WorkerReply, tasks.ApprovalAnswer, error)
 }
 
 func (s *subAgents) newWorkerApprover(req native.AgentRequest, cwd string, clock *personal.PausableClock, ch *workerChanges, run *workerRun) tools.Approver {
@@ -72,7 +79,11 @@ func (a *workerApprover) source() tools.WorkerSource {
 }
 
 // callState records whether a person answered yes to something in this call.
-type callState struct{ human bool }
+type callState struct {
+	human bool
+	// answer is the mailbox answer of a forwarded request (background worker).
+	answer tasks.ApprovalAnswer
+}
 
 func (a *workerApprover) Decide(ctx context.Context, call agentcore.ToolCall, tool agentcore.Tool) (err error) {
 	st := &callState{}
@@ -106,6 +117,10 @@ func (a *workerApprover) Decide(ctx context.Context, call agentcore.ToolCall, to
 		if dangerReason != "" && a.host.approval != tools.ApprovalModeTrust {
 			return a.dangerLayer(ctx, call, tool, dangerReason, st)
 		}
+		// Too big for the trash: asked in every approval tier, like a danger.
+		if over, ok := trashOverflowOf(call, tool); ok {
+			return a.trashLayer(ctx, call, tool, over, st)
+		}
 	}
 	if err := a.outsideLayer(ctx, call, tool, st); err != nil {
 		return err
@@ -131,12 +146,32 @@ func (a *workerApprover) ruleDenied(call agentcore.ToolCall, rule string) error 
 
 // denial classifies a deny answer: a rule that appeared while asking wins and
 // is a refusal; otherwise it is the person's no, which counts toward the limit.
-func (a *workerApprover) denial(ctx context.Context, call agentcore.ToolCall, tool agentcore.Tool) error {
+func (a *workerApprover) denial(ctx context.Context, call agentcore.ToolCall, tool agentcore.Tool, st *callState) error {
 	if verdict, rule := a.classify(ctx, call, tool); verdict == tools.WorkerRuleDeny {
 		return a.ruleDenied(call, rule)
 	}
 	a.ch.addDenied()
-	return tools.Denied("用户拒绝执行 " + call.Name)
+	return tools.Denied(a.denialText(call.Name, st.answer))
+}
+
+// denialText is what the worker model reads when a call is denied. A request
+// the main agent refused with task deny carries its reason (redacted and cut;
+// a generic line without one), a request that waited out the cap says so; every
+// other denial keeps the person's plain refusal.
+func (a *workerApprover) denialText(name string, ans tasks.ApprovalAnswer) string {
+	tr := func(key string, args map[string]any) string {
+		return workerText(a.host.translator, "model.worker.deny."+key, args)
+	}
+	switch {
+	case ans.Outcome == tasks.AnswerTimeout:
+		return tr("timeout", map[string]any{"name": name})
+	case ans.Outcome == tasks.AnswerDeny && ans.By == answeredByMainAgent:
+		if reason := cleanLine(ans.Reason, workerDenyReasonRunes); reason != "" {
+			return tr("reason", map[string]any{"name": name, "reason": reason})
+		}
+		return tr("no_reason", map[string]any{"name": name})
+	}
+	return "用户拒绝执行 " + name
 }
 
 // answered turns a layer's reply into the call's outcome: an allowing reply
@@ -146,7 +181,7 @@ func (a *workerApprover) answered(ctx context.Context, call agentcore.ToolCall, 
 		return err // not a refusal: the approval layer aborts the turn
 	}
 	if reply == tools.WorkerReplyDeny {
-		return a.denial(ctx, call, tool)
+		return a.denial(ctx, call, tool, st)
 	}
 	st.human = true
 	return nil
@@ -155,7 +190,7 @@ func (a *workerApprover) answered(ctx context.Context, call agentcore.ToolCall, 
 // askLayer asks one layer. Foreground: chat asks in place, ACP through the
 // prompt's asker (policy layer only). Background: forward, or refuse. The
 // worker's clock is paused while the person thinks.
-func (a *workerApprover) askLayer(ctx context.Context, call agentcore.ToolCall, tool agentcore.Tool, layer, detail string) (tools.WorkerReply, error) {
+func (a *workerApprover) askLayer(ctx context.Context, call agentcore.ToolCall, tool agentcore.Tool, layer, detail string, st *callState) (tools.WorkerReply, error) {
 	h := a.host
 	q := tools.WorkerQuestion{Call: call, Tool: tool, Cwd: a.cwd, Layer: layer, Detail: detail, Source: a.source()}
 	if a.background {
@@ -163,7 +198,9 @@ func (a *workerApprover) askLayer(ctx context.Context, call agentcore.ToolCall, 
 			return "", a.refuse("no_asker", map[string]any{"name": call.Name})
 		}
 		defer a.clock.Pause()()
-		return a.forward(ctx, q)
+		reply, ans, err := a.forward(ctx, q)
+		st.answer = ans
+		return reply, err
 	}
 	switch {
 	case h.chat != nil:
@@ -195,7 +232,7 @@ func (a *workerApprover) dangerLayer(ctx context.Context, call agentcore.ToolCal
 	if a.host.chat == nil {
 		return a.refuse("danger", map[string]any{"reason": reason})
 	}
-	reply, err := a.askLayer(ctx, call, tool, workerLayerDanger, displaySafe(reason))
+	reply, err := a.askLayer(ctx, call, tool, workerLayerDanger, displaySafe(reason), st)
 	return a.answered(ctx, call, tool, reply, err, st)
 }
 
@@ -210,7 +247,7 @@ func (a *workerApprover) outsideLayer(ctx context.Context, call agentcore.ToolCa
 	if !ok {
 		return nil
 	}
-	reply, err := a.askLayer(ctx, call, tool, workerLayerOutside, displaySafe(pending.Path))
+	reply, err := a.askLayer(ctx, call, tool, workerLayerOutside, displaySafe(pending.Path), st)
 	return a.answered(ctx, call, tool, reply, err, st)
 }
 
@@ -242,7 +279,7 @@ func (a *workerApprover) policyLayer(ctx context.Context, call agentcore.ToolCal
 	if confirmed {
 		return nil // the origin question already showed this call to the person
 	}
-	reply, err := a.askLayer(ctx, call, tool, workerLayerPolicy, "")
+	reply, err := a.askLayer(ctx, call, tool, workerLayerPolicy, "", st)
 	if err == nil && reply != tools.WorkerReplyDeny {
 		// ACP's asker does not re-judge: the rule still wins over the answer.
 		if v, r := a.classify(ctx, call, tool); v == tools.WorkerRuleDeny {
@@ -331,7 +368,7 @@ func (a *workerApprover) originLayer(ctx context.Context, call agentcore.ToolCal
 	if a.parentSession != "" {
 		askCtx = api.WithSessionID(ctx, a.parentSession)
 	}
-	reply, askErr := a.askLayer(askCtx, call, tool, workerLayerOrigin, detail)
+	reply, askErr := a.askLayer(askCtx, call, tool, workerLayerOrigin, detail, st)
 	if err := a.answered(ctx, call, tool, reply, askErr, st); err != nil {
 		return false, err
 	}
@@ -350,6 +387,7 @@ func (a *workerApprover) judgeOrigin(ctx context.Context, call agentcore.ToolCal
 	if runner == nil || a.parentSession == "" {
 		return "", "", nil
 	}
+	judgeStart := time.Now()
 	v, jerr := h.judge.run(ctx, originjudge.Input{
 		UserRequest: runner.LatestTypedRequest(ctx, a.parentSession),
 		Untrusted: originjudge.Material{Tool: call.Name, Category: string(meta.Category), Args: call.Arguments,
@@ -361,11 +399,12 @@ func (a *workerApprover) judgeOrigin(ctx context.Context, call agentcore.ToolCal
 	tokens := v.InTokens + v.OutTokens
 	if jerr != nil {
 		slog.Warn("worker origin judge failed; falling back to the plain screen", "tool", call.Name, "err", jerr)
-		tools.ReportOriginJudge(ctx, "error", "", tokens)
+		tools.ReportOriginJudgeDetail(ctx, tools.OriginJudgeDetail{Decision: "error", Tokens: tokens,
+			Fallback: v.Fallback, MS: time.Since(judgeStart).Milliseconds()})
 		return "", "", nil
 	}
 	reason = displaySafe(redact.Secrets(v.Reason))
-	tools.ReportOriginJudge(ctx, v.Decision, reason, tokens)
+	tools.ReportOriginJudgeDetail(ctx, originJudgeDetail(v, reason, time.Since(judgeStart)))
 	return v.Decision, reason, nil
 }
 

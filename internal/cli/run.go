@@ -201,6 +201,8 @@ func runPersonalWithOptions(ctx context.Context, mode string, opts personalOptio
 	}
 	defer func() { retErr = errors.Join(retErr, runtime.Close()) }()
 	defer taskManager.Close()
+	// Expired trash entries are purged in the background (chat and run).
+	wiring.StartTrashPurge()
 	// The session is opened after the runtime is assembled, so its own
 	// additional directories (--add-dir) are published once it is known,
 	// before the first turn.

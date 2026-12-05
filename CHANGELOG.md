@@ -4,6 +4,24 @@
 
 ## [未发布]
 
+### 新增
+
+- 回收区单次上限（设计 `docs/design/2026-12-04-trash-limits-design.md`，issue `suga-ybqk`）：新配置 `tools.remove.trash_max_bytes`（默认 `256MB`，可带 `KB/MB/GB` 后缀，`0` 不限）。`file_remove` 一次要移进回收区的内容超过它时，不再无声移进回收区，而是直接问人「回收区放不下 <路径>（<大小>，<N> 个文件，上限 <上限>）：永久删除？不可撤销 [y/N]」：问的链路同危险删除（`tools.approval: auto`、`trust` 也问；后台 worker 经 `task approve` 转人），答 `y` 永久删除（不进回收区，`:undo` 显示已永久删除），答 `n`/超时则拒绝；没有人可问的入口（`run`、ACP、SDK 的 Approver）和审批整体关闭时一律拒绝，结果里写明大小与上限并建议拆小。工具只在审批层给出「人已确认永久删除这条路径」的标记（调用上下文里的值，模型无法伪造）时才永久删除；trace 的 `file_remove` 事件记 `remove_permanent=confirmed` 与 `remove_permanent_bytes`。
+- 回收区总量上限：新配置 `tools.remove.trash_max_total`（默认 `2GB`，`0` 不限）。每次 `file_remove` 移入后，回收区总量超过上限时按删除时间从旧到新淘汰条目，直到降到上限以下，刚移入的条目不淘汰；被淘汰的条目在 `:undo` 时按「回收区条目已过期或不存在」处理。清理与淘汰在 `<SUGA_HOME>/trash/.purge.lock` 下进行，拿不到锁就跳过。
+- 回收区启动清理：`chat`、`run`、ACP 进程启动时在后台清一次过期（超过 7 天）的回收区条目，不阻塞启动、出错只记日志、拿不到锁就跳过；以前只有下一次 `file_remove` 才会顺带清理，没人再删除时过期条目会一直留着。
+- `suga data usage` 新增「回收区」一节：条目数、总大小、其中已过期的大小，以及最大的 3 个条目（大小、删除时间、来源路径，取自 `origin.json`）；合计行含回收区；「可处理」给出命令（有过期条目提示 `suga data gc --apply`，总量 ≥ 256MB 再提示 `suga data gc --trash --apply`）；`--json` 新增 `trash` 对象。
+- `suga data gc` 同时处理回收区：不带 `--trash` 时列出并清理过期条目（不带 `--apply` 只预览，与会话部分的语义一致）；`--trash` 清理全部回收区条目，可配合 `--older-than <时长>` 只清早于该时长的条目（带 `--trash` 时 `--older-than` 只作用于回收区、不动会话）；报告里单列「回收区」的条目数与释放字节数。单独运行 `suga data gc`（不带 `--older-than`/`--retention`）现在只处理回收区，不再报用法错误；回收区正被另一个进程清理时跳过。
+- 判断模型（设计 `docs/design/2026-12-04-decision-judge-design.md`，issue `suga-nsht`）：新增配置 `models.decision` 与模型级 `type: systemone`（受保护键，只能写在 `providers.<id>.models.<name>.type` 上）。指向一个只回答带类型问题、返回各选项概率的判断模型（请求发到 `<base_url>/systemone`，本机实测单次 0.6–1.8s）；两个判定器先问它，失败再回退对话判断：中途停下判定（`agents.nudge_judge`）与外部来源裁决（`tools.origin_judge.*`，工具执行前与 worker 审批两处）。判断模型 5 秒内无结果、出错、客户端建不起来或答复不合规（缺项、多余项、概率越界、总和不为 1、`choice` 与概率矛盾）时，本次改用原有对话判断（`models.judge` → `models.compact` → 主模型），判定器原有超时预算不变（20s / 45s）；回合被取消时不回退。判断模型只能用于 `models.decision`，用在主模型、`fallback_models`、`compact_model`/`models.compact`、`models.idle`、`models.handoff`、`models.judge` 或 `agents.model` 会报错（按解析后的模型检查，简写宽松匹配到判断模型也算），`models.decision` 指向普通对话模型也报错；它不出现在 `:model` 切换列表（`suga models` 标 `switch=no`）；改模型级 `type` 时 `suga config set` 当场交叉校验。观测：`suga inspect manifest` 多一行 `decision  <provider>/<model> (type systemone)`；trace 的中途停下判定事件新增 `api`、`p_<选项>`、`fallback`，外部来源裁决的 tool 事件 attrs 新增 `origin_judge_api`、`origin_judge_p_<选项>`、`origin_judge_fallback`、`origin_judge_ms`（回退原因先脱敏再截断到 200 字）；用量只记在事件里，不计入会话预算。未设 `models.decision` 时行为与以前完全一致。公开 API：`pkg/agentcore/tools` 新增 `ReportOriginJudgeDetail(ctx, OriginJudgeDetail)` 承载新字段，`ApprovalReport` 新增 `OriginJudgeAPI`、`OriginJudgeProbs`、`OriginJudgeFallback`、`OriginJudgeMS`，原 `ReportOriginJudge` 签名不变（内部改调新函数）。
+
+### 变更
+
+- `suga session list`（`ls`）的 `--origin` 默认改为只列 chat 会话，`run`/`acp`/`agent` 等会话不再混进默认列表；没有来源记录（`meta.origin` 为空）的旧会话按 chat 算，升级后不会消失。恢复旧行为（列出全部来源）用 `--origin all`；`--origin run|acp|agent|chat` 不变。`--agents` 未给 `--origin` 时列 chat 会话及其子 agent 会话（来源 `agent`）。`--json` 读取 run/acp 会话的脚本需加 `--origin all`（suga-s4wt）。
+
+### 修复
+
+- 后台 worker 的审批请求被 `task deny` 拒绝或等待超时时，worker 模型收到的工具结果现在写明原因：`task deny` 带的 reason（脱敏、截断到 200 字，没给原因时是一句通用说明），或「审批等待超时」；此前只写进事件与主 agent 的 task 结果，worker 不知道为什么被拒。kill 让请求作废、用户在 `task approve` 里拒绝的文案不变（suga-fukd）。
+- 测试稳定性：`TestChatHeldSessionMessageStoredInjected` 不再靠字节流里的提示符和固定的 300ms 判断 B 的上一回合已结束，改为等 trace 的回合数（B 的首个回合结束后才敲入行，敲入行的回合结束后才导出核对）；排队提示的等待沿用字节或屏幕任一满足（suga-npqy）。
+
 ## [0.62.1] - 2026-12-03
 
 补丁版：修复 Windows 上工作区路径带短名时 worker 的两处路径比较（v0.62.0 的 windows-latest CI 失败）。

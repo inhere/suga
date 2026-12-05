@@ -32,7 +32,7 @@ type WorkerQuestion struct {
 	Tool api.Tool
 	// Cwd is the worker's workspace root.
 	Cwd string
-	// Layer is "origin", "danger", "outside" or "policy".
+	// Layer is "origin", "danger", "trash", "outside" or "policy".
 	Layer string
 	// Detail is redacted: the origin snippet and judge reason, the danger
 	// reason, or the outside directory.

@@ -446,6 +446,30 @@ func trashDir() string {
 	return filepath.Join(home, "trash")
 }
 
+// trashLimit reads a trash size limit (tools.remove.trash_max_bytes / _total):
+// "" keeps the default (0 for native.Env), a size with a unit or a byte count
+// sets it, "0" / "off" means no limit (-1 for native.Env). A bad value is a
+// warning and keeps the default.
+func trashLimit(key string) int64 {
+	raw := strings.TrimSpace(gkconfig.String(key))
+	if raw == "" {
+		return 0
+	}
+	n, err := native.ParseMemorySize(raw)
+	if err != nil {
+		slog.Warn("skip "+key, "err", err)
+		return 0
+	}
+	if n == 0 {
+		return -1
+	}
+	return int64(n)
+}
+
+// TrashDir is the file_remove trash directory (<SUGA_HOME>/trash), "" when
+// SUGA_HOME cannot be resolved; `suga data usage` / `data gc` read it.
+func TrashDir() string { return trashDir() }
+
 // nativeEnv reads the tools.* settings native tools are built with. dirs is
 // the session's additional-directory set (--add-dir), which the tools read at
 // every call, so it may still be empty here (nil = none).
@@ -468,6 +492,8 @@ func nativeEnvWithSnapshot(workspace string, dirs *native.AddDirs, snapshotter n
 		AddDirs:           dirs,
 		ReadDeny:          readDeny,
 		TrashDir:          trashDir(),
+		TrashMaxBytes:     trashLimit("tools.remove.trash_max_bytes"),
+		TrashMaxTotal:     trashLimit("tools.remove.trash_max_total"),
 		ReadRoots:         native.RootPaths(roots),
 		Snapshots:         snapshotter,
 		InlineBytes:       inlineOutputBytes(),
