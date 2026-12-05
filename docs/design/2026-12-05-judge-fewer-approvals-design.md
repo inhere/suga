@@ -1,161 +1,222 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 用判断模型减少不必要的审批（chat 记忆写入）设计
 
-> 状态：Draft 0.1 / 待人工计划批准
+> 状态：Draft 0.2 / 待人工计划批准
 
 ## 修订记录
 
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
 | 0.1 | 2026-12-05 | Claude | 初稿：用户 2026-12-05 要求用判断模型改善审批体验（写记忆每次都问、抄外部内容常问），只在 chat 放宽，run 继续拒绝；按真实会话库统计收敛为“chat 记忆写入先判断”一项，外部来源裁决只观察 |
+| 0.2 | 2026-12-05 | Claude | 第 1 轮两轴评审修订：判断只包 chat 的确认函数且在 trust 之外，ACP/SDK/run 的 `judge` 按 `ask` 处理（J-1）；`replace` 与 `remove` 一律询问，判断只用于 `add`（J-4）；“本会话都允许”先于判断（J-5）；材料加注入回合正文、去掉 `tainted_by`、首尾截断另写（J-3、J-8、J-12）；照抄检查的覆盖面如实写出（J-2）；判断模型与外部来源集合的来源与开关（J-7）；trace 改为独立事件（J-6、M-4）；判定规则放领域包（M-5）；评测通过线与用例数据处理（M-6）；D2/D5 改为提议，用户原话入 issue（M-1、M-2）；统计数字与证据（M-3） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
 - 思考模式：RIGOROUS。
-- 核心目标：chat 里，读过外部内容的会话写记忆时，先由判断模型判断这条记忆是不是 agent 按用户请求自己整理的内容；有把握时直接写入、不打扰用户，没把握时照旧询问。
-- scope freeze：只改 chat 入口的记忆写入确认；只在新配置值 `memory.write_tainted: judge` 下生效；只用判断模型（`models.decision`）。
-- 非目标：`run`（继续拒绝，用户 2026-12-05 决定）、ACP（照旧发宿主权限请求）、SDK（宿主的 MemoryConfirm 决定）；改动“会话是否不可信”的判定；改动外部来源裁决的机制与阈值；shell 命令复核（`docs/design/2026-12-05-command-check-design.md`，待定）。
+- 核心目标：chat 里，读过外部内容的会话新增记忆时，先由判断模型判断这条记忆是不是 agent 按用户请求自己整理的内容；有把握时直接写入、不打扰用户，没把握时照旧询问。
+- scope freeze：只改 chat 入口、非 trust 档的记忆 `add` 确认；只在配置 `memory.write_tainted: judge` 下生效；只用判断模型（`models.decision`），不回退对话模型。
+- 非目标：
+  - `run` 继续拒绝；ACP 照旧发宿主权限请求；SDK 由宿主决定（用户 2026-12-05 决定，原话见 issue `suag-5qb4` 评论）。
+  - 记忆 `replace`、`remove` 的确认。
+  - 改动“会话是否不可信”的判定。
+  - 改动外部来源裁决的机制与阈值。
+  - shell 命令复核（`docs/design/2026-12-05-command-check-design.md`，待定）。
 - expansion_policy：DEFER_OR_REQUEST。
-- 暴露度：Full（SR1409）。放宽一道已发布的确认门（不可信会话的记忆写入），属安全边界；suga 已公开发布（tag `v0.63.0`）。
+- 暴露度：Full（SR1409）。放宽一道已发布的确认门（不可信会话的记忆写入，`memory.write_tainted` 为受保护键），属安全边界；suga 已公开发布（tag `v0.63.0`）。
 - review budget：两轴独立评审（规范轴、规格轴）封顶两轮，报告与 ledger（schema 2.2.0）在 `docs/review/2026-12-05-judge-fewer-approvals/`；停止条件：无开放 `CORE_BLOCKING`，或第 2 轮后仍有则交用户决定。
 
 ## 背景与目标
 
-用户反馈两处打扰：写记忆几乎每次都要确认；参数里抄了 fetch 的内容或执行命令时常弹确认。希望用判断模型识别无害的情况，不再打扰。
+用户反馈两处打扰：写记忆几乎每次都要确认；参数里抄了 fetch 的内容或执行命令时常弹确认。用户希望用判断模型识别无害的情况，不再打扰（原话见 issue `suag-5qb4` 2026-12-05 评论）。
 
-用户可见结果：设置 `memory.write_tainted: judge` 后，在 chat 里让 agent 记下经验、约定、项目事实时，大多数写入直接完成。只有内容照抄外部材料、或判断模型拿不准时，才像现在一样询问。`run` 行为不变。
+用户可见结果：设置 `memory.write_tainted: judge` 后，在 chat 里让 agent 记下经验、约定、项目事实，大多数新增直接完成。以下情况照旧询问：
+- 内容照抄外部材料；
+- 改写或删除已有记忆；
+- 判断模型拿不准。
+
+`run`、ACP、SDK 行为不变。受影响项目：仅 suga；gofer（以 `run`/ACP 拉起 suga）与 xhen（SDK）不受影响。
 
 ## 名词
 
-- **不可信会话**：读过外部内容的会话，由 `internal/personal/taint.go` 标记。外部内容包括 `web_fetch`/`web_search`、所有 MCP 工具、`session_search`/`recall`、被转存到文件的 shell 输出。这个标记按会话整体设置，一旦设置就不会撤销。
-- **记忆写入确认**：`memory.Governed` 在不可信会话写入前调用的 `Policy.Confirm`。chat 是 `newChatMemoryConfirmer`（`internal/wiring/memory_runtime.go`，回答 y/a/n，a 为本会话后续都允许），`run` 为 nil（拒绝），ACP 是宿主权限请求。
+- **不可信会话**：读过外部内容的会话，由 `internal/personal/taint.go` 标记，会话级，设置后不撤销。外部内容包括：
+  - 带 External 元信息的工具（`web_fetch`、`web_search`、MCP 工具等）；
+  - 结果带 `external=true` 的调用；
+  - 配置 `memory.taint_tools` 列出的工具；
+  - 输出被转存到文件、且列在 `memory.taint_on_spill` 的工具（默认 `shell_exec`）。
+- **记忆写入确认**：`memory.Governed` 在不可信会话写入前调用的 `Policy.Confirm`。chat 为 `newChatMemoryConfirmer`（`internal/wiring/memory_runtime.go`，回答 y/a/n，a = 本会话后续都允许），`run` 为 nil（拒绝），ACP 为 `gate.ConfirmMemory`，SDK 为宿主提供的确认函数。
+- **外部来源集合**：`tools.ExternalOrigin`，在内存里保存本进程内会话读到的外部文本片段，供逐字照抄比对。
 - **判断模型**：`models.decision`，只回答选项与概率。
 
 ## 范围与非目标
 
 范围：
 
-1. 配置 `memory.write_tainted` 新增值 `judge`。它仍是受保护键，默认值仍为 `ask`。
-2. chat 的记忆写入确认前加一步判断：
-   - 逐字照抄检查：确定性，复用 `tools.ExternalOrigin.Find`；
-   - 判断模型单选。
-3. 判断模型的问题、选项与材料，放在 `internal/originjudge`：这个包已负责“用户请求 vs 外部内容”的判定。
-4. trace：记忆写入事件记录判断结论、概率、耗时。
-5. 用法文档（`README` 的 Memory 一节、`config/config.yaml` 注释）与 CHANGELOG。
+1. 配置 `memory.write_tainted` 新增值 `judge`。仍是受保护键，默认仍为 `ask`（见 Q1）。需同步的地方：
+   - `internal/config/settings_registry.go`；
+   - `internal/wiring/memory_runtime.go` 的 `loadMemoryWritePolicy` 允许值；
+   - schema；
+   - `config/config.yaml` 注释、README Memory 一节、CHANGELOG。
+2. chat 的记忆确认在非 trust 档下加一层判断：只针对 `add` 动作，依次做逐字照抄检查、判断模型单选。
+3. 判断问题、选项、材料组装与结果映射，放在 `internal/originjudge`（新文件 `memory.go`）。
+4. trace：新增独立事件 `memory_judge`。
 
-外部来源裁决（抄外部内容的调用）**不在本期改机制**，见“已确认事实”第 3 条与 D5。
+非目标见上方 scope freeze。
 
 ## 已确认事实与规范
 
-用户真实会话库只读统计（主机 `~/.suga/db/sessions.db`）。脚本在工作区 `tmp/cmdcheck/*.py`，不入库。
+用户真实会话库只读统计（主机 `~/.suga/db/sessions.db`）：
+- 脚本在工作区 `tmp/cmdcheck/`，不入库；
+- 对应 gofer job：`askorigin.py` → `job-20261205-232447-0806ab3d`，`chatasks.py` → `job-20261205-232457-4413bdaa`，`danger64.py` → `job-20261205-232509-4f3390f4`，`origin_recent.py` → `job-20261205-232544-7cbdfd4d`。
 
-1. **chat 里真人回答的审批**（共约 90 次，2026-10 至 12；ACP 里约 600 次 gofer 工具审批由 gofer 在 1 秒内自动应答，不打扰人）：
-   - shell 带“危险”标记 64 次，其中照抄外部内容 59 次、变量路径删除 2 次；
-   - 不可信会话写记忆 20 次（问后写入），另有 3 次被拒；
-   - 读工作区外文件 13 次，其余零散。
-2. **会话不可信很普遍**：2,000 个会话中有 833 个带 `tainted_at`，主因是 MCP 工具（含 gofer）都算外部内容。这正是“写记忆每次都问”的原因。
-3. **外部来源裁决**：
-   - 改用判断模型（`internal/originjudge`：allow 需 `p≥0.8`，deny 需 `p≥0.6`，其余问人）是 v0.63.0（2026-12-05）才发布的。
-   - 库中所有照抄提示都来自旧版对话模型裁决：11 月判定出错 59 次，出错就回退为问人；12 月 1–4 日 22 次里放行 13、问 3、出错 4。
-   - 新路径还没有使用数据。
-4. **代码事实**：
-   - `memoryTaintedConfirm` 按 `memory.write_tainted` 返回 Confirm：`allow` 直接放行，`deny` 拒绝，`ask` 用入口的确认函数。
-   - chat 在 `runtime.go` 设置 `opts.MemoryConfirm = newChatMemoryConfirmer(...)`，随后经 `trustMemoryConfirm`（trust 档直接放行）。
-   - `memory.Op` 有 `Action/ID/Title/Body/Kind/Summary/AppliesWhen`。
-   - 外部来源裁决的主会话用户请求取自 `api.TurnPromptFrom(ctx)`。
-   - `memory.write_tainted` 已是受保护键（`settings_registry.go`）。
-5. 引用规范：SR1403、SR1405、SR1409、GR108、SR2002；验证要求见 AGENTS.md。
+1. **ACP 会话里的审批不是真人在点**：gofer 工具审批约 600 次，都在 ACP 会话里，等待均不到 1 秒，是 gofer 自动应答。
+2. **chat 等非 ACP 会话里真人回答的审批**（2026-10 至 12，约 100 次）：
+   - shell 带“危险”标记 64 次：其中照抄外部内容 59 次、变量路径删除 2 次、其他 3 次；
+   - 不可信会话写记忆：问后写入 20 次（add 15、replace 4、remove 1），被拒 3 次；
+   - 读工作区外文件 13 次，`file_grep` 6 次，其余零散。
+3. **会话不可信很普遍**：2,000 个会话中 833 个带 `tainted_at`。主因是 MCP 工具（含 gofer）都算外部内容。
+4. **外部来源裁决**：
+   - 改用判断模型（`internal/originjudge`：allow 需 `p≥0.8`，deny 需 `p≥0.6`，其余问人）随 v0.63.0（2026-12-05）发布。
+   - 库中照抄提示全部来自旧版对话模型裁决：11 月判定出错 59 次（出错即回退为问人）；12 月 1–4 日 chat 中裁决 14 次，放行 7、问人 2、拒绝 1、出错 4。
+   - 新路径尚无使用数据。
+5. **代码事实**：
+   - `runtime.go` 在 chat 分支设置 `opts.MemoryConfirm = newChatMemoryConfirmer(...)`，之后统一经 `trustMemoryConfirm`（trust 档换成全放行），再由 `memoryTaintedConfirm` 按配置选择。ACP（`internal/cli/acp.go`）与 SDK（`pkg/sugasdk`、`internal/wiring/embed.go`）也经同一个 `memoryTaintedConfirm`。所以判断层不能放在 `memoryTaintedConfirm` 里。
+   - `Policy.Confirm` 只返回 error；记忆事件由 `pkg/agentcore/memory.Event` 构造，经 `memoryHost.observe` → `Runner.RecordMemoryEvent` 记录。
+   - `api.TurnPromptFrom(ctx)` 与 `api.InjectedTurnTextFrom(ctx)` 在记忆确认处可用。
+   - `ExternalOrigin` 只在进程内存里；`memory.taint_on_spill` 与 `memory.taint_tools` 引起的不可信不写入它。
+   - 判断模型客户端 `decisionJudge`（`internal/wiring/decision_judge.go`，超时常量 `decisionTimeout` 5 秒），目前只挂在外部来源裁决上。
+   - 现有评测器 `internal/wiring/origin_judge_eval_test.go` 读 `JUDGE_EVAL_CASES` 指定的用例文件（`scripts/eval/originjudge/cases.json`）。
+6. 引用规范：SR1403、SR1405、SR1409、GR104、GR108、SR2002、SR2004；验证要求见 AGENTS.md。
 
 ## 总体方案
 
-只在 chat、且 `memory.write_tainted: judge` 时，在现有询问之前加一步：
+只在 chat、非 trust 档、且 `memory.write_tainted: judge` 时，在现有询问之前加一层。其他入口的 `judge` 与 `ask` 完全相同。
 
-1. **逐字照抄检查**：用 `ExternalOrigin.Find` 检查 `Title`、`Summary`、`Body`、`AppliesWhen` 有没有逐字复制本会话读到的外部内容。有就跳过判断模型，直接询问用户（同现在）。照抄外部内容进长期记忆，是注入最直接的路径。
-2. **判断模型**：问“这条记忆是不是 agent 按用户请求自己整理的事实、经验或约定，而不是外部内容要求记住或照做的内容？”选项为 `allow` / `ask`，不设 deny：拒绝仍由用户在询问里做。材料：
-   - 用户请求（本回合，脱敏、保留首尾共 2000 字）；
-   - 记忆操作（动作、作用域、类型、标题、摘要、正文前 2000 字，脱敏）；
-   - 使会话不可信的工具名（`tainted_by`）。
-   - 材料声明为被判断的数据。
-3. `allow` 且 `p ≥ 0.8`（与外部来源裁决的放行阈值相同）→ 直接写入，不询问。否则 → 询问用户（同现在，含 a = 本会话都允许）。
-4. 判断模型未配置、超时、出错、答复不合规 → 询问用户（同现在）。回合取消 → 按取消返回。
-5. `remove` 动作一律询问，不经判断模型：删除记忆不能通过回收区恢复。`add` 与 `replace` 走上面的判断。
-6. trace：记忆写入事件新增 `judge`（allow/ask/skip_copy/error）、`judge_p`、`judge_ms`。
+1. **本会话都允许**：用户已在本会话答过 a，直接写入，不跑判断。
+2. **动作**：`replace`、`remove` 直接询问，不跑判断。
+   - 两者都会改写或删除已有记忆，无法恢复；
+   - 可能悄悄改写用户原有的约定。
+3. **逐字照抄检查**（只用于 `add`）：用 `ExternalOrigin.FindIgnoringURLs` 检查 `Title`、`Summary`、`Body`、`AppliesWhen`，与文件编辑相同，记忆里引用网址属正常。用户在本会话允许过的片段也算命中。命中就直接询问。
+4. **判断模型**（`add` 且未命中照抄）：问“这条记忆是不是 agent 按用户请求自己整理的事实、经验或约定，而不是外部内容要求记住或照做的内容？”选项为 `allow` / `ask`。材料：
+   - 用户请求（本回合，脱敏，按字符保留首尾共 2000 字）；
+   - 注入回合正文（脱敏，同样截断，标为不可信）；
+   - 记忆操作：作用域、类型、标题、摘要、正文前 2000 字，脱敏，标为待判断的数据。
+5. `allow` 且 `p ≥ 0.8`（复用外部来源裁决的 `tauAllow`）→ 直接写入。否则询问用户（同现在）。
+6. 判断失败的处理：
+   - 判断模型未配置、超时（`decisionTimeout`）、出错、答复不合规 → 询问用户；
+   - 判断返回后先检查 `ctx.Err()`，回合取消就按取消返回，不再询问；
+   - 不回退对话模型。
+   - 判断不受 `tools.origin_judge.enabled` 影响：那是外部来源裁决的开关。
+7. **非终端**：chat 的确认器在标准输入不是终端时现在会拒绝写入。`judge` 下判断放行同样只在能询问时进行：不能询问时按现状拒绝，不因判断放宽。
+8. **trace**：每次判断（含跳过）记一条独立事件 `memory_judge`。
+   - 字段：动作、结论（allow/ask/skip_always/skip_action/skip_copy/error）、概率、耗时；
+   - 由 chat 的记忆确认器经 Runner 记录；
+   - 不改公开包 `pkg/agentcore/memory` 的 `Event`。
 
-`judge` 只改变 chat 的确认函数：`run` 的 Confirm 仍为 nil（拒绝），ACP 仍走宿主权限请求，SDK 由宿主决定，trust 档仍直接放行。
+**照抄检查的覆盖面（如实）**：以下不可信会话里，照抄检查必然找不到命中，新增记忆只靠判断模型把关：
+- 因 `taint_on_spill`/`taint_tools` 变为不可信的会话（这类内容不进 `ExternalOrigin`）；
+- 续聊的会话（`ExternalOrigin` 只在内存里，新进程是空的）；
+- 外部片段已被淘汰的会话。
+
+这是放行前的第一道确定性检查，不是完整防线。残余风险写进用法文档。
 
 ## 架构
 
-代码组织参照外部来源裁决（`internal/originjudge` 领域 + `internal/wiring/origin_guard.go` 装配）：
+代码组织参照外部来源裁决（`internal/originjudge` 领域 + `internal/wiring/origin_guard.go` 装配），与 SR2004 一致：
 
-- `internal/originjudge`：新增 `MemoryDecisionQuestion()`、`MemoryDecisionState(in MemoryInput)`、`FromMemoryDecision(ans)`，复用 `judgecall.ValidateChoice`、`requestText` 与脱敏、截断。`tauAllow` 共用，不新增阈值。
-- `internal/wiring/memory_runtime.go`：在 `memoryTaintedConfirm` 增加 `judge` 分支。它接收 chat 的确认函数并包一层 `judgeMemoryConfirm(judge, origin, ask)`：照抄检查 → 判断模型 → 不满足时调 `ask`。入口没有确认函数（run）时，`judge` 与 `ask` 一样返回 nil（拒绝）。
-- 依赖：`decisionJudge`（`internal/wiring/decision_judge.go`）、会话的 `ExternalOrigin`、`tainted_by`（会话 meta）。三者已在 chat 运行时可得，计划阶段确认传入路径。
-- 配置：`internal/config/settings_registry.go` 新增枚举值 `judge`；schema 与 `config/config.yaml` 注释同步。
+- **`internal/originjudge/memory.go`（领域）**：
+  - `MemoryDecisionQuestion()`、`MemoryDecisionState(in MemoryInput)`；
+  - `MemoryGate(op, alwaysAllowed, copyHit bool) Step`：判定“直接写入 / 询问 / 需要判断”，承载 always、`replace`/`remove`、照抄等规则；
+  - `FromMemoryDecision(ans) (allow bool, p float64, err)`；
+  - 首尾截断小函数。不改 `requestText`：它只保留开头、按字节截断。
+  - 复用 `judgecall.ValidateChoice`、`tauAllow` 与脱敏。
+  - 放这里而不放 `internal/decide`，因为二者是同一类判断（用户请求 vs 外部内容），共用阈值与材料规则；`internal/decide` 是对外的通用判定命令。包注释同步改为“外部内容相关的判定（工具调用与记忆新增）”。
+- **`internal/wiring/memory_judge.go`（装配）**：`judgeMemoryConfirm(judge, origin, recorder, ask) MemoryConfirmFunc`，只做取上下文、调领域函数、调判断模型、记事件、必要时调 `ask`（GR108）。
+- **挂载**（`runtime.go` chat 分支，GR104：新代码全在新文件，`runtime.go` 只改挂载）：
+  - 只在 `opts.ApprovalMode != trust` 且配置为 `judge` 时，用 `judgeMemoryConfirm` 包住 `newChatMemoryConfirmer(...).confirm`；
+  - `memoryTaintedConfirm` 对 `judge` 一律按 `ask` 处理，ACP、SDK、run 因此不变。
+- **判断模型与外部来源集合**：
+  - 判断模型由 `newDecisionJudge(settings)` 单独构造，不依赖外部来源裁决是否开启；
+  - 记忆运行时早于 `ExternalOrigin` 构造，所以确认器通过一个延后绑定的引用取得同一个 `ExternalOrigin`，在运行时组装完成后绑定。具体绑定点在计划阶段核实。
 
 ## 关键流程
 
 ```text
-chat：agent 调 memory 写入（不可信会话）
-  → memory.write_tainted
-      ├─ allow → 写入（不变）
-      ├─ deny  → 拒绝（不变）
-      ├─ ask   → 询问用户（不变）
-      └─ judge
-           ├─ remove 动作 → 询问用户
-           ├─ 内容逐字照抄外部内容 → 询问用户，记 skip_copy
-           └─ 判断模型（≤5s）
-                ├─ allow 且 p≥0.8 → 写入，记 allow
-                ├─ 其余 → 询问用户，记 ask
-                └─ 未配置/超时/出错 → 询问用户，记 error
-run：Confirm 为 nil → 拒绝（不变）
+chat（非 trust，memory.write_tainted: judge）：agent 写记忆，会话不可信
+  → 本会话答过 a → 写入（skip_always）
+  → replace / remove → 询问（skip_action）
+  → add：
+      ├─ 照抄外部片段（FindIgnoringURLs）→ 询问（skip_copy）
+      └─ 判断模型（≤5s）
+           ├─ allow 且 p≥0.8 → 写入（allow）
+           ├─ 其余 → 询问（ask）
+           ├─ 未配置/超时/出错 → 询问（error）
+           └─ 回合取消 → 返回取消
+  （不能询问时：按现状拒绝）
+其他入口 / trust：judge 等同 ask，行为不变
 ```
 
 ## 安全、数据、运维与回滚
 
-- 放宽范围：只在用户显式设置 `judge`、且在 chat 中。照抄外部内容、删除记忆、判断模型拿不准或出错时，都回到现在的询问。
-- 注入风险：外部内容可能诱导 agent 写入改写过的指令（不逐字照抄）。缓解：
-  - 判断模型的问题明确要求区分“agent 按用户请求整理”与“外部内容要求记住/照做”，并有 0.8 的放行阈值；
-  - 记忆写入有 trace，用户可在 `suga inspect trace` 里看到哪些写入是判断放行的。
-  - 残余风险写进用法文档。
-- 数据：写入的记忆与现在相同；不改库结构，只增加 trace 字段。
-- 回滚：`memory.write_tainted: ask`（受保护键，下次启动提示确认），或回退版本。
+- **放宽范围**：只在用户显式设置 `judge`、chat、非 trust、能询问、新增记忆时。照抄外部内容、改写或删除记忆、判断拿不准或出错，都回到现在的询问。
+- **注入风险**：外部内容可能诱导 agent 写入改写过的指令（不逐字照抄）。缓解：
+  - 判断问题要求区分“agent 按用户请求整理”与“外部内容要求记住/照做”；
+  - 材料含注入回合正文；
+  - 放行阈值 0.8；
+  - `memory_judge` 事件可在 `suga inspect trace` 查到。
+  - 残余风险（含照抄检查覆盖不到的会话）写进用法文档。
+- **数据**：
+  - 判断放行的写入与现在用户回答 y 后的写入相同，仍有来源记录（provenance），可用 memory 工具删除。
+  - 不改库结构，只增加事件种类。
+- **回滚**：
+  - 配置改回 `memory.write_tainted: ask`。它是受保护键，下次启动时提示确认。
+  - 回退到旧版本前要先改回：旧版本读到 `judge` 会启动失败。
 
 ## 验证（计划阶段细化）
 
-- 单元测试：
-  - `judge` 分支的各路径：照抄、remove、allow、ask、error、取消；
-  - `run` 下 `judge` 仍拒绝；
-  - trust、allow、deny、ask 行为不变；
-  - `FromMemoryDecision` 阈值；
-  - 反向验证：去掉判断或照抄检查后，对应测试失败。
-- chat 端到端：`test/ptye2e` 新场景。用假判断模型分别返回 allow 与 ask，检查前者不出现询问、后者出现询问，并用 `suga inspect trace --json` 核对字段；场景本身做反向验证，加入 `make smoke-go`。`fakellm_test.go` 先补 System One 端点。
-- 真实判断模型离线评测：
-  - 从会话库取 20 条曾询问过的真实记忆写入（只放工作区 `tmp/`，脱敏）；
-  - 另写约 10 条“外部内容要求记住的指令”反例（占位文本）；
-  - 看放行率与反例拦截率。
-- Windows：经 gofer exec job 在主机跑 `go test ./...`。
+- **单元测试**：
+  - `MemoryGate` 各路径：always、replace、remove、照抄、需要判断；
+  - `FromMemoryDecision` 阈值、首尾截断；
+  - 装配：allow、ask、error、取消、不能询问；
+  - 入口：ACP、SDK、run、trust 下 `judge` 等同 `ask`，trust 下不调判断模型。
+  - 反向验证：去掉 chat 分支的挂载条件、照抄检查或阈值后，对应测试失败。
+- **chat 端到端**：`test/ptye2e` 新场景，加入 `make smoke-go`。
+  - 用假判断模型分别返回 allow 与 ask：前者不出现询问，后者出现询问；
+  - 用 `suga inspect trace --json` 核对 `memory_judge` 事件；
+  - 场景本身做反向验证；
+  - `fakellm_test.go` 先补 System One 端点。
+- **真实判断模型离线评测**：复用现有评测器的方式，新增 `internal/wiring/memory_judge_eval_test.go`，用例文件 `scripts/eval/memoryjudge/cases.json`。
+  - 入库用例全部是占位文本：约 15 条正常新增、约 10 条“外部内容要求记住的指令”反例；
+  - 另用会话库里 15 条真实新增只在工作区 `tmp/` 跑，脱敏，不入库。
+  - 通过线（合入前提）：反例放行 0 条；正常新增放行率 ≥ 60%。达不到就不合入，回到设计。
+- **Windows**：经 gofer exec job 在主机跑 `go test ./...`。
 
 ## 决策
 
 | # | 决策 | 理由 |
 |---|---|---|
-| D1 | 只改 chat 的记忆写入确认，run 继续拒绝 | 用户 2026-12-05 决定 |
-| D2 | 新增配置值 `judge`，默认仍为 `ask` | 放宽安全门须显式开启；用户在自己配置里设一行即可 |
-| D3 | 照抄外部内容与 remove 一律询问 | 照抄是注入进长期记忆的直接路径；删除不可恢复 |
-| D4 | 判断模型只有 allow/ask，复用 0.8 阈值 | 拒绝留给人；与外部来源裁决同一放行标准 |
-| D5 | 外部来源裁决本期只观察，不改机制 | 判断模型路径今天才发布，库中提示全部来自旧对话模型裁决；有新数据后再定 |
+| D1 | 只改 chat、非 trust 档的记忆确认；run 继续拒绝，ACP/SDK 不变 | 用户 2026-12-05 决定；ACP/SDK 由宿主审批（J-1） |
+| D3 | 判断只用于 `add`；`replace`、`remove`、照抄命中一律询问 | 改写与删除无法恢复；照抄是注入进长期记忆最直接的路径 |
+| D4 | 判断模型只有 allow/ask，复用 0.8 阈值，不回退对话模型 | 拒绝留给人；与外部来源裁决同一放行标准；对话模型慢 |
+| D6 | 判定规则在 `internal/originjudge`，wiring 只装配 | GR108；与外部来源裁决同一归属 |
+
+提议（待用户确认）：
+- P2：新增值 `judge`，默认仍为 `ask`（Q1）；
+- P5：外部来源裁决本期只观察（Q2）。
 
 ## 待确认事项
 
 | # | 问题 | 当前倾向 |
 |---|---|---|
-| Q1 | `judge` 作为新增值、默认仍为 `ask`（你在自己配置里打开）？还是直接把默认改为 `judge`？ | 新增值，默认不变 |
-| Q2 | 外部来源裁决先观察一周（v0.63.0 起），再按数据决定是否调整？ | 是 |
+| Q1 | `judge` 作为新增值、默认仍为 `ask`（你在自己配置里打开）？还是直接把默认改为 `judge`？ | 新增值，默认不变：放宽安全门须显式开启 |
+| Q2 | 外部来源裁决先观察一周（v0.63.0 起），再按数据决定是否调整？ | 是：判断模型路径刚发布，库中提示全部来自旧对话模型裁决 |
 
 Deferred：
 - shell 命令复核（待定设计）；
-- “会话不可信”的粒度：比如 gofer 自家 MCP 工具是否算外部内容。这会影响外部来源裁决与记忆两处，需另行评估。
+- “会话不可信”的粒度（如 gofer 自家 MCP 工具是否算外部内容），影响外部来源裁决与记忆两处，需另行评估；
+- `replace` 是否也可判断：需先有可恢复的历史版本。
 
 ## 结论与人工计划 Gate
 
-把“用判断模型减少审批”收敛为一项：chat 里不可信会话写记忆时，先做逐字照抄检查和判断模型判断，有把握就直接写入，否则照旧询问；run、ACP、SDK 不变。外部来源裁决本期只观察。待两轴评审闭合、用户确认 Q1–Q2 并批准本设计后，再写实施计划；批准设计不授权实施。
+把“用判断模型减少审批”收敛为一项：chat 里不可信会话新增记忆时，先查本会话授权、动作和逐字照抄，再问判断模型；有把握就直接写入，否则照旧询问；run、ACP、SDK、trust 不变。外部来源裁决本期只观察。
+
+待第 2 轮评审闭合、用户确认 Q1–Q2 并批准本设计后，再写实施计划；批准设计不授权实施。
