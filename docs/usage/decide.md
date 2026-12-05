@@ -8,7 +8,7 @@
 
 - 一次调用 = 一个单选问题（或一个打分问题）。不建会话，不写库，不影响 `suga session list` 与用量统计，也不执行工具、不改配置。
 - 先问判断模型（配置键 `models.decision`，System One 接口，本机实测单次 0.6–1.8s）；判断模型未配置、出错、超时或答复不合规时，回退到对话判断（与中途停下判定、外部来源裁决同一条模型链，约 2.5s）。
-- 开通模型的配置就是 `$SUGA_HOME/config.yaml`（`SUGA_CONFIG`）里的 `models.*`，与 `suga run` / `suga chat` 相同；凭据仍在 `$SUGA_HOME/.env`。
+- 数据目录与配置同 suga：`$SUGA_HOME/config.yaml`、`$SUGA_HOME/.env`（`SUGA_CONFIG` 可指定单个配置文件）。
 - 不在范围内：一次多个问题、多选、判定记录入库或统计、`noul`（是/否）题型。多选可表达为同一材料上的多个是/否问题，等出现用例再加。
 
 ## 问题与材料的分工
@@ -168,7 +168,7 @@ suga decide \
 {"choice":"accept","decided_by":"model","threshold_checked":true,"probs":{"accept":0.91,"ignore":0.09},"api":"systemone","fallback":"","reason":"","ms":712,"in_tokens":640,"out_tokens":38}
 ```
 
-阈值改判时只有两个字段变：
+阈值改判时只有 `choice`、`decided_by` 变了（概率是判断模型给出的原值，`threshold_checked` 仍为 `true`）：
 
 ```json
 {"choice":"ignore","decided_by":"threshold","threshold_checked":true,"probs":{"accept":0.62,"ignore":0.38},"api":"systemone","fallback":"","reason":"","ms":690,"in_tokens":640,"out_tokens":40}
@@ -211,7 +211,7 @@ suga decide \
 - `0` 得到选项，`1` 没得到（判定失败/超时/`--no-fallback`），`2` 参数或材料错误（没有调用模型，通常是调用方拼错了请求）。
 - 材料走 `--state-file -` 从标准输入送入，可避免临时文件与超长命令行。
 - 每次调用都会加载配置并按需建客户端，冷启动开销与 `suga run` 同量级；高频场景优先用 SDK。
-- 幅面：一次一个问题。要问多件事就分多次调用，各自带自己的材料。
+- 范围：一次一个问题。要问多件事就分多次调用，各自带自己的材料。
 
 ### xhen（SDK，进程内）
 
