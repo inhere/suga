@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # shell 命令检查（判断模型复核无人确认的高风险命令）设计
 
-> 状态：Draft 0.3 / 待人工计划批准（0.3 为第 2 轮评审后的未复核修订）
+> 状态：Draft 0.3 / **待定**（用户 2026-12-05：本期不做；shell 命令的判断模型复核仍有价值，按使用情况再看。本期改做 `docs/design/2026-12-05-judge-fewer-approvals-design.md`）
 
 ## 修订记录
 
