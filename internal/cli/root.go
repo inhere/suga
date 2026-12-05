@@ -75,6 +75,7 @@ func New(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, build B
 		newInspectCommand(ctx, stdout, stderr),
 		newMemoryCommand(ctx, stdout, stderr),
 		newDataCommand(ctx, stdin, stdout, stderr, build.Version),
+		newDecideCommand(ctx, stdin, stdout, stderr),
 	)
 	return root
 }
