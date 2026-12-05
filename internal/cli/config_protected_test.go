@@ -125,6 +125,27 @@ func TestConfigProtected(t *testing.T) {
 		assert.NotContains(t, body, "origin_judge:")
 	})
 
+	t.Run("model_id follows the protected key flow", func(t *testing.T) {
+		const modelIDKey = "providers.x.models.y.model_id"
+		home := setupConfigCLI(t, "model: openai/config\nproviders:\n  x:\n    type: openai\n    models:\n      y:\n        model_id: m1\n")
+		configPath := filepath.Join(home, "config.yaml")
+		before := readConfigFile(t, configPath)
+
+		t.Run("a suga session refuses it", func(t *testing.T) {
+			t.Setenv("SUGA_SESSION_ID", "session-1")
+			err := runConfigProtected(t, strings.NewReader(""), "config", "set", modelIDKey, "m2")
+			assert.Require(t, assert.Err(t, err))
+			assert.Eq(t, 2, ExitCode(err))
+			assert.StrContains(t, err.Error(), "providers.<id>.models.<name>.model_id")
+			assert.Eq(t, before, readConfigFile(t, configPath))
+		})
+		t.Run("a terminal writes it", func(t *testing.T) {
+			t.Setenv("SUGA_SESSION_ID", "")
+			assert.NoErr(t, runConfigProtected(t, strings.NewReader(""), "config", "set", modelIDKey, "m2"))
+			assert.StrContains(t, readConfigFile(t, configPath), "model_id: m2")
+		})
+	})
+
 	t.Run("a non-protected key is writable without a terminal", func(t *testing.T) {
 		home := setupConfigCLI(t, "model: openai/config\n")
 		t.Setenv("SUGA_SESSION_ID", "")

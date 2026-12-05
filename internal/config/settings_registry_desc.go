@@ -203,7 +203,7 @@ var configKeyDescriptions = map[string]string{
 	"providers.<id>.prompt_cache_retention": "仅 openai-responses 类型：in_memory / 24h，prompt 缓存保留多久",
 	"providers.<id>.compat":                 "网关适配名列表，自动匹配不上时追加",
 
-	"providers.<id>.models.<name>.model_id":          "请求里实际发送的模型 id，便于用短名引用长 id",
+	"providers.<id>.models.<name>.model_id":          "请求里实际发送的模型 id，便于用短名引用长 id（受保护键）",
 	"providers.<id>.models.<name>.type":              "该模型自己的协议类型（受保护键）",
 	"providers.<id>.models.<name>.base_url":          "该模型自己的接口地址（受保护键）",
 	"providers.<id>.models.<name>.context_window":    "该模型的上下文窗口，优先于 provider 级",

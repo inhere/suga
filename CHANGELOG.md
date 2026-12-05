@@ -15,6 +15,7 @@
 
 ### 变更
 
+- `providers.<id>.models.<name>.model_id` 成为受保护键：判断/对话模型实际请求的模型由它决定，`suga config set` 改它需要按受保护键流程确认，启动时改动会在横幅提示。升级后新增的受保护键按初次登记处理、不提示：快照记录受保护键表的代际，旧快照里没有的新键不算变化，首次比较时把当前值补写进快照，之后的修改照常发现（suga-3c27）。
 - `suga session list`（`ls`）的 `--origin` 默认改为只列 chat 会话，`run`/`acp`/`agent` 等会话不再混进默认列表；没有来源记录（`meta.origin` 为空）的旧会话按 chat 算，升级后不会消失。恢复旧行为（列出全部来源）用 `--origin all`；`--origin run|acp|agent|chat` 不变。`--agents` 未给 `--origin` 时列 chat 会话及其子 agent 会话（来源 `agent`）。`--json` 读取 run/acp 会话的脚本需加 `--origin all`（suga-s4wt）。
 - chat 会话短名称的随机后缀由 2 位改为 3 位（如 `suga-k7m`，每个目录 46656 个，原来 1296 个容易撞名）。已存的短名称不变，续接沿用。
 

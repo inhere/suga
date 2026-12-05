@@ -721,7 +721,7 @@
                   "type": "integer"
                 },
                 "model_id": {
-                  "description": "请求里实际发送的模型 id，便于用短名引用长 id",
+                  "description": "请求里实际发送的模型 id，便于用短名引用长 id（受保护键）",
                   "type": "string"
                 },
                 "price": {

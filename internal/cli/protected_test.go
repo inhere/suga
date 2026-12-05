@@ -59,8 +59,8 @@ func TestRunProtectedNoticeOnStderr(t *testing.T) {
 	t.Cleanup(provider.Close)
 	setTestProvider(t, provider.URL)
 	t.Chdir(t.TempDir())
-	before, err := os.ReadFile(snapshotPath)
-	assert.Require(t, assert.NoErr(t, err))
+	before := readSnapshotFile(t, snapshotPath)
+	var err error
 
 	var stdout, stderr bytes.Buffer
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -70,9 +70,10 @@ func TestRunProtectedNoticeOnStderr(t *testing.T) {
 	assert.StrContains(t, stderr.String(), "安全相关配置自上次确认以来有变化：tools.read_roots")
 	assert.StrContains(t, stderr.String(), filepath.Join("config.yaml"))
 	// run reports the change, it does not confirm it.
-	after, err := os.ReadFile(snapshotPath)
-	assert.Require(t, assert.NoErr(t, err))
-	assert.Eq(t, string(before), string(after))
+	// (The legacy snapshot only gains the table generation; its keys stay.)
+	after := readSnapshotFile(t, snapshotPath)
+	assert.Eq(t, before.Keys, after.Keys)
+	assert.Eq(t, before.File, after.File)
 }
 
 // TestACPProtectedNoticeOnce: ACP opens a runtime for every prompt, so the same
