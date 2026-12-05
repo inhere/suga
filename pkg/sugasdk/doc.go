@@ -94,7 +94,9 @@
 // judge answers instead, the result carries that fact (API "chat",
 // ThresholdChecked=false, Fallback the reason) and the choice is not overridden:
 // a caller that needs the threshold honoured passes NoFallback, which makes such
-// a call fail instead. Scores are only comparable across one caller's own use.
+// a call fail instead. In a scoring request API tells an expected score (the
+// decision model, Choice the most likely tier) from the chat judge's single tier
+// (Score is then that tier).
 //
 // # Tool invocations
 //

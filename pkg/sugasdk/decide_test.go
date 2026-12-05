@@ -139,6 +139,14 @@ func TestDecide(t *testing.T) {
 		assert.True(t, errors.Is(err, decide.ErrInvalid), "want decide.ErrInvalid, got %v", err)
 	})
 
+	t.Run("ScoreMin without ScoreMax stays a single-choice request", func(t *testing.T) {
+		got := stubDecide(t, func(decide.Request) (decide.Result, error) { return decide.Result{}, nil })
+		_, err := engine.Decide(ctx, DecideRequest{Question: "q", ScoreMin: 3,
+			Options: []DecideOption{{ID: "a", Desc: "a"}, {ID: "b", Desc: "b"}}})
+		assert.NoErr(t, err)
+		assert.Nil(t, got.Score, "a zero ScoreMax keeps the single-choice mode (0 is a valid lower end)")
+	})
+
 	t.Run("a parameter error wraps ErrDecideInvalid and keeps the result", func(t *testing.T) {
 		// The domain's own validation error: an empty question, which wiring
 		// returns before any model is called.
