@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 对外判定命令 suga decide（suga-aj2v） 设计
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.3 / 待人工计划批准
 
 ## 修订记录
 
@@ -9,13 +9,14 @@
 |---|---|---|---|
 | 0.1 | 2026-12-05 | Claude | 初稿 |
 | 0.2 | 2026-12-05 | Claude | 处理第 1 轮合并轴评审（PASS，无阻断项）：结果加 `threshold_checked`，文本模式在阈值未检验时写 stderr 警告；写明对话判断 provider 的装配来源；退出码与失败 JSON 逐项定义；材料整体再脱敏、限长按脱敏后计；ctx 到期不回退；参数校验细则；`internal/decide` 分层测试 |
+| 0.3 | 2026-12-05 | Claude | 用户确认 Q1 选 A、Q2 不留记录；`--question` 加短选项 `-q`；按用户提问新增打分模式 `--score <最低>..<最高>`（选项为各分档，输出期望分）；写明材料与问题的分工 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
 文档工作声明（SR1108、SR1408）：
 
 - 思考模式：`RIGOROUS`。
-- 核心目标：suga 之外的调用方（gofer 的准入与跟进、xhen 经 SDK）可以用一次调用，让 suga 按已配置的判断模型从给定选项里选一个，拿到选项、概率和来源。
+- 核心目标：suga 之外的调用方（gofer 的准入与跟进、xhen 经 SDK）可以用一次调用，让 suga 按已配置的判断模型从给定选项里选一个，或按分档打分，拿到结果、概率和来源。
 - scope freeze：新增 `suga decide` 命令、`pkg/sugasdk` 的同名方法、承载二者的判定领域包与装配，以及用法文档。复用 suga-nsht 已有的判断模型客户端、校验和回退链。
 - 不在范围：gofer、xhen 侧的接入代码（各自会话按本文的契约实现）；多问题批量判定；判定结果入库与统计；改动 stall judge、origin judge。新需求记为 deferred 或请用户扩围。
 - 评审预算与停止条件：一轮合并轴评审；有 `CORE_BLOCKING` 时修订后再做一轮闭合确认，仍有阻断项时交用户决定。
@@ -36,14 +37,16 @@ suga-nsht 让 stall judge、origin judge 先问判断模型（`models.decision`�
 
 - **判断模型**、**System One**、**对话判断**：同 `docs/design/2026-12-04-decision-judge-design.md`。
 - **调用方**：执行 `suga decide` 或调用 SDK 的程序（gofer、xhen、脚本）。
-- **材料**（state）：调用方交给模型参考的数据，不是指令。
+- **问题**（question）：要判断什么、按什么标准判断，由调用方写，视为可信指令。
+- **材料**（state）：被判断的对象本身（一条消息、一段 PR 描述、一次任务输出），原样对应 System One 请求的 `state`。它不是对问题的补充说明，而是判断的对象；按不可信数据处理，里面的文字不会被当成指令。问题里需要的背景要写进问题本身。
+- **打分**：把一个整数区间的每一档当作一个选项做单选，按各档概率求期望分。
 - **阈值改判**：判断模型给出的选项概率低于调用方要求时，结果改为调用方指定的保守选项。
 
 ## 范围与非目标
 
 范围：
 
-- `suga decide` 命令：参数、输入、输出 JSON、退出码。
+- `suga decide` 命令：参数、输入、输出 JSON、退出码；单选与打分两种模式。
 - `pkg/sugasdk`：`(*Engine).Decide`，与命令同一实现、同一结果结构。
 - 判定领域包：请求校验、材料脱敏与限长、构造 System One 问题、对话判断的提示词与解析、阈值改判。
 - 装配：按配置选判断模型与对话判断模型，沿用 nsht 的超时与回退规则。
@@ -52,7 +55,7 @@ suga-nsht 让 stall judge、origin judge 先问判断模型（`models.decision`�
 非目标：
 
 - gofer 的准入接入、xhen 的决策台账接入。
-- 一次多个问题；`type` 以外的问题类型（System One 的其他 type）。
+- 一次多个问题（含多选：可表达为同一材料上的多个是/否问题，等出现用例再加）；System One 的 `noul`（是/否）类型，二选一的单选已能覆盖。
 - 判定记录入库、`suga inspect` 查看判定历史、用量统计计入。
 - 新的配置键。
 
@@ -80,7 +83,8 @@ suga-nsht 让 stall judge、origin judge 先问判断模型（`models.decision`�
 2. 配置了 `models.decision` 时先问判断模型（5s 短超时），答复用 `judgecall.ValidateChoice` 校验。
 3. 判断模型未配置、出错、超时或答复无法识别时，回退到对话判断（与 stall/origin 同一模型链）。对话判断要求模型只回一行 JSON：`{"choice":"<id>","reason":"…"}`，`choice` 必须是选项之一。调用方加 `--no-fallback` 时不回退，直接报错。
 4. 判断模型的答复若设了 `--min-prob`：所选选项概率低于它时，改判为 `--else` 指定的选项，并在结果里标出。对话判断没有概率，阈值无法检验：结果里 `threshold_checked=false`，文本模式另在标准错误写一行警告；是否接受由调用方决定（见 Q1）。
-5. 结果写到标准输出（`--json` 为一行 JSON，否则只输出选中的 `id`），过程中不建会话、不写库。
+5. 打分模式（`--score`）：选项由区间自动生成，判断模型答复按同样规则校验，结果给出最可能的分档与期望分；对话判断回退时只给它选的分档。
+6. 结果写到标准输出（`--json` 为一行 JSON，否则只输出选中的 `id`），过程中不建会话、不写库。
 
 ## 架构
 
@@ -103,16 +107,21 @@ suga-nsht 让 stall judge、origin judge 先问判断模型（`models.decision`�
 ### 命令
 
 ```text
-suga decide --question <说明> --option <id>=<说明> --option <id>=<说明> [...]
+suga decide -q <说明> --option <id>=<说明> --option <id>=<说明> [...]
             [--state-file <路径>|-] [--min-prob <0..1> --else <id>]
             [--no-fallback] [--timeout 30s] [--json]
+
+suga decide -q <说明> --score <最低>..<最高> [--option <分>=<该档说明> ...]
+            [--state-file <路径>|-] [--no-fallback] [--timeout 30s] [--json]
 ```
 
+- `-q` 是 `--question` 的短选项。
 - `--option` 至少 2 个、最多 8 个；按第一个 `=` 切分，`id` 只允许 `[a-z0-9_-]{1,32}`，不得重复，说明不得为空（说明里可以再含 `=`）。`--question` 不得为空。
 - 材料：`--state-file` 读文件，`-` 读标准输入；必须是合法 UTF-8。去掉首尾空白后以 `{` 开头的按 JSON 对象解析（解析失败报参数错误，不降级为文本）；其余整段作为 `{"text": "<内容>"}`。不给或内容为空时材料为空对象。
 - 脱敏：键和字符串值都经 `redact.Secrets`，序列化后整段再脱敏一次（同 origin judge）。限长按脱敏后序列化的字节数计，超过 32 KiB 报参数错误，不截断（截断会改变判定依据，交调用方自己取舍）。
 - 对话判断提示词里，材料块用每次随机生成的分隔标记包住；材料中出现同样的标记时换一个重生成，材料无法伪造块的结束。
 - `--min-prob` 取值 (0, 1]，NaN 或越界报参数错误；与 `--else` 必须同时给出，`--else` 必须是选项之一。
+- 打分模式：`--score` 取两个整数 `最低..最高`，`0 ≤ 最低 < 最高 ≤ 10`，共 2–11 档，每档是一个选项，`id` 为分数本身。默认每档说明为“<分>分（<最低> 最差，<最高> 最好）”；`--option <分>=<说明>` 可覆盖某档的说明（锚点，例如 `1=缺少关键信息`、`5=可以直接开工`），分不在区间内报参数错误。与 `--min-prob`/`--else` 互斥（阈值由调用方按分数自行比较）。
 - `--timeout` 是整次判定的上限（含回退），默认 30s，最小 1s；判断模型自身仍是 5s 短超时（取二者较小值）。
 
 ### 输出
@@ -126,6 +135,7 @@ suga decide --question <说明> --option <id>=<说明> --option <id>=<说明> [.
 
 - `choice`：最终选项。
 - `decided_by`：`model`（模型选的，判断模型或对话判断）或 `threshold`（判断模型的概率低于 `--min-prob`，改判为 `--else`）。
+- 打分模式另有：`score`（判断模型时为期望分 Σ 分×概率，保留两位小数；对话判断时为它选的分档）与 `score_range`（`[最低, 最高]`）；`choice` 为概率最高的分档，`decided_by` 为 `model`。单选模式不输出这两个字段。
 - `threshold_checked`：设了 `--min-prob` 且答复来自判断模型时为 `true`；设了 `--min-prob` 但答复来自对话判断时为 `false`；没设时省略。
 - `probs`：判断模型的各选项概率；对话判断时为 `null`。
 - `api`：`systemone` 或 `chat`。
@@ -183,17 +193,17 @@ res, err := engine.Decide(ctx, sugasdk.DecideRequest{
 - D2 阈值只作用于判断模型的答复，低于 `--min-prob` 改判为 `--else`。对话判断的答复不受阈值约束、原样返回，以 `api=chat`、`threshold_checked=false` 和文本模式的 stderr 警告标出；需要严格概率的调用方用 `--no-fallback`。理由：与 origin judge 对对话判断的处理一致，且对话判断不给概率，强行套阈值只能全部改判，回退就失去意义。
 - D3 不写库、不建会话。事件表要求会话；为判定造伪会话会混进 `session ls` 与用量统计。调用方已有自己的记录。入库与统计列为 deferred。
 - D4 材料超过 32 KiB 直接报错，不截断。
+- D6 打分用单选实现：System One 只有单选与是/否两种问题，分档单选的各档概率能直接给出期望分，比让对话模型写分数更稳；分档上限 11（0..10）。期望分是否随材料质量单调变化，在实施中用少量真实用例验证（见计划）。
 - D5 SDK 用 `(*Engine).Decide`，复用 `Engine` 已加载的配置；不另开包级函数。
 
 ## 待确认事项
 
-- Q1（核心）D2 的阈值语义，二选一：
-  - A（推荐）回退时原样返回对话判断的选项，`threshold_checked=false` 并在 stderr 警告。风险：只看标准输出、不加 `--json` 也不加 `--no-fallback` 的 shell 调用方，会把对话判断的答复当成过了阈值。
-  - B 设了 `--min-prob` 就默认不回退（等于自动 `--no-fallback`），要回退须显式加 `--fallback`。更保守，代价是判断模型约 2% 的超时会直接变成失败（退出码 1）。
-- Q2（核心）D3：判定不入库、不进 trace（推荐），还是需要在 suga 侧留记录（需要额外设计存放位置与查看方式）？
+- Q1 已定（用户 2026-12-05）：选 A，回退时原样返回对话判断的选项，`threshold_checked=false` 并在 stderr 警告（D2）。
+- Q2 已定（用户 2026-12-05）：不留记录（D3）。
+- Q3（待确认）打分模式（D6）按本文的 `--score` 形式加入本期，还是另开 issue？
 
-非核心、按默认处理：选项上限 8、材料上限 32 KiB、默认总超时 30s，实施中如评测不合适再调整并记入修订记录。
+非核心、按默认处理：选项上限 8（打分 11 档）、材料上限 32 KiB、默认总超时 30s，实施中如评测不合适再调整并记入修订记录。
 
 ## 结论与人工计划 Gate
 
-第 1 轮合并轴评审结论 PASS（无 `CORE_BLOCKING`），7 条 `CORE_CORRECTIVE` 已在 0.2 处理（未复核修订）；其中 `threshold_checked` 与 stderr 警告改变了输出契约，Q1、Q2 定下后与之一并做一轮纠正确认再写计划。本设计提出新增 `suga decide` 与 `(*Engine).Decide`，复用 nsht 的判断模型与回退链，对外给出一行 JSON 的判定结果。Q1、Q2 需要用户确认；确认并批准本设计后才写实施计划，计划批准后才实施。
+第 1 轮合并轴评审结论 PASS（无 `CORE_BLOCKING`），7 条 `CORE_CORRECTIVE` 已在 0.2 处理（未复核修订）；其中 `threshold_checked` 与 stderr 警告改变了输出契约，批准后与 0.3 的改动一并做一轮纠正确认再写计划。本设计提出新增 `suga decide` 与 `(*Engine).Decide`，复用 nsht 的判断模型与回退链，对外给出一行 JSON 的判定结果。Q1、Q2 已定；Q3 与本设计一并确认。批准后先做一轮纠正确认评审，再写实施计划，计划批准后才实施。
