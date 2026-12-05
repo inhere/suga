@@ -239,7 +239,12 @@ func TestPipelineEvents(t *testing.T) {
 			hookSpec{label: "l1", mode: "timeout", timeout: 200}, hookSpec{label: "l2", mode: "silent"})
 		response := p.Call(context.Background(), Event{Name: "SessionStart"})
 
-		assert.Eq(t, []string{"l0", "l1", "l2"}, startedLabels(t, logPath, "SessionStart"))
+		// l1's own start line is not asserted: under load its 200ms bound can
+		// expire before the child process writes it (suga-s55b). Runs[1] being
+		// ErrTimedOut below is what proves the entry was started and cut off.
+		started := startedLabels(t, logPath, "SessionStart")
+		assert.Contains(t, started, "l0")
+		assert.Contains(t, started, "l2")
 		// The killed command never reached its "end" line, the next one did.
 		assert.False(t, hookLogHasLine(t, logPath, "l1 SessionStart end"), "the timed out entry was killed")
 		assert.True(t, hookLogHasLine(t, logPath, "l2 SessionStart end"), "the next entry ran to its end")
