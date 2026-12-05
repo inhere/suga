@@ -65,6 +65,39 @@
 // Engine.Pin keeps a session and its history out of both automatic garbage
 // collection modes until the host clears the marker, regardless of origin.
 //
+// # Decisions
+//
+// Engine.Decide answers one caller-supplied question from a set of options (or
+// scores it over an integer range) with suga's two decision paths: the decision
+// model models.decision (System One) first, then the chat judge as the fallback.
+// It is the same implementation as the `suga decide` command, so DecideResult
+// carries the command's JSON fields and ErrDecideInvalid marks the requests the
+// command rejects with exit code 2.
+//
+// A decision opens no session and writes nothing to the store: it only reads the
+// configuration and calls models. The models come from the configuration file,
+// not from EngineOptions.Model or SessionOptions.Model - those pick the main
+// model of a session, which a decision is not - so a host may call Decide on an
+// engine that owns no session at all. The material (DecideRequest.State) is
+// treated as untrusted data: it is redacted on both paths and never read as
+// instructions; the caller puts whatever background the question needs into
+// DecideRequest.Question.
+//
+//	res, err := engine.Decide(ctx, sugasdk.DecideRequest{
+//	    Question: "这条消息是否需要接成工作项？",
+//	    Options:  []sugasdk.DecideOption{{ID: "accept", Desc: "…"}, {ID: "ignore", Desc: "…"}},
+//	    State:    map[string]any{"message": text},
+//	    MinProb:  0.8, Else: "ignore",
+//	})
+//
+// A threshold only applies to the decision model's probabilities. When the chat
+// judge answers instead, the result carries that fact (API "chat",
+// ThresholdChecked=false, Fallback the reason) and the choice is not overridden:
+// a caller that needs the threshold honoured passes NoFallback, which makes such
+// a call fail instead. In a scoring request API tells an expected score (the
+// decision model, Choice the most likely tier) from the chat judge's single tier
+// (Score is then that tier).
+//
 // # Tool invocations
 //
 // The runtime gives every tool call an invocation id and puts it in the
@@ -93,5 +126,6 @@
 // result, steering, the session card, compaction, session search and listing,
 // and the memory store. It does not offer the chat terminal, hooks beyond
 // agentcore.Hook, ACP or the MCP server gate; a host that needs those runs the
-// CLI or the ACP server instead.
+// CLI or the ACP server instead. Engine also offers one-off decisions
+// (Engine.Decide).
 package sugasdk

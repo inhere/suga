@@ -82,6 +82,7 @@ providers:
 ```
 
 - 单轮：`suga run --prompt "概括一下这个项目"`（只读）、`suga run --allow-write --prompt "修好失败的测试"`、`suga run --resume <session-id> --prompt "继续"`；`--max-steps` 限制本轮步数（默认 240）。不写子命令时带 prompt 即为 `run`：`suga -p "..."`、`suga --yolo -m <模型> -p "..."` 等价 `suga run …`（选项中任意位置出现 `-p`/`--prompt`；没有 prompt 的前置选项仍是 `chat`）。
+- 一次性判定：`suga decide -q "这条消息要不要接？" --option accept=要 --option ignore=不要 --state-file msg.txt --json` 让判断模型从给定选项里选一个，或用 `--score 1..5` 打分，返回一行 JSON（选项或期望分、概率、走的哪条路、耗时）；不建会话、不写库，详见 [docs/usage/decide.md](docs/usage/decide.md)。
 - 完整字段样例见 [config/config.yaml](config/config.yaml)；`suga inspect manifest` 显示完整的生效能力。
 
 ## Chat
