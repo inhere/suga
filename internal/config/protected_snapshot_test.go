@@ -1,6 +1,7 @@
 package axconfig
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -384,5 +385,83 @@ func TestProtectedPathNormalize(t *testing.T) {
 		absolute, err := protectedSnapshotPath(filepath.Join(cwd, "chosen.yaml"))
 		assert.NoErr(t, err)
 		assert.Eq(t, relative, absolute)
+	})
+}
+
+// writeLegacySnapshot writes a snapshot in the layout before the "gen" field
+// existed: only version, mode, keys and file.
+func writeLegacySnapshot(t *testing.T, path string, digest ProtectedDigest) {
+	t.Helper()
+	keys := map[string]string{}
+	for key, sum := range digest.Keys {
+		keys[key] = sum
+	}
+	payload, err := json.Marshal(map[string]any{
+		"version": protectedSnapshotVersion, "mode": digest.Mode, "keys": keys, "file": digest.File,
+	})
+	assert.Require(t, assert.NoErr(t, err))
+	assert.Require(t, assert.NoErr(t, os.WriteFile(path, payload, 0o600)))
+}
+
+// TestProtectedSnapshotUpgrade covers keys that became protected after the
+// snapshot was written: no false alarm, but a baseline right away.
+func TestProtectedSnapshotUpgrade(t *testing.T) {
+	const modelIDKey = "providers.x.models.y.model_id"
+	body := func(modelID, baseURL string) string {
+		return "providers:\n  x:\n    base_url: " + baseURL + "\n    models:\n      y:\n        model_id: " + modelID + "\n"
+	}
+	// legacy builds the old snapshot of the old config: no model_id key, no gen.
+	legacy := func(t *testing.T) (string, string) {
+		t.Helper()
+		configPath, snapshotPath := protectTestPaths(t)
+		old := protectTestConfig(t, configPath, body("m1", "https://a.test"))
+		delete(old.Keys, modelIDKey)
+		writeLegacySnapshot(t, snapshotPath, old)
+		return configPath, snapshotPath
+	}
+
+	t.Run("a new protected key is not reported and is recorded", func(t *testing.T) {
+		configPath, snapshotPath := legacy(t)
+		cur := protectTestDigest(t, body("m1", "https://a.test"))
+		change, err := CompareProtected(configPath, cur)
+		assert.NoErr(t, err)
+		assert.True(t, change.Empty(), "keys: %v", change.Keys)
+
+		stored, err := readProtectedSnapshot(snapshotPath)
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, cur.Keys[modelIDKey], stored.Keys[modelIDKey])
+		assert.Eq(t, protectedGeneration, stored.Gen)
+	})
+
+	t.Run("a later edit of the new key is reported", func(t *testing.T) {
+		configPath, _ := legacy(t)
+		_, err := CompareProtected(configPath, protectTestDigest(t, body("m1", "https://a.test")))
+		assert.NoErr(t, err)
+		change, err := CompareProtected(configPath, protectTestDigest(t, body("m2", "https://a.test")))
+		assert.NoErr(t, err)
+		assert.Eq(t, []string{modelIDKey}, change.Keys)
+	})
+
+	t.Run("an old protected key changed under an old snapshot is still reported", func(t *testing.T) {
+		configPath, snapshotPath := legacy(t)
+		change, err := CompareProtected(configPath, protectTestDigest(t, body("m1", "https://b.test")))
+		assert.NoErr(t, err)
+		assert.Eq(t, []string{"providers.x.base_url"}, change.Keys)
+
+		// The changed key is not absorbed: the snapshot keeps the old digest.
+		stored, err := readProtectedSnapshot(snapshotPath)
+		assert.Require(t, assert.NoErr(t, err))
+		old := protectTestDigest(t, body("m1", "https://a.test"))
+		assert.Eq(t, old.Keys["providers.x.base_url"], stored.Keys["providers.x.base_url"])
+	})
+
+	t.Run("a snapshot of the current generation reports a new key", func(t *testing.T) {
+		configPath, _ := protectTestPaths(t)
+		first := protectTestConfig(t, configPath, "providers:\n  x:\n    base_url: https://a.test\n")
+		_, err := CompareProtected(configPath, first)
+		assert.NoErr(t, err)
+		change, err := CompareProtected(configPath, protectTestDigest(t, body("m1", "https://a.test")))
+		assert.NoErr(t, err)
+		assert.Eq(t, []string{modelIDKey}, change.Keys)
 	})
 }

@@ -167,7 +167,6 @@ var protectedClassification = map[string]string{
 	"providers.<id>.timeouts.request":                "provider_tuning",
 	"providers.<id>.timeouts.response_header":        "provider_tuning",
 	"providers.<id>.timeouts.stream_idle":            "provider_tuning",
-	"providers.<id>.models.<name>.model_id":          "provider_tuning",
 	"providers.<id>.models.<name>.context_window":    "provider_tuning",
 	"providers.<id>.models.<name>.max_output_tokens": "provider_tuning",
 	"providers.<id>.models.<name>.thinking_style":    "provider_tuning",
@@ -262,6 +261,8 @@ var protectedClassification = map[string]string{
 	// are as protected as models.judge_thinking.
 	"providers.<id>.thinking":               "judge",
 	"providers.<id>.models.<name>.thinking": "judge",
+	// model_id picks the model a judge/decision/chat model really calls.
+	"providers.<id>.models.<name>.model_id": "judge",
 
 	// other_protected: protected keys that fit none of the groups above.
 	"log.file": "other_protected",

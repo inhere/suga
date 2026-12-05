@@ -366,7 +366,11 @@ var providerKeyDescriptors = map[string]ConfigKey{
 }
 
 var providerModelKeyDescriptors = map[string]ConfigKey{
-	"model_id":          {Pattern: "providers.<id>.models.<name>.model_id", Type: ConfigTypeString, Writable: true, Reader: "providers"},
+	// model_id is Protected: it decides which model a request really goes to,
+	// so a judge/decision/chat model that points at a provider model can be
+	// redirected by changing it. Added in protected generation 2 (see
+	// protectedPatternSince).
+	"model_id":          {Pattern: "providers.<id>.models.<name>.model_id", Type: ConfigTypeString, Writable: true, Reader: "providers", Protected: true},
 	"type":              {Pattern: "providers.<id>.models.<name>.type", Type: ConfigTypeEnum, Writable: true, Reader: "providers", Protected: true},
 	"base_url":          {Pattern: "providers.<id>.models.<name>.base_url", Type: ConfigTypeString, Writable: true, Reader: "providers", Protected: true},
 	"context_window":    {Pattern: "providers.<id>.models.<name>.context_window", Type: ConfigTypeInt, Writable: true, Reader: "providers"},

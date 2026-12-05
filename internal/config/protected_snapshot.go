@@ -32,7 +32,20 @@ const (
 	// protectedDefaultSnapshotName is the snapshot of SUGA_HOME/config.yaml; any
 	// other SUGA_CONFIG file is named after the hash of its normalized path.
 	protectedDefaultSnapshotName = "default.json"
+
+	// protectedGeneration is the generation of the protected key table. Bump it
+	// when a key becomes protected and register the pattern in
+	// protectedPatternSince, so upgrading does not report that key as changed.
+	protectedGeneration = 2
 )
+
+// protectedPatternSince maps a protected pattern to the generation that made it
+// protected. A pattern absent here has been protected since generation 1 (the
+// first table); a snapshot written before this field existed counts as
+// generation 1.
+var protectedPatternSince = map[string]int{
+	"providers.<id>.models.<name>.model_id": 2,
+}
 
 // errProtectedSnapshotUnreadable marks a snapshot that exists but cannot be
 // decoded. Callers report it instead of silently rebuilding the snapshot.
@@ -44,6 +57,9 @@ type ProtectedDigest struct {
 	Mode string            // "keys" | "file"
 	Keys map[string]string // config key -> digest of its raw YAML value
 	File string            // digest of the whole config file
+	// Gen is the protected key table generation the digest was written under; 0
+	// (a snapshot from before the field) is read as 1.
+	Gen int
 }
 
 // ProtectedChange lists what changed since the snapshot was taken. Keys holds
@@ -81,6 +97,7 @@ func DigestProtected(data []byte) (ProtectedDigest, error) {
 		Mode: mode,
 		Keys: protectedKeyDigests(root),
 		File: hex.EncodeToString(fileSum[:]),
+		Gen:  protectedGeneration,
 	}
 	return digest, nil
 }
@@ -270,6 +287,32 @@ func CompareProtected(configPath string, cur ProtectedDigest) (ProtectedChange, 
 		return ProtectedChange{}, nil
 	}
 
+	// Keys that became protected after the snapshot was written (an upgrade made
+	// them protected) have no baseline to compare with. Reporting them would be a
+	// false alarm for every user, yet leaving them out of the snapshot would hide
+	// the first real edit. So they are not reported, and their current digest is
+	// written into the snapshot below, under this same lock, so any later edit is
+	// detected normally. Keys protected in the snapshot's generation are untouched.
+	snapGen := snapshot.Gen
+	if snapGen < 1 {
+		snapGen = 1
+	}
+	if snapGen < protectedGeneration {
+		for key, sum := range cur.Keys {
+			if _, inSnap := snapshot.Keys[key]; inSnap || protectedKeySince(key) <= snapGen {
+				continue
+			}
+			if snapshot.Keys == nil {
+				snapshot.Keys = make(map[string]string)
+			}
+			snapshot.Keys[key] = sum
+		}
+		snapshot.Gen = protectedGeneration
+		if err := writeProtectedSnapshot(snapshotPath, snapshot); err != nil {
+			return ProtectedChange{}, err
+		}
+	}
+
 	// Union of both key sets: a key set on one side only counts as changed, so
 	// adding or removing a provider or a key is reported.
 	names := make(map[string]struct{}, len(cur.Keys)+len(snapshot.Keys))
@@ -287,6 +330,19 @@ func CompareProtected(configPath string, cur ProtectedDigest) (ProtectedChange, 
 	}
 	sort.Strings(changed)
 	return ProtectedChange{Keys: changed}, nil
+}
+
+// protectedKeySince returns the generation in which the concrete config key
+// became protected (1 when it has been protected from the start).
+func protectedKeySince(key string) int {
+	descriptor, err := MatchConfigKey(key)
+	if err != nil {
+		return 1
+	}
+	if since, ok := protectedPatternSince[descriptor.Pattern]; ok {
+		return since
+	}
+	return 1
 }
 
 // AdvanceProtected replaces the snapshot with cur. Chat calls it after the
@@ -359,6 +415,7 @@ func readProtectedSnapshot(path string) (ProtectedDigest, error) {
 		Mode    string            `json:"mode"`
 		Keys    map[string]string `json:"keys"`
 		File    string            `json:"file"`
+		Gen     int               `json:"gen"`
 	}
 	if err := json.Unmarshal(data, &stored); err != nil {
 		return ProtectedDigest{}, fmt.Errorf("%w: decode %q: %v", errProtectedSnapshotUnreadable, path, err)
@@ -369,7 +426,7 @@ func readProtectedSnapshot(path string) (ProtectedDigest, error) {
 	if stored.Mode != ProtectedModeKeys && stored.Mode != ProtectedModeFile {
 		return ProtectedDigest{}, fmt.Errorf("%w: %q has mode %q", errProtectedSnapshotUnreadable, path, stored.Mode)
 	}
-	return ProtectedDigest{Mode: stored.Mode, Keys: stored.Keys, File: stored.File}, nil
+	return ProtectedDigest{Mode: stored.Mode, Keys: stored.Keys, File: stored.File, Gen: stored.Gen}, nil
 }
 
 // writeProtectedSnapshot writes every field of digest through a temporary file
@@ -388,7 +445,8 @@ func writeProtectedSnapshot(path string, digest ProtectedDigest) error {
 		Mode    string            `json:"mode"`
 		Keys    map[string]string `json:"keys"`
 		File    string            `json:"file"`
-	}{protectedSnapshotVersion, digest.Mode, keys, digest.File})
+		Gen     int               `json:"gen"`
+	}{protectedSnapshotVersion, digest.Mode, keys, digest.File, digest.Gen})
 	if err != nil {
 		return fmt.Errorf("encode protected snapshot: %w", err)
 	}
