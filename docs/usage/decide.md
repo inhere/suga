@@ -126,7 +126,7 @@ gcli 自己在解析参数阶段报的错（未知选项 `--nope`、选项缺值
 ## 模型选择
 
 - 判定模型：`models.decision`（必须是 `type: systemone` 的模型，受保护键）。5s 短超时；答复用 `judgecall.ValidateChoice` 校验（类型、`choice` 属于选项、每个选项有概率、概率在 [0,1]、总和与 1 相差不超过 0.02）。
-- 回退（对话判断）：`models.judge` → `models.compact` → 主模型；有 `models.judge_thinking` 时以它为准，否则用 `low` 思考级别。只在需要回退时才建 provider，估算器关闭。
+- 回退（对话判断）：`models.judge` → `models.compact` → 主模型；`models.judge_thinking`（受保护键）覆盖思考级别，走到 `models.compact` 或主模型时默认用 `low`（provider 不接受该级别时该次判定失败，与其它判定器一致）。只在需要回退时才建 provider，估算器关闭。
 - `--no-fallback`：判断模型未配置、失败或答复不合规都直接失败，退出码 1，`api=systemone`。
 - 总超时到期（或调用方取消）时立即返回，**不再回退**：判断模型阶段 `api=systemone`，回退阶段 `api=chat`。
 - 回退时写一条 `slog.Warn`（日志在 `$SUGA_HOME/logs/`）。
