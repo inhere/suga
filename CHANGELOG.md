@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+## [0.63.0] - 2026-12-05
+
+判断模型（System One，`models.decision`）接入中途停下判定与外部来源裁决，并以 `suga decide` / `Engine.Decide` 对外提供一次性单选与打分；回收区加大小上限与启动清理；`model_id` 成为受保护键，升级新增的受保护键不再误报；`session ls` 默认只列 chat 会话；chat 短名称后缀改为 3 位。
+
 ### 新增
 
 - 回收区单次上限（设计 `docs/design/2026-12-04-trash-limits-design.md`，issue `suga-ybqk`）：新配置 `tools.remove.trash_max_bytes`（默认 `256MB`，可带 `KB/MB/GB` 后缀，`0` 不限）。`file_remove` 一次要移进回收区的内容超过它时，不再无声移进回收区，而是直接问人「回收区放不下 <路径>（<大小>，<N> 个文件，上限 <上限>）：永久删除？不可撤销 [y/N]」：问的链路同危险删除（`tools.approval: auto`、`trust` 也问；后台 worker 经 `task approve` 转人），答 `y` 永久删除（不进回收区，`:undo` 显示已永久删除），答 `n`/超时则拒绝；没有人可问的入口（`run`、ACP、SDK 的 Approver）和审批整体关闭时一律拒绝，结果里写明大小与上限并建议拆小。工具只在审批层给出「人已确认永久删除这条路径」的标记（调用上下文里的值，模型无法伪造）时才永久删除；trace 的 `file_remove` 事件记 `remove_permanent=confirmed` 与 `remove_permanent_bytes`。
@@ -1595,7 +1599,8 @@ OpenAI Responses API provider 与网关适配层、`suag trace --web` 时间线�
 
 - 首个标记版本（旧控制面，代码保留在此 tag）。
 
-[未发布]: https://github.com/inhere/suga/compare/v0.62.1...HEAD
+[未发布]: https://github.com/inhere/suga/compare/v0.63.0...HEAD
+[0.63.0]: https://github.com/inhere/suga/compare/v0.62.1...v0.63.0
 [0.62.1]: https://github.com/inhere/suga/compare/v0.62.0...v0.62.1
 [0.62.0]: https://github.com/inhere/suga/compare/v0.61.0...v0.62.0
 [0.61.0]: https://github.com/inhere/suga/compare/v0.60.0...v0.61.0
