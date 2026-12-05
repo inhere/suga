@@ -126,5 +126,6 @@
 // result, steering, the session card, compaction, session search and listing,
 // and the memory store. It does not offer the chat terminal, hooks beyond
 // agentcore.Hook, ACP or the MCP server gate; a host that needs those runs the
-// CLI or the ACP server instead. Engine also offers one-off decisions, Engine.Decide.
+// CLI or the ACP server instead. Engine also offers one-off decisions
+// (Engine.Decide).
 package sugasdk
