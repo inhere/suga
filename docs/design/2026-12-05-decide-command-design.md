@@ -93,7 +93,7 @@ suga-nsht 让 stall judge、origin judge 先问判断模型（`models.decision`�
 
 | 位置 | 内容 |
 |---|---|
-| `internal/decide`（新） | 领域包：`Request`、`Result`、`Validate`、`Question()`（转成 `llm.DecisionQuestion`）、`State()`（脱敏、限长后的材料）、`FromDecision`（校验 + 阈值改判）、`Judge(ctx, provider, req)`（对话判断：提示词、调用 `judgecall.Call`、`DecodeStrict` 解析）。不依赖 wiring。 |
+| `internal/decide`（新） | 领域包：`Request`、`Result`、`Normalize`、`DecisionQuestion()`（转成 `llm.DecisionQuestion`）、`DecisionState()`（脱敏、限长后的材料）、`FromDecision`（校验 + 阈值改判）、`Judge(ctx, provider, req)`（对话判断：提示词、调用 `judgecall.Call`、`DecodeStrict` 解析）。不依赖 wiring。 |
 | `internal/wiring/decide.go`（新） | `Decide(ctx, req)`：调用时 `appconfig.ReadModelSettings("")` 取设置（命令与 SDK 都已先加载全局配置，只读，重复读取安全）；`newDecisionJudge(settings)` 建判断模型；对话判断模型取 `judgeModelSpec(settings)`，用 `buildProviderWithEstimate(spec, 估算关闭)` 建，仅在需要回退时构建。写入 `api`、`fallback`、耗时与用量。和 `newStallJudge` 同一模式，只装配。 |
 | `internal/cli/decide.go`（新） | 命令：解析参数、读材料、调 wiring、输出与退出码。 |
 | `pkg/sugasdk/decide.go`（新） | `(*Engine).Decide(ctx, DecideRequest) (DecideResult, error)`：公开类型与 `internal/decide` 字段一一对应，调用 wiring。 |
