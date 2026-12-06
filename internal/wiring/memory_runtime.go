@@ -28,6 +28,7 @@ const (
 	memoryWriteAuto    = axconfig.MemoryWriteAuto
 	memoryWriteOff     = axconfig.MemoryWriteOff
 	memoryTaintedAsk   = axconfig.MemoryTaintedAsk
+	memoryTaintedJudge = axconfig.MemoryTaintedJudge
 	memoryTaintedDeny  = axconfig.MemoryTaintedDeny
 	memoryTaintedAllow = axconfig.MemoryTaintedAllow
 )
@@ -60,7 +61,7 @@ func loadMemoryWritePolicy() (memoryWritePolicy, error) {
 	if err != nil {
 		return memoryWritePolicy{}, err
 	}
-	tainted, err := read("memory.write_tainted", memoryTaintedAsk, memoryTaintedAsk, memoryTaintedDeny, memoryTaintedAllow)
+	tainted, err := read("memory.write_tainted", memoryTaintedAsk, memoryTaintedAsk, memoryTaintedJudge, memoryTaintedDeny, memoryTaintedAllow)
 	if err != nil {
 		return memoryWritePolicy{}, err
 	}
@@ -128,7 +129,9 @@ type memoryRuntime struct {
 
 // memoryTaintedConfirm turns memory.write_tainted into Policy.Confirm. ask
 // uses the front end's confirmation; a nil one (run) makes Governed refuse
-// with ErrNeedsConfirmation.
+// with ErrNeedsConfirmation. judge still asks here: it only adds the decision
+// model step in front of the question (mounted in T3), so for now it behaves
+// exactly like ask.
 func memoryTaintedConfirm(mode string, ask MemoryConfirmFunc) MemoryConfirmFunc {
 	switch mode {
 	case memoryTaintedAllow:

@@ -597,9 +597,10 @@
           "type": "string"
         },
         "write_tainted": {
-          "description": "读过外部内容的会话写记忆时：ask / deny / allow",
+          "description": "读过外部内容的会话写记忆时：ask / judge / deny / allow；judge 为 chat 中先由判断模型判断新增记忆，有把握直接写入，否则询问；其余入口与动作同 ask",
           "enum": [
             "ask",
+            "judge",
             "deny",
             "allow"
           ],
@@ -619,7 +620,7 @@
           "type": "string"
         },
         "decision": {
-          "description": "两个判定优先询问的判断模型（type: systemone），未设只用对话判断（受保护键）",
+          "description": "三处判定优先询问的判断模型（type: systemone）：停顿判定、外部来源判定、chat 中不可信会话的新增记忆（memory.write_tainted: judge）；未设只用对话判断。记忆判断不受 tools.origin_judge.enabled 影响，出错时询问用户，不回退对话模型（受保护键）",
           "type": "string"
         },
         "handoff": {

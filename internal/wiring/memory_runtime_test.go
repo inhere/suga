@@ -355,11 +355,39 @@ func TestMemoryWritePolicyConfig(t *testing.T) {
 	p, err = loadMemoryWritePolicy()
 	assert.NoErr(t, err)
 	assert.Eq(t, memoryWritePolicy{Write: memoryWriteOff, Tainted: memoryTaintedAllow}, p)
-	for _, src := range []string{"memory:\n  write: maybe\n", "memory:\n  write_tainted: true\n"} {
+	// judge (T2) is a valid value and loads as itself; it behaves like ask for
+	// now, which the mode table in TestMemoryWriteModes covers.
+	load(t, "memory:\n  write_tainted: JUDGE\n")
+	p, err = loadMemoryWritePolicy()
+	assert.NoErr(t, err)
+	assert.Eq(t, memoryWritePolicy{Write: memoryWriteAuto, Tainted: memoryTaintedJudge}, p)
+	for _, src := range []string{"memory:\n  write: maybe\n", "memory:\n  write_tainted: true\n", "memory:\n  write_tainted: sometimes\n"} {
 		load(t, src)
 		_, err = loadMemoryWritePolicy()
 		assert.Err(t, err, src)
 	}
+}
+
+// TestMemoryTaintedConfirmJudge: judge returns the caller's confirmation
+// unchanged, exactly like ask (the decision model step is mounted in T3).
+func TestMemoryTaintedConfirmJudge(t *testing.T) {
+	called := 0
+	ask := func(context.Context, memory.Scope, memory.Op) error {
+		called++
+		return nil
+	}
+	for _, mode := range []string{memoryTaintedAsk, memoryTaintedJudge} {
+		t.Run(mode, func(t *testing.T) {
+			called = 0
+			confirm := memoryTaintedConfirm(mode, ask)
+			assert.Require(t, confirm != nil, mode)
+			assert.NoErr(t, confirm(context.Background(), memory.UserScope(), memory.Op{Action: memory.ActionAdd}))
+			assert.Eq(t, 1, called)
+		})
+	}
+	t.Run("judge without a confirmation stays nil", func(t *testing.T) {
+		assert.True(t, memoryTaintedConfirm(memoryTaintedJudge, nil) == nil)
+	})
 }
 
 // TestOpenWiresMemory: Open registers the memory tool in every mode, maps

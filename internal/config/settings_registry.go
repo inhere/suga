@@ -88,6 +88,7 @@ const (
 	MemoryWriteAuto          = "auto"  // memory.write: writes take effect directly (default)
 	MemoryWriteOff           = "off"   // memory.write: the memory tool is read-only
 	MemoryTaintedAsk         = "ask"   // memory.write_tainted: tainted sessions ask (default; run refuses)
+	MemoryTaintedJudge       = "judge" // memory.write_tainted: chat asks a judge model first, then asks like ask
 	MemoryTaintedDeny        = "deny"  // memory.write_tainted: tainted sessions never write
 	MemoryTaintedAllow       = "allow" // memory.write_tainted: tainted sessions write without asking
 )
@@ -632,7 +633,7 @@ func ConfigEnumValues(key string) []string {
 	case key == "log.stderr":
 		return []string{LogStderrAuto, LogStderrAlways, LogStderrNever}
 	case key == "memory.write_tainted":
-		return []string{MemoryTaintedAsk, MemoryTaintedDeny, MemoryTaintedAllow}
+		return []string{MemoryTaintedAsk, MemoryTaintedJudge, MemoryTaintedDeny, MemoryTaintedAllow}
 	case key == "memory.user.backend":
 		return []string{"files", "exec"}
 	case key == "memory.project.backend":
