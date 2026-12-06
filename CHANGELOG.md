@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+### 新增
+
+- 记忆写入的判断层 `memory.write_tainted: judge`（issue `suag-5qb4`）：读过外部内容的会话新增记忆时，在 chat（审批档不是 `trust`）里先让判断模型（`models.decision`）判断这条记忆是不是 agent 按用户请求自己整理的内容，p_allow ≥ 0.8 就直接写入、不再询问，否则照旧在终端询问。顺序固定：本会话已答过 `a` → 直接写入；改写（replace）与删除（remove）→ 照旧询问（不可恢复）；当前问不到人（没有终端或输入已关闭）→ 照旧走确认（结果是拒绝）；标题、摘要、正文或适用条件里逐字照抄了本会话记录的外部片段 → 照旧询问；其余才问判断模型。判断模型未配置、出错、5 秒超时或答复不合规时询问，不回退对话模型；判断层独立于 `tools.origin_judge.enabled`。ACP 照旧发权限请求、SDK 交给宿主、`suga run` 照旧拒绝，三者下 `judge` 与 `ask` 完全相同；默认仍是 `ask`，需要自己打开。已知局限：照抄检查只认本进程内记录的外部片段，续聊的会话（新进程，片段为空）、因大段 `shell_exec` 输出外置而变成不可信的会话、外部片段已被淘汰的会话都查不到，只靠判断模型把关，外部内容仍可能诱导写入。每次判断记 trace 事件 `memory_judge`（`Name` 为动作，`Status` 为 `allow` / `ask` / `error` / `skip_always` / `skip_action` / `skip_noask` / `skip_copy`，attrs 含 `p` 与 `step`）。回滚：先把 `memory.write_tainted` 改回 `ask`，再回退版本（旧版本不认 `judge`，会启动失败）。公开 API：`pkg/agentcore/tools` 新增 `AskProbe`（`CanAsk() bool`）与 `(*BindableAsker).CanAsk()`。
+
 ### 变更
 
 - `Engine.Decide`（SDK）在配置不变时复用判断模型的客户端与连接，不再每次新建：常驻进程里第二次起单次判定从约 1.5–2.5 秒降到约 0.9 秒。`suga decide` 命令每次是新进程，不受影响。

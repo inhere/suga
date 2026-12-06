@@ -125,7 +125,7 @@ suga inspect manifest                            # 生效的模型、工具、sk
 
 - 范围与后端：`memory.user.backend`（`files` / `exec`）、`memory.project.backend`（`files` / `gofer` / `exec`）。`exec` 必须同时配 `memory.<scope>.command`（可选 `.args`、`.timeout_sec`）。
 - 不设 `memory.project.backend` 时的自动选择顺序：仓库根有 `MEMORY.md` → `files`（仓库模式，条目在 `.suga/memory/`）；否则仓库根有 `.gofer/tracker` → `gofer`；否则 `$SUGA_HOME/projects/<key>/memory` 的 `files`。`suga inspect manifest` 显示选了哪个与原因。
-- 写入开关：`memory.write: off` 让 memory 工具只读；`memory.write_tainted: ask|deny|allow` 决定读过外部内容（网页、MCP、会话检索等）的会话写记忆时如何处理。放宽前先跟用户说明影响。
+- 写入开关：`memory.write: off` 让 memory 工具只读；`memory.write_tainted: ask|judge|deny|allow` 决定读过外部内容（网页、MCP、会话检索等）的会话写记忆时如何处理：`judge` 只在 chat（非 `trust` 档）里先让判断模型判断新增记忆，有把握就直接写入、否则询问；改写、删除、逐字照抄外部内容以及 ACP / `run` 下与 `ask` 相同，需要先配 `models.decision`。放宽前先跟用户说明影响。
 
 ### MCP 服务
 

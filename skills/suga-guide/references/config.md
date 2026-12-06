@@ -256,7 +256,7 @@ SUGA_LANGUAGE=zh suga inspect manifest
 | 键 | 默认 | 含义 |
 |---|---|---|
 | `memory.write` | `auto` | `auto` 允许 memory 工具写入；`off` 让工具整体只读 |
-| `memory.write_tainted` | `ask` | 读过外部内容的会话写记忆时：`ask`（chat 询问 / ACP 发权限请求 / run 拒绝）、`deny`、`allow` |
+| `memory.write_tainted` | `ask` | 读过外部内容的会话写记忆时：`ask`（chat 询问 / ACP 发权限请求 / run 拒绝）、`judge`（仅 chat 非 `trust`：先由判断模型 `models.decision` 判断应新增的记忆，有把握直接写入、否则询问；改写、删除、照抄外部内容与其余入口同 `ask`）、`deny`、`allow` |
 | `memory.taint_tools` | `[]` | 额外把会话标记为已污染的工具（每次结果都算） |
 | `memory.taint_on_spill` | `[shell_exec]` | 仅当输出被外置成文件时才污染会话的工具；显式空列表可关闭 |
 | `memory.user.trusted` | `false` | `true` 时 user 作用域的 memory get/search 结果不算外部来源（不记录、不污染会话）。protected |

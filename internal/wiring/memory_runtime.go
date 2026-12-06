@@ -134,9 +134,10 @@ type memoryRuntime struct {
 
 // memoryTaintedConfirm turns memory.write_tainted into Policy.Confirm. ask
 // uses the front end's confirmation; a nil one (run) makes Governed refuse
-// with ErrNeedsConfirmation. judge still asks here: it only adds the decision
-// model step in front of the question (mounted in T3), so for now it behaves
-// exactly like ask.
+// with ErrNeedsConfirmation. judge lands here as ask: its decision-model layer
+// is mounted outside this function by memory_judge.go, and only in chat below
+// trust; the cases that gate still asks in, and every other entry (ACP, SDK,
+// run), end up at the plain question.
 func memoryTaintedConfirm(mode string, ask MemoryConfirmFunc) MemoryConfirmFunc {
 	switch mode {
 	case memoryTaintedAllow:

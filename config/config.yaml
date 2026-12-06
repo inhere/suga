@@ -419,7 +419,9 @@ tools:
 #   write: auto            # auto (default) | off: the memory tool becomes read-only
 #   # A session that read external content (web_fetch, web_search, MCP tools,
 #   # session_search, recall, ...) is tainted. Its memory writes: ask (default:
-#   # chat asks, ACP sends a permission request, run refuses) | deny | allow.
+#   # chat asks, ACP sends a permission request, run refuses) | judge (chat
+#   # below trust: the decision model judges a new entry and writes it without
+#   # asking when it is sure; ACP, SDK and run behave as ask) | deny | allow.
 #   write_tainted: ask
 #   # Extra tools that taint the session: on every result / only when their
 #   # output was saved to a file. shell_exec is the default of taint_on_spill.
