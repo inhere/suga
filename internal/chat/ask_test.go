@@ -415,3 +415,29 @@ func TestChatInputSource_AskWithoutTerminal(t *testing.T) {
 	_, err = source.Ask(context.Background(), "", askPrompt)
 	assert.ErrIs(t, err, tools.ErrCannotAsk)
 }
+
+// TestChatAskerCanAsk: the probe says whether a question could reach a person,
+// without asking: a terminal that is open, nothing else.
+func TestChatAskerCanAsk(t *testing.T) {
+	t.Run("terminal and open", func(t *testing.T) {
+		h := newAskHarness(t)
+		assert.True(t, chatAsker{source: h.source}.CanAsk())
+	})
+	t.Run("input source closed", func(t *testing.T) {
+		h := newAskHarness(t)
+		assert.NoErr(t, h.source.Close())
+		assert.False(t, chatAsker{source: h.source}.CanAsk())
+	})
+	t.Run("no terminal", func(t *testing.T) {
+		source, err := newChatInputSource(context.Background(), strings.NewReader("y\n"), io.Discard)
+		assert.Require(t, assert.NoErr(t, err))
+		t.Cleanup(func() { _ = source.Close() })
+		assert.False(t, chatAsker{source: source}.CanAsk())
+	})
+	t.Run("no source", func(t *testing.T) {
+		assert.False(t, chatAsker{}.CanAsk())
+	})
+	t.Run("implements the probe", func(t *testing.T) {
+		var _ tools.AskProbe = chatAsker{}
+	})
+}

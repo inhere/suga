@@ -30,3 +30,37 @@ func TestBindableAsker(t *testing.T) {
 		assert.ErrIs(t, err, ErrCannotAsk)
 	})
 }
+
+// probeAsker is an Asker that also reports whether it can ask.
+type probeAsker struct {
+	answerAsker
+	can bool
+}
+
+func (p probeAsker) CanAsk() bool { return p.can }
+
+func TestAskProbe(t *testing.T) {
+	t.Run("nil and unbound cannot ask", func(t *testing.T) {
+		var nilAsker *BindableAsker
+		assert.False(t, nilAsker.CanAsk())
+		assert.False(t, NewBindableAsker().CanAsk())
+	})
+	t.Run("bound without a probe can ask", func(t *testing.T) {
+		asker := NewBindableAsker()
+		asker.Bind(answerAsker("y"))
+		assert.True(t, asker.CanAsk())
+	})
+	t.Run("bound probe is asked", func(t *testing.T) {
+		asker := NewBindableAsker()
+		asker.Bind(probeAsker{can: false})
+		assert.False(t, asker.CanAsk())
+		asker.Bind(probeAsker{can: true})
+		assert.True(t, asker.CanAsk())
+	})
+	t.Run("unbind goes back to false", func(t *testing.T) {
+		asker := NewBindableAsker()
+		asker.Bind(answerAsker("y"))
+		asker.Bind(nil)
+		assert.False(t, asker.CanAsk())
+	})
+}
