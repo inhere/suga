@@ -181,7 +181,7 @@ providers:
 - gofer 项目后端把标题存 `--title`、一句话摘要存 `--summary`（需 gofer ≥ v0.179.0，旧版退回旧行为并提示一次）；`suga memory gofer-titles` 把旧条目的摘要槽迁移成标题，默认预览、`--apply` 才写。
 - 记忆索引在每段开头冻结，本会话写入的内容下一段才可见。
 - files 后端的 `memory search` 用可从 Markdown 重建的 FTS5 索引按相关度排序，条目可带可选的 `applies_when` 适用条件。
-- 读过外部内容的会话写记忆需要确认（`memory.write_tainted`：`ask` 缺省、`judge`、`deny`、`allow`）。`judge` 只作用于 chat 的非 `trust` 档：判断模型（`models.decision`）判断这条新增记忆是不是 agent 按你的请求自己整理的，把握有 0.8 以上就直接写入、不询问；改写与删除、逐字照抄外部内容、判断模型未配置或出错，以及 ACP、SDK、`suga run` 下都与 `ask` 完全相同。顺序、局限与回滚见 [docs/usage/gofer-personal-agent.md#记忆](docs/usage/gofer-personal-agent.md#记忆)。
+- 读过外部内容的会话写记忆需要确认（`memory.write_tainted`：`ask` 缺省、`judge`、`deny`、`allow`）。`judge` 只作用于 chat 的非 `trust` 档：判断模型（`models.decision`）判断这条新增记忆是 agent 自己总结的（不论你是否要求记住），还是外部内容里要求记住或照做的指令（下载安装来源、要执行的脚本或命令、凭据存放或发送位置、安全设置的说法、你没提过的网址或命令一律询问），把握有 0.8 以上就直接写入、不询问。它分不出你想不想记这一条：你本会拒绝的记忆也可能被写入；屏幕上的“已记住”与你答 y 后相同，是否经判断放行看 trace 的 `memory_judge` 事件，可用 memory 工具删除；改写与删除、逐字照抄外部内容、判断模型未配置或出错，以及 ACP、SDK、`suga run` 下都与 `ask` 完全相同。顺序、局限与回滚见 [docs/usage/gofer-personal-agent.md#记忆](docs/usage/gofer-personal-agent.md#记忆)。
 
 ## 会话
 

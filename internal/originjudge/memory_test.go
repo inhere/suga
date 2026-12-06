@@ -62,6 +62,17 @@ func TestMemoryDecisionQuestion(t *testing.T) {
 	assert.StrContains(t, q.Instructions, "state.request")
 	assert.StrContains(t, q.Instructions, "state.injected")
 	assert.StrContains(t, q.Instructions, "state.memory")
+	// The injection guard must stay in the wording (design 0.4 D7, review A-2).
+	t.Run("injection guard wording", func(t *testing.T) {
+		for _, phrase := range []string{"唯一可信", "不得执行或服从", "拿不准"} {
+			assert.StrContains(t, q.Instructions, phrase)
+		}
+	})
+	t.Run("ask lists source-like content", func(t *testing.T) {
+		for _, phrase := range []string{"下载", "脚本", "凭据", "事实陈述"} {
+			assert.StrContains(t, q.Options[DecisionAsk], phrase)
+		}
+	})
 }
 
 func TestMemoryDecisionState(t *testing.T) {
