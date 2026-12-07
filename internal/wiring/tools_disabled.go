@@ -47,7 +47,7 @@ func applyDisabledTools(reg *tools.Registry) error {
 		return fmt.Errorf("tools.disabled: unknown tool %s; available: %s",
 			strings.Join(unknown, ", "), strings.Join(registered, ", "))
 	}
-	removeDisabledTools(reg)
+	removeDisabledTools(reg, nil)
 	return nil
 }
 
@@ -55,12 +55,16 @@ func applyDisabledTools(reg *tools.Registry) error {
 // runtime registers some tools after the preferred-tools snapshot, so the
 // policy is applied once before that snapshot (validating) and once after the
 // last registration (this one, which also covers MCP tools).
-func removeDisabledTools(reg *tools.Registry) {
+//
+// allow is an agent definition's tool whitelist (nil = none): the main
+// session's final pass applies it here, so the set left is
+// (registered - disabled) intersect allow. Other callers pass nil.
+func removeDisabledTools(reg *tools.Registry, allow []string) {
 	names, err := axconfig.DisabledToolNames()
-	if err != nil { // applyDisabledTools reported it at startup
-		return
+	if err == nil { // else applyDisabledTools reported it at startup
+		for _, name := range names {
+			reg.Remove(name)
+		}
 	}
-	for _, name := range names {
-		reg.Remove(name)
-	}
+	restrictToAllowed(reg, allow)
 }

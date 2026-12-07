@@ -344,6 +344,7 @@ func (s *subAgents) assembleWorker(req native.AgentRequest, cwd string, clock *p
 	if err := applyDisabledTools(registry); err != nil {
 		return nil, used, nil, err
 	}
+	restrictToAllowed(registry, s.agentTools)
 	approver := s.newWorkerApprover(req, cwd, clock, ch, run)
 	events := &runnerEvents{run: run}
 	s.wireForward(approver, req, clock, events)

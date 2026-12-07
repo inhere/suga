@@ -42,6 +42,7 @@ type Options struct {
 	// TaintTools are extra tool names (an embedding host's own tools) that taint
 	// the session like memory.taint_tools; merged with that key, this session only.
 	TaintTools []string
+	Agent      AgentOptions // agent definition narrowing (--agent)
 	// ProjectMemoryKey pins the project memory scope for an embedding host. A
 	// non-empty key forces the SUGA_HOME files layout and ignores repository
 	// discovery and memory.project.backend, so hosts can isolate topics safely.
@@ -570,7 +571,7 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 			budget: personal.BudgetSettings{Tokens: budget.Tokens, CostUSD: budget.CostUSD, Scope: budget.Scope,
 				Estimate: budget.Estimate, EstimateFactor: budget.EstimateFactor, NoticeRatio: budget.NoticeRatio},
 			deadlineEnv:    appconfig.ReadRunDeadlineEnv(),
-			policySnapshot: approvalSnapshot, translator: translator}
+			policySnapshot: approvalSnapshot, translator: translator, agentTools: opts.Agent.Tools}
 		forkTool = native.NewAgentTool(sa)
 		forkTool.SetModels(sortedModelRefs(modelSpecs))
 		if opts.Tasks != nil {
@@ -638,7 +639,7 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 	// The second pass of tools.disabled: the tools registered above (task, agent,
 	// update_plan, memory, session_search, recall, skill, suga_manifest) must be
 	// removable too.
-	removeDisabledTools(capabilities.Registry)
+	removeDisabledTools(capabilities.Registry, opts.Agent.Tools)
 	// Text copied from a web or MCP result into a write or exec call is asked
 	// about again (guardExternalOrigin); originObserver feeds it the results.
 	origin := cmp.Or(opts.Worker.Origin, tools.NewExternalOrigin())

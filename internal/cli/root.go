@@ -69,6 +69,7 @@ func New(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, build B
 		newSessionCommand(ctx, stdin, stdout, stderr),
 		newConfigCommand(stdin, stdout, stderr),
 		newModelsCommand(stdout, stderr),
+		newAgentCommand(stdout, stderr),
 		newInitCommand(stdout, stderr),
 		newVersionCommand(stdout, stderr, build),
 		newACPCommand(ctx, stdin, stdout, stderr),

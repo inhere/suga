@@ -55,6 +55,9 @@ type subAgents struct {
 	// child copies it before building its approval layer, so later session-rule
 	// changes cannot alter an already-created child.
 	policySnapshot func() approvalPolicy
+	// agentTools is the agent definition's tool whitelist (nil = none): children
+	// get their usual tools intersected with it, so --agent never widens them.
+	agentTools []string
 	// translator is the parent's host catalog: a sub-agent request carries the
 	// model-facing wording in the same language as the parent's (i18n phase
 	// 1b); nil is the Chinese compatibility fallback.
@@ -367,6 +370,7 @@ func (s *subAgents) toolRegistry(kind string) (*tools.Registry, error) {
 	if err := applyDisabledTools(registry); err != nil {
 		return nil, err
 	}
+	restrictToAllowed(registry, s.agentTools)
 	return registry, nil
 }
 

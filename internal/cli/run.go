@@ -110,6 +110,11 @@ type personalOptions struct {
 	// translator is the startup-resolved host catalog of the text-mode notices
 	// on stderr (wrap-up, output limit, retry); nil keeps the Chinese text.
 	translator i18n.Translator
+
+	// Agent is --agent: the definition to narrow the session with; agent is what
+	// applyAgent made of it for the runtime (agent_flag.go).
+	Agent string
+	agent wiring.AgentOptions
 }
 
 // RunPersonalCLI is the shared headless and interactive entry, independent of the old Web host.
@@ -177,6 +182,9 @@ func runPersonalWithOptions(ctx context.Context, mode string, opts personalOptio
 	if cwdAction == cwdCancelled {
 		fmt.Fprintln(stderr, cliText(cliTranslator(), "cli.cwd.cancelled"))
 		return nil
+	}
+	if err := opts.applyAgent(stderr, dirs); err != nil {
+		return err
 	}
 	// Background tasks (write modes): chat wakes on a task end while it
 	// waits for input; the manager is closed (its tasks killed) before the
@@ -274,6 +282,7 @@ func NewPersonalCommand(ctx context.Context, mode string, stdin io.Reader, stdou
 	})
 	cmd.SetOutput(stderr)
 	cmd.StringVar(&opts.Model, "model", "", "model, <provider>/<model> or a bare model id (overrides SUGA_MODEL){[;m]}")
+	cmd.StringVar(&opts.Agent, "agent", "", "narrow the session with the agent definition <name> (<workspace>/.suga/agents or $SUGA_HOME/agents; see suga agent ls)")
 	cmd.StringVar(&opts.Thinking, "thinking", "", "thinking level of the main model: off, minimal, low, medium, high, xhigh, max, auto (overrides the config)")
 	cmd.IntVar(&opts.MaxOutputTokens, "max-output-tokens", 0, "max output tokens per model request, >= 1 (overrides SUGA_MAX_OUTPUT_TOKENS, models.<m>.max_output_tokens and providers.<id>.max_output_tokens)")
 	cmd.IntVar(&opts.Budget.Tokens, "budget-tokens", 0, "token budget for this turn or session, >= 0 (overrides SUGA_BUDGET_TOKENS and budget.tokens)")
@@ -321,6 +330,7 @@ func (o personalOptions) wiringOptions(mode string) wiring.Options {
 		ChatMode:   mode == "chat",
 		Model:      o.Model,
 		Thinking:   o.Thinking,
+		Agent:      o.agent,
 		AllowWrite: o.AllowWrite, ReadOnly: o.ReadOnly,
 		ApprovalMode: o.approval(),
 		// --read-only also limits the memory tool to get/search.

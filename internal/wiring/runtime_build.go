@@ -323,7 +323,7 @@ func buildPersonalCLICapabilitiesWithExtras(ctx context.Context, workspace strin
 	}
 	// The read-only builder already applied tools.disabled; the MCP tools were
 	// registered after that, so drop the disabled ones among them here.
-	removeDisabledTools(built.Registry)
+	removeDisabledTools(built.Registry, nil)
 	return built, nil
 }
 
