@@ -43,6 +43,8 @@
 ### 修复
 
 - 后台 worker 的审批请求被 `task deny` 拒绝或等待超时时，worker 模型收到的工具结果现在写明原因：`task deny` 带的 reason（脱敏、截断到 200 字，没给原因时是一句通用说明），或「审批等待超时」；此前只写进事件与主 agent 的 task 结果，worker 不知道为什么被拒。kill 让请求作废、用户在 `task approve` 里拒绝的文案不变（suga-fukd）。
+- 测试稳定性：`TestChatSteer/status` 的「输入行回显了半个字」不再在字节流里找文本（状态行每帧重绘那一行，重绘落在回显中间时字节里就拼不出那段字，整机负载高时曾因此在整套冒烟里超时），改为读屏幕模型，等待也按回显该有的 15 秒而不是重绘用的 3 秒（suga-0uaw）。
+- 测试稳定性：`TestChatHeldSessionMessageStoredInjected` 在打字与让 chat A 退出前多等一个「会话空闲」信号（`suga ps --json` 里投递路径自己读的那个 state），并把回合数、屏幕提示符、空闲这三处等待的失败当真处理：以前等待超时后仍继续打字、继续退出 A，结果把失败掩盖成 B 那边 `对方会话 ... 不存在或已退出`，一次整套冒烟里因此跑了 184 秒（suga-0uaw）。
 - 测试稳定性：`TestChatHeldSessionMessageStoredInjected` 不再靠字节流里的提示符和固定的 300ms 判断 B 的上一回合已结束，改为等 trace 的回合数（B 的首个回合结束后才敲入行，敲入行的回合结束后才导出核对）；排队提示的等待沿用字节或屏幕任一满足（suga-npqy）。
 
 ## [0.62.1] - 2026-12-03
