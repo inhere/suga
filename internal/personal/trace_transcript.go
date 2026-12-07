@@ -312,6 +312,9 @@ func (t *transcriptWriter) contextUpdate(e store.Entry) {
 	if u.MemoryIndex != nil {
 		parts = append(parts, fmt.Sprintf("memory_index %dB", len(*u.MemoryIndex)))
 	}
+	if u.AgentPrompt != nil {
+		parts = append(parts, fmt.Sprintf("agent_prompt %dB", len(*u.AgentPrompt)))
+	}
 	if u.AppendPrompt != nil {
 		parts = append(parts, fmt.Sprintf("append_prompt %dB", len(*u.AppendPrompt)))
 	}

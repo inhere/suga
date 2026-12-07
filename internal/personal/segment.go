@@ -47,6 +47,10 @@ type segmentContext struct {
 	MemoryHash   string `json:"memory_hash,omitempty"`
 	Skills       string `json:"skills"`
 	AppendPrompt string `json:"append_prompt"`
+	// AgentPrompt is the agent definition's body (--agent), kept apart from
+	// AppendPrompt so neither overwrites the other. omitempty: a snapshot
+	// without an agent hashes exactly as before this field existed.
+	AgentPrompt string `json:"agent_prompt,omitempty"`
 	// HostContext is the embedding host's context text (persona, topic index,
 	// verbatim constraints; HostContextSource) and its hash. Frozen when the
 	// segment starts, compared by hash at every turn; nil source = no section,
@@ -80,6 +84,7 @@ func (r *Runner) legacySnapshot(meta map[string]any) *segmentContext {
 		MemoryHash:    metaString(meta, metaMemoryIndexHash),
 		Skills:        r.skills(),
 		AppendPrompt:  metaString(meta, "personal_append_prompt"),
+		AgentPrompt:   metaString(meta, metaAgentPrompt),
 		DeferredTools: r.deferredToolsPrompt(),
 	}
 	c.seal()
@@ -111,6 +116,7 @@ func (r *Runner) freshSnapshot(ctx context.Context, sessionID string, prev *segm
 		MemoryHash:    prev.MemoryHash,
 		Skills:        r.skills(),
 		AppendPrompt:  r.currentAppendPrompt(prev.AppendPrompt),
+		AgentPrompt:   r.currentAgentPrompt(prev.AgentPrompt),
 		DeferredTools: r.deferredToolsPrompt(),
 	}
 	// The host context is re-read for every new segment (a handoff or compaction
@@ -188,6 +194,24 @@ func (r *Runner) currentAppendPrompt(persisted string) string {
 	return persisted
 }
 
+// MetaAgent is the session meta key of the --agent definition the session was
+// created with: {"name": ..., "source": ...}. Absent = no agent.
+const MetaAgent = "agent"
+
+// metaAgentPrompt is the session meta cache key of the agent definition body.
+const metaAgentPrompt = "personal_agent_prompt"
+
+// currentAgentPrompt is the agent prompt in effect for this process: the one of
+// the --agent definition this runner was opened with (an empty body counts, so
+// emptying a definition takes effect), otherwise the persisted one: a runner
+// without an agent (another entry point) keeps what the session had.
+func (r *Runner) currentAgentPrompt(persisted string) string {
+	if r.cfg.AgentMeta != nil {
+		return r.cfg.AgentPrompt
+	}
+	return persisted
+}
+
 // currentSegment is the snapshot of the segment in effect: the latest adopted
 // segment record's context, or the legacy (meta) view for sessions without one.
 func (r *Runner) currentSegment(view historyView, meta map[string]any) *segmentContext {
@@ -235,6 +259,7 @@ func segmentMeta(seg *segmentContext) map[string]any {
 		"personal_rules_hash":    seg.RulesHash,
 		// An empty string (not nil) so PatchSessionMeta stores it.
 		"personal_append_prompt": seg.AppendPrompt,
+		metaAgentPrompt:          seg.AgentPrompt,
 		// A new segment starts folding afresh (fold events count from 0, and the
 		// size trigger has to fire again).
 		metaFoldBoundary: 0,
@@ -251,6 +276,9 @@ const (
 	segmentContextIntro = "以下是本段对话的上下文（环境、规则与参考信息）；本段内的变化会以“上下文更新”消息追加，以最新的为准。"
 	rulesHeading        = "# Project rules"
 	appendHeading       = "# Additional instructions"
+	// agentHeading heads the agent definition body, sent before the additional
+	// instructions.
+	agentHeading = "# Agent definition"
 	// hostContextHeading heads the embedding host's section (persona, topic
 	// index, verbatim constraints): after the additional instructions, before
 	// the deferred tool listing.
@@ -284,6 +312,9 @@ func segmentSections(c *segmentContext) []segmentSection {
 	}
 	add("memory_index", c.MemoryIndex)
 	add("skills", c.Skills)
+	if strings.TrimSpace(c.AgentPrompt) != "" {
+		add("agent_prompt", agentHeading+"\n\n"+c.AgentPrompt)
+	}
 	if strings.TrimSpace(c.AppendPrompt) != "" {
 		add("append_prompt", appendHeading+"\n\n"+c.AppendPrompt)
 	}
@@ -371,6 +402,8 @@ type contextUpdateRecord struct {
 	MemoryIndex  *string `json:"memory_index,omitempty"`
 	MemoryHash   string  `json:"memory_hash,omitempty"`
 	AppendPrompt *string `json:"append_prompt,omitempty"`
+	// AgentPrompt is the agent definition's new body (nil = unchanged).
+	AgentPrompt *string `json:"agent_prompt,omitempty"`
 	// HostContext is the host's new text (nil = unchanged; "" = cleared).
 	HostContext     *string `json:"host_context,omitempty"`
 	HostContextHash string  `json:"host_context_hash,omitempty"`
@@ -389,6 +422,9 @@ func (u contextUpdateRecord) applyTo(c *segmentContext) {
 	}
 	if u.AppendPrompt != nil {
 		c.AppendPrompt = *u.AppendPrompt
+	}
+	if u.AgentPrompt != nil {
+		c.AgentPrompt = *u.AgentPrompt
 	}
 	if u.HostContext != nil {
 		c.HostContext, c.HostContextHash = *u.HostContext, u.HostContextHash
@@ -410,6 +446,9 @@ func (u contextUpdateRecord) message() agentcore.Message {
 	}
 	if u.MemoryIndex != nil {
 		parts = append(parts, orCleared(*u.MemoryIndex, renderMemorySection("")))
+	}
+	if u.AgentPrompt != nil {
+		parts = append(parts, agentHeading+"\n\n"+orCleared(*u.AgentPrompt, "（agent 定义提示已清除，不再适用）"))
 	}
 	if u.AppendPrompt != nil {
 		parts = append(parts, appendHeading+"\n\n"+orCleared(*u.AppendPrompt, "（附加提示已清除，不再适用）"))
@@ -467,6 +506,9 @@ func (r *Runner) contextUpdate(ctx context.Context, sessionID string, eff *segme
 		if content, hash, ok := r.memorySnapshot(ctx, sessionID); ok {
 			u.MemoryIndex, u.MemoryHash, changed = &content, hash, true
 		}
+	}
+	if agent := r.currentAgentPrompt(eff.AgentPrompt); agent != eff.AgentPrompt {
+		u.AgentPrompt, changed = &agent, true
 	}
 	if appended := r.currentAppendPrompt(eff.AppendPrompt); appended != eff.AppendPrompt {
 		u.AppendPrompt, changed = &appended, true

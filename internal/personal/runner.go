@@ -95,6 +95,10 @@ type Config struct {
 	// AppendSystemPromptSet marks AppendSystemPrompt as explicitly supplied by
 	// the caller, so an empty value clears the saved prompt instead of keeping it.
 	AppendSystemPromptSet bool
+	// AgentPrompt is the --agent definition body; AgentMeta (non-nil = an agent is
+	// in use) is what new sessions record as Meta["agent"].
+	AgentPrompt string
+	AgentMeta   map[string]any
 	// HostContextSource returns the embedding host's context text (persona, topic
 	// index, verbatim constraints) and a hash of it; nil = the host has none. The
 	// text is frozen in the segment snapshot at every segment start and compared
@@ -954,18 +958,6 @@ func (r *Runner) findSession(ctx context.Context, req RunRequest) (Session, erro
 	return Session{}, err
 }
 
-// maxStepsWrapUp is the request-only instruction used when a turn reaches its
-// step limit: the model answers from what it has instead of the turn failing
-// and losing the work done so far. It must name the real reason (the step
-// limit, not a timeout or an interruption) and make the model state it in the
-// report: the reason is what a reader of a short answer needs.
-func maxStepsWrapUp(maxSteps int) string {
-	if maxSteps <= 0 {
-		return ""
-	}
-	return fmt.Sprintf("已达到本轮的步数上限（%d 步）。不要再调用任何工具，直接根据目前已获得的信息回答。回答开头必须如实写明：本次是本轮步数上限（%d 步）收尾，不得写成超时、被中断或其它原因；然后说明已完成的部分、尚未完成的部分，以及继续时建议的下一步。", maxSteps, maxSteps)
-}
-
 func validateSessionID(id string) error {
 	if id == "." || id == ".." || !safeSessionID.MatchString(id) {
 		return fmt.Errorf("invalid session ID %q", id)
@@ -983,17 +975,3 @@ func emit(ctx context.Context, sink EmitFunc, event Event) error {
 // metaSugaVersion is the session meta key of the suga version that last ran
 // a turn of it.
 const metaSugaVersion = "suga_version"
-
-// retryInfoOf reads a StreamEventRetry's metadata; nil for other events.
-func retryInfoOf(ev agentcore.StreamEvent) *RetryInfo {
-	if ev.Kind != agentcore.StreamEventRetry {
-		return nil
-	}
-	info := &RetryInfo{}
-	info.Attempt, _ = ev.Metadata["attempt"].(int)
-	if ms, ok := ev.Metadata["wait_ms"].(int64); ok {
-		info.Wait = time.Duration(ms) * time.Millisecond
-	}
-	info.Restart, _ = ev.Metadata["restart"].(bool)
-	return info
-}

@@ -51,6 +51,9 @@ type ResidentContext struct {
 	MemoryIndex  string // rendered memory section (see personal.RenderMemorySection)
 	Skills       string
 	AppendPrompt string
+	// AgentPrompt is the --agent definition body; it is measured with the append
+	// prompt (the two are adjacent in the request, the definition first).
+	AgentPrompt string
 	// HostContext is the embedding host's context text (Options.HostContext);
 	// empty when the host provides none (the section is then not rendered).
 	HostContext   string
@@ -151,7 +154,7 @@ func BuildManifestContext(in ResidentContext) ManifestContext {
 		Rules:         newContextPart(in.Rules, ResidentRulesSoftBytes, rulesSuggestion),
 		MemoryIndex:   newContextPart(in.MemoryIndex, ResidentMemoryIndexSoftBytes, memorySuggestion),
 		Skills:        newContextPart(in.Skills, ResidentSkillsSoftBytes, skillsSuggestion),
-		AppendPrompt:  newContextPart(in.AppendPrompt, 0, ""),
+		AppendPrompt:  newContextPart(joinAgentAndAppend(in.AgentPrompt, in.AppendPrompt), 0, ""),
 		HostContext:   newContextPart(in.HostContext, 0, ""),
 		DeferredTools: newContextPart(in.DeferredTools, 0, ""),
 		OverBudget:    []string{},
@@ -192,6 +195,15 @@ func BuildManifestContext(in ResidentContext) ManifestContext {
 		c.OverBudget = append(c.OverBudget, "total")
 	}
 	return c
+}
+
+// joinAgentAndAppend is the text the append_prompt part measures: the agent
+// definition body (when --agent is used) and the additional instructions.
+func joinAgentAndAppend(agent, appended string) string {
+	if agent == "" {
+		return appended
+	}
+	return agent + "\n\n" + appended
 }
 
 // hostContextText reads the host's context text for the resident report (""

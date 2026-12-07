@@ -278,7 +278,7 @@ func TestSessionTimelineRegistration(t *testing.T) {
 		reg := tools.NewRegistry()
 		reg.Register(native.NewSessionTimelineTool(personal.NewLedger("")))
 		assert.Contains(t, reg.List(), name)
-		removeDisabledTools(reg)
+		removeDisabledTools(reg, nil)
 		assert.NotContains(t, reg.List(), name)
 	})
 

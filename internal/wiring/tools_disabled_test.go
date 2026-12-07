@@ -93,7 +93,7 @@ func TestDisabledToolsMainRegistry(t *testing.T) {
 		reg := caps.Registry
 		reg.Register(native.NewSessionTimelineTool(nil))
 		assert.Contains(t, reg.List(), "session_timeline")
-		removeDisabledTools(reg)
+		removeDisabledTools(reg, nil)
 		assert.NotContains(t, reg.List(), "session_timeline")
 	})
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/coder/acp-go-sdk"
 	"github.com/gookit/goutil/x/assert"
+	"github.com/inhere/suga/internal/agentdef"
 	"github.com/inhere/suga/pkg/agentcore/mock"
 	"github.com/inhere/suga/pkg/agentcore/tools/mcp"
 )
@@ -125,7 +126,7 @@ func anyPrefix(list []string, prefix string) bool {
 // runtime carrying a fake model catalog.
 func TestSetSessionConfigOption(t *testing.T) {
 	switched := ""
-	open := func(_ context.Context, _ string, _ bool, _ []mcp.ServerSettings, _ TurnGate) (Runtime, error) {
+	open := func(_ context.Context, _ string, _ bool, _ []mcp.ServerSettings, _ TurnGate, _ *agentdef.Effective) (Runtime, error) {
 		return Runtime{
 			Models: []ModelOption{{Ref: "p/m1", Name: "m1"}, {Ref: "p/m2", Name: "m2"}},
 			CurrentModel: func() string {

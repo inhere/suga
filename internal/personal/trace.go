@@ -644,7 +644,7 @@ func segmentTraceParts(e store.Event) []string {
 
 // contextParts are the parts of a context event in the order they are sent.
 var contextParts = []string{"system", "tools", "environment", "rules", "memory_index", "skills",
-	"append_prompt", "deferred_tools", "handoff", "history", "hook_context", "input"}
+	"agent_prompt", "append_prompt", "deferred_tools", "handoff", "history", "hook_context", "input"}
 
 // contextTraceParts renders a context event: the chars of each non-empty part
 // (tools with their count), then the estimated tokens of the window.

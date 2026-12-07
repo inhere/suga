@@ -14,6 +14,7 @@ import (
 
 	"github.com/coder/acp-go-sdk"
 	"github.com/gookit/goutil/x/assert"
+	"github.com/inhere/suga/internal/agentdef"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/pkg/agentcore"
@@ -108,7 +109,7 @@ func testACPRuntimeWith(t *testing.T, provider agentcore.Provider, tool *countin
 	if dbPath == "" {
 		dbPath = filepath.Join(t.TempDir(), "db", "sessions.db")
 	}
-	return func(_ context.Context, _ string, _ bool, _ []mcp.ServerSettings, gate TurnGate) (Runtime, error) {
+	return func(_ context.Context, _ string, _ bool, _ []mcp.ServerSettings, gate TurnGate, _ *agentdef.Effective) (Runtime, error) {
 		repo, err := store.Open(dbPath)
 		if err != nil {
 			return Runtime{}, err
