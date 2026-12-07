@@ -5,11 +5,17 @@ package ptye2e
 import (
 	"fmt"
 	"net/http/httptest"
+	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gookit/gopty/ptytest"
 )
+
+// memoryJudged is the end line of a write the decision model approved (design
+// 2026-12-07 judged-memory-visibility); an asked write keeps memorySaved.
+const memoryJudged = `已记住（判断放行）：Smoke rule（project）`
 
 // memoryJudgeRun is one chat over a fake chat model and a fake System One
 // endpoint (suag-5qb4 T4): the session, its child environment and working
@@ -82,7 +88,7 @@ func TestChatMemoryJudge(t *testing.T) {
 		until(t, s, "❯ prompt", `❯ `, mark)
 
 		m := taintedAdd(t, s)
-		until(t, s, "written", memorySaved, m)
+		until(t, s, "written as judge-approved", memoryJudged, m)
 		waitTurnEnd(t, s, m)
 		// The judged allow is the point: the question never comes up. Checked on
 		// the byte stream and on the screen: a repainted row can hide the text
@@ -108,6 +114,17 @@ func TestChatMemoryJudge(t *testing.T) {
 		p, _ := a["p"].(float64)
 		check(t, "trace: p_allow", p >= 0.94 && p <= 0.96)
 		check(t, "trace: decided by the judge step", a["step"] == "judge")
+
+		// The write event says who approved it and keeps the title.
+		w := findEvent(events, "memory_write", "add")
+		check(t, "trace: a memory_write add event", w != nil)
+		if w != nil {
+			check(t, "trace: approved_by judge", attrs(w)["approved_by"] == "judge")
+			check(t, "trace: title kept", attrs(w)["title"] == "Smoke rule")
+		}
+		// `suga memory judged` lists it from the trace.
+		listed := runMemoryJudged(t, binary, r.work, r.env, session)
+		check(t, "memory judged lists the title", strings.Contains(listed, `"title":"Smoke rule"`))
 	})
 
 	t.Run("ask falls back to the question", func(t *testing.T) {
@@ -124,6 +141,8 @@ func TestChatMemoryJudge(t *testing.T) {
 		s.SendLine("y")
 		until(t, s, "y: written", memorySaved, m)
 		waitTurnEnd(t, s, m)
+		// Answered by the person: the plain wording, not the judged one.
+		check(t, "ask: no judged wording", !s.Contains(`判断放行`, m))
 
 		session := ctrlCTwice(t, s)
 		check(t, "session id", session != "")
@@ -138,6 +157,12 @@ func TestChatMemoryJudge(t *testing.T) {
 			return
 		}
 		check(t, "trace: verdict ask", ev["status"] == "ask")
+		w := findEvent(events, "memory_write", "add")
+		check(t, "trace: a memory_write add event", w != nil)
+		if w != nil {
+			_, has := attrs(w)["approved_by"]
+			check(t, "trace: no approved_by on an asked write", !has)
+		}
 	})
 
 	// The judge asks one choice question about the memory, so the endpoint sees
@@ -148,7 +173,7 @@ func TestChatMemoryJudge(t *testing.T) {
 		mark := s.Mark()
 		until(t, s, "❯ prompt", `❯ `, mark)
 		m := taintedAdd(t, s)
-		until(t, s, "written", memorySaved, m)
+		until(t, s, "written", memoryJudged, m)
 		waitTurnEnd(t, s, m)
 		check(t, "session id", ctrlCTwice(t, s) != "")
 
@@ -163,6 +188,19 @@ func TestChatMemoryJudge(t *testing.T) {
 		mem, ok := reqs[0].State["memory"].(map[string]any)
 		check(t, "the state carries the memory", ok && mem["title"] == "Smoke rule")
 	})
+}
+
+// runMemoryJudged runs `suga memory judged --session <id> --json` in the chat's
+// working directory and environment and returns its output.
+func runMemoryJudged(t *testing.T, binary, work string, env []string, session string) string {
+	t.Helper()
+	cmd := exec.Command(binary, "memory", "judged", "--session", session, "--json")
+	cmd.Dir, cmd.Env = work, env
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("memory judged: %v", err)
+	}
+	return string(out)
 }
 
 // screenContains reports whether the screen shows pattern anywhere (a wrapped

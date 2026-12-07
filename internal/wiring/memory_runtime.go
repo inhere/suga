@@ -107,7 +107,14 @@ func (h *memoryHost) Record(ctx context.Context, backend string, s memory.Scope,
 	if h.prov == nil {
 		return errMemoryHostUnbound
 	}
-	return h.prov.Record(ctx, backend, s, e, fp)
+	err := h.prov.Record(ctx, backend, s, e, fp)
+	// Every successful write passes here (Record does not know the action): let
+	// the runner compare it with the judge's pending slot and empty the slot. The
+	// provenance error goes back unchanged (GR109).
+	if h.runner != nil {
+		h.runner.MatchJudgedWrite(personal.SessionIDFromContext(ctx), s.Kind, e.ID, fp)
+	}
+	return err
 }
 
 func (h *memoryHost) Tombstone(ctx context.Context, backend string, s memory.Scope, id, fp string) error {
@@ -123,6 +130,11 @@ func (h *memoryHost) IsTombstoned(ctx context.Context, backend string, s memory.
 	}
 	return h.prov.IsTombstoned(ctx, backend, s, fp)
 }
+
+// memorySanitize cleans memory titles and bodies. The governed store and the
+// judge layer share it, so the fingerprint the judge computes equals the one
+// Record receives.
+var memorySanitize = redact.Clean
 
 // memoryRuntime is the memory part of one runtime: the governed store over
 // the scope router and the memory tool.
@@ -156,7 +168,7 @@ func memoryTaintedConfirm(mode string, ask MemoryConfirmFunc) MemoryConfirmFunc 
 func newMemoryRuntime(setup *MemorySetup, policy memoryWritePolicy, readOnly bool, confirm MemoryConfirmFunc, host *memoryHost, texts native.MemoryTexts) *memoryRuntime {
 	p := memory.Policy{
 		Tainted:    host.tainted,
-		Sanitize:   redact.Clean,
+		Sanitize:   memorySanitize,
 		Observe:    host.observe,
 		Provenance: host,
 	}

@@ -48,6 +48,9 @@ type memEnv struct {
 	mem  *memoryRuntime
 	host *memoryHost
 	repo *store.Store
+	// prov replaces the session store as the provenance store of turns when set
+	// (tests that watch Record or inject a failure).
+	prov memory.ProvenanceStore
 }
 
 func newMemEnv(t *testing.T, policy memoryWritePolicy, readOnly bool, confirm MemoryConfirmFunc) *memEnv {
@@ -92,7 +95,11 @@ func (e *memEnv) turn(t *testing.T, sessionID string, calls ...map[string]any) (
 	runner, err := personal.New(personal.Config{Repository: e.repo, Provider: mock.NewProvider(steps...),
 		Tools: reg, MemoryIndex: e.mem.index})
 	assert.Require(t, assert.NoErr(t, err))
-	e.host.bind(runner, e.repo)
+	var prov memory.ProvenanceStore = e.repo
+	if e.prov != nil {
+		prov = e.prov
+	}
+	e.host.bind(runner, prov)
 	var results []personal.Event
 	_, err = runner.Run(context.Background(), personal.RunRequest{SessionID: sessionID, Prompt: "go",
 		Emit: func(_ context.Context, ev personal.Event) error {

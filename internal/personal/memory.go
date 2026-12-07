@@ -109,6 +109,11 @@ func (r *Runner) RecordMemoryEvent(ctx context.Context, ev memory.Event) {
 			attrs[key] = value
 		}
 	}
+	// A write the judge approved carries who approved it and the title (design
+	// 2026-12-07); the bookkeeping of the per-session table is done here too.
+	for k, v := range r.judgedNote(SessionIDFromContext(ctx), ev) {
+		attrs[k] = v
+	}
 	r.rec.record(ctx, store.Event{Kind: ev.Type, Name: string(ev.Action), Status: status, Error: ev.Detail,
 		StartedAt: time.Now(), Attrs: attrs})
 }

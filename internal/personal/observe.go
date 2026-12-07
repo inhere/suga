@@ -98,6 +98,8 @@ type recorder struct {
 	forkReuseNote    string
 	forkReuseMu      sync.Mutex
 	forkReuseWritten map[string]bool
+	// judged is the per-session state of judge-approved memory writes.
+	judged *judgedMemory
 }
 
 // forkReuseFor returns and consumes the fork reuse annotation for one session.

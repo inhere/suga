@@ -69,6 +69,10 @@ type rendererOptions struct {
 	// Workspace is the root the file tools work in: the tool lines show a path
 	// inside it relative to it (empty: every path as the call wrote it).
 	Workspace string
+	// JudgedMemory reports whether a memory add was written on the decision
+	// model's approval (session, scope kind, id); the end-of-turn line then says
+	// so. nil: no distinction.
+	JudgedMemory func(session, scope, id string) bool
 	// Markdown renders the model's text as terminal markdown (config
 	// chat.markdown); it only applies to a colored terminal.
 	Markdown bool

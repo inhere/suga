@@ -482,7 +482,7 @@ func New(cfg Config) (*Runner, error) {
 			return maskedRangesOf(ctx, cfg.Repository, sid)
 		})
 	}
-	rec := &recorder{sink: cfg.Repository, price: cfg.Price,
+	rec := &recorder{sink: cfg.Repository, price: cfg.Price, judged: newJudgedMemory(),
 		taint:  newTaintMarker(cfg.Repository, cfg.TaintTools, cfg.TaintOnSpill),
 		prefix: newPrefixTracker(), workspace: cfg.Workspace, vision: cfg.Vision,
 		forkReuse: func() string {
