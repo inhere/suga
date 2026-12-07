@@ -454,6 +454,7 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		Workspace:     workspace,
 		AgentProgress: opts.AgentProgress,
 		AgentTasks:    agentTasks,
+		JudgedMemory:  runner.JudgedMemory,
 		Diff:          opts.Diff, DiffLines: opts.DiffLines,
 		CodeHighlight: opts.CodeHighlight, CodeMaxLines: opts.CodeMaxLines,
 		// The metrics line under the turn status (chat.status_metrics).

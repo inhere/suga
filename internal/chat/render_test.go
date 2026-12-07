@@ -458,6 +458,36 @@ func TestRendererMemoryWrites(t *testing.T) {
 	})
 }
 
+// TestRendererJudgedMemory: an add the decision model approved gets its own
+// wording; unmatched adds, nil lookup, replace and remove keep the old text.
+func TestRendererJudgedMemory(t *testing.T) {
+	events := []personal.Event{
+		{Kind: "tool_result", ToolName: "memory", SessionID: "s1", Text: "Saved memory j1 (project): Judged one"},
+		{Kind: "tool_result", ToolName: "memory", SessionID: "s1", Text: "Saved memory a1 (project): Asked one"},
+		{Kind: "tool_result", ToolName: "memory", SessionID: "s1", Text: "Updated memory j1 (project): Judged one"},
+		{Kind: "tool_result", ToolName: "memory", SessionID: "s1", Text: "Removed memory j1 (project): Judged one"},
+	}
+	render := func(lookup func(session, scope, id string) bool) string {
+		var out bytes.Buffer
+		r := newRenderer(rendererOptions{Out: &out, Err: &out, Model: "m", JudgedMemory: lookup})
+		r.BeginTurn()
+		for _, e := range events {
+			r.Handle(e)
+		}
+		r.Status(personal.RunResult{}, time.Second, 0)
+		return out.String()
+	}
+	t.Run("hit uses the judged wording", func(t *testing.T) {
+		out := render(func(session, scope, id string) bool { return session == "s1" && scope == "project" && id == "j1" })
+		assert.StrContains(t, out, "已记住（判断放行）：Judged one（project）\n已记住：Asked one（project）\n已更新：Judged one（project）\n已删除：Judged one（project）\n")
+	})
+	t.Run("nil lookup keeps the old wording", func(t *testing.T) {
+		out := render(nil)
+		assert.NotContains(t, out, "判断放行")
+		assert.StrContains(t, out, "已记住：Judged one（project）")
+	})
+}
+
 // TestRendererAgentProgress: a sub-agent's tool calls show indented under the
 // agent call, its result as usual.
 func TestRendererAgentProgress(t *testing.T) {

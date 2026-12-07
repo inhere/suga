@@ -25,5 +25,10 @@ func (r *Renderer) noteMemory(event personal.Event) {
 	}
 	title := truncateLine(redact.Secrets(change.Title), resultSummaryLimit)
 	verbKey := memoryVerbs[change.Action]
+	// Only an add can be judge-approved (replace and remove always ask).
+	if change.Action == native.MemoryActionAdd && r.opts.JudgedMemory != nil &&
+		r.opts.JudgedMemory(event.SessionID, change.Scope, change.ID) {
+		verbKey = "approval.render.memory.add_judged"
+	}
 	r.memory = append(r.memory, r.tr().T(verbKey, map[string]any{"title": title, "scope": change.Scope}))
 }
