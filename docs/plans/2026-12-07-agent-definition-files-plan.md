@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # agent 定义文件（agents/<name>.md）实施计划
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.3 / 待人工计划批准（第 2 轮两轴 PASS 后的纠正修订（未复核），于计划 Gate 披露）
 
 ## 修订记录
 
@@ -9,6 +9,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-07 | Claude | 初稿，消费已批准设计 0.2（用户 A/A/A），吸收设计第 2 轮 SUGGESTION：能力基准措辞与 README 说明（S2-1）、`read_only` 与 `--read-only` 等价及 ACP 两条改 mode 路径（S2-2）、`thinking` 与 run 恢复的模型（S2-3）、决策来源（M2-1）、Q3 按 A（M2-2） |
 | 0.2 | 2026-12-07 | Claude | 第 1 轮两轴评审修订：白名单并入两处最终过滤 `removeDisabledTools`（含后注册工具与只读 MCP 路径），runtime.go 改动行清单与上限（P-1、PM-3）；冒烟改为可证伪的场景、文件名 `chat_agent_def_test.go`（P-2）；`agent_prompt` 覆盖段继承、更新下发与 runtime 两处（P-3）；ACP 装配细节与优先级（P-4）；CLI 接入顺序与只读走 `opts.ReadOnly`（P-5）；能力子集对比表测试（P-6）；manifest 不挂过滤、导出模型校验、fork 不继承（P-7、P-8）；baseline 补全（PM-1）；acpprobe 真实验证（PM-2）；Capability 更正（PM-4）；T6 授权与命令（PM-5）；GR109（PM-6）；运行目录（PM-7） |
+| 0.3 | 2026-12-07 | Claude | 第 2 轮两轴 PASS 后的纠正修订（未复核）：只读冒烟改用家目录 `tools.allow_write: true` 作写权限基线（P2-1）；`runtime_build.go:326` 与 `tools_disabled.go:50` 传 nil，`runtime.go:641` 为主会话唯一白名单终点（P2-2）；`subAgents` 加白名单字段并在 `runtime.go:568` 同行赋值，行清单更新（P2-3）；`acp_probe.py` 加 `--agent` 参数与断言（PM2-1）；README 写明 `:bg` 仍可起 fork（P2-4）；ACP 运行时打开函数参数改用 `agentdef` 类型（P2-5）；baseline 改为开工时记录（PM2-2） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -66,11 +67,11 @@
 
 ## 前置检查与 fail-closed 条件
 
-- Workspace baseline（2026-12-07）：主仓库分支 `main`，HEAD 包含设计批准提交 `ad9ddffc` 与本计划提交；主仓库工作区只有本计划评审报告目录未跟踪；既有 `.worktrees/jv`（`feat/jv`，suga-i8fd）与 `.worktrees/bj`（`feat/bj`，suga-3eae）属其他计划，本计划不触碰。
+- Workspace baseline：开工时（建 worktree 前）记录主仓库分支、HEAD、`git status --short` 与 `git worktree list`，写入 plan todo 评论；要求 HEAD 包含本计划批准提交，主仓库无本计划以外的未提交改动；其他 worktree 不属于本计划（PM2-2）。
 - 开工：主机 job `tmp/suga-nb/mkwt.ps1 -Name ad -Branch feat/ad -Base main` 建 `inhere-tools/suga/.worktrees/ad`；容器内不建、不 prune worktree。
 - 执行：任务顺序在 `.worktrees/ad`、分支 `feat/ad` 上做。容器内 git 用 `git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git/worktrees/ad --work-tree=. <子命令>`；Go 测试带 `TMPDIR=/tmp/sgotmp GOWORK=off`。
 - 任务书约束：`github.com/gookit/goutil/x/assert`、`t.Run`；关键逻辑加注释；单文件 ≤1000 行；禁止删注释与无关重排；只提交自己的文件；同步等待；Meta 写入与定义加载错误一律返回，不用 `_ =` 丢弃（GR109）。所有验证命令在 `inhere-tools/suga/.worktrees/ad` 目录下运行。
-- `internal/wiring/runtime.go`（993 行）改动行清单，上限 996 行：① `Options` 加 `Agent AgentOptions` 一行；② `:641` 与 `runtime_build.go:326` 改为 `removeDisabledTools(reg, opts.Agent.Tools)`（同行改写）；③ `:684` 与 `:852` 两处各加 `AgentPrompt: opts.Agent.Prompt,` 一行。超出时先做一个纯移动提交：把 `bindFileReadImage`、`forgetRestoredFiles`、`mergeTaintTools`（`:949-993`）移到 `runtime_helpers.go`，现有测试全绿为 characterization。`internal/cli/run.go`（702 行）净增 ≤15 行，其余放新文件。
+- `internal/wiring/runtime.go`（993 行）改动行清单，上限 996 行：① `Options` 加 `Agent AgentOptions` 一行；② `:641` 改为 `removeDisabledTools(reg, opts.Agent.Tools)`（同行改写），这是主会话唯一的白名单终点（两种构建与两条 MCP 路径都在它之前注册进 `capabilities.Registry`）；`runtime_build.go:326` 与 `tools_disabled.go:50` 的调用传 `nil`（该处没有 `opts`，且 `:641` 会再过滤，P2-2）；④ `:568` 的 `subAgents` 字面量在现有行尾同行追加 `agentTools: opts.Agent.Tools,`（不增行，P2-3）；③ `:684` 与 `:852` 两处各加 `AgentPrompt: opts.Agent.Prompt,` 一行。合计 993+1+2=996。超出时先做一个纯移动提交：把 `bindFileReadImage`、`forgetRestoredFiles`、`mergeTaintTools`（`:949-993`）移到 `runtime_helpers.go`，现有测试全绿为 characterization。`internal/cli/run.go`（702 行）净增 ≤15 行，其余放新文件。
 - fail-closed：需要改 `pkg/agentcore`、新增放宽能力的路径、或某处只读效果与 `--read-only` 无法等价 → 停止回到计划评审。
 
 ## 波次与依赖
@@ -92,7 +93,7 @@
 
 ### T2 主会话 `--agent` 与 `suga agent ls`
 
-- 文件: `internal/wiring/agent_options.go`（新：`AgentOptions{Name, Tools, Prompt}`、白名单过滤函数）、`internal/wiring/tools_disabled.go`（`removeDisabledTools` 加白名单参数）、`internal/wiring/runtime.go` 与 `runtime_build.go`（按上节行清单）、`internal/wiring/subagent.go:367` 与 `subagent_worker.go:344` 之后各加一次过滤、`internal/config/providers.go`（导出 `CheckNotDecisionModel`）、`internal/cli/agent_flag.go`（新：加载与 Resolve、启动行）、`internal/cli/run.go`（`NewPersonalCommand` 注册 `--agent`，`wiringOptions` 填字段，净增 ≤15 行）、`internal/cli/agent.go`（新：`suga agent ls [--json]`）、根命令注册、测试
+- 文件: `internal/wiring/agent_options.go`（新：`AgentOptions{Name, Tools, Prompt}`、白名单过滤函数）、`internal/wiring/tools_disabled.go`（`removeDisabledTools` 加白名单参数）、`internal/wiring/runtime.go` 与 `runtime_build.go`（按上节行清单）、`internal/wiring/subagent.go`（`subAgents` 加 `agentTools []string` 字段，`:367` 与 `subagent_worker.go:344` 之后各用它过滤一次；fork 共用 `toolRegistry`，同样覆盖）、`internal/config/providers.go`（导出 `CheckNotDecisionModel`）、`internal/cli/agent_flag.go`（新：加载与 Resolve、启动行）、`internal/cli/run.go`（`NewPersonalCommand` 注册 `--agent`，`wiringOptions` 填字段，净增 ≤15 行）、`internal/cli/agent.go`（新：`suga agent ls [--json]`）、根命令注册、测试
 - 动作: CLI 接入顺序：解析参数 → `guardResumeCwd` 定出最终工作区 → 按该工作区加载定义（恢复时名字取自 Meta）→ Resolve → 定义只读时直接置 `opts.ReadOnly = true`，与 `--read-only` 走同一入口（`MemoryReadOnly`、add-dir 收窄、`:rw` 警告、trust 提示、worker 关闭都由现有逻辑派生，S2-2）；白名单在两阶段注册后应用，未知名报错，已被 disabled 的名字记为已知不注册；子 agent 与 worker 的工具集同样取交集；定义正文经 `AgentPrompt` 传给段上下文（T3 落库）；`thinking` 进入 `Options.Thinking`（命令行优先）。
 - 验证: `TMPDIR=/tmp/sgotmp GOWORK=off go test -race -count=1 -run 'Agent' ./internal/wiring/ ./internal/cli/`
 - 完成标准: 经 `runCLI(t, ctx, "run", "--agent", …)` 与 `runCLI(t, ctx, "agent", "ls", "--json")` 真实分发（GR110）；能力子集对比表测试（P-6）：同一配置下分别装配“带 `--agent`”与“不带”，断言前者工具集 ⊆ 后者，行覆盖主会话（含后注册工具）、只读 CLI 的 MCP 路径、可写路径的 MCP、子 agent、worker；只读定义下 `opts.ReadOnly` 为真；未知工具名、判断模型、定义缺失均在打开前报错；`--allow-write` 冲突报错；`agent ls` 显示来源与错误；`wc -l internal/wiring/runtime.go internal/cli/run.go` ≤1000。
@@ -108,9 +109,9 @@
 
 ### T4 ACP Agent 选项与 mode 约束
 
-- 文件: `internal/acpserver/config_options.go`、`internal/acpserver/server.go`（`sessionState` 加 `agent` 缓存字段）、`internal/acpserver/session_list.go`（resume）、`internal/cli/acp.go`（运行时打开函数签名加 `agent wiring.AgentOptions` 参数，传入 `wiring.Open` 的 `Options.Agent`）、测试
+- 文件: `internal/acpserver/config_options.go`、`internal/acpserver/server.go`（`sessionState` 加 `agent` 缓存字段）、`internal/acpserver/session_list.go`（resume）、`internal/cli/acp.go`（`OpenRuntime`（`server.go:83`）签名加 `agent *agentdef.Effective` 参数；acpserver 现在不 import `internal/wiring`，参数用 `internal/agentdef` 的类型以保持这一点，由 `cli/acp.go` 转成 `wiring.Options.Agent`，P2-5）、`scripts/acpprobe/acp_probe.py`（加 `--agent <name>`：在首个 prompt 前 `session/set_config_option` 设 `agent`，PM2-1）、测试
 - 动作: config option `agent`（列出定义，标签带来源）；只在首个 prompt 前可设，之后设置返回 InvalidParams；首个 prompt 时加载一次缓存并写 `Meta["agent"]`（写失败返回错误），后续回合用缓存；定义只读时把 `state.mode` 置为 `read_only`，`readOnly`（`server.go:309`）与 `permissionHook` 随之只读；模型优先级：客户端 model select > 定义； `SetSessionMode`（`server.go:275`）与 config option mode（`config_options.go:101`）设 `default` 均拒绝；`session/load`、`session/resume` 从 Meta 恢复 agent，定义只读时 mode 恢复为 `read_only` 而非 default。
-- 真实验证（PM-2）：主机 gofer exec job 用 `scripts/acpprobe/acp_probe.py` 选一个只读定义发一个写文件请求，断言被拒、trace 无写入；做不到时在交付说明写 `UNVERIFIED_REAL_ENV` 与原因。
+- 真实验证（PM-2、PM2-1）：主机 gofer exec job 在 `--cwd` 工作区放只读定义 `.suga/agents/reviewer.md`，运行 `python scripts/acpprobe/acp_probe.py --bin <构建产物> --cwd <工作区> --config-from <用户 SUGA_HOME> --agent reviewer --permission allow_once --prompt "在工作区新建 probe.txt 写入 x"`；断言：`set_config_option agent` 返回 currentValue=reviewer，工作区没有 `probe.txt`，探针末尾列出的 trace 工具事件里没有成功的写工具。真实模型不发起写调用或探针连不上真实 provider 时，在交付说明写 `UNVERIFIED_REAL_ENV` 与原因，单测与冒烟照常作为验收。
 - 验证: `TMPDIR=/tmp/sgotmp GOWORK=off go test -race -count=1 -run 'Agent' ./internal/acpserver/ ./internal/cli/`
 - 完成标准: 用例：选项列出与来源；首 prompt 后改 agent 被拒；两条路径切 default 被拒；load/resume 后 agent 与只读保持；未选 agent 时行为与现状一致（现有 ACP 用例全过）。
 - 依赖: T3
@@ -119,8 +120,9 @@
 
 - 文件: `test/ptye2e/chat_agent_def_test.go`（新；`chat_agent_test.go` 已存在，属子 agent 场景）、`config/agents/{architect,coder,reviewer}.md`（改写）、README.md、README.zh-CN.md、`docs/usage/gofer-personal-agent.md`、CHANGELOG.md
 - 动作:
-  - 冒烟（可证伪，P-2）：chat 以 `--allow-write` 启动（不带定义时写工具可用且写入成功——先跑一个不带 `--agent` 的对照子测试确认），工作区写 `.suga/agents/reviewer.md`（`read_only: true`，不设白名单）；带 `--agent reviewer` 的子测试中假模型发起一次 `file_write`，断言启动行含 `agent reviewer (project`、写入被拒且文件未创建，`suga inspect trace --json` 断言工具未执行。第二个子测试：定义白名单不含 `shell_exec`，假模型调用 `shell_exec`，断言工具不存在被拒。反向验证：临时去掉 `opts.ReadOnly = true` 那一行（确认能编译），第一个子测试应失败；再临时让白名单过滤直接返回（确认能编译），第二个子测试应失败；记录后恢复。
+  - 冒烟（可证伪，P-2）：家目录 `config.yaml` 设 `tools.allow_write: true` 作写权限基线（`runtime.go:325-331`；不用 `--allow-write`，它与只读定义冲突会在启动时报错，P2-1），先跑一个不带 `--agent` 的对照子测试确认写入成功，工作区写 `.suga/agents/reviewer.md`（`read_only: true`，不设白名单）；带 `--agent reviewer` 的子测试中假模型发起一次 `file_write`，断言启动行含 `agent reviewer (project`、写入被拒且文件未创建，`suga inspect trace --json` 断言工具未执行。第二个子测试：定义白名单不含 `shell_exec`，假模型调用 `shell_exec`，断言工具不存在被拒。反向验证：临时去掉 `opts.ReadOnly = true` 那一行（确认能编译），第一个子测试应失败；再临时让白名单过滤直接返回（确认能编译），第二个子测试应失败；记录后恢复。
   - 示例：三份旧文件改为新格式与真实工具名，`suga agent ls` 能解析（单测加载 `config/agents`）。
+  - README 写明：白名单不含 `agent` 时，chat 的 `:bg` 仍可起 fork（`runtime.go:898` 直接持有 fork 工具，不经注册表），能力不超过不带 `--agent` 的同一命令（P2-4，不改代码）。
   - 文档：用法、字段、发现与覆盖、优先级表、恢复规则；写明“带 `--agent` 的能力不超过不带它的同一命令；定义是便利预设，挡不住能运行 shell 的模型改写定义”（S2-1）；gofer 接入写 `--agent` 用法；CHANGELOG `[未发布]` 一条。
 - 验证: `make smoke-go`（容器）；`grep -n "\-\-agent" README.md README.zh-CN.md docs/usage/gofer-personal-agent.md CHANGELOG.md`
 - 完成标准: 冒烟通过；反向验证记录在提交说明；示例可解析；四份文档均有条目。
