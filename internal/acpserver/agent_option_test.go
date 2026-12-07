@@ -348,6 +348,32 @@ func TestACPAgentRestoredByLoadAndResume(t *testing.T) {
 	}
 }
 
+func TestACPAgentRestoredSessionRefusesAnotherDefinition(t *testing.T) {
+	cwd := t.TempDir()
+	ctx := testCtx(t)
+	first := newAgentTestOpen(t, agentTestDefs())
+	conn := connectPersonalACP(t, first.factory(), &testACPClient{selected: "allow"})
+	created, err := conn.NewSession(ctx, acp.NewSessionRequest{Cwd: cwd})
+	assert.NoErr(t, err)
+	_, err = conn.SetSessionConfigOption(ctx, selectOption(created.SessionId, configOptionAgent, "coder"))
+	assert.NoErr(t, err)
+	_, err = conn.Prompt(ctx, acp.PromptRequest{SessionId: created.SessionId, Prompt: []acp.ContentBlock{acp.TextBlock("hi")}})
+	assert.NoErr(t, err)
+
+	next := newAgentTestOpen(t, agentTestDefs())
+	next.dbPath = first.dbPath
+	resumed := connectPersonalACP(t, next.factory(), &testACPClient{selected: "allow"})
+	if _, err := resumed.Initialize(ctx, acp.InitializeRequest{ProtocolVersion: acp.ProtocolVersionNumber}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := resumed.ResumeSession(ctx, acp.ResumeSessionRequest{SessionId: created.SessionId, Cwd: cwd}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = resumed.SetSessionConfigOption(ctx, selectOption(created.SessionId, configOptionAgent, "reviewer"))
+	assert.Require(t, assert.Err(t, err))
+	assert.True(t, strings.Contains(err.Error(), "belongs to agent"), err.Error())
+}
+
 func TestACPAgentResumeFailsWhenDefinitionIsGone(t *testing.T) {
 	cwd := t.TempDir()
 	ctx := testCtx(t)

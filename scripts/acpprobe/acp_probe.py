@@ -144,14 +144,31 @@ def update_kinds(updates):
     return kinds
 
 
-def current_model_of(options):
-    """The currentValue of the model select in a configOptions list ("" absent)."""
+def config_value_of(options, option_id):
+    """The currentValue of one select in a configOptions list ("" absent)."""
     for o in options or []:
-        if o.get("id") == "model":
+        if o.get("id") == option_id:
             # The select variant serializes flat (currentValue at top level),
             # older shapes nest it under 'select' — accept both.
             return o.get("currentValue", "") or (o.get("select") or {}).get("currentValue", "")
     return ""
+
+
+def current_model_of(options):
+    """The currentValue of the model select in a configOptions list ("" absent)."""
+    return config_value_of(options, "model")
+
+
+def select_agent(client, session_id, name):
+    """Pick the session's agent definition before its first prompt (design
+    2026-12-07 T4); the choice is fixed once that prompt ran."""
+    picked = client.call("session/set_config_option",
+                         {"sessionId": session_id, "configId": "agent", "value": name}, timeout=60)
+    opts = picked.get("configOptions") or []
+    now = config_value_of(opts, "agent")
+    print(f"set_config_option agent -> {name}: currentValue={now} "
+          f"mode={config_value_of(opts, 'mode')}", flush=True)
+    return now == name
 
 
 def lifecycle(client, binary, cwd, env, args):
@@ -165,6 +182,8 @@ def lifecycle(client, binary, cwd, env, args):
           f"model={current_model_of(opts)}", flush=True)
     ok = ok and "model" in [o.get("id") for o in opts] and "mode" in [o.get("id") for o in opts]
     ok = ok and current_model_of(opts)
+    if args.agent:
+        ok = select_agent(client, sid, args.agent) and ok
 
     start, mark = time.time(), len(client.updates)
     res = client.call("session/prompt", {"sessionId": sid, "prompt": [
@@ -252,6 +271,7 @@ def main():
                    help="lifecycle: new -> chat with a tool call -> close -> list -> resume -> load (replay) -> "
                         "set_config_option model switch -> one more prompt (design 2026-10-20, ACP coverage)")
     p.add_argument("--switch-to", help="lifecycle: the provider/model ref set_config_option switches to")
+    p.add_argument("--agent", help="the agent definition to select before the first prompt (session/set_config_option agent)")
     p.add_argument("--wait", action="append", type=float, default=[],
                    help="seconds to sleep after the prompt of the same position (repeatable)")
     args = p.parse_args()
@@ -285,6 +305,8 @@ def main():
             sys.exit(0 if ok else 1)
         sid = client.call("session/new", {"cwd": cwd, "mcpServers": []}, timeout=60)["sessionId"]
         print(f"session {sid}", flush=True)
+        if args.agent:
+            ok = select_agent(client, sid, args.agent) and ok
         for i, text in enumerate(args.prompt):
             start, mark = time.time(), len(client.updates)
             res = client.call("session/prompt", {"sessionId": sid, "prompt": [{"type": "text", "text": text}]})

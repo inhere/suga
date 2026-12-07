@@ -82,6 +82,15 @@ func (a *Agent) selectAgent(ctx context.Context, rt *Runtime, state *sessionStat
 			"configId": configOptionAgent, "reason": "agent definitions are not wired in this runtime",
 		})
 	}
+	// A session restored from the store belongs to the definition it ran with
+	// (its tools and prompt were built for it); the client starts a new session
+	// to work with another one.
+	if state.agentRecorded && state.agent != nil && state.agent.Name != name {
+		return nil, acp.NewInvalidParams(map[string]any{
+			"configId": configOptionAgent, "value": name,
+			"reason": fmt.Sprintf("session belongs to agent %q; start a new session to use another", state.agent.Name),
+		})
+	}
 	a.mu.Lock()
 	model := state.model
 	a.mu.Unlock()
