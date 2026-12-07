@@ -84,7 +84,7 @@
 - **冻结的索引**：记忆索引（id、类型、标题与一句话摘要）放在段上下文消息里，本段内不变；本会话写入的内容下一段才可见，开启新段时刷新。正文用 `memory get` 读取。
 - **检索**：`memory search` 对 files 后端按相关度排序（用会话库里的 FTS5 派生索引，标题、正文与 `applies_when` 都参与；1–2 个字的词照常命中）。Markdown 仍是唯一真源：索引在搜索前按条目增量同步，可随时重建——手改或删除条目文件、删掉整个会话库后，下一次搜索自动反映/重建；索引未绑定、同步或查询失败时不报错，回退到原来的子串搜索。gofer 后端按标题与正文做多词 AND 的子串匹配（最新在前）；exec 后端由外部命令决定。
 - **适用条件**：条目可选 `applies_when`，写明它适用的版本、环境等条件（数组，每条单行、至多 200 字，最多 10 条）。`memory get` 会显示，参与搜索，但不进索引行（不占索引预算）；旧条目与旧版本互相兼容。
-- **污染与确认**：会话一旦读过外部内容（`web_fetch`、`web_search`、MCP 工具、`session_search`、`recall`，以及 `memory.taint_tools` / `memory.taint_on_spill` 中的工具），就永久标记为已污染，此后写记忆需要确认（`memory.write_tainted`）：chat 在终端询问（`y`、`n`，`a` 表示本会话不再问），ACP 发权限请求，`run` 直接拒绝；`deny` 永不写入，`allow` 不询问。`judge` 只在 chat 的非 `trust` 档生效：新增记忆先由判断模型判断，有把握直接写入、否则询问；改写、删除、逐字照抄外部内容与其余入口都同 `ask`（需要配 `models.decision`）。
+- **污染与确认**：会话一旦读过外部内容（`web_fetch`、`web_search`、MCP 工具、`session_search`、`recall`，以及 `memory.taint_tools` / `memory.taint_on_spill` 中的工具），就永久标记为已污染，此后写记忆需要确认（`memory.write_tainted`）：chat 在终端询问（`y`、`n`，`a` 表示本会话不再问），ACP 发权限请求，`run` 直接拒绝；`deny` 永不写入，`allow` 不询问。`judge` 只在 chat 的非 `trust` 档生效：新增记忆先由判断模型判断，有把握直接写入、否则询问；改写、删除、逐字照抄外部内容与其余入口都同 `ask`（需要配 `models.decision`）。判断放行的新增在回合结束行显示为“已记住（判断放行）”，`suga memory judged` 列出最近判断写入的记忆。
 - `--read-only`（及 ACP `read_only`）下该工具只读。普通 `run` 可以写记忆：它是 suga 自身的状态，不属于工作区写入。
 
 ## Skills
