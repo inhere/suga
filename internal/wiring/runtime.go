@@ -682,6 +682,7 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 			MemoryIndex:       personal.RenderMemorySection(index),
 			MemoryIndexNote:   indexNote,
 			Skills:            skillsText,
+			AgentPrompt:       opts.Agent.Prompt,
 			AppendPrompt:      appendSystemPrompt(opts.AppendSystemPrompt),
 			HostContext:       hostContextText(opts.HostContext),
 			DeferredTools:     vis.PromptSection(),
@@ -857,6 +858,7 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 		LockRoot:              lockRoot,
 		ProcessRoot:           processRoot,
 		OnFilesRestored:       forgetRestoredFiles(capabilities.Registry),
+		AgentPrompt:           opts.Agent.Prompt, AgentMeta: opts.Agent.Meta(),
 	})
 	if err != nil {
 		_ = repo.Close()

@@ -24,6 +24,15 @@ type AgentOptions struct {
 	Prompt string
 }
 
+// Meta is the session meta value (personal.MetaAgent) of a new session; nil
+// when no agent is in use.
+func (a AgentOptions) Meta() map[string]any {
+	if a.Name == "" {
+		return nil
+	}
+	return map[string]any{"name": a.Name, "source": a.Source}
+}
+
 // KnownToolName reports whether name can be a tool of some session: a catalog
 // tool, a tool the runtime registers itself, or an MCP tool (server/tool; those
 // exist only after their server started, so they are not checked here).

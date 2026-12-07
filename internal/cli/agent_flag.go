@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 
 	"github.com/inhere/suga/internal/adddir"
 	"github.com/inhere/suga/internal/agentdef"
 	appconfig "github.com/inhere/suga/internal/config"
+	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/internal/wiring"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 )
@@ -51,12 +54,49 @@ func loadAgent(name, workspace string, flags agentdef.Flags) (agentdef.Effective
 	return agentdef.Resolve(def, flags)
 }
 
+// resumeAgent ties --agent to the session being continued (--resume, or
+// --session-id naming an existing session; --from starts a new session and
+// inherits nothing). A session created with an agent continues with it: the
+// name comes from the session's meta when --agent is absent and the definition
+// is loaded afresh (the latest content, design Q3=A: a definition can only
+// narrow, so a changed file never gives the session more than it had). Another
+// name, or --agent on a session that has none, is refused: the session's tools
+// and prompt were set up for the agent it started with.
+func (o *personalOptions) resumeAgent(ctx context.Context) error {
+	id := o.ResumeID
+	if id == "" {
+		id = o.SessionID
+	}
+	if id == "" || o.FromID != "" {
+		return nil
+	}
+	name, err := wiring.SessionAgent(ctx, id)
+	if errors.Is(err, personal.ErrSessionNotFound) {
+		return nil // a new --session-id; a missing --resume is reported when it opens
+	}
+	if err != nil {
+		return err
+	}
+	switch {
+	case name == "" && o.Agent != "":
+		return fmt.Errorf("session %s was created without an agent; --agent %s cannot be added to it (start a new session)", id, o.Agent)
+	case name != "" && o.Agent == "":
+		o.Agent = name
+	case name != "" && o.Agent != name:
+		return fmt.Errorf("session %s belongs to agent %q; --agent %s needs a new session", id, name, o.Agent)
+	}
+	return nil
+}
+
 // applyAgent loads the --agent definition and narrows opts with it. It runs
 // after guardResumeCwd, so the workspace the project definitions are read from
 // is the session's final one. A read-only definition sets opts.ReadOnly, the
 // same entry --read-only uses: the MCP gate, memory, add-dir narrowing and the
 // worker switch all follow from it. dirs are only inspected for the notice.
-func (o *personalOptions) applyAgent(stderr io.Writer, dirs []adddir.Dir) error {
+func (o *personalOptions) applyAgent(ctx context.Context, stderr io.Writer, dirs []adddir.Dir) error {
+	if err := o.resumeAgent(ctx); err != nil {
+		return err
+	}
 	if o.Agent == "" {
 		return nil
 	}

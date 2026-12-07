@@ -95,6 +95,10 @@ type Config struct {
 	// AppendSystemPromptSet marks AppendSystemPrompt as explicitly supplied by
 	// the caller, so an empty value clears the saved prompt instead of keeping it.
 	AppendSystemPromptSet bool
+	// AgentPrompt is the --agent definition body; AgentMeta (non-nil = an agent is
+	// in use) is what new sessions record as Meta["agent"].
+	AgentPrompt string
+	AgentMeta   map[string]any
 	// HostContextSource returns the embedding host's context text (persona, topic
 	// index, verbatim constraints) and a hash of it; nil = the host has none. The
 	// text is frozen in the segment snapshot at every segment start and compared

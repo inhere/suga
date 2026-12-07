@@ -13,6 +13,8 @@ import (
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
 
+	appconfig "github.com/inhere/suga/internal/config"
+	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/internal/wiring"
 )
 
@@ -156,5 +158,89 @@ func TestAgentList(t *testing.T) {
 		assert.StrContains(t, out, "reviewer")
 		assert.StrContains(t, out, "[read-only] only reads")
 		assert.StrContains(t, out, "ERROR: agent \"typo\": unknown tool file_reed")
+	})
+}
+
+// agentSession reads a session's stored agent meta and its context_update
+// entries (JSON text).
+func agentSession(t *testing.T, sessionID string) (map[string]any, string) {
+	t.Helper()
+	dbPath, err := appconfig.ResolveCoreStorePath()
+	assert.Require(t, assert.NoErr(t, err))
+	repo, err := store.Open(dbPath)
+	assert.Require(t, assert.NoErr(t, err))
+	defer func() { _ = repo.Close() }()
+	model, err := repo.GetSession(context.Background(), sessionID)
+	assert.Require(t, assert.NoErr(t, err))
+	meta, _ := model.Meta["agent"].(map[string]any)
+	updates, err := repo.ListEntries(context.Background(), sessionID, store.EntryFilter{Types: []string{store.EntryContextUpdate}})
+	assert.NoErr(t, err)
+	var text strings.Builder
+	for _, e := range updates {
+		text.Write(e.JSON)
+	}
+	return meta, text.String()
+}
+
+// TestAgentResume covers the session side: a new session records its agent, a
+// resume (--resume or --session-id) loads the same definition afresh, and the
+// mismatches are refused before anything opens.
+func TestAgentResume(t *testing.T) {
+	ws := setupAddDirsRun(t)
+	setTestProvider(t, addDirsServer(t).URL)
+	writeAgentFile(t, ws, "plain", "---\nname: plain\n---\nBODY-V1\n")
+	writeAgentFile(t, ws, "other", "---\nname: other\n---\nOTHER\n")
+	run := func(args ...string) (string, error) {
+		_, stderr, err := runAddDirs(t, args...)
+		return stderr, err
+	}
+
+	stderr, err := run("--agent", "plain", "--session-id", "ag-s1")
+	assert.Require(t, assert.NoErr(t, err))
+	assert.StrContains(t, stderr, "agent plain (project .suga/agents/plain.md)")
+	meta, _ := agentSession(t, "ag-s1")
+	assert.Eq(t, "plain", meta["name"])
+	assert.Eq(t, "project .suga/agents/plain.md", meta["source"])
+
+	t.Run("a plain session without an agent", func(t *testing.T) {
+		_, err := run("--session-id", "ag-none")
+		assert.Require(t, assert.NoErr(t, err))
+		meta, _ := agentSession(t, "ag-none")
+		assert.Nil(t, meta)
+		_, err = run("--session-id", "ag-none", "--agent", "plain")
+		assert.ErrMsgContains(t, err, "was created without an agent")
+		_, err = run("--resume", "ag-none", "--agent", "plain")
+		assert.ErrMsgContains(t, err, "was created without an agent")
+	})
+	t.Run("another name is refused", func(t *testing.T) {
+		_, err := run("--resume", "ag-s1", "--agent", "other")
+		assert.ErrMsgContains(t, err, `belongs to agent "plain"`)
+		_, err = run("--session-id", "ag-s1", "--agent", "other")
+		assert.ErrMsgContains(t, err, `belongs to agent "plain"`)
+	})
+	t.Run("resume without --agent loads the latest definition", func(t *testing.T) {
+		writeAgentFile(t, ws, "plain", "---\nname: plain\n---\nBODY-V2\n")
+		for _, flag := range []string{"--resume", "--session-id"} {
+			stderr, err := run(flag, "ag-s1")
+			assert.Require(t, assert.NoErr(t, err))
+			assert.StrContains(t, stderr, "agent plain (project")
+		}
+		_, updates := agentSession(t, "ag-s1")
+		assert.StrContains(t, updates, "BODY-V2")
+		// The same name given explicitly is fine.
+		_, err := run("--resume", "ag-s1", "--agent", "plain")
+		assert.NoErr(t, err)
+	})
+	t.Run("--from does not inherit the agent", func(t *testing.T) {
+		stderr, err := run("--from", "ag-s1", "--session-id", "ag-from")
+		assert.Require(t, assert.NoErr(t, err))
+		assert.StrNotContains(t, stderr, "agent plain")
+		meta, _ := agentSession(t, "ag-from")
+		assert.Nil(t, meta)
+	})
+	t.Run("a deleted definition is an error", func(t *testing.T) {
+		assert.NoErr(t, os.Remove(filepath.Join(ws, ".suga", "agents", "plain.md")))
+		_, err := run("--resume", "ag-s1")
+		assert.ErrMsgContains(t, err, `agent "plain" not found`)
 	})
 }

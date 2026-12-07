@@ -183,7 +183,7 @@ func runPersonalWithOptions(ctx context.Context, mode string, opts personalOptio
 		fmt.Fprintln(stderr, cliText(cliTranslator(), "cli.cwd.cancelled"))
 		return nil
 	}
-	if err := opts.applyAgent(stderr, dirs); err != nil {
+	if err := opts.applyAgent(ctx, stderr, dirs); err != nil {
 		return err
 	}
 	// Background tasks (write modes): chat wakes on a task end while it

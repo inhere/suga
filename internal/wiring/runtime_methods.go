@@ -179,6 +179,28 @@ func SessionRunMode(ctx context.Context, sessionID string) (string, error) {
 	return mode, nil
 }
 
+// SessionAgent reads the name of the --agent definition a persisted session was
+// created with ("" = none), before runtime assembly, so a resume can load the
+// same definition. A missing session is personal.ErrSessionNotFound.
+func SessionAgent(ctx context.Context, sessionID string) (string, error) {
+	dbPath, err := appconfig.ResolveCoreStorePath()
+	if err != nil {
+		return "", err
+	}
+	repo, err := store.Open(dbPath)
+	if err != nil {
+		return "", err
+	}
+	defer repo.Close()
+	session, err := repo.GetSession(ctx, sessionID)
+	if err != nil {
+		return "", err
+	}
+	agent, _ := session.Meta[personal.MetaAgent].(map[string]any)
+	name, _ := agent["name"].(string)
+	return name, nil
+}
+
 // SessionModelReference reads the last main model of a persisted session before
 // runtime assembly. Chat uses it so --resume follows :model unless --model was
 // explicitly supplied on the command line.

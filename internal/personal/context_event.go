@@ -62,7 +62,7 @@ func (b *contextBuilder) recordContext(ctx context.Context, state *agentcore.Run
 	}
 	if seg := b.seg; seg != nil {
 		for key, text := range map[string]string{"environment": seg.Environment, "rules": seg.Rules,
-			"memory_index": seg.MemoryIndex, "skills": seg.Skills, "append_prompt": seg.AppendPrompt,
+			"memory_index": seg.MemoryIndex, "skills": seg.Skills, "agent_prompt": seg.AgentPrompt, "append_prompt": seg.AppendPrompt,
 			"deferred_tools": seg.DeferredTools} {
 			attrs[key] = len(text)
 		}

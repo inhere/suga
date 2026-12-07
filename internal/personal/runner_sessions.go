@@ -170,6 +170,9 @@ func (r *Runner) insertSession(ctx context.Context, id, title string, extra map[
 	}
 	model.Meta["model"] = r.cfg.Model
 	model.Meta["provider"] = r.cfg.ProviderName
+	if r.cfg.AgentMeta != nil {
+		model.Meta[MetaAgent] = r.cfg.AgentMeta
+	}
 	for key, value := range extra {
 		model.Meta[key] = value
 	}
