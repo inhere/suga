@@ -20,6 +20,7 @@ go run ./scripts/eval --model opencode-go/deepseek-v4.1-flash --config-from ~/.s
 `--suga-args` / `--omp-args` / `--repeat`（见“附加参数、tool_counts 与重复运行”）、
 `--allow-web`（见“禁网”，默认关闭 web 工具）、
 `--variant <dir>`（可重复，见“variant 对比”，仅 suga）、
+`--judge` / `--judge-config-from`（见“盲评”）、
 `--probe-prefix` / `--probe-repeat` / `--probe-gap`（见“前缀缓存探针”）。
 终端输出汇总表；`<out>/results.jsonl` 每任务一行（成败、checks 明细、答案、调用/token/命中率/成本/工具调用数、
 `tool_raw_bytes`/`tool_inline_bytes`，后两项在 `suga inspect stats` 提供之前为 null；
@@ -333,6 +334,32 @@ printf 'context:\n  fold_at: 0.5\n' > variants/fold-on/config.yaml
 go run ./scripts/eval --task fix-failing-test --model opencode-go/deepseek-v4.1-flash \
   --config-from ~/.suga --variant variants/fold-off --variant variants/fold-on --repeat 2
 ```
+
+### 盲评（`--judge`）
+
+`--variant` 对比之外再加 `--judge`，跑完后给每个（任务, 轮次）做一次匿名盲评：各 variant 的最终回答按常量种子打乱成 `c1..ck`，
+交给 `<bin> decide`（`suga decide` 单选模式）选出最好的一个。盲评只是辅助指标，不改变 PASS/FAIL。
+
+```bash
+go run ./scripts/eval --task readonly-research --config-from ~/.suga \
+  --variant variants/a --variant variants/b --judge --out tmp/eval/judge1
+```
+
+- 参数：`--judge`；`--judge-config-from <dir>`（评审器 SUGA_HOME 的配置来源，默认同 `--config-from`；`--fake` 下必须显式给）。
+  开跑前预检，任一不满足即参数错误、不写 `results.jsonl`：variant 数 2..8、评审配置来源非空、`<out>/judge-home` 建好且有
+  `config.yaml`、`<bin> decide --help` 退出 0（旧版二进制没有 decide）。
+- 打乱：variant 先按名排序，再用 `sha256("<task>|<round>|<k>|eval-judge-v1")` 前 16 字节作 `math/rand/v2` PCG 的种子做 `Shuffle`，
+  同样的输入每次得到同样的 `order`。
+- `<out>/judge.jsonl`，每组一行：`task`、`round`、`k`、`order`（`c1..ck` → variant）、`winner`（variant 名，评审器失败为 null）、
+  `missing`（以 `[无回答]` 参评的 variant：回答为空、运行器出错或任一回合出错）、`probs`、`decided_by`、`api`（失败的组为 null）、
+  `fallback`、`ms`、`in_tokens`、`out_tokens`、`error`、`code`（失败时）。写不了该文件时以非 0 退出。
+- `compare.md` 的 variant 总览多一列“盲评胜率”（`胜场 / 有效场次`，评审器失败的组不计分母），表下一行评审 api 分布
+  （如 `decision 18 · chat 2 · null 1`）。不加 `--judge` 时 `compare.md` 与以前逐字一致。
+- 限制：
+  - 评审器只看到任务提示词与各候选的最终回答，看不到仓库或 fixture 内容，无法核对回答与代码是否一致。
+  - 材料（提示词 + 全部候选）超过 32KB 时 `decide` 报错、不截断，该组记 null（`error` 带原因）。
+  - 同一次运行内可能由不同模型评审：判断模型失败会回退到对话判断，看 api 分布里 `decision` 与 `chat` 的比例。
+  - 每组一次额外的模型调用，有额外模型费用，只在显式 `--judge` 时发生。
 
 ## 台账（`compare` 子命令）
 

@@ -9,8 +9,10 @@ import (
 
 // writeCompare writes <out>/compare.md and prints it to stdout: per-variant
 // totals first, then one line per task with every variant's outcome side by
-// side; tasks whose variants disagree are marked.
-func writeCompare(out string, variants []*Variant, rs []Result) error {
+// side; tasks whose variants disagree are marked. A non-nil js (a --judge run)
+// adds the blind-judge win-rate column and the judge api distribution line; nil
+// leaves the output byte for byte as it was.
+func writeCompare(out string, variants []*Variant, rs []Result, js *judgeSummary) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# 评测对比（variants）\n\n生成：`--variant` 对比，%d 个 variant，共 %d 条结果。状态含义:\nPASS/FAIL=通过/失败判定；TIMEOUT=运行器侧超时（error 含 deadline）；p/n=多轮部分通过。\n\n",
 		len(variants), len(rs))
@@ -20,8 +22,12 @@ func writeCompare(out string, variants []*Variant, rs []Result) error {
 	// context inside one segment, the 95% target), so a low overall rate can be
 	// told apart from a low in-context one.
 	fmt.Fprintf(&b, "## variant 总览\n\n")
-	fmt.Fprintln(&b, "| variant | 通过 | 平均 CALLS | 平均 prompt(in+缓存) | 平均未缓存输入 | 总 prompt | 缓存命中% | steady 命中% | steady 复用% | 平均耗时 | 平均 turn/compact/fault | WEB |")
-	fmt.Fprintln(&b, "|---|---|---|---|---|---|---|---|---|---|---|---|")
+	head, sep := "| variant | 通过 | 平均 CALLS | 平均 prompt(in+缓存) | 平均未缓存输入 | 总 prompt | 缓存命中% | steady 命中% | steady 复用% | 平均耗时 | 平均 turn/compact/fault | WEB |", "|---|---|---|---|---|---|---|---|---|---|---|---|"
+	if js != nil {
+		head, sep = head+" 盲评胜率 |", sep+"---|"
+	}
+	fmt.Fprintln(&b, head)
+	fmt.Fprintln(&b, sep)
 	for _, v := range variants {
 		sub := variantResults(rs, v.Name)
 		if len(sub) == 0 {
@@ -30,11 +36,18 @@ func writeCompare(out string, variants []*Variant, rs []Result) error {
 		a := averageRounds(sub)
 		total, hit := totals(sub)
 		turn, compact, fault := meanTiming(sub)
-		fmt.Fprintf(&b, "| %s | %d/%d | %.1f | %.0f | %.0f | %.0f | %.1f | %s | %s | %.1fs | %.1f/%.1f/%.1fs | %s |\n",
+		row := fmt.Sprintf("| %s | %d/%d | %.1f | %.0f | %.0f | %.0f | %.1f | %s | %s | %.1fs | %.1f/%.1f/%.1fs | %s |\n",
 			v.Name, a.Passed, a.Rounds, a.Calls, a.Prompt, a.Uncached, total, hit*100, steadyCell(sub),
 			reuseCell(poolBuckets(sub), "steady"), a.Seconds, turn, compact, fault, webLabel(sub))
+		if js != nil {
+			row = strings.TrimSuffix(row, "\n") + " " + js.winCell(v.Name) + " |\n"
+		}
+		b.WriteString(row)
 	}
 	fmt.Fprintln(&b)
+	if js != nil {
+		fmt.Fprintf(&b, "盲评：胜率 = 胜场 / 有效场次（评审器失败的组不计分母）。评审 api 分布：%s\n\n", js.apiLine())
+	}
 	writeCompareBuckets(&b, variants, rs)
 	writeCompareSegments(&b, variants, rs)
 

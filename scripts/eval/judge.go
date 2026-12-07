@@ -278,3 +278,38 @@ func summarizeJudge(rows []judgeRow) *judgeSummary {
 	}
 	return s
 }
+
+// winCell is the "胜场 / 有效场次" cell of one variant ("-" without a valid group).
+func (s *judgeSummary) winCell(variant string) string {
+	if s.Valid == 0 {
+		return "-"
+	}
+	return fmt.Sprintf("%d / %d", s.Wins[variant], s.Valid)
+}
+
+// apiLine lists the judge api distribution, e.g. "decision 18 · chat 2 · null 1":
+// by count descending then name, "null" (failed groups) last.
+func (s *judgeSummary) apiLine() string {
+	names := make([]string, 0, len(s.API))
+	for n := range s.API {
+		names = append(names, n)
+	}
+	sort.Slice(names, func(i, k int) bool {
+		a, b := names[i], names[k]
+		if (a == "null") != (b == "null") {
+			return b == "null"
+		}
+		if s.API[a] != s.API[b] {
+			return s.API[a] > s.API[b]
+		}
+		return a < b
+	})
+	parts := make([]string, 0, len(names))
+	for _, n := range names {
+		parts = append(parts, fmt.Sprintf("%s %d", n, s.API[n]))
+	}
+	if len(parts) == 0 {
+		return "-"
+	}
+	return strings.Join(parts, " · ")
+}

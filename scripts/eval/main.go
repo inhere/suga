@@ -298,13 +298,16 @@ func runTaskSet(o *options, bin, runID string, tasks []*Task, variants []*Varian
 	printTiming(os.Stdout, results, o.repeat > 1)
 	printTurnDetail(os.Stdout, results, o.repeat > 1)
 	printWebNote(os.Stdout, results)
+	var js *judgeSummary // nil without --judge: compare.md stays as it was
 	if o.judge {
-		if _, err := runJudge(o, bin, tasks, variants, results); err != nil {
+		rows, err := runJudge(o, bin, tasks, variants, results)
+		if err != nil {
 			return err
 		}
+		js = summarizeJudge(rows)
 	}
 	if len(variants) > 0 {
-		if err := writeCompare(o.out, variants, results); err != nil {
+		if err := writeCompare(o.out, variants, results, js); err != nil {
 			return err
 		}
 	}

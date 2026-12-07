@@ -359,7 +359,7 @@ func TestWriteCompareMarksDifferences(t *testing.T) {
 		{Task: "a", Variant: "v2", Error: "run: context deadline exceeded", Calls: 3, InputTokens: 50, DurationMs: 1000},
 	}
 	out := t.TempDir()
-	assert.NoErr(t, writeCompare(out, []*Variant{{Name: "v1"}, {Name: "v2"}}, rs))
+	assert.NoErr(t, writeCompare(out, []*Variant{{Name: "v1"}, {Name: "v2"}}, rs, nil))
 	raw, err := os.ReadFile(filepath.Join(out, "compare.md"))
 	assert.NoErr(t, err)
 	s := string(raw)
@@ -382,10 +382,33 @@ func compareGoldenResults() []Result {
 // for byte: the blind-judge columns must not change it.
 func TestWriteCompareGolden(t *testing.T) {
 	out := t.TempDir()
-	assert.NoErr(t, writeCompare(out, []*Variant{{Name: "v1"}, {Name: "v2"}}, compareGoldenResults()))
+	assert.NoErr(t, writeCompare(out, []*Variant{{Name: "v1"}, {Name: "v2"}}, compareGoldenResults(), nil))
 	got, err := os.ReadFile(filepath.Join(out, "compare.md"))
 	assert.NoErr(t, err)
 	want, err := os.ReadFile(filepath.Join("testdata", "compare-golden.md"))
 	assert.NoErr(t, err)
 	assert.Eq(t, string(want), string(got))
+}
+
+// TestWriteCompareJudgeColumn: a judge summary adds the win-rate column (null
+// groups are not in the denominator) and the api distribution line; the rest
+// of the file is the golden compare.md.
+func TestWriteCompareJudgeColumn(t *testing.T) {
+	s := func(v string) *string { return &v }
+	sum := summarizeJudge([]judgeRow{
+		{Winner: s("v1"), API: s("decision")},
+		{Winner: s("v2"), API: s("chat")},
+		{Winner: s("v1"), API: s("decision")},
+		{Winner: nil}, // failed group
+	})
+	out := t.TempDir()
+	assert.NoErr(t, writeCompare(out, []*Variant{{Name: "v1"}, {Name: "v2"}}, compareGoldenResults(), sum))
+	raw, err := os.ReadFile(filepath.Join(out, "compare.md"))
+	assert.NoErr(t, err)
+	got := string(raw)
+	assert.True(t, strings.Contains(got, "| WEB | 盲评胜率 |"), got)
+	assert.True(t, strings.Contains(got, "| off | 2 / 3 |"), got) // v1: 2 wins of 3 valid groups
+	assert.True(t, strings.Contains(got, "| off | 1 / 3 |"), got) // v2
+	assert.True(t, strings.Contains(got, "评审 api 分布：decision 2 · chat 1 · null 1"), got)
+	assert.True(t, strings.Contains(got, "## 逐任务对比"))
 }
