@@ -95,6 +95,8 @@ func TestRunJudgePreflight(t *testing.T) {
 		assert.True(t, e.resultsExist())
 		_, err := os.Stat(filepath.Join(e.out, "judge-home", "config.yaml"))
 		assert.NoErr(t, err)
+		_, err = os.Stat(filepath.Join(e.out, "judge.jsonl"))
+		assert.NoErr(t, err)
 	})
 	t.Run("without --judge nothing changes", func(t *testing.T) {
 		e := newJudgeRunEnv(t, 1)

@@ -199,11 +199,12 @@ func main() {
 		}
 		switch os.Getenv("EVAL_STUB_DECIDE") {
 		case "exit1", "exit2":
-			fmt.Println(`+"`"+`{"error":"stub failed","code":"stub_code","api":"chat","fallback":true,"ms":3}`+"`"+`)
+			code := 1
 			if os.Getenv("EVAL_STUB_DECIDE") == "exit2" {
-				os.Exit(2)
+				code = 2
 			}
-			os.Exit(1)
+			fmt.Printf(`+"`"+`{"error":"stub failed","code":%d,"api":"chat","fallback":"stub reason","ms":3}`+"`"+`+"\n", code)
+			os.Exit(code)
 		case "badjson":
 			fmt.Println("not json")
 			return
@@ -213,7 +214,7 @@ func main() {
 			ms, _ := strconv.Atoi(os.Getenv("EVAL_STUB_SLEEP_MS"))
 			time.Sleep(time.Duration(ms) * time.Millisecond)
 		}
-		fmt.Printf(`+"`"+`{"choice":"%s","decided_by":"model","probs":{"c1":0.6,"c2":0.4},"api":"decision","fallback":false,"ms":7,"in_tokens":11,"out_tokens":2}`+"`"+`+"\n", choice)
+		fmt.Printf(`+"`"+`{"choice":"%s","decided_by":"model","probs":{"c1":0.6,"c2":0.4},"api":"decision","fallback":"","ms":7,"in_tokens":11,"out_tokens":2}`+"`"+`+"\n", choice)
 		return
 	}
 	if len(os.Args) > 0 && os.Args[1] == "inspect" {

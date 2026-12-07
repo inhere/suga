@@ -126,6 +126,11 @@ type Result struct {
 	// binaries apart (confounded check); results.jsonl files written before it
 	// existed simply lack the field.
 	Commit string `json:"commit,omitempty"`
+	// runFailed marks a run the runner could not finish (runTask returned an
+	// error or a turn failed). Unexported: not part of results.jsonl. The blind
+	// judge uses it to treat the candidate as "[无回答]"; r.Error cannot, as a
+	// failed stats collection writes it too.
+	runFailed bool
 }
 
 func main() {
@@ -278,6 +283,7 @@ func runTaskSet(o *options, bin, runID string, tasks []*Task, variants []*Varian
 				r, err := runTask(o, bin, runID, t, round, v)
 				if err != nil { // runner-side failure of this task: record and go on
 					r.Error = err.Error()
+					r.runFailed = true
 				}
 				results = append(results, r)
 				if err := enc.Encode(r); err != nil {
@@ -292,6 +298,11 @@ func runTaskSet(o *options, bin, runID string, tasks []*Task, variants []*Varian
 	printTiming(os.Stdout, results, o.repeat > 1)
 	printTurnDetail(os.Stdout, results, o.repeat > 1)
 	printWebNote(os.Stdout, results)
+	if o.judge {
+		if _, err := runJudge(o, bin, tasks, variants, results); err != nil {
+			return err
+		}
+	}
 	if len(variants) > 0 {
 		if err := writeCompare(o.out, variants, results); err != nil {
 			return err
@@ -403,6 +414,7 @@ func runTask(o *options, bin, runID string, t *Task, round int, v *Variant) (Res
 	r.DurationMs = time.Since(start).Milliseconds()
 	if runErr != nil {
 		r.Error = runErr.Error()
+		r.runFailed = true
 	}
 	r.Turns = turns
 	fillBreakdown(&r)
