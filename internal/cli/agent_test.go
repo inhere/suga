@@ -13,6 +13,7 @@ import (
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
 
+	"github.com/inhere/suga/internal/agentdef"
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/internal/wiring"
@@ -159,6 +160,33 @@ func TestAgentList(t *testing.T) {
 		assert.StrContains(t, out, "[read-only] only reads")
 		assert.StrContains(t, out, "ERROR: agent \"typo\": unknown tool file_reed")
 	})
+}
+
+// TestExampleAgentDefinitions keeps the shipped examples in config/agents
+// usable: every file parses, its tool names exist in the catalog, and reviewer is
+// the read-only one (the plan's T5 completion criterion).
+func TestExampleAgentDefinitions(t *testing.T) {
+	root := filepath.Join("..", "..", "config", "agents")
+	listing := agentdef.Load([]agentdef.Root{{Kind: agentdef.SourceProject, Dir: root, Rel: filepath.Join("..", "..")}})
+	assert.Eq(t, 0, len(listing.Errors))
+	assert.Eq(t, 3, len(listing.Defs))
+	byName := map[string]agentdef.Definition{}
+	for _, def := range listing.Defs {
+		byName[def.Name] = def
+		// The model is left out on purpose: an example must load without the
+		// reader's providers.
+		assert.Eq(t, "", def.Model)
+		assert.NoErr(t, agentdef.Check(def, agentChecks()), def.Name)
+		assert.True(t, len(def.Prompt) > 0, def.Name)
+	}
+	for _, name := range []string{"architect", "coder", "reviewer"} {
+		_, ok := byName[name]
+		assert.True(t, ok, "missing example %s", name)
+	}
+	assert.True(t, byName["reviewer"].IsReadOnly())
+	assert.False(t, byName["coder"].IsReadOnly())
+	// The old format's fields are gone: role/expertise/constraints would have
+	// failed the parse (listing.Errors above).
 }
 
 // agentSession reads a session's stored agent meta and its context_update
