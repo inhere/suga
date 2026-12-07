@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # agent 定义文件（agents/<name>.md）设计
 
-> 状态：Draft 0.2 / 待人工计划批准（待用户定 Q1–Q3）
+> 状态：Draft 0.2 / 已批准（用户 2026-12-07 原话“fuqg 设计 0.2 按 A/A/A 批准”：Q1=A 只用于主会话，子 agent 类型第二期；Q2=A 项目定义不需首次确认；Q3=A 恢复用最新内容）
 
 ## 修订记录
 
