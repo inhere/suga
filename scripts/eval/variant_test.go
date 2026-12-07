@@ -367,3 +367,25 @@ func TestWriteCompareMarksDifferences(t *testing.T) {
 	assert.True(t, strings.Contains(s, "**是**")) // statuses differ
 	assert.True(t, strings.Contains(s, "1/1"))   // variant 总览通过数
 }
+
+// compareGoldenResults is the fixed input of the compare.md golden test.
+func compareGoldenResults() []Result {
+	return []Result{
+		{Task: "task-a", Variant: "v1", Passed: true, Calls: 5, InputTokens: 100, CacheRead: 50, CacheHit: 0.33, DurationMs: 8000, TurnMs: 7000, CompactionMs: 500, ProviderFaultMs: 100, Web: "off"},
+		{Task: "task-a", Variant: "v2", Passed: true, Calls: 4, InputTokens: 80, CacheRead: 60, CacheHit: 0.43, DurationMs: 6000, TurnMs: 5500, Web: "off"},
+		{Task: "task-b", Variant: "v1", Passed: true, Calls: 3, InputTokens: 60, DurationMs: 4000, TurnMs: 4000, Web: "off"},
+		{Task: "task-b", Variant: "v2", Error: "run: context deadline exceeded", Calls: 2, InputTokens: 30, DurationMs: 1000, TurnMs: 1000, Web: "off"},
+	}
+}
+
+// TestWriteCompareGolden pins the compare.md of a run without --judge byte
+// for byte: the blind-judge columns must not change it.
+func TestWriteCompareGolden(t *testing.T) {
+	out := t.TempDir()
+	assert.NoErr(t, writeCompare(out, []*Variant{{Name: "v1"}, {Name: "v2"}}, compareGoldenResults()))
+	got, err := os.ReadFile(filepath.Join(out, "compare.md"))
+	assert.NoErr(t, err)
+	want, err := os.ReadFile(filepath.Join("testdata", "compare-golden.md"))
+	assert.NoErr(t, err)
+	assert.Eq(t, string(want), string(got))
+}
