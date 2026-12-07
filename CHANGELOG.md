@@ -17,6 +17,7 @@
 
 ### 修复
 
+- ACP 会话里客户端用配置项 `model` 选的模型只在当次生效、下一回合回到配置默认模型（没有 agent 定义时）：现在所选模型在之后每个回合都生效；进程重启后 `session/load`、`session/resume` 也按会话 meta 里记录的上次模型恢复，客户端再选时以新选择为准（issue `suga-o8ea`）。有 agent 定义时优先级不变（客户端选择 > 定义）。
 - ACP 客户端在 `session/resume` 或 `session/load` 之后发送 prompt 会崩溃（共享状态尚未创建）：恢复的会话现在先建好状态，再接收第一个 prompt。
 
 ## [0.63.0] - 2026-12-05

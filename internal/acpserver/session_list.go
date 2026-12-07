@@ -220,12 +220,12 @@ func (a *Agent) ResumeSession(ctx context.Context, req acp.ResumeSessionRequest)
 		return acp.ResumeSessionResponse{}, refuseWith(acp.NewInvalidParams(map[string]any{"sessionId": req.SessionId, "reason": agentErr.Error()}), runtime.close())
 	}
 	mode, locked := restoredMode(agent)
-	view := optionsView{Model: currentModelOf(&runtime), Mode: mode, Agent: agentName(agent), Agents: runtime.Agents, Locked: locked}
+	view := optionsView{Model: modelOrCurrent(restoredModel(model.Meta), &runtime), Mode: mode, Agent: agentName(agent), Agents: runtime.Agents, Locked: locked}
 	options := sessionConfigOptions(&runtime, view)
 	if err := runtime.close(); err != nil {
 		return acp.ResumeSessionResponse{}, err
 	}
-	a.registerSession(req.SessionId, cwd, servers, mode, agent)
+	a.registerSession(req.SessionId, cwd, servers, mode, agent, restoredModel(model.Meta))
 	return acp.ResumeSessionResponse{Modes: sessionModes(mode, locked), ConfigOptions: options}, nil
 }
 
@@ -242,8 +242,9 @@ func (a *Agent) checkNotBusy(id acp.SessionId) error {
 // registerSession keeps the process state of an open session. The always
 // rules of a session this process already knew survive the registration (a
 // resume after load keeps them); a session the client starts fresh gets none.
-// agent is the definition the session runs with (nil = none).
-func (a *Agent) registerSession(id acp.SessionId, cwd string, servers []mcp.ServerSettings, mode acp.SessionModeId, agent *agentdef.Effective) acp.SessionModeId {
+// agent is the definition the session runs with (nil = none); model is the
+// session's last main model from its meta ("" = the configured default).
+func (a *Agent) registerSession(id acp.SessionId, cwd string, servers []mcp.ServerSettings, mode acp.SessionModeId, agent *agentdef.Effective, model string) acp.SessionModeId {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	modeNow := mode
@@ -251,7 +252,7 @@ func (a *Agent) registerSession(id acp.SessionId, cwd string, servers []mcp.Serv
 		modeNow = "default"
 	}
 	always := a.sessions[id].getAlways()
-	a.sessions[id] = &sessionState{cwd: cwd, servers: servers, mode: modeNow, always: always, agent: agent, agentRecorded: agent != nil}
+	a.sessions[id] = &sessionState{cwd: cwd, servers: servers, mode: modeNow, always: always, agent: agent, agentRecorded: agent != nil, model: model}
 	// The shared view outlives the runtime of each prompt, so a resumed session
 	// needs its own (a worker question and the mode reader read it).
 	a.sessions[id].shared = a.newSessionShared(id, a.sessions[id])
