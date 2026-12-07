@@ -42,6 +42,8 @@ type options struct {
 	repeat                            int
 	allowWeb                          bool   // keep web_fetch/web_search on for every task
 	commit                            string // git commit of this tree, recorded in every result row
+	judge                             bool   // blind-judge the variants' answers (judge.go)
+	judgeConfigFrom                   string // config source of the judge's SUGA_HOME
 }
 
 // setFlags collects repeated key=value flags.
@@ -127,45 +129,56 @@ type Result struct {
 }
 
 func main() {
-	if err := run(); err != nil {
+	if err := run(os.Args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) { // -h: usage already printed, not a failure
+			return
+		}
 		fmt.Fprintln(os.Stderr, "eval:", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
-	if len(os.Args) > 1 && os.Args[1] == "compare" {
-		return runCompare(os.Args[2:], os.Stdout)
+func run(args []string) error {
+	if len(args) > 0 && args[0] == "compare" {
+		return runCompare(args[1:], os.Stdout)
 	}
 	var o options
-	flag.StringVar(&o.bin, "bin", filepath.Join("tmp", "smoke", "suga"), "suga executable (.exe is added on Windows)")
-	flag.StringVar(&o.task, "task", "*", "glob of task names")
-	flag.StringVar(&o.model, "model", "", "model passed to `suga run --model`")
-	flag.BoolVar(&o.fake, "fake", false, "use scripts/ptysmoke/fakellm.py (pipeline check only)")
-	flag.StringVar(&o.configFrom, "config-from", "", "directory whose config.yaml and .env are copied (read-only) into the temp SUGA_HOME")
-	flag.StringVar(&o.out, "out", "", "output directory (default tmp/eval/<run-id>)")
-	flag.DurationVar(&o.timeout, "timeout", 10*time.Minute, "per-task timeout (a task's own timeout field overrides it)")
-	flag.StringVar(&o.agent, "agent", "suga", "agent under test: suga, omp (oh-my-pi) or claude (Claude Code); same model via --model")
-	flag.StringVar(&o.ompBin, "omp-bin", "omp", "omp executable for --agent omp")
-	flag.StringVar(&o.claudeBin, "claude-bin", "claude", "Claude Code executable for --agent claude")
-	flag.StringVar(&o.claudeConfigFrom, "claude-config-from", "", "directory whose settings.json env (gateway URL, token, model mapping) the temp CLAUDE_CONFIG_DIR gets (default ~/.claude)")
-	flag.StringVar(&o.claudeArgs, "claude-args", "", "extra `claude -p` arguments placed before the prompt (split on whitespace)")
-	flag.StringVar(&o.tasksDir, "tasks-dir", filepath.Join("scripts", "eval", "testdata", "tasks"), "tasks directory")
-	flag.BoolVar(&o.probe, "probe-prefix", false, "run the prefix-cache probe (exclusive with tasks; suga only)")
-	flag.IntVar(&o.probeRepeat, "probe-repeat", 3, "probe: repetitions per group")
-	flag.DurationVar(&o.probeGap, "probe-gap", 5*time.Second, "probe: pause between two requests")
-	flag.Var(&o.sugaSet, "suga-set", "set a key in the temp suga config.yaml, as dotted.key=value (YAML scalar); repeatable")
-	flag.StringVar(&o.sugaArgs, "suga-args", "", "extra `suga run` arguments appended after the built-in ones (split on whitespace)")
-	flag.StringVar(&o.ompArgs, "omp-args", "", "extra `omp -p` arguments placed before the prompt (split on whitespace)")
-	flag.Var(&o.variants, "variant", "a variant directory (config.yaml overlay + env + workspace files); repeatable (suga only)")
-	flag.IntVar(&o.repeat, "repeat", 1, "rounds per task (outputs go to <out>/<task>-r<i>/ when > 1)")
-	flag.BoolVar(&o.allowWeb, "allow-web", false, "keep the agent's web_fetch/web_search on (default: denied for suga and claude)")
-	flag.Parse()
+	fs := flag.NewFlagSet("eval", flag.ContinueOnError)
+	fs.StringVar(&o.bin, "bin", filepath.Join("tmp", "smoke", "suga"), "suga executable (.exe is added on Windows)")
+	fs.StringVar(&o.task, "task", "*", "glob of task names")
+	fs.StringVar(&o.model, "model", "", "model passed to `suga run --model`")
+	fs.BoolVar(&o.fake, "fake", false, "use scripts/ptysmoke/fakellm.py (pipeline check only)")
+	fs.StringVar(&o.configFrom, "config-from", "", "directory whose config.yaml and .env are copied (read-only) into the temp SUGA_HOME")
+	fs.StringVar(&o.out, "out", "", "output directory (default tmp/eval/<run-id>)")
+	fs.DurationVar(&o.timeout, "timeout", 10*time.Minute, "per-task timeout (a task's own timeout field overrides it)")
+	fs.StringVar(&o.agent, "agent", "suga", "agent under test: suga, omp (oh-my-pi) or claude (Claude Code); same model via --model")
+	fs.StringVar(&o.ompBin, "omp-bin", "omp", "omp executable for --agent omp")
+	fs.StringVar(&o.claudeBin, "claude-bin", "claude", "Claude Code executable for --agent claude")
+	fs.StringVar(&o.claudeConfigFrom, "claude-config-from", "", "directory whose settings.json env (gateway URL, token, model mapping) the temp CLAUDE_CONFIG_DIR gets (default ~/.claude)")
+	fs.StringVar(&o.claudeArgs, "claude-args", "", "extra `claude -p` arguments placed before the prompt (split on whitespace)")
+	fs.StringVar(&o.tasksDir, "tasks-dir", filepath.Join("scripts", "eval", "testdata", "tasks"), "tasks directory")
+	fs.BoolVar(&o.probe, "probe-prefix", false, "run the prefix-cache probe (exclusive with tasks; suga only)")
+	fs.IntVar(&o.probeRepeat, "probe-repeat", 3, "probe: repetitions per group")
+	fs.DurationVar(&o.probeGap, "probe-gap", 5*time.Second, "probe: pause between two requests")
+	fs.Var(&o.sugaSet, "suga-set", "set a key in the temp suga config.yaml, as dotted.key=value (YAML scalar); repeatable")
+	fs.StringVar(&o.sugaArgs, "suga-args", "", "extra `suga run` arguments appended after the built-in ones (split on whitespace)")
+	fs.StringVar(&o.ompArgs, "omp-args", "", "extra `omp -p` arguments placed before the prompt (split on whitespace)")
+	fs.Var(&o.variants, "variant", "a variant directory (config.yaml overlay + env + workspace files); repeatable (suga only)")
+	fs.IntVar(&o.repeat, "repeat", 1, "rounds per task (outputs go to <out>/<task>-r<i>/ when > 1)")
+	fs.BoolVar(&o.allowWeb, "allow-web", false, "keep the agent's web_fetch/web_search on (default: denied for suga and claude)")
+	fs.BoolVar(&o.judge, "judge", false, "blind-judge the variants' answers per (task, round) with `suga decide`; writes <out>/judge.jsonl (needs 2..8 --variant)")
+	fs.StringVar(&o.judgeConfigFrom, "judge-config-from", "", "config source of the judge's SUGA_HOME (default: --config-from)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if o.judgeConfigFrom == "" {
+		o.judgeConfigFrom = o.configFrom
+	}
 	if o.repeat < 1 {
 		return errors.New("--repeat must be >= 1")
 	}
 	taskSet := false
-	flag.Visit(func(f *flag.Flag) { taskSet = taskSet || f.Name == "task" || f.Name == "tasks-dir" })
+	fs.Visit(func(f *flag.Flag) { taskSet = taskSet || f.Name == "task" || f.Name == "tasks-dir" })
 	if o.probe && (taskSet || o.agent != "suga") {
 		return errors.New("--probe-prefix is exclusive with --task/--tasks-dir and needs --agent suga")
 	}
@@ -229,6 +242,12 @@ func run() error {
 	}
 	if err := os.MkdirAll(o.out, 0o755); err != nil {
 		return err
+	}
+	// --judge preconditions are checked before the first result line is written.
+	if o.judge {
+		if err := judgePreflight(o); err != nil {
+			return err
+		}
 	}
 	// The output usually lies inside the suga module (tmp/eval/...): an
 	// empty go.mod makes it a module of its own, so the Go files a run

@@ -162,12 +162,58 @@ func evalStub(t *testing.T) string {
 
 import (
 	"fmt"
+	"io"
 	"os"
+	"strconv"
+	"time"
 )
 
 func main() {
 	if len(os.Args) > 2 && os.Args[1] == "run" {
 		fmt.Printf("{\"type\":\"result\",\"result\":\"run ok CASEVAR=%s\"}\n", os.Getenv("CASEVAR"))
+		return
+	}
+	// decide: the blind-judge stand-in. EVAL_STUB_DECIDE_HELP_FAIL makes
+	// "decide --help" exit 1; with --json it reads the material from stdin,
+	// appends the arguments and material to EVAL_STUB_DECIDE_LOG (if set) and
+	// answers per EVAL_STUB_DECIDE: "" = ok (choice EVAL_STUB_CHOICE, default
+	// c1), "exit1"/"exit2" = failure line + exit code, "badjson", "range" (choice
+	// c9), "sleep" (EVAL_STUB_SLEEP_MS, then ok).
+	if len(os.Args) > 2 && os.Args[1] == "decide" {
+		if os.Args[2] == "--help" {
+			if os.Getenv("EVAL_STUB_DECIDE_HELP_FAIL") != "" {
+				os.Exit(1)
+			}
+			return
+		}
+		in, _ := io.ReadAll(os.Stdin)
+		if p := os.Getenv("EVAL_STUB_DECIDE_LOG"); p != "" {
+			if f, err := os.OpenFile(p, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+				fmt.Fprintf(f, "%q\n%s\n", os.Args[2:], in)
+				f.Close()
+			}
+		}
+		choice := os.Getenv("EVAL_STUB_CHOICE")
+		if choice == "" {
+			choice = "c1"
+		}
+		switch os.Getenv("EVAL_STUB_DECIDE") {
+		case "exit1", "exit2":
+			fmt.Println(`+"`"+`{"error":"stub failed","code":"stub_code","api":"chat","fallback":true,"ms":3}`+"`"+`)
+			if os.Getenv("EVAL_STUB_DECIDE") == "exit2" {
+				os.Exit(2)
+			}
+			os.Exit(1)
+		case "badjson":
+			fmt.Println("not json")
+			return
+		case "range":
+			choice = "c9"
+		case "sleep":
+			ms, _ := strconv.Atoi(os.Getenv("EVAL_STUB_SLEEP_MS"))
+			time.Sleep(time.Duration(ms) * time.Millisecond)
+		}
+		fmt.Printf(`+"`"+`{"choice":"%s","decided_by":"model","probs":{"c1":0.6,"c2":0.4},"api":"decision","fallback":false,"ms":7,"in_tokens":11,"out_tokens":2}`+"`"+`+"\n", choice)
 		return
 	}
 	if len(os.Args) > 0 && os.Args[1] == "inspect" {
