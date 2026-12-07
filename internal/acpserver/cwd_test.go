@@ -10,6 +10,7 @@ import (
 
 	"github.com/coder/acp-go-sdk"
 	"github.com/gookit/goutil/x/assert"
+	"github.com/inhere/suga/internal/agentdef"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/pkg/agentcore/mock"
@@ -21,7 +22,7 @@ import (
 // directory it was created in.
 func cwdRuntime(t *testing.T, dbPath string) OpenRuntime {
 	t.Helper()
-	return func(ctx context.Context, cwd string, _ bool, _ []mcp.ServerSettings, _ TurnGate) (Runtime, error) {
+	return func(ctx context.Context, cwd string, _ bool, _ []mcp.ServerSettings, _ TurnGate, _ *agentdef.Effective) (Runtime, error) {
 		repo, err := store.Open(dbPath)
 		if err != nil {
 			return Runtime{}, err

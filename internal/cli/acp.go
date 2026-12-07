@@ -8,6 +8,7 @@ import (
 
 	"github.com/gookit/goutil/cflag/capp"
 	"github.com/inhere/suga/internal/acpserver"
+	"github.com/inhere/suga/internal/agentdef"
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/wiring"
 	"github.com/inhere/suga/pkg/agentcore"
@@ -65,11 +66,21 @@ func RunPersonalACP(ctx context.Context, input io.Reader, output io.Writer, appr
 	if err != nil {
 		return err
 	}
-	return acpserver.Serve(ctx, input, output, func(ctx context.Context, cwd string, readOnly bool, servers []mcp.ServerSettings, gate acpserver.TurnGate) (acpserver.Runtime, error) {
+	return acpserver.Serve(ctx, input, output, func(ctx context.Context, cwd string, readOnly bool, servers []mcp.ServerSettings, gate acpserver.TurnGate, agent *agentdef.Effective) (acpserver.Runtime, error) {
 		workspace, err := filepath.Abs(cwd)
 		if err != nil {
 			return acpserver.Runtime{}, fmt.Errorf("resolve ACP workspace: %w", err)
 		}
+		// The agent definitions of this workspace and their resolver (design
+		// 2026-12-07 T4): the client selects one before the first prompt, and every
+		// later opening gets the cached definition.
+		agents, loadAgentFn, err := acpAgents(workspace)
+		if err != nil {
+			return acpserver.Runtime{}, err
+		}
+		// A read-only definition narrows the turn like the session's read_only
+		// mode: no write tools, memory writes off.
+		readOnly = readOnly || (agent != nil && agent.ReadOnly)
 		// The gate is both the notification hook and the approval policy. A nil
 		// gate (session create/load, no turn) leaves the approver nil, which the
 		// approval layer treats as deny-all.
@@ -89,9 +100,16 @@ func RunPersonalACP(ctx context.Context, input io.Reader, output io.Writer, appr
 		}
 		// read_only also limits the memory tool to get/search; memory writes of
 		// a tainted session are confirmed through the gate's permission request.
-		runtime, err := wiring.Open(ctx, wiring.Options{Workspace: workspace, RuleCWD: workspace, AllowWrite: !readOnly,
+		opts := wiring.Options{Workspace: workspace, RuleCWD: workspace, AllowWrite: !readOnly,
 			MemoryReadOnly: readOnly, MemoryConfirm: memoryConfirm, ApprovalMode: approval, Servers: servers, Hooks: hooks, Approver: approver,
-			Tasks: taskManager, Worker: workerOptions})
+			Tasks: taskManager, Worker: workerOptions}
+		if agent != nil {
+			// The definition's model is the session's model unless the client picked
+			// another one (then Resolve already put it in Effective.Model).
+			opts.Model = agent.Model
+			opts.Agent = wiring.AgentOptions{Name: agent.Name, Source: agent.Source.String(), Tools: agent.Tools, Prompt: agent.Prompt}
+		}
+		runtime, err := wiring.Open(ctx, opts)
 		if err != nil {
 			return acpserver.Runtime{}, err
 		}
@@ -113,7 +131,7 @@ func RunPersonalACP(ctx context.Context, input io.Reader, output io.Writer, appr
 		// :model path (wiring.Runtime.SwitchModel) so persistence and trace agree.
 		rt := acpserver.Runtime{Runner: runtime.Runner, Close: runtime.Close, LookupTool: lookup,
 			Policy: runtime.ACPPolicy, ContextWindow: runtime.ContextWindow, Vision: runtime.VisionGate(),
-			Models: models, Translator: runtime.Translator,
+			Models: models, Translator: runtime.Translator, Agents: agents, LoadAgent: loadAgentFn,
 			CurrentModel: func() string {
 				provider, model, _, _ := runtime.Runner.ModelSettings()
 				if provider == "" || model == "" {

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/coder/acp-go-sdk"
+	"github.com/inhere/suga/internal/agentdef"
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/internal/output"
@@ -55,6 +56,14 @@ type Runtime struct {
 	// Translator is the startup-resolved host UI catalog of this runtime's
 	// client-facing notices; nil keeps the historical Chinese text.
 	Translator i18n.Translator
+	// Agents are the agent definitions a client can pick for its session
+	// (config option agent, design 2026-12-07 T4); empty offers no select.
+	Agents []AgentOption
+	// LoadAgent resolves the named definition of this runtime's workspace with
+	// flags applied (the client's model select beats the definition's). nil
+	// makes the agent select refuse. agentdef's type keeps this package free of
+	// internal/wiring (P2-5).
+	LoadAgent func(ctx context.Context, name string, flags agentdef.Flags) (*agentdef.Effective, error)
 }
 
 func (r Runtime) close() error {
@@ -79,14 +88,27 @@ type TurnGate interface {
 
 // OpenRuntime assembles a turn with the selected workspace, tool mode and turn
 // gate. gate is nil when the runtime only creates or loads a session (no turn
-// runs); the factory must then fail closed (deny every tool call).
-type OpenRuntime func(ctx context.Context, cwd string, readOnly bool, servers []mcp.ServerSettings, gate TurnGate) (Runtime, error)
+// runs); the factory must then fail closed (deny every tool call). agent is the
+// definition the session runs with, nil when it has none (design 2026-12-07 T4);
+// the factory hands it to wiring.Options.Agent.
+type OpenRuntime func(ctx context.Context, cwd string, readOnly bool, servers []mcp.ServerSettings, gate TurnGate, agent *agentdef.Effective) (Runtime, error)
 
 type sessionState struct {
 	cwd     string
 	servers []mcp.ServerSettings
 	mode    acp.SessionModeId
 	cancel  context.CancelFunc
+	// agent is the definition this session runs with (design 2026-12-07 T4):
+	// resolved once, before the first prompt, and kept for every later turn, so
+	// the file is never re-read inside the session. nil = no definition.
+	agent *agentdef.Effective
+	// agentRecorded is true once Meta["agent"] was written for this session.
+	agentRecorded bool
+	// prompted is true once a turn ran: the agent choice is fixed from then on.
+	prompted bool
+	// model is the main model the client selected (config option model); it
+	// beats the model of the definition.
+	model string
 	// total and lastContext are guarded by Agent.mu; see recordUsage.
 	total       agentcore.Usage
 	lastContext int
@@ -195,7 +217,7 @@ func (a *Agent) NewSession(ctx context.Context, req acp.NewSessionRequest) (acp.
 	if err != nil {
 		return acp.NewSessionResponse{}, err
 	}
-	runtime, err := a.open(ctx, cwd, true, nil, nil)
+	runtime, err := a.open(ctx, cwd, true, nil, nil, nil)
 	if err != nil {
 		return acp.NewSessionResponse{}, err
 	}
@@ -211,11 +233,11 @@ func (a *Agent) NewSession(ctx context.Context, req acp.NewSessionRequest) (acp.
 	a.mu.Unlock()
 	// The option list is built before the runtime closes: it carries the
 	// configured model catalog (session/set_config_option, design 2026-10-20).
-	configOptions := sessionConfigOptions(&runtime, currentModelOf(&runtime), "default")
+	configOptions := sessionConfigOptions(&runtime, optionsView{Model: currentModelOf(&runtime), Mode: "default", Agents: runtime.Agents})
 	if err := errors.Join(runErr, runtime.close()); err != nil {
 		return acp.NewSessionResponse{}, err
 	}
-	return acp.NewSessionResponse{SessionId: id, Modes: sessionModes("default"), ConfigOptions: configOptions}, nil
+	return acp.NewSessionResponse{SessionId: id, Modes: sessionModes("default", false), ConfigOptions: configOptions}, nil
 }
 
 func (a *Agent) LoadSession(ctx context.Context, req acp.LoadSessionRequest) (acp.LoadSessionResponse, error) {
@@ -223,7 +245,7 @@ func (a *Agent) LoadSession(ctx context.Context, req acp.LoadSessionRequest) (ac
 	if err != nil {
 		return acp.LoadSessionResponse{}, err
 	}
-	runtime, err := a.open(ctx, cwd, true, nil, nil)
+	runtime, err := a.open(ctx, cwd, true, nil, nil, nil)
 	if err != nil {
 		return acp.LoadSessionResponse{}, err
 	}
@@ -243,6 +265,14 @@ func (a *Agent) LoadSession(ctx context.Context, req acp.LoadSessionRequest) (ac
 	if err := a.checkNotBusy(req.SessionId); err != nil {
 		return acp.LoadSessionResponse{}, refuseWith(err, runtime.close())
 	}
+	// The definition the session was created with is loaded afresh (design Q3=A:
+	// a definition can only narrow, so the latest content never gives the
+	// session more than it had) and its read_only pins the restored mode.
+	agent, agentErr := restoredAgent(ctx, &runtime, model.Meta)
+	if agentErr != nil {
+		return acp.LoadSessionResponse{}, refuseWith(acp.NewInvalidParams(map[string]any{"sessionId": req.SessionId, "reason": agentErr.Error()}), runtime.close())
+	}
+	mode, locked := restoredMode(agent)
 	// The current segment is replayed as notifications while the runtime (its
 	// store) is still open; the boundaries are loadHistory's (personal.SegmentHistory),
 	// so the client sees the view the next turn's model starts from (design
@@ -253,7 +283,7 @@ func (a *Agent) LoadSession(ctx context.Context, req acp.LoadSessionRequest) (ac
 	a.setTranslator(runtime.Translator)
 	// The option list is built before the runtime closes: it carries the
 	// configured model catalog (session/set_config_option, design 2026-10-20).
-	configOptions := sessionConfigOptions(&runtime, currentModelOf(&runtime), "default")
+	configOptions := sessionConfigOptions(&runtime, optionsView{Model: currentModelOf(&runtime), Mode: mode, Agent: agentName(agent), Agents: runtime.Agents, Locked: locked})
 	if err := errors.Join(histErr, runtime.close()); err != nil {
 		return acp.LoadSessionResponse{}, err
 	}
@@ -266,10 +296,10 @@ func (a *Agent) LoadSession(ctx context.Context, req acp.LoadSessionRequest) (ac
 	if current != nil && current.always != nil {
 		always = current.always
 	}
-	a.sessions[req.SessionId] = &sessionState{cwd: cwd, servers: servers, mode: "default", always: always}
+	a.sessions[req.SessionId] = &sessionState{cwd: cwd, servers: servers, mode: mode, always: always, agent: agent}
 	a.sessions[req.SessionId].shared = a.newSessionShared(req.SessionId, a.sessions[req.SessionId])
 	a.mu.Unlock()
-	return acp.LoadSessionResponse{Modes: sessionModes("default"), ConfigOptions: configOptions}, nil
+	return acp.LoadSessionResponse{Modes: sessionModes(mode, locked), ConfigOptions: configOptions}, nil
 }
 
 func (a *Agent) SetSessionMode(_ context.Context, req acp.SetSessionModeRequest) (acp.SetSessionModeResponse, error) {
@@ -281,6 +311,11 @@ func (a *Agent) SetSessionMode(_ context.Context, req acp.SetSessionModeRequest)
 	state := a.sessions[req.SessionId]
 	if state == nil || state.cancel != nil {
 		return acp.SetSessionModeResponse{}, acp.NewInvalidParams(map[string]any{"sessionId": req.SessionId})
+	}
+	// A read-only agent definition pins the session (design 2026-12-07 T4): the
+	// default mode would grant write tools the definition took away.
+	if req.ModeId == "default" && state.agentReadOnly() {
+		return acp.SetSessionModeResponse{}, readOnlyAgentModeError(state)
 	}
 	state.mode = req.ModeId
 	return acp.SetSessionModeResponse{}, nil
@@ -306,7 +341,11 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 	}
 	turnCtx, cancel := context.WithCancel(ctx)
 	state.cancel = cancel
+	// The first turn fixes the agent choice (session/set_config_option agent is
+	// refused from now on, design 2026-12-07 T4).
+	state.prompted = true
 	cwd, servers, readOnly := state.cwd, state.servers, state.mode == "read_only"
+	agent, agentRecorded := state.agent, state.agentRecorded
 	always := state.always
 	a.mu.Unlock()
 	defer func() {
@@ -318,9 +357,14 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 
 	hook := &permissionHook{conn: a.connection(), sessionID: req.SessionId, cwd: cwd, readOnly: readOnly,
 		session: always, approval: a.approval, shared: state.shared}
-	runtime, err := a.open(turnCtx, cwd, readOnly, servers, hook)
+	runtime, err := a.open(turnCtx, cwd, readOnly, servers, hook, agent)
 	if err != nil {
 		return acp.PromptResponse{}, err
+	}
+	// The definition the client selected is written to the session meta by the
+	// first turn, so session/load and session/resume restore it.
+	if err := a.recordAgentMeta(turnCtx, runtime, req.SessionId, state, agent, agentRecorded); err != nil {
+		return acp.PromptResponse{}, errors.Join(err, runtime.close())
 	}
 	hook.lookup = runtime.LookupTool
 	hook.policy = runtime.Policy
@@ -495,10 +539,16 @@ func (a *Agent) Cancel(_ context.Context, req acp.CancelNotification) error {
 	return nil
 }
 
-func sessionModes(current acp.SessionModeId) *acp.SessionModeState {
-	return &acp.SessionModeState{CurrentModeId: current, AvailableModes: []acp.SessionMode{
-		{Id: "default", Name: "Default"}, {Id: "read_only", Name: "Read only"},
-	}}
+// sessionModes is the mode state a session response carries: a read-only agent
+// definition pins it, so the default mode is not offered then (design
+// 2026-12-07 T4).
+func sessionModes(current acp.SessionModeId, locked bool) *acp.SessionModeState {
+	values := modeValues(locked)
+	modes := make([]acp.SessionMode, 0, len(values))
+	for _, value := range values {
+		modes = append(modes, acp.SessionMode{Id: acp.SessionModeId(value.Ref), Name: value.Name})
+	}
+	return &acp.SessionModeState{CurrentModeId: current, AvailableModes: modes}
 }
 
 // invalidParamsCode is the JSON-RPC error code of an invalid parameter
