@@ -1,13 +1,14 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 判断放行的记忆可见化实施计划
 
-> 状态：Draft 0.1 / 待人工计划批准
+> 状态：Draft 0.2 / 待人工计划批准（第 1 轮两轴 PASS 后的纠正修订，未做确认轮，于计划 Gate 披露）
 
 ## 修订记录
 
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
 | 0.1 | 2026-12-07 | Claude | 初稿，消费已批准设计 0.2，吸收设计第 2 轮 SUGGESTION（S2-1 查询函数取自 runner、S2-2 表项删除位置与清槽位置、M2-2 状态归 personal） |
+| 0.2 | 2026-12-07 | Claude | 第 1 轮两轴评审（均 PASS）后的纠正修订，未做确认轮：设槽移到 allow 后 `CanAsk` 复查之后（P-1）；Record 每次无条件调 Match，是否附加属性由事件 action 决定（P-2）；第三个冒烟子测试同步新文案（P-3）；清洗函数抽成共用变量并用真实 `Governed` 断言指纹一致（P-4）；T3 验证含 `Catalog`（P-5）；状态挂 `recorder`、runner.go 不加行（PM-1）；`--since` 复用 `parseSince`、`--session` 沿用 `runStats` 的 `WithAgents`（PM-2、P-6）；`runCLI` 出处（P-7）；第二次反向验证（P-8）；文件清单与方法签名（P-9、PM-3）；Record 错误原样返回（PM-4）；可追溯补 D3、baseline（PM-6）；PM-5 不采纳（指纹在 wiring 计算，personal 只比对 fp 字符串，见 T2） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -42,10 +43,10 @@
 | capability_id | required_capability | searched_candidates | direct_reuse | thin_adapter_or_owner_extension | decision | proven_gap | duplication_and_lifecycle_risk |
 |---|---|---|---|---|---|---|---|
 | CAP-01 | 写入关联与指纹 | `pkg/agentcore/memory/governed.go`（`Record(ctx, backend, s, e, fp)`、`Fingerprint`、`Sanitize`） | 是：Record 参数 `fp` 即清洗后指纹 | 无 | DIRECT_REUSE | none | 不改 agentcore |
-| CAP-02 | 会话内状态 | `internal/personal.Runner`（已持有会话状态与 `RecordMemoryEvent`） | 部分 | `internal/personal/memory_judged.go` 新增加锁的槽与表 | OWNER_EXTENSION | none | 进程内、按会话、上限 256 |
-| CAP-03 | 事件属性 | `Runner.RecordMemoryEvent`（`internal/personal/memory.go:100`） | 部分 | 增加可选附加属性 | OWNER_EXTENSION | none | 不改 `memory.Event` |
+| CAP-02 | 会话内状态 | `internal/personal` 的 `recorder`（`observe.go:78`，626 行；`Runner.rec` 在 `runner.go:450`/`485`）与 `RecordMemoryEvent` | 部分 | `internal/personal/memory_judged.go` 新增加锁的槽与表，实例挂在 `recorder` 上（`runner.go` 现 999 行，不加行） | OWNER_EXTENSION | none | 进程内、按会话、上限 256 |
+| CAP-03 | 事件属性 | `Runner.RecordMemoryEvent`（`internal/personal/memory.go:100`） | 部分 | 函数内部按 `ev.Action` 与表状态附加属性、维护表项，签名不变 | OWNER_EXTENSION | none | 不改 `memory.Event` |
 | CAP-04 | 渲染查询 | `chat.Run(ctx, runner *personal.Runner, …)`（`internal/chat/chat.go:225`）组装 `rendererOptions`（`chat.go:446`） | 是：直接取 `runner.JudgedMemory` | `rendererOptions` 加一个函数字段 | OWNER_EXTENSION | none | 不经 `chat.Options`、`runtime.go`、`cli/chat.go` |
-| CAP-05 | 事件查询与 CLI | `store.ListEvents`、`internal/cli/memory.go`、测试辅助 `runCLI`（`internal/cli/data_trash_test.go:58`） | 是 | 新子命令文件 | OWNER_EXTENSION | none | 无 |
+| CAP-05 | 事件查询与 CLI | `store.ListEvents`、`internal/cli/memory.go`、`parseSince`（`internal/cli/stats.go:50`）、`runStats` 的 `EventFilter{SessionID, WithAgents: true}`（`stats.go:69`）、测试辅助 `runCLI`（`internal/cli/stats_export_test.go:60`） | 是 | 新子命令文件，直接调用 `parseSince` | OWNER_EXTENSION | none | 不新增第二个 `--since` 解析器 |
 
 ### New module candidates
 
@@ -61,10 +62,10 @@
 
 ## 前置检查与 fail-closed 条件
 
-- Workspace baseline（2026-12-07）：main HEAD 为本计划提交；`git status` 只有 tracker 与用户自己的无关改动。
+- Workspace baseline（2026-12-07）：main 包含本计划 0.1 提交 `731f7250`；`git status` 只有 tracker 与用户自己的无关改动。
 - 开工：主机 job 运行 `tmp/suga-nb/mkwt.ps1 -Name jv -Branch feat/jv -Base main` 建 worktree `inhere-tools/suga/.worktrees/jv`；容器内不建、不 prune worktree。
 - 执行：所有任务顺序在 `.worktrees/jv`、分支 `feat/jv` 上做，同一时刻一个执行者。容器内 git 用 `git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git/worktrees/jv --work-tree=. <子命令>`（不 export `GIT_DIR`/`GIT_WORK_TREE`）；Go 测试带 `TMPDIR=/tmp/sgotmp GOWORK=off`；下文命令的运行目录均为该 worktree。
-- 任务书约束：`github.com/gookit/goutil/x/assert` 断言、同一方法多用例用 `t.Run`；关键逻辑加注释；单文件 ≤1000 行（`internal/chat/chat.go` 现 962 行，只加一行字段赋值）；禁止删注释与无关重排；只提交自己的文件；同步等待，不起后台空等。
+- 任务书约束：`github.com/gookit/goutil/x/assert` 断言、同一方法多用例用 `t.Run`；关键逻辑加注释；单文件 ≤1000 行（`internal/chat/chat.go` 现 962 行，只加一行字段赋值；`internal/personal/runner.go` 现 999 行，不得加行）；禁止删注释与无关重排；只提交自己的文件；同步等待，不起后台空等。
 - fail-closed：
   - 需要改 `pkg/agentcore` 的任何代码，或改确认门/判断结论 → Semantic Amendment，停止回到计划评审。
   - `chat.Run` 取不到 runner 的查询方法、需要新增 `chat.Options` 字段 → 停止报告（与 S2-1 不符）。
@@ -82,45 +83,53 @@
 
 ### T1 会话内判断放行状态（internal/personal）
 
-- 文件: `internal/personal/memory_judged.go`（新）、`internal/personal/memory_judged_test.go`（新）、`internal/personal/memory.go`
+- 文件: `internal/personal/memory_judged.go`（新）、`internal/personal/memory_judged_test.go`（新）、`internal/personal/memory.go`、`internal/personal/observe.go`（`recorder` 加一个字段 `judged *judgedMemory`）、`internal/personal/runner.go` 中 `rec := &recorder{…}`（`:485`）同一行内初始化，不加行
 - 动作:
-  - `judgedMemory`（`sync.Mutex`）：每会话一个待写入槽 `{scopeKind, fp, title}`，以及表 `map[{scopeKind,id}]title`（每会话上限 256，超出丢最旧）。`Runner` 持有一个实例。
-  - 方法（`Runner` 上导出）：`ClearJudgedPending(session)`；`SetJudgedPending(session, scopeKind, title, fp)`；`MatchJudgedWrite(session, scopeKind, id, fp) bool`（仅 add 时由 Record 调用：槽的 scope 与 fp 都相同则把 `{scopeKind,id}→title` 记入“本次写入命中”并入表；不论命中与否清槽）；`JudgedMemory(session, scopeKind, id) bool`（供渲染）。
-  - `RecordMemoryEvent` 处理表项（S2-2，删除统一在 observe 侧）：add 事件若刚被 `MatchJudgedWrite` 命中，附加 `approved_by: judge` 与 `title`（`redact.Secrets`，截 120 rune）；未命中的 add、以及 replace/remove 事件，删除同 `{scopeKind,id}` 的表项。`memory_denied` 不动表。
+  - `judgedMemory`（`sync.Mutex`）：每会话一个待写入槽 `{scopeKind, fp, title}`，以及表 `map[{scopeKind,id}]title`（每会话上限 256，超出丢最旧）。
+  - `Runner` 导出方法（签名固定）：
+    - `ClearJudgedPending(session string)`
+    - `SetJudgedPending(session, scopeKind, title, fp string)`
+    - `MatchJudgedWrite(session, scopeKind, id, fp string)`：Record 每次都调用（不区分 action，Record 拿不到 action）；槽的 scope 与 fp 都相同则把 `{scopeKind,id}→title` 记为“本次写入命中”；不论命中与否清槽。
+    - `JudgedMemory(session, scopeKind, id string) bool`：类型与 `rendererOptions.JudgedMemory` 一致，供直接赋值。
+  - `RecordMemoryEvent`（签名不变，S2-2，表项维护统一在此）：`ev.Action == add` 且本次写入命中 → 入表并附加 `approved_by: judge` 与 `title`（`redact.Secrets`，截 120 rune）；未命中的 add、以及 replace/remove（remove 也发 `memory_write`，id 为旧条目）→ 删除同 `{scopeKind,id}` 的表项并清“本次命中”。`memory_denied` 不动表。
 - 验证: `TMPDIR=/tmp/sgotmp GOWORK=off go test -race -count=1 -run 'Judged' ./internal/personal/`
-- 完成标准: 用例覆盖：命中写入；fp 不同不命中；写入失败后槽残留、下一次 `ClearJudgedPending` 后答 y 写入不命中；同 id 后续 replace/remove、删除后同 slug 再 add 未命中均删表项；user 与 project 同 id 互不影响；上限淘汰；并发调用 -race 通过；事件属性有/无 `approved_by` 与标题截断脱敏。
+- 完成标准: 用例覆盖：命中写入；fp 不同不命中；写入失败后槽残留、下一次 `ClearJudgedPending` 后答 y 写入不命中；replace 经 Match 后不入表；同 id 后续 replace/remove、删除后同 slug 再 add 未命中均删表项；user 与 project 同 id 互不影响；上限淘汰；并发调用 -race 通过；事件属性有/无 `approved_by` 与标题截断脱敏；`wc -l internal/personal/runner.go` 仍 ≤1000。
 - 依赖: 无
 
 ### T2 wiring 接入
 
 - 文件: `internal/wiring/memory_judge.go`、`internal/wiring/memory_runtime.go`、对应 `_test.go`
-- 动作: `judgeMemoryConfirm` 返回的函数开头（在“未绑定”判断之后、取 session 之后立即）调用 `ClearJudgedPending`；仅在判断模型 allow 分支调用 `SetJudgedPending`（指纹按 `memory.Fingerprint(Sanitize(title), Sanitize(body))`，与 `Governed` 同算法，Sanitize 取自同一 policy）；`gate` 的 `MemoryWrite`（always）不设槽。`memoryHost.Record` 在 add 时调用 `MatchJudgedWrite`（replace 也调用以清槽）。wiring 不持有状态（GR108）。
+- 动作:
+  - `judgeMemoryConfirm` 返回的函数开头（“未绑定”判断之后、取 session 之后立即）调用 `ClearJudgedPending`。
+  - 只在最后一步放行处设槽：allow 之后的 `CanAsk` 复查（`memory_judge.go:142-145`）通过、`record(memoryJudgeAllow…)` 之前调用 `SetJudgedPending`；复查转询问时不设槽。`gate` 的 `MemoryWrite`（always）不设槽。
+  - 指纹：把 `memory_runtime.go:160` 写死的 `redact.Clean` 抽成包级共用变量（如 `memorySanitize`），`memory.Policy.Sanitize` 与判断层都用它，按 `memory.Fingerprint(memorySanitize(title), memorySanitize(body))` 计算。
+  - `memoryHost.Record` 先调 `prov.Record`，再无条件调 `MatchJudgedWrite(session, s.Kind, e.ID, fp)`；`prov.Record` 的错误原样返回（GR109）。wiring 不持有状态（GR108）。
 - 验证: `TMPDIR=/tmp/sgotmp GOWORK=off go test -race -count=1 -run 'MemoryJudge|MemoryHost' ./internal/wiring/`
-- 完成标准: 装配级用例：判断 allow → 写入后 `JudgedMemory` 为真、事件带属性；判断 ask 后答 y → 为假；always → 为假；判断 allow 但后端写入失败 → 重试经 ask 答 y 为假；指纹与 `Governed` 计算一致（同一输入断言相等）。
+- 完成标准: 装配级用例：判断 allow → 写入后 `JudgedMemory` 为真、事件带属性；判断 ask 后答 y → 为假；always → 为假；allow 后 `CanAsk` 复查失败转询问、答 y → 为假；判断 allow 但后端写入失败 → 重试经 ask 答 y 为假；用真实 `Governed` 加记录 fp 的假 `ProvenanceStore` 断言判断层算出的指纹与 Record 收到的 `fp` 相等。
 - 依赖: T1
 
 ### T3 chat 结束行与文案
 
 - 文件: `internal/chat/render.go`（`rendererOptions` 加 `JudgedMemory func(session, scope, id string) bool`）、`internal/chat/render_memory.go`、`internal/chat/chat.go`（组装处一行 `JudgedMemory: runner.JudgedMemory`）、`internal/i18n/catalog/{zh,en}/approval.ini`（`render.memory.add_judged = 已记住（判断放行）：{title}（{scope}）` / `Remembered (judge): {title} ({scope})`）、渲染测试
 - 动作: `noteMemory` 对 add 且 `event.SessionID`、scope、id 命中时用新键；函数为 nil 时行为不变。子 agent 写入不在此路径（设计决定，不处理）。
-- 验证: `TMPDIR=/tmp/sgotmp GOWORK=off go test -count=1 -run 'Memory' ./internal/chat/ ./internal/i18n/...`
-- 完成标准: 渲染用例：命中显示新文案、未命中与 nil 显示原文案；replace/remove 不受影响；i18n 两份键齐全（现有键一致性测试通过）。
+- 验证: `TMPDIR=/tmp/sgotmp GOWORK=off go test -count=1 -run 'Memory|Catalog' ./internal/chat/ ./internal/i18n/...`
+- 完成标准: 渲染用例：命中显示新文案、未命中与 nil 显示原文案；replace/remove 不受影响；i18n 两份键齐全（`TestCatalogParity` 通过）。
 - 依赖: T2
 
 ### T4 `suga memory judged`
 
 - 文件: `internal/cli/memory_judged.go`（新）、`internal/cli/memory_judged_test.go`（新）、`internal/cli/memory.go`（注册一行）
-- 动作: capp 声明 `--session`、`--since`（默认 7d，接受 Go duration 或 `Nd`）、`--limit`（默认 50）、`--json`（SR2003）；`ListEvents(Kinds: memory_write, Since, SessionID, WithAgents: session 非空)` 不传 `Limit`，内存中过滤 `approved_by == judge`，按时间倒序取前 N；表格列：时间、会话、范围、id、标题；无结果打印一行说明。
+- 动作: capp 声明 `--session`、`--since`（默认 `7d`，直接用 `parseSince` 解析，格式 `<n>h`/`<n>d`）、`--limit`（默认 50）、`--json`（SR2003）；`ListEvents(Kinds: memory_write, Since, SessionID, WithAgents: true)`（同 `runStats`）不传 `Limit`，内存中过滤 `approved_by == judge`，按时间倒序取前 N；表格列：时间、会话、范围、id、标题；无结果打印一行说明。
 - 验证: `TMPDIR=/tmp/sgotmp GOWORK=off go test -count=1 -run 'MemoryJudged' ./internal/cli/`
-- 完成标准: 经 `runCLI(t, ctx, "memory", "judged", …)` 真实分发（GR110）；用例：超过 N 条旧的非判断写入在前时仍列出最新判断写入；`--session` 含子会话；`--json` 每行一个对象；`--since` 非法值报参数错误。
+- 完成标准: 经 `runCLI(t, ctx, "memory", "judged", …)`（`stats_export_test.go:60`）真实分发（GR110）；用例：超过 N 条旧的非判断写入在前时仍列出最新判断写入；`--session` 含子会话；`--json` 每行一个对象；`--since` 非法值报参数错误。
 - 依赖: T2
 
 ### T5 端到端冒烟与文档
 
 - 文件: `test/ptye2e/chat_memory_judge_test.go`、README.md、README.zh-CN.md、CHANGELOG.md
 - 动作:
-  - 冒烟：复用现有两个子测试（各起一个 chat，`startMemoryJudge` 分别配置 allow 0.95 与 ask 0.1）。allow 子测试把等待串改为 `已记住（判断放行）：Smoke rule（project）`，并断言 trace 中 `memory_write` add 事件 `approved_by == "judge"` 且有 `title`；ask 子测试（答 y）断言结束行为原 `memorySaved`、不含“判断放行”，事件无 `approved_by`。另在 allow 子测试结束后跑 `suga memory judged --session <id> --json`，断言列出该标题。
-  - 反向验证：临时去掉 T1 中 add 事件附加属性的那一行（确认改后 `go vet ./internal/personal/` 能编译），allow 子测试的 trace 检查应失败；记录失败用例名后恢复。
+  - 冒烟：复用现有子测试（各起一个 chat，`startMemoryJudge` 分别配置 allow 0.95 与 ask 0.1）。第三个子测试（`chat_memory_judge_test.go:145-165`，allow 0.95，`:151` 等待 `memorySaved`）同步改等待新文案，否则 `make smoke-go` 超时。allow 子测试把等待串改为 `已记住（判断放行）：Smoke rule（project）`，并断言 trace 中 `memory_write` add 事件 `approved_by == "judge"` 且有 `title`；ask 子测试（答 y）断言结束行为原 `memorySaved`、不含“判断放行”，事件无 `approved_by`。另在 allow 子测试结束后跑 `suga memory judged --session <id> --json`，断言列出该标题。
+  - 反向验证：临时去掉 T1 中 add 事件附加属性的那一行（确认改后 `go vet ./internal/personal/` 能编译），allow 子测试的 trace 检查应失败；再临时去掉 `chat.go` 中 `JudgedMemory: runner.JudgedMemory` 赋值，结束行检查应失败；两次都记录失败用例名后恢复。
   - 文档：README 与 README.zh-CN 的记忆一节写明判断放行的显示、`approved_by` 与 `suga memory judged`（从本版本起记录）；CHANGELOG `[未发布]` 加一条。
 - 验证: `make smoke-go`（容器）；`grep -n "memory judged" README.md README.zh-CN.md CHANGELOG.md`
 - 完成标准: 冒烟全部通过；反向验证记录在提交说明；三份文档均有对应条目。
@@ -154,6 +163,7 @@
 | 方案 5 结束行（S2-1 取自 runner） | T3、T5 | 渲染用例、ptye2e |
 | 方案 6、D4、D6 列表命令 | T4、T5 | CLI 分发用例、ptye2e |
 | D1 只标 add | T1、T3 | 用例 |
+| D3 列表只读 trace | T4 | CLI 用例不查记忆后端 |
 | D2 不改 agentcore | T1–T4 | `git diff --stat main -- pkg/agentcore` 为空 |
 | D5 验证 | T5、T6 | 冒烟、反向验证、全量 |
 | 安全：不改确认门 | T2 | 现有判断用例不变且通过 |
