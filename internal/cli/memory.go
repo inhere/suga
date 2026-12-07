@@ -25,6 +25,7 @@ func newMemoryCommand(ctx context.Context, stdout, stderr io.Writer) *capp.Cmd {
 	group.Add(newMemorySummariesCommand(ctx, stdout, stderr))
 	group.Add(newMemoryLintCommand(ctx, stdout, stderr))
 	group.Add(newMemoryGoferTitlesCommand(ctx, stdout, stderr))
+	group.Add(newMemoryJudgedCommand(ctx, stdout, stderr))
 	return group
 }
 
