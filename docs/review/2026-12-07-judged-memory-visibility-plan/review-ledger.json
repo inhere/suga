@@ -1,0 +1,311 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "commit": "731f725080524ac7e2711face6d19cf13f4bfc67",
+  "subject_path": "docs/plans/2026-12-07-judged-memory-visibility-plan.md",
+  "document_revision": "0.1"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1
+ ],
+ "required_sections": [
+  "修订记录",
+  "目标与完成定义",
+  "范围、排除项与授权",
+  "输入与批准证据",
+  "Capability Discovery",
+  "前置检查与 fail-closed 条件",
+  "波次与依赖",
+  "任务",
+  "回滚与恢复",
+  "人工 Gate",
+  "可追溯性",
+  "完成 Gate 与剩余工作"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "731f725080524ac7e2711face6d19cf13f4bfc67",
+    "subject_path": "docs/plans/2026-12-07-judged-memory-visibility-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-07-judged-memory-visibility-plan.md",
+    "docs/review/2026-12-07-judged-memory-visibility-plan/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-07-judged-memory-visibility-plan/standards-review.md",
+    "source_report_commit_oid": "d9fb9fed50c81b45a41c1b4e1d677e898dccd5d6",
+    "source_report_blob_oid": "394c411220bae9b9a23d93774119b54a3ba228dc",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-07-judged-memory-visibility-plan.md",
+     "docs/review/2026-12-07-judged-memory-visibility-plan/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "波次与依赖",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "完成 Gate 与剩余工作"
+    }
+   ],
+   "global_invariants": [
+    "不改确认门与判断逻辑",
+    "只标判断放行的 add",
+    "pkg/agentcore 不改",
+    "不 push 不发版"
+   ],
+   "findings": [
+    {
+     "finding_id": "PM-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "runner.go 999 行加字段超 1000 行",
+     "impact": "runner.go 999 行加字段超 1000 行",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PM-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "CAP-05 漏列 parseSince 与 WithAgents",
+     "impact": "CAP-05 漏列 parseSince 与 WithAgents",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PM-3",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "方法签名与 CAP-03 统一",
+     "impact": "方法签名与 CAP-03 统一",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PM-4",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "Record 错误原样返回",
+     "impact": "Record 错误原样返回",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PM-5",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "指纹计算移到 personal",
+     "impact": "指纹计算移到 personal",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PM-6",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "可追溯补 D3 与 baseline",
+     "impact": "可追溯补 D3 与 baseline",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "731f725080524ac7e2711face6d19cf13f4bfc67",
+    "subject_path": "docs/plans/2026-12-07-judged-memory-visibility-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-07-judged-memory-visibility-plan.md",
+    "docs/review/2026-12-07-judged-memory-visibility-plan/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-07-judged-memory-visibility-plan/spec-review.md",
+    "source_report_commit_oid": "d9fb9fed50c81b45a41c1b4e1d677e898dccd5d6",
+    "source_report_blob_oid": "ac431bd65f9134bc831556d9eb3f4c67de686c72",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-07-judged-memory-visibility-plan.md",
+     "docs/review/2026-12-07-judged-memory-visibility-plan/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "波次与依赖",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "完成 Gate 与剩余工作"
+    }
+   ],
+   "global_invariants": [
+    "不改确认门与判断逻辑",
+    "只标判断放行的 add",
+    "pkg/agentcore 不改",
+    "不 push 不发版"
+   ],
+   "findings": [
+    {
+     "finding_id": "P-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "设槽须在 CanAsk 复查之后",
+     "impact": "设槽须在 CanAsk 复查之后",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "P-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Record 拿不到 action",
+     "impact": "Record 拿不到 action",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "P-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "第三个冒烟子测试等旧文案",
+     "impact": "第三个冒烟子测试等旧文案",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "P-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Sanitize 取不到 policy",
+     "impact": "Sanitize 取不到 policy",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "P-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "验证命令漏 Catalog",
+     "impact": "验证命令漏 Catalog",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "P-6",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "复用 parseSince",
+     "impact": "复用 parseSince",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "P-7",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "runCLI 出处",
+     "impact": "runCLI 出处",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "P-8",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "第二次反向验证",
+     "impact": "第二次反向验证",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "P-9",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "文件清单漏 Runner 实例",
+     "impact": "文件清单漏 Runner 实例",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "任务",
+   "to": "可追溯性"
+  },
+  {
+   "from": "波次与依赖",
+   "to": "任务"
+  },
+  {
+   "from": "任务",
+   "to": "完成 Gate 与剩余工作"
+  }
+ ],
+ "global_invariants": [
+  "不改确认门与判断逻辑",
+  "只标判断放行的 add",
+  "pkg/agentcore 不改",
+  "不 push 不发版"
+ ],
+ "open_core_blockers": [],
+ "status": "PASS"
+}
