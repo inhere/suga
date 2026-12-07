@@ -283,7 +283,7 @@ func (a *Agent) LoadSession(ctx context.Context, req acp.LoadSessionRequest) (ac
 	a.setTranslator(runtime.Translator)
 	// The option list is built before the runtime closes: it carries the
 	// configured model catalog (session/set_config_option, design 2026-10-20).
-	configOptions := sessionConfigOptions(&runtime, optionsView{Model: currentModelOf(&runtime), Mode: mode, Agent: agentName(agent), Agents: runtime.Agents, Locked: locked})
+	configOptions := sessionConfigOptions(&runtime, optionsView{Model: modelOrCurrent(restoredModel(model.Meta), &runtime), Mode: mode, Agent: agentName(agent), Agents: runtime.Agents, Locked: locked})
 	if err := errors.Join(histErr, runtime.close()); err != nil {
 		return acp.LoadSessionResponse{}, err
 	}
@@ -296,7 +296,7 @@ func (a *Agent) LoadSession(ctx context.Context, req acp.LoadSessionRequest) (ac
 	if current != nil && current.always != nil {
 		always = current.always
 	}
-	a.sessions[req.SessionId] = &sessionState{cwd: cwd, servers: servers, mode: mode, always: always, agent: agent, agentRecorded: agent != nil}
+	a.sessions[req.SessionId] = &sessionState{cwd: cwd, servers: servers, mode: mode, always: always, agent: agent, agentRecorded: agent != nil, model: restoredModel(model.Meta)}
 	a.sessions[req.SessionId].shared = a.newSessionShared(req.SessionId, a.sessions[req.SessionId])
 	a.mu.Unlock()
 	return acp.LoadSessionResponse{Modes: sessionModes(mode, locked), ConfigOptions: configOptions}, nil
@@ -347,6 +347,7 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 	cwd, servers, readOnly := state.cwd, state.servers, state.mode == "read_only"
 	agent, agentRecorded := state.agent, state.agentRecorded
 	always := state.always
+	model := state.model
 	a.mu.Unlock()
 	defer func() {
 		cancel()
@@ -357,7 +358,9 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 
 	hook := &permissionHook{conn: a.connection(), sessionID: req.SessionId, cwd: cwd, readOnly: readOnly,
 		session: always, approval: a.approval, shared: state.shared}
-	runtime, err := a.open(turnCtx, cwd, readOnly, servers, hook, agent)
+	// Every turn opens a fresh runtime on the configured default model; the
+	// session's own model (client select or restored meta) rides on the context.
+	runtime, err := a.open(WithSessionModel(turnCtx, model), cwd, readOnly, servers, hook, agent)
 	if err != nil {
 		return acp.PromptResponse{}, err
 	}

@@ -259,3 +259,51 @@ func TestAppACPAgentUnknownNameIsRefused(t *testing.T) {
 	assert.Require(t, assert.Err(t, err))
 	assert.True(t, strings.Contains(err.Error(), "nope"), err.Error())
 }
+
+// A session without a definition keeps the model the client picked for every
+// later turn, and a new server (session/load, session/resume) restores it.
+func TestAppACPClientModelSurvivesTurnsAndRestarts(t *testing.T) {
+	gkconfig.Reset()
+	t.Cleanup(gkconfig.Reset)
+	t.Setenv("SUGA_HOME", shortTestHome(t))
+	t.Setenv("SUGA_MODEL", "")
+	provider := newRecordingProvider(t)
+	setAgentTestModels(t, provider.url())
+	assert.NoErr(t, gkconfig.Set("model", "openai/base-model"))
+	cwd := t.TempDir()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	prompt := func(conn *acp.ClientSideConnection, id acp.SessionId) string {
+		t.Helper()
+		_, err := conn.Prompt(ctx, acp.PromptRequest{SessionId: id, Prompt: []acp.ContentBlock{acp.TextBlock("hi")}})
+		assert.NoErr(t, err)
+		return provider.last().Model
+	}
+
+	conn, _ := connectAppACP(t)
+	_, err := conn.Initialize(ctx, acp.InitializeRequest{ProtocolVersion: acp.ProtocolVersionNumber})
+	assert.NoErr(t, err)
+	created, err := conn.NewSession(ctx, acp.NewSessionRequest{Cwd: cwd, McpServers: []acp.McpServer{}})
+	assert.Require(t, assert.NoErr(t, err))
+	_, err = conn.SetSessionConfigOption(ctx, acpSelectOption(created.SessionId, "model", "openai/client-model"))
+	assert.NoErr(t, err)
+
+	t.Run("the pick holds for every later turn", func(t *testing.T) {
+		assert.Eq(t, "client-model", prompt(conn, created.SessionId))
+		assert.Eq(t, "client-model", prompt(conn, created.SessionId))
+	})
+	t.Run("session/load in a new server uses the session's model", func(t *testing.T) {
+		next, _ := connectAppACP(t)
+		loaded, err := next.LoadSession(ctx, acp.LoadSessionRequest{SessionId: created.SessionId, Cwd: cwd, McpServers: []acp.McpServer{}})
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, "openai/client-model", acpConfigValue(loaded.ConfigOptions, "model"))
+		assert.Eq(t, "client-model", prompt(next, created.SessionId))
+	})
+	t.Run("session/resume in a new server uses the session's model", func(t *testing.T) {
+		next, _ := connectAppACP(t)
+		resumed, err := next.ResumeSession(ctx, acp.ResumeSessionRequest{SessionId: created.SessionId, Cwd: cwd})
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, "openai/client-model", acpConfigValue(resumed.ConfigOptions, "model"))
+		assert.Eq(t, "client-model", prompt(next, created.SessionId))
+	})
+}

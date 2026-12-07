@@ -136,9 +136,9 @@ func (a *Agent) SetSessionConfigOption(ctx context.Context, req acp.SetSessionCo
 	// with the session's definition, so the model it reports is the model the
 	// session's turns use.
 	a.mu.Lock()
-	agent := state.agent
+	agent, current := state.agent, state.model
 	a.mu.Unlock()
-	runtime, err := a.open(ctx, state.cwd, true, nil, nil, agent)
+	runtime, err := a.open(WithSessionModel(ctx, current), state.cwd, true, nil, nil, agent)
 	if err != nil {
 		return acp.SetSessionConfigOptionResponse{}, err
 	}

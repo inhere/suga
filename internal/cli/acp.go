@@ -109,6 +109,12 @@ func RunPersonalACP(ctx context.Context, input io.Reader, output io.Writer, appr
 			opts.Model = agent.Model
 			opts.Agent = wiring.AgentOptions{Name: agent.Name, Source: agent.Source.String(), Tools: agent.Tools, Prompt: agent.Prompt}
 		}
+		// The session's own model (the client's select, or the one a restored
+		// session last used) beats the default and the definition's model on every
+		// opening; the server carries it on the context.
+		if ref := acpserver.SessionModelFrom(ctx); ref != "" {
+			opts.Model = ref
+		}
 		runtime, err := wiring.Open(ctx, opts)
 		if err != nil {
 			return acpserver.Runtime{}, err
