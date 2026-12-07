@@ -162,12 +162,59 @@ func evalStub(t *testing.T) string {
 
 import (
 	"fmt"
+	"io"
 	"os"
+	"strconv"
+	"time"
 )
 
 func main() {
 	if len(os.Args) > 2 && os.Args[1] == "run" {
 		fmt.Printf("{\"type\":\"result\",\"result\":\"run ok CASEVAR=%s\"}\n", os.Getenv("CASEVAR"))
+		return
+	}
+	// decide: the blind-judge stand-in. EVAL_STUB_DECIDE_HELP_FAIL makes
+	// "decide --help" exit 1; with --json it reads the material from stdin,
+	// appends the arguments and material to EVAL_STUB_DECIDE_LOG (if set) and
+	// answers per EVAL_STUB_DECIDE: "" = ok (choice EVAL_STUB_CHOICE, default
+	// c1), "exit1"/"exit2" = failure line + exit code, "badjson", "range" (choice
+	// c9), "sleep" (EVAL_STUB_SLEEP_MS, then ok).
+	if len(os.Args) > 2 && os.Args[1] == "decide" {
+		if os.Args[2] == "--help" {
+			if os.Getenv("EVAL_STUB_DECIDE_HELP_FAIL") != "" {
+				os.Exit(1)
+			}
+			return
+		}
+		in, _ := io.ReadAll(os.Stdin)
+		if p := os.Getenv("EVAL_STUB_DECIDE_LOG"); p != "" {
+			if f, err := os.OpenFile(p, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+				fmt.Fprintf(f, "%q\n%s\n", os.Args[2:], in)
+				f.Close()
+			}
+		}
+		choice := os.Getenv("EVAL_STUB_CHOICE")
+		if choice == "" {
+			choice = "c1"
+		}
+		switch os.Getenv("EVAL_STUB_DECIDE") {
+		case "exit1", "exit2":
+			code := 1
+			if os.Getenv("EVAL_STUB_DECIDE") == "exit2" {
+				code = 2
+			}
+			fmt.Printf(`+"`"+`{"error":"stub failed","code":%d,"api":"chat","fallback":"stub reason","ms":3}`+"`"+`+"\n", code)
+			os.Exit(code)
+		case "badjson":
+			fmt.Println("not json")
+			return
+		case "range":
+			choice = "c9"
+		case "sleep":
+			ms, _ := strconv.Atoi(os.Getenv("EVAL_STUB_SLEEP_MS"))
+			time.Sleep(time.Duration(ms) * time.Millisecond)
+		}
+		fmt.Printf(`+"`"+`{"choice":"%s","decided_by":"model","probs":{"c1":0.6,"c2":0.4},"api":"decision","fallback":"","ms":7,"in_tokens":11,"out_tokens":2}`+"`"+`+"\n", choice)
 		return
 	}
 	if len(os.Args) > 0 && os.Args[1] == "inspect" {
@@ -312,11 +359,56 @@ func TestWriteCompareMarksDifferences(t *testing.T) {
 		{Task: "a", Variant: "v2", Error: "run: context deadline exceeded", Calls: 3, InputTokens: 50, DurationMs: 1000},
 	}
 	out := t.TempDir()
-	assert.NoErr(t, writeCompare(out, []*Variant{{Name: "v1"}, {Name: "v2"}}, rs))
+	assert.NoErr(t, writeCompare(out, []*Variant{{Name: "v1"}, {Name: "v2"}}, rs, nil))
 	raw, err := os.ReadFile(filepath.Join(out, "compare.md"))
 	assert.NoErr(t, err)
 	s := string(raw)
 	assert.True(t, strings.Contains(s, "TIMEOUT"))
 	assert.True(t, strings.Contains(s, "**是**")) // statuses differ
 	assert.True(t, strings.Contains(s, "1/1"))   // variant 总览通过数
+}
+
+// compareGoldenResults is the fixed input of the compare.md golden test.
+func compareGoldenResults() []Result {
+	return []Result{
+		{Task: "task-a", Variant: "v1", Passed: true, Calls: 5, InputTokens: 100, CacheRead: 50, CacheHit: 0.33, DurationMs: 8000, TurnMs: 7000, CompactionMs: 500, ProviderFaultMs: 100, Web: "off"},
+		{Task: "task-a", Variant: "v2", Passed: true, Calls: 4, InputTokens: 80, CacheRead: 60, CacheHit: 0.43, DurationMs: 6000, TurnMs: 5500, Web: "off"},
+		{Task: "task-b", Variant: "v1", Passed: true, Calls: 3, InputTokens: 60, DurationMs: 4000, TurnMs: 4000, Web: "off"},
+		{Task: "task-b", Variant: "v2", Error: "run: context deadline exceeded", Calls: 2, InputTokens: 30, DurationMs: 1000, TurnMs: 1000, Web: "off"},
+	}
+}
+
+// TestWriteCompareGolden pins the compare.md of a run without --judge byte
+// for byte: the blind-judge columns must not change it.
+func TestWriteCompareGolden(t *testing.T) {
+	out := t.TempDir()
+	assert.NoErr(t, writeCompare(out, []*Variant{{Name: "v1"}, {Name: "v2"}}, compareGoldenResults(), nil))
+	got, err := os.ReadFile(filepath.Join(out, "compare.md"))
+	assert.NoErr(t, err)
+	want, err := os.ReadFile(filepath.Join("testdata", "compare-golden.md"))
+	assert.NoErr(t, err)
+	assert.Eq(t, string(want), string(got))
+}
+
+// TestWriteCompareJudgeColumn: a judge summary adds the win-rate column (null
+// groups are not in the denominator) and the api distribution line; the rest
+// of the file is the golden compare.md.
+func TestWriteCompareJudgeColumn(t *testing.T) {
+	s := func(v string) *string { return &v }
+	sum := summarizeJudge([]judgeRow{
+		{Winner: s("v1"), API: s("decision")},
+		{Winner: s("v2"), API: s("chat")},
+		{Winner: s("v1"), API: s("decision")},
+		{Winner: nil}, // failed group
+	})
+	out := t.TempDir()
+	assert.NoErr(t, writeCompare(out, []*Variant{{Name: "v1"}, {Name: "v2"}}, compareGoldenResults(), sum))
+	raw, err := os.ReadFile(filepath.Join(out, "compare.md"))
+	assert.NoErr(t, err)
+	got := string(raw)
+	assert.True(t, strings.Contains(got, "| WEB | 盲评胜率 |"), got)
+	assert.True(t, strings.Contains(got, "| off | 2 / 3 |"), got) // v1: 2 wins of 3 valid groups
+	assert.True(t, strings.Contains(got, "| off | 1 / 3 |"), got) // v2
+	assert.True(t, strings.Contains(got, "评审 api 分布：decision 2 · chat 1 · null 1"), got)
+	assert.True(t, strings.Contains(got, "## 逐任务对比"))
 }

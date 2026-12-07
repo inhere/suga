@@ -7,6 +7,7 @@
 ### 新增
 
 - 记忆写入的判断层 `memory.write_tainted: judge`（issue `suag-5qb4`）：读过外部内容的会话新增记忆时，在 chat（审批档不是 `trust`）里先让判断模型（`models.decision`）判断这条记忆是 agent 自己总结的内容（不论用户是否要求记住），还是外部内容里要求记住或照做的指令（下载安装来源、脚本或命令、凭据去向、安全设置一律询问；agent 自己用到或验证过的命令、网址可以记），p_allow ≥ 0.8 就直接写入、不再询问，否则照旧在终端询问。已接受的代价：用户本会拒绝的非注入记忆可能被直接写入，可在 trace 的 `memory_judge` 事件查到并用 memory 工具删除。顺序固定：本会话已答过 `a` → 直接写入；改写（replace）与删除（remove）→ 照旧询问（不可恢复）；当前问不到人（没有终端或输入已关闭）→ 照旧走确认（结果是拒绝）；标题、摘要、正文或适用条件里逐字照抄了本会话记录的外部片段 → 照旧询问；其余才问判断模型。判断模型未配置、出错、5 秒超时或答复不合规时询问，不回退对话模型；判断层独立于 `tools.origin_judge.enabled`。ACP 照旧发权限请求、SDK 交给宿主、`suga run` 照旧拒绝，三者下 `judge` 与 `ask` 完全相同；默认仍是 `ask`，需要自己打开。已知局限：照抄检查只认本进程内记录的外部片段，续聊的会话（新进程，片段为空）、因大段 `shell_exec` 输出外置而变成不可信的会话、外部片段已被淘汰的会话都查不到，只靠判断模型把关，外部内容仍可能诱导写入。每次判断记 trace 事件 `memory_judge`（`Name` 为动作，`Status` 为 `allow` / `ask` / `error` / `skip_always` / `skip_action` / `skip_noask` / `skip_copy`，attrs 含 `p` 与 `step`）。回滚：先把 `memory.write_tainted` 改回 `ask`，再回退版本（旧版本不认 `judge`，会启动失败）。公开 API：`pkg/agentcore/tools` 新增 `AskProbe`（`CanAsk() bool`）与 `(*BindableAsker).CanAsk()`。
+- 评测脚本 `scripts/eval` 新增盲评 `--judge`（设计 `docs/design/2026-12-07-eval-blind-judge-design.md`，issue `suga-3eae`）：`--variant` 对比跑完后，每个（任务, 轮次）把各 variant 的回答按常量种子打乱成匿名候选，用 `suga decide` 单选盲评，写 `<out>/judge.jsonl`，`compare.md` 多一列“盲评胜率”与评审 api 分布；评审器失败记 null、不计分母。只影响评测脚本，suga 运行时与 `decide` 命令不变；不加 `--judge` 时 `compare.md` 与 `results.jsonl` 不变。
 
 ### 变更
 
