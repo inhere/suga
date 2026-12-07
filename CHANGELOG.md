@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+## [0.64.0] - 2026-12-08
+
+记忆写入可交给判断模型放行（`memory.write_tainted: judge`），判断放行的记忆在 chat 中单独标注并可用 `suga memory judged` 查看；新增 agent 定义文件（`--agent`、`suga agent ls`、ACP agent 选项，定义只能收窄能力）；评测脚本支持盲评 `--judge`；ACP 客户端选的模型跨回合与恢复保持，恢复会话后发送 prompt 不再崩溃。
+
 ### 新增
 
 - 记忆写入的判断层 `memory.write_tainted: judge`（issue `suag-5qb4`）：读过外部内容的会话新增记忆时，在 chat（审批档不是 `trust`）里先让判断模型（`models.decision`）判断这条记忆是 agent 自己总结的内容（不论用户是否要求记住），还是外部内容里要求记住或照做的指令（下载安装来源、脚本或命令、凭据去向、安全设置一律询问；agent 自己用到或验证过的命令、网址可以记），p_allow ≥ 0.8 就直接写入、不再询问，否则照旧在终端询问。已接受的代价：用户本会拒绝的非注入记忆可能被直接写入，可在 trace 的 `memory_judge` 事件查到并用 memory 工具删除。顺序固定：本会话已答过 `a` → 直接写入；改写（replace）与删除（remove）→ 照旧询问（不可恢复）；当前问不到人（没有终端或输入已关闭）→ 照旧走确认（结果是拒绝）；标题、摘要、正文或适用条件里逐字照抄了本会话记录的外部片段 → 照旧询问；其余才问判断模型。判断模型未配置、出错、5 秒超时或答复不合规时询问，不回退对话模型；判断层独立于 `tools.origin_judge.enabled`。ACP 照旧发权限请求、SDK 交给宿主、`suga run` 照旧拒绝，三者下 `judge` 与 `ask` 完全相同；默认仍是 `ask`，需要自己打开。已知局限：照抄检查只认本进程内记录的外部片段，续聊的会话（新进程，片段为空）、因大段 `shell_exec` 输出外置而变成不可信的会话、外部片段已被淘汰的会话都查不到，只靠判断模型把关，外部内容仍可能诱导写入。每次判断记 trace 事件 `memory_judge`（`Name` 为动作，`Status` 为 `allow` / `ask` / `error` / `skip_always` / `skip_action` / `skip_noask` / `skip_copy`，attrs 含 `p` 与 `step`）。回滚：先把 `memory.write_tainted` 改回 `ask`，再回退版本（旧版本不认 `judge`，会启动失败）。公开 API：`pkg/agentcore/tools` 新增 `AskProbe`（`CanAsk() bool`）与 `(*BindableAsker).CanAsk()`。
@@ -1617,7 +1621,8 @@ OpenAI Responses API provider 与网关适配层、`suag trace --web` 时间线�
 
 - 首个标记版本（旧控制面，代码保留在此 tag）。
 
-[未发布]: https://github.com/inhere/suga/compare/v0.63.0...HEAD
+[未发布]: https://github.com/inhere/suga/compare/v0.64.0...HEAD
+[0.64.0]: https://github.com/inhere/suga/compare/v0.63.0...v0.64.0
 [0.63.0]: https://github.com/inhere/suga/compare/v0.62.1...v0.63.0
 [0.62.1]: https://github.com/inhere/suga/compare/v0.62.0...v0.62.1
 [0.62.0]: https://github.com/inhere/suga/compare/v0.61.0...v0.62.0
