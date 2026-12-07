@@ -85,6 +85,9 @@ func judgeMemoryConfirm(d memoryJudgeDeps, ask MemoryConfirmFunc) MemoryConfirmF
 			return ask(ctx, s, op)
 		}
 		session := personal.SessionIDFromContext(ctx)
+		// A pending mark left by an earlier write that never reached Record (it
+		// failed) must not match this one.
+		d.host.runner.ClearJudgedPending(session)
 		in := originjudge.MemoryInput{
 			UserRequest: api.TurnPromptFrom(ctx), InjectedText: api.InjectedTurnTextFrom(ctx),
 			Scope: s.String(), Kind: string(op.Kind), Title: op.Title, Summary: op.Summary, Body: op.Body, AppliesWhen: op.AppliesWhen,
@@ -143,6 +146,11 @@ func judgeMemoryConfirm(d memoryJudgeDeps, ask MemoryConfirmFunc) MemoryConfirmF
 			record(originjudge.MemorySkipNoAsk, p, "judge", took, nil)
 			return ask(ctx, s, op)
 		}
+		// Mark this exact write (scope + fingerprint of the sanitized text) as
+		// judge-approved; only here, after the last check, so every other path to
+		// a write (ask, always) leaves the slot empty.
+		d.host.runner.SetJudgedPending(session, s.Kind, op.Title,
+			memory.Fingerprint(memorySanitize(op.Title), memorySanitize(op.Body)))
 		record(memoryJudgeAllow, p, "judge", took, nil)
 		return nil
 	}

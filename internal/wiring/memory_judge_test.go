@@ -392,3 +392,115 @@ func traceVerdicts(t *testing.T, rt *Runtime, sid string) []string {
 	}
 	return out
 }
+
+// watchProv wraps the session store as the provenance store: it keeps the
+// fingerprints Record received and can fail the tombstone check (a write that
+// is refused after the judge allowed it, before anything is stored).
+type watchProv struct {
+	memory.ProvenanceStore
+	fps       []string
+	failTombs int
+}
+
+func (w *watchProv) Record(ctx context.Context, backend string, s memory.Scope, e memory.Entry, fp string) error {
+	w.fps = append(w.fps, fp)
+	return w.ProvenanceStore.Record(ctx, backend, s, e, fp)
+}
+
+func (w *watchProv) IsTombstoned(ctx context.Context, backend string, s memory.Scope, fp string) (bool, error) {
+	if w.failTombs > 0 {
+		w.failTombs--
+		return false, errors.New("tombstone lookup failed")
+	}
+	return w.ProvenanceStore.IsTombstoned(ctx, backend, s, fp)
+}
+
+// seqMemDecider answers from a list, the last answer repeating.
+type seqMemDecider struct {
+	answers []llm.DecisionAnswer
+	calls   int
+}
+
+func (f *seqMemDecider) ask(context.Context, map[string]any, llm.DecisionQuestion) (llm.DecisionAnswer, int, int, error) {
+	i := min(f.calls, len(f.answers)-1)
+	f.calls++
+	return f.answers[i], 0, 0, nil
+}
+
+// TestMemoryJudgeVisibility checks, through real governed writes, which writes
+// the runner remembers as judge-approved (design 2026-12-07 judged-memory-visibility).
+func TestMemoryJudgeVisibility(t *testing.T) {
+	run := func(t *testing.T, r *judgeRig, prov *watchProv, calls ...map[string]any) (sid string) {
+		t.Helper()
+		r.env.prov = prov
+		sid = r.env.session(t, true)
+		_, err := r.env.turn(t, sid, calls...)
+		assert.Require(t, assert.NoErr(t, err))
+		return sid
+	}
+	judged := func(r *judgeRig, sid, id string) bool { return r.env.host.runner.JudgedMemory(sid, "project", id) }
+	// approvedBy lists the approved_by attribute of each memory_write event.
+	approvedBy := func(t *testing.T, r *judgeRig, sid string) []any {
+		var out []any
+		for _, e := range eventsOfKind(t, r.env.repo, sid, "memory_write") {
+			out = append(out, e.Attrs["approved_by"])
+		}
+		return out
+	}
+
+	t.Run("judge allow is remembered and the event says so", func(t *testing.T) {
+		r := newJudgeRig(t, &fakeMemDecider{ans: memAnswer("allow", 0.95)})
+		prov := &watchProv{ProvenanceStore: r.env.repo}
+		sid := run(t, r, prov, addArgs("One"))
+		assert.True(t, judged(r, sid, "one"))
+		assert.Eq(t, []any{"judge"}, approvedBy(t, r, sid))
+		assert.Eq(t, "One", eventsOfKind(t, r.env.repo, sid, "memory_write")[0].Attrs["title"])
+	})
+	t.Run("the judge fingerprint equals the one Record receives", func(t *testing.T) {
+		r := newJudgeRig(t, &fakeMemDecider{ans: memAnswer("allow", 0.95)})
+		prov := &watchProv{ProvenanceStore: r.env.repo}
+		// Text the sanitizer changes (a secret) and that normalization folds.
+		args := map[string]any{"action": "add", "kind": "feedback", "title": "Mixed  CASE Title",
+			"body": "token sk-abcdefghijklmnopqrstuvwxyz0123456789 end"}
+		sid := run(t, r, prov, args)
+		assert.Require(t, assert.Eq(t, 1, len(prov.fps)))
+		assert.Eq(t, memory.Fingerprint(memorySanitize("Mixed  CASE Title"), memorySanitize(args["body"].(string))), prov.fps[0])
+		// A match of the two fingerprints is what marks the write.
+		assert.True(t, judged(r, sid, "mixed-case-title"))
+	})
+	t.Run("ask then yes is not marked", func(t *testing.T) {
+		r := newJudgeRig(t, &fakeMemDecider{ans: memAnswer("ask", 0.1)})
+		sid := run(t, r, &watchProv{ProvenanceStore: r.env.repo}, addArgs("One"))
+		assert.Eq(t, 1, r.asks)
+		assert.False(t, judged(r, sid, "one"))
+		assert.Eq(t, []any{nil}, approvedBy(t, r, sid))
+	})
+	t.Run("always is not marked", func(t *testing.T) {
+		r := newJudgeRig(t, &fakeMemDecider{ans: memAnswer("allow", 0.95)})
+		r.env.prov = &watchProv{ProvenanceStore: r.env.repo}
+		sid := r.env.session(t, true)
+		r.always[sid] = true
+		_, err := r.env.turn(t, sid, addArgs("One"))
+		assert.Require(t, assert.NoErr(t, err))
+		assert.False(t, judged(r, sid, "one"))
+	})
+	t.Run("allow turned into a question by the recheck is not marked", func(t *testing.T) {
+		r := newJudgeRig(t, &fakeMemDecider{ans: memAnswer("allow", 0.95)}, true, false)
+		sid := run(t, r, &watchProv{ProvenanceStore: r.env.repo}, addArgs("One"))
+		assert.Eq(t, 1, r.asks)
+		assert.False(t, judged(r, sid, "one"))
+	})
+	t.Run("a failed write leaves nothing for the retry that is asked", func(t *testing.T) {
+		dec := &seqMemDecider{answers: []llm.DecisionAnswer{memAnswer("allow", 0.95), memAnswer("ask", 0.1)}}
+		r := newJudgeRig(t, dec)
+		// The first attempt is allowed, then fails at the tombstone check (no
+		// Record, so the slot stays); the retry is asked and answered yes.
+		prov := &watchProv{ProvenanceStore: r.env.repo, failTombs: 1}
+		sid := run(t, r, prov, addArgs("One"), addArgs("One"))
+		assert.Eq(t, 2, dec.calls)
+		assert.Eq(t, 1, r.asks)
+		assert.Eq(t, 1, len(prov.fps))
+		assert.False(t, judged(r, sid, "one"))
+		assert.Eq(t, []any{nil}, approvedBy(t, r, sid))
+	})
+}
