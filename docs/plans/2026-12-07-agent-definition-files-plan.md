@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # agent 定义文件（agents/<name>.md）实施计划
 
-> 状态：Draft 0.3 / 待人工计划批准（第 2 轮两轴 PASS 后的纠正修订（未复核），于计划 Gate 披露）
+> 状态：Draft 0.3 / 已批准（用户 2026-12-07 原话“批准 fuqg 计划 0.3，开始执行”；含第 2 轮后未复核的 4 处纠正修订，已于 Gate 披露）
 
 ## 修订记录
 
