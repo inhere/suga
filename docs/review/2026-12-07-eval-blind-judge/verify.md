@@ -12,3 +12,4 @@
 - judge-home 运行后已删除（含复制的 .env，不入库）。
 - Windows `go test ./scripts/eval/...` ok；staticcheck 无输出（rc=0）。容器 `go test -race ./scripts/eval/...` 由实施者跑过通过。
 - 结论：达到计划 T4 验收。样本只有 2 组，胜负不作模型优劣结论。
+- 合入 main `5f14d1ce`（is_ancestor=0）。CHANGELOG：相对 `v0.63.0`，[0.63.0] 及更早小节逐字一致，增行只在 [未发布]。
