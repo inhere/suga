@@ -197,13 +197,14 @@ func (a *Agent) SetSessionConfigOption(ctx context.Context, req acp.SetSessionCo
 	if applyErr != nil {
 		return acp.SetSessionConfigOptionResponse{}, refuseWith(applyErr, runtime.close())
 	}
-	options := sessionConfigOptions(&runtime, a.optionsViewOf(&runtime, sessionID))
-	closeErr := runtime.close()
+	view := a.optionsViewOf(&runtime, sessionID)
 	if replyModel != "" {
-		view := a.optionsViewOf(&runtime, sessionID)
+		// The definition selected by this request names the model the session will
+		// use; the opening above still carries the previous one.
 		view.Model = replyModel
-		options = sessionConfigOptions(&runtime, view)
 	}
+	options := sessionConfigOptions(&runtime, view)
+	closeErr := runtime.close()
 	return acp.SetSessionConfigOptionResponse{ConfigOptions: options}, closeErr
 }
 
