@@ -250,7 +250,15 @@ func steerStatus(t *testing.T, binary string) {
 	// change), and what is typed into the input line stays where it is.
 	typed := "插话"
 	s.Send(typed)
-	until(t, s, "status: the half line is echoed", regexp.QuoteMeta(typed), m)
+	// The echo is read off the screen, not the bytes: the status row above the input
+	// line is rewritten every frame, and a repaint landing inside the echo leaves the
+	// row whole on the terminal while the same bytes (ANSI stripped) no longer spell
+	// the typed text out (vtscreen.go, suga-5xlk). On a busy machine that check
+	// timed out in a whole-run smoke although the row carried the text (suga-0uaw).
+	check(t, "status: the half line is echoed",
+		waitSteerRowsWithin(t, s, 100, 15*time.Second, func(rows []string) bool {
+			return len(steerRowIndexes(rows, typed)) > 0
+		}))
 	m2 := s.Mark()
 	until(t, s, "status: the status line keeps refreshing", steerStatusFrame("执行 shell_exec…"), m2)
 	check(t, "status: the input line keeps what was typed, as the last row",
@@ -308,7 +316,15 @@ func isSteerStatusRow(row string) bool {
 // whether it got there within 3s.
 func waitSteerRows(t *testing.T, s *ptytest.Session, cols int, ok func(rows []string) bool) bool {
 	t.Helper()
-	end := time.Now().Add(3 * time.Second)
+	return waitSteerRowsWithin(t, s, cols, 3*time.Second, ok)
+}
+
+// waitSteerRowsWithin is waitSteerRows with a timeout of its own: a check that
+// waits for the terminal to apply what was typed needs the room of a slow machine,
+// not the 3s a repaint of the status row takes (suga-0uaw).
+func waitSteerRowsWithin(t *testing.T, s *ptytest.Session, cols int, timeout time.Duration, ok func(rows []string) bool) bool {
+	t.Helper()
+	end := time.Now().Add(timeout)
 	var rows []string
 	for {
 		rows = screenRows(s, cols)
