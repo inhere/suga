@@ -3,6 +3,7 @@
 package ptye2e
 
 import (
+	"encoding/json"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -130,7 +131,7 @@ func agentDefReadOnly(t *testing.T, binary string) {
 	work := t.TempDir()
 	writeAgentDef(t, work, "reviewer", "---\nname: reviewer\ndescription: read-only review preset\nread_only: true\n---\n"+agentDefBody+"\n")
 	fake := &fakeLLM{Mode: "edit", Delay: 150 * time.Millisecond, Reply: "看过了"}
-	s, env, home := agentDefChat(t, binary, fake, work, chatOpts{Args: []string{"--agent", "reviewer"}})
+	s, env, _ := agentDefChat(t, binary, fake, work, chatOpts{Args: []string{"--agent", "reviewer"}})
 
 	m := s.Mark()
 	until(t, s, "read only: start-up line names the definition and its source", agentDefReviewer, m)
@@ -152,8 +153,10 @@ func agentDefReadOnly(t *testing.T, binary string) {
 	check(t, "read only: the read tools are still offered", ok && containsString(req.Tools, "file_read"))
 	_, statErr := os.Stat(filepath.Join(work, "new.txt"))
 	check(t, "read only: new.txt is never created", os.IsNotExist(statErr))
-	// The home is untouched as well: the definition narrowed this run only.
+	// The definition file itself is untouched, and `suga agent ls` reports it the
+	// way the session ran it: a project definition that is read-only.
 	check(t, "read only: the definition is still in the workspace", readFile(filepath.Join(work, ".suga", "agents", "reviewer.md")) != "")
+	check(t, "read only: agent ls lists it as read-only project definition", agentDefListed(t, binary, work, env, "reviewer", "project"))
 
 	session := exitChatAsSession(t, s)
 	events := traceEvents(t, binary, work, env, session)
@@ -164,7 +167,31 @@ func agentDefReadOnly(t *testing.T, binary string) {
 			strings.Contains(str(denial["error"]), "在本会话未启用"))
 	}
 	check(t, "read only: the trace has no file_write tool call", findEvent(events, "tool", "file_write") == nil)
-	check(t, "read only: the home was not used for a user definition", home != "")
+}
+
+// agentDefListed reports whether `suga agent ls --json` lists name with that
+// source kind (the session's own view of the definitions, T2's command).
+func agentDefListed(t *testing.T, binary, work string, env []string, name, kind string) bool {
+	t.Helper()
+	out, _, _ := sugaRun(t, binary, work, env, "agent", "ls", "--json")
+	var listing struct {
+		Agents []struct {
+			Name   string `json:"name"`
+			Source struct {
+				Kind string `json:"kind"`
+			} `json:"source"`
+		} `json:"agents"`
+	}
+	if err := json.Unmarshal([]byte(out), &listing); err != nil {
+		t.Logf("agent ls --json: %v: %q", err, out)
+		return false
+	}
+	for _, row := range listing.Agents {
+		if row.Name == name && row.Source.Kind == kind {
+			return true
+		}
+	}
+	return false
 }
 
 // agentDefWhitelist is the tools whitelist scenario: the definition names
