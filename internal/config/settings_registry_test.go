@@ -36,6 +36,29 @@ func TestReferenceConfigLeavesAreRegistered(t *testing.T) {
 	check(document, nil)
 }
 
+// TestMemoryWriteTaintedValues: memory.write_tainted accepts judge next to
+// ask / deny / allow (T2 of suag-5qb4); the key stays protected and an unknown
+// value is still rejected by the registry validator.
+func TestMemoryWriteTaintedValues(t *testing.T) {
+	t.Run("accepts judge", func(t *testing.T) {
+		for _, want := range []string{MemoryTaintedAsk, MemoryTaintedJudge, MemoryTaintedDeny, MemoryTaintedAllow} {
+			got, err := ParseConfigValue("memory.write_tainted", strings.ToUpper(want))
+			assert.NoErr(t, err)
+			assert.Eq(t, want, got)
+		}
+	})
+	t.Run("rejects an unknown value", func(t *testing.T) {
+		_, err := ParseConfigValue("memory.write_tainted", "sometimes")
+		assert.ErrMsgContains(t, err, "want one of")
+	})
+	t.Run("key stays protected", func(t *testing.T) {
+		descriptor, err := MatchConfigKey("memory.write_tainted")
+		assert.NoErr(t, err)
+		assert.True(t, descriptor.Protected)
+		assert.Eq(t, ConfigTypeEnum, descriptor.Type)
+	})
+}
+
 func TestDocumentedSimpleKeysRemainWritable(t *testing.T) {
 	for _, key := range []string{
 		"tools.allow_write", "tools.approval", "tools.deferred", "tools.parallel_reads",

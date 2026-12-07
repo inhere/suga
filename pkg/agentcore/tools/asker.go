@@ -69,3 +69,32 @@ func (b *BindableAsker) Ask(ctx context.Context, q Question) (string, error) {
 	}
 	return asker.Ask(ctx, q)
 }
+
+// AskProbe is an optional interface of an Asker: CanAsk reports, without
+// asking, whether a question put now could reach a person. A host layer that
+// must not loosen a check when nobody can answer (a model-judged memory write)
+// calls it before deciding; an Asker without it is taken as able to ask.
+type AskProbe interface {
+	CanAsk() bool
+}
+
+var _ AskProbe = (*BindableAsker)(nil)
+
+// CanAsk reports false for a nil or unbound asker (every question would end in
+// ErrCannotAsk); otherwise it asks the bound asker when that implements
+// AskProbe, and says true when it does not.
+func (b *BindableAsker) CanAsk() bool {
+	if b == nil {
+		return false
+	}
+	b.mu.RLock()
+	asker := b.asker
+	b.mu.RUnlock()
+	if asker == nil {
+		return false
+	}
+	if p, ok := asker.(AskProbe); ok {
+		return p.CanAsk()
+	}
+	return true
+}

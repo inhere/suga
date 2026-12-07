@@ -1,4 +1,6 @@
-// Package originjudge asks a small model whether a tool call that tripped the
+// Package originjudge 外部内容相关的判定：工具调用的外部来源裁决与记忆新增判断。
+//
+// The origin verdict asks a small model whether a tool call that tripped the
 // external-origin screen (its arguments carry text copied from a web or MCP
 // result) serves the user's own request or follows instructions found in the
 // external material. It only builds the prompt, calls the provider and parses

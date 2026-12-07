@@ -28,7 +28,7 @@ const defaultDecideTimeout = 30 * time.Second
 
 // newDecisionJudgeFn and buildDecideChatProvider are the test seams of Decide;
 // production code never reassigns them.
-var newDecisionJudgeFn = newDecisionJudge
+var newDecisionJudgeFn = cachedDecisionJudge
 
 // buildDecideChatProvider builds the chat judge's provider, only when the
 // fallback runs. It is the stall judge's choice (judgeModelSpec, else the main

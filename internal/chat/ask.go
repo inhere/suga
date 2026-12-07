@@ -31,6 +31,21 @@ type chatAsker struct {
 	notifier chatNotifier
 }
 
+// CanAsk implements tools.AskProbe: a question can reach a person only while
+// the input source has a terminal and is not closed (Ask would return
+// tools.ErrCannotAsk otherwise).
+func (a chatAsker) CanAsk() bool { return a.source != nil && a.source.canAsk() }
+
+// canAsk reads the terminal and the closed flag; closed is guarded by mu.
+func (s *chatInputSource) canAsk() bool {
+	if s.terminal == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.closed
+}
+
 func (a chatAsker) Ask(ctx context.Context, q tools.Question) (string, error) {
 	// The question borrows the input line, so the turn's status line above it goes
 	// away for as long as the question is up (it would read as if the tool were

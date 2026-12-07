@@ -119,6 +119,9 @@ type Options struct {
 	// gate's permission request; chat: set by OpenCLI to ask at the terminal).
 	// nil (run) refuses them.
 	MemoryConfirm MemoryConfirmFunc
+	// memJudge is chat's confirmer and asker for the memory judge layer (set by
+	// OpenCLI; nil elsewhere).
+	memJudge *memoryJudgeChat
 	// AddDirs are the additional directories this invocation asks for
 	// (--add-dir, SUGA_ADD_DIRS, already parsed by the front end). A session
 	// keeps them in its metadata; ApplyAddDirs publishes the merged set.
@@ -309,7 +312,8 @@ func OpenCLI(ctx context.Context, opts Options) (*Runtime, error) {
 		})
 		approver = chatGate
 		// Memory writes of tainted sessions are confirmed at the same terminal.
-		opts.MemoryConfirm = newChatMemoryConfirmer(asker, opts.Translator).confirm
+		confirmer := newChatMemoryConfirmer(asker, opts.Translator)
+		opts.MemoryConfirm, opts.memJudge = confirmer.confirm, &memoryJudgeChat{confirmer: confirmer, probe: asker}
 		opts.approvalSnapshot = func() approvalPolicy {
 			chatGate.mu.Lock()
 			defer chatGate.mu.Unlock()
@@ -582,7 +586,7 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 	// read-only modes keep get/search only (the tool refuses writes itself).
 	// The runner and the provenance store are bound after personal.New.
 	memHost := &memoryHost{}
-	mem := newMemoryRuntime(memSetup, memPolicy, opts.MemoryReadOnly, opts.MemoryConfirm, memHost, resolveMemoryTexts(translator))
+	mem := newMemoryRuntime(memSetup, memPolicy, opts.MemoryReadOnly, wrapMemoryJudge(opts, settings, memPolicy, memHost), memHost, resolveMemoryTexts(translator))
 	capabilities.Registry.Register(mem.tool)
 	// session_search / recall only read the session store and the saved
 	// outputs, so they are registered in every mode as well; the ledger is
@@ -638,6 +642,7 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 	// Text copied from a web or MCP result into a write or exec call is asked
 	// about again (guardExternalOrigin); originObserver feeds it the results.
 	origin := cmp.Or(opts.Worker.Origin, tools.NewExternalOrigin())
+	memHost.bindOrigin(origin)
 	judge, err := newOriginJudge(settings, provider, estimateOptionsForBudget(budget.Tokens, budget.CostUSD, budget.Estimate, budget.EstimateFactor))
 	if err != nil {
 		_ = capabilities.Close()

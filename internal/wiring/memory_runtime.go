@@ -28,6 +28,7 @@ const (
 	memoryWriteAuto    = axconfig.MemoryWriteAuto
 	memoryWriteOff     = axconfig.MemoryWriteOff
 	memoryTaintedAsk   = axconfig.MemoryTaintedAsk
+	memoryTaintedJudge = axconfig.MemoryTaintedJudge
 	memoryTaintedDeny  = axconfig.MemoryTaintedDeny
 	memoryTaintedAllow = axconfig.MemoryTaintedAllow
 )
@@ -60,7 +61,7 @@ func loadMemoryWritePolicy() (memoryWritePolicy, error) {
 	if err != nil {
 		return memoryWritePolicy{}, err
 	}
-	tainted, err := read("memory.write_tainted", memoryTaintedAsk, memoryTaintedAsk, memoryTaintedDeny, memoryTaintedAllow)
+	tainted, err := read("memory.write_tainted", memoryTaintedAsk, memoryTaintedAsk, memoryTaintedJudge, memoryTaintedDeny, memoryTaintedAllow)
 	if err != nil {
 		return memoryWritePolicy{}, err
 	}
@@ -73,6 +74,9 @@ func loadMemoryWritePolicy() (memoryWritePolicy, error) {
 type memoryHost struct {
 	runner *personal.Runner
 	prov   memory.ProvenanceStore
+	// origin is the external-origin set the verbatim-copy check reads; it is
+	// built after the memory runtime, so it is bound later (bindOrigin).
+	origin *tools.ExternalOrigin
 }
 
 var _ memory.ProvenanceStore = (*memoryHost)(nil)
@@ -80,6 +84,8 @@ var _ memory.ProvenanceStore = (*memoryHost)(nil)
 func (h *memoryHost) bind(runner *personal.Runner, prov memory.ProvenanceStore) {
 	h.runner, h.prov = runner, prov
 }
+
+func (h *memoryHost) bindOrigin(origin *tools.ExternalOrigin) { h.origin = origin }
 
 // tainted fails closed while unbound.
 func (h *memoryHost) tainted(ctx context.Context) bool {
@@ -128,7 +134,10 @@ type memoryRuntime struct {
 
 // memoryTaintedConfirm turns memory.write_tainted into Policy.Confirm. ask
 // uses the front end's confirmation; a nil one (run) makes Governed refuse
-// with ErrNeedsConfirmation.
+// with ErrNeedsConfirmation. judge lands here as ask: its decision-model layer
+// is mounted outside this function by memory_judge.go, and only in chat below
+// trust; the cases that gate still asks in, and every other entry (ACP, SDK,
+// run), end up at the plain question.
 func memoryTaintedConfirm(mode string, ask MemoryConfirmFunc) MemoryConfirmFunc {
 	switch mode {
 	case memoryTaintedAllow:
@@ -211,6 +220,14 @@ type chatMemoryConfirmer struct {
 
 func newChatMemoryConfirmer(asker tools.Asker, translator i18n.Translator) *chatMemoryConfirmer {
 	return &chatMemoryConfirmer{asker: asker, always: map[string]bool{}, translator: translator}
+}
+
+// alwaysAllowed reports whether the person answered "a" for this session. It
+// only reads (under the lock), so the judge layer can honour it first.
+func (c *chatMemoryConfirmer) alwaysAllowed(session string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return session != "" && c.always[session]
 }
 
 func (c *chatMemoryConfirmer) confirm(ctx context.Context, s memory.Scope, op memory.Op) error {
