@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 判断放行的记忆可见化设计
 
-> 状态：Draft 0.2 / 待人工计划批准（方案方向用户 2026-12-07 已同意，原话“1 2 可以”，记录见 issue `suga-i8fd`）
+> 状态：Draft 0.2 / 已批准（用户 2026-12-07 原话“批准 i8fd 设计 0.2 与 3eae 设计 0.3；suga-fuqg 按你建议先用 md”）
 
 ## 修订记录
 
