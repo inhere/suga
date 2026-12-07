@@ -164,6 +164,29 @@ providers:
 - **给 worker 发消息**：`task send`（id + message）把消息随任意后台子 agent 的下一次请求送达，形式为 `[来自主 agent 的消息] …`；它还没开始时先缓冲（至多 8 条）随首个请求送达。任务已结束、正在收尾、队列满或不能收消息时结果里写明原因；未送达的消息列在结束结果里。
 - **会计时的上限**：`tasks.max_duration` 按真实时间计，等待审批的时间也算进去（只有 worker 自己的时间限制被暂停）；worker 不接收作业截止（`run.deadline_env`），暂停的等待不会让它的剩余时间提示算错。
 
+## Agent 定义
+
+- 一份定义就是一个 `<name>.md` 文件：yaml 头加 Markdown 正文。`suga chat --agent <name>`、`suga run --agent <name>` 用这份定义收窄会话启动；`suga agent ls [--json]` 列出全部定义、来源，以及导致它无法启动的错误。
+
+  ```markdown
+  ---
+  name: reviewer            # 必填，须与文件名一致，[a-z0-9_-]{1,32}
+  description: 只读评审
+  model: deepseek/ds-flash  # 可选，写法同 --model，只能解析到已配置的 provider
+  thinking: low             # 可选
+  tools: [file_read, file_grep, file_find, shell_exec]  # 可选白名单；不写=不限制
+  read_only: true           # 可选
+  ---
+  正文作为提示词追加到每次请求的系统提示。
+  ```
+
+- 查找路径 `<工作区>/.suga/agents/*.md` 与 `$SUGA_HOME/agents/*.md`，同名时项目定义优先。启动时打印一行来源与实际用的模型（`agent reviewer (project .suga/agents/reviewer.md) model fake/m1`），`agent ls` 也列出被覆盖的同名文件。任何失败——找不到、头部写错、工具名不存在、模型不可用——都在打开会话前报错退出，不会退回“当作没有 agent”；未知字段报错，并对旧 `config/agents/*.md` 的字段（`role`、`expertise`、`constraints`）与放宽类字段（`allow_write`、`approve`）给出迁移提示。
+- 正文是段上下文里独立的 `agent_prompt` 节，因此追加在系统提示之后，且在换段、压缩与 `--clear-ctx` 之后仍然保留；与 `--append-system-prompt` 互不覆盖（定义在前）。
+- 收窄项的优先级：`--model` > 会话上次 `:model` > 定义的 `model`；`--read-only` 可再收窄；`--allow-write` 与 `read_only: true` 同时给出是错误；`--approve trust` 遇只读定义仍保持只读并给出提示。白名单与（去掉 `tools.disabled` 之后的）常规工具集取交集，所以只会减少工具——本会话的子 agent 与 worker 同样少这些工具。
+- 会话记下启动时用的 agent：`--resume` / `--session-id` 不给 `--agent` 时按名重新加载定义的最新内容（Q3=A：定义只能收窄，所以文件变了也不会让恢复的会话多出原来没有的能力），给不同名字被拒，给一个没有 agent 的会话加 `--agent` 被拒，定义已删除则报错，`--from` 不继承；`:fork` 也不复制。
+- ACP：`session/new` 多一个 `agent` 下拉项（标签带来源），只能在首个 prompt 前设置，之后整个会话固定；只读定义把模式钉在 `read_only`（`session/set_mode` 与模式选项都不能切回 `default`），`session/load`、`session/resume` 从会话恢复。详见 [docs/usage/gofer-personal-agent.md](docs/usage/gofer-personal-agent.md)。
+- **能力基准就是不带 `--agent` 的同一条命令**：第一期没有任何放宽字段，所以定义只能减少工具、加成只读、换一个已配置的模型、追加提示词。定义是便利预设而不是安全边界——模型能跑 `shell_exec` 就仍能改写定义文件本身（这正是定义从不授予写权限的原因）；同理，白名单不含 `agent` 时 chat 的 `:bg` 仍可起分身，因为 chat 直接持有 fork 工具而不经注册表（分身本身只读，基准仍成立）。`config/agents/{architect,coder,reviewer}.md` 就是这个格式的示例。
+
 ## Skills
 
 详细说明：[references/sessions.md#skills](skills/suga-guide/references/sessions.md#skills)

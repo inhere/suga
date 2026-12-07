@@ -9,10 +9,15 @@
 - 记忆写入的判断层 `memory.write_tainted: judge`（issue `suag-5qb4`）：读过外部内容的会话新增记忆时，在 chat（审批档不是 `trust`）里先让判断模型（`models.decision`）判断这条记忆是 agent 自己总结的内容（不论用户是否要求记住），还是外部内容里要求记住或照做的指令（下载安装来源、脚本或命令、凭据去向、安全设置一律询问；agent 自己用到或验证过的命令、网址可以记），p_allow ≥ 0.8 就直接写入、不再询问，否则照旧在终端询问。已接受的代价：用户本会拒绝的非注入记忆可能被直接写入，可在 trace 的 `memory_judge` 事件查到并用 memory 工具删除。顺序固定：本会话已答过 `a` → 直接写入；改写（replace）与删除（remove）→ 照旧询问（不可恢复）；当前问不到人（没有终端或输入已关闭）→ 照旧走确认（结果是拒绝）；标题、摘要、正文或适用条件里逐字照抄了本会话记录的外部片段 → 照旧询问；其余才问判断模型。判断模型未配置、出错、5 秒超时或答复不合规时询问，不回退对话模型；判断层独立于 `tools.origin_judge.enabled`。ACP 照旧发权限请求、SDK 交给宿主、`suga run` 照旧拒绝，三者下 `judge` 与 `ask` 完全相同；默认仍是 `ask`，需要自己打开。已知局限：照抄检查只认本进程内记录的外部片段，续聊的会话（新进程，片段为空）、因大段 `shell_exec` 输出外置而变成不可信的会话、外部片段已被淘汰的会话都查不到，只靠判断模型把关，外部内容仍可能诱导写入。每次判断记 trace 事件 `memory_judge`（`Name` 为动作，`Status` 为 `allow` / `ask` / `error` / `skip_always` / `skip_action` / `skip_noask` / `skip_copy`，attrs 含 `p` 与 `step`）。回滚：先把 `memory.write_tainted` 改回 `ask`，再回退版本（旧版本不认 `judge`，会启动失败）。公开 API：`pkg/agentcore/tools` 新增 `AskProbe`（`CanAsk() bool`）与 `(*BindableAsker).CanAsk()`。
 - 评测脚本 `scripts/eval` 新增盲评 `--judge`（设计 `docs/design/2026-12-07-eval-blind-judge-design.md`，issue `suga-3eae`）：`--variant` 对比跑完后，每个（任务, 轮次）把各 variant 的回答按常量种子打乱成匿名候选，用 `suga decide` 单选盲评，写 `<out>/judge.jsonl`，`compare.md` 多一列“盲评胜率”与评审 api 分布；评审器失败记 null、不计分母。只影响评测脚本，suga 运行时与 `decide` 命令不变；不加 `--judge` 时 `compare.md` 与 `results.jsonl` 不变。
 - 判断放行的记忆可见化（issue `suga-i8fd`）：chat 回合结束行把判断放行的新增显示为“已记住（判断放行）：标题（范围）”（用户答 y 或“总是允许”的写入仍显示“已记住：…”）；对应 `memory_write` trace 事件带 `approved_by: judge` 与脱敏、截到 120 字符的 `title`；新命令 `suga memory judged [--session <id>] [--since 7d] [--limit 50] [--json]` 按时间倒序列出判断写入（只读 trace，不查记忆后端；`--session` 含子会话；从本版本起记录，旧事件没有该属性）。
+- agent 定义文件（issue `suga-fuqg`）：把一个具名预设写进 `<name>.md`（yaml 头 + Markdown 正文作提示词），用 `suga chat --agent <name>` / `suga run --agent <name>` 启动，ACP 的会话配置多一个 Agent 选项，`suga agent ls [--json]` 列出定义、来源与校验错误。字段只有 `name`（必填，须与文件名一致）、`description`、`model`（同 `--model`，只能解析到已配置 provider）、`thinking`、`tools`（白名单）与 `read_only`；旧格式的 `role`/`expertise`/`constraints` 与 `allow_write`、`approve` 等放宽字段会报错并给迁移提示。查找路径 `<workspace>/.suga/agents/` 与 `$SUGA_HOME/agents/`，同名项目定义优先，启动时打印一行来源（`agent reviewer (project .suga/agents/reviewer.md) model …`）；正文作为独立的 `agent_prompt` 段节追加到系统提示，与 `--append-system-prompt` 互不覆盖；会话在 meta 记下 agent，`--resume`/`--session-id` 不带 `--agent` 时按名重新加载最新定义，给不同名字或给一个没有 agent 的会话加 `--agent` 都报错、需开新会话，`--from` 不继承。能力基准：任何定义都不会超过不带 `--agent` 的同一命令，第一期只收窄、没有放宽字段。`config/agents/{architect,coder,reviewer}.md` 改为新格式示例。
 
 ### 变更
 
 - `Engine.Decide`（SDK）在配置不变时复用判断模型的客户端与连接，不再每次新建：常驻进程里第二次起单次判定从约 1.5–2.5 秒降到约 0.9 秒。`suga decide` 命令每次是新进程，不受影响。
+
+### 修复
+
+- ACP 客户端在 `session/resume` 或 `session/load` 之后发送 prompt 会崩溃（共享状态尚未创建）：恢复的会话现在先建好状态，再接收第一个 prompt。
 
 ## [0.63.0] - 2026-12-05
 

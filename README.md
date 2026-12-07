@@ -173,6 +173,29 @@ Details: [references/tools.md#子agent](skills/suga-guide/references/tools.md#�
 - **Talking to a worker**: `task send` (id + message) reaches any background sub-agent with its next request as `[message from the main agent] …`; a message that arrives before it starts is held (up to 8) and delivered with its first request. A task that has ended, is finishing, is full or cannot take messages answers with the reason, and messages that never arrived are listed in the result.
 - **Counted limits**: `tasks.max_duration` runs on real time, so an approval wait counts against it even though the worker's own time limits are paused; a worker is not given the job deadline (`run.deadline_env`), so a paused wait cannot make its remaining-time hint wrong.
 
+## Agent definitions
+
+- A definition is one `<name>.md` file: a YAML header and a Markdown body. `suga chat --agent <name>` and `suga run --agent <name>` start a session narrowed by it; `suga agent ls [--json]` lists every definition with its source and the errors that stop one from starting.
+
+  ```markdown
+  ---
+  name: reviewer            # required, must equal the file name, [a-z0-9_-]{1,32}
+  description: read-only review
+  model: deepseek/ds-flash  # optional, written like --model, must resolve to a configured provider
+  thinking: low             # optional
+  tools: [file_read, file_grep, file_find, shell_exec]  # optional whitelist; omitted = no restriction
+  read_only: true           # optional
+  ---
+  The prompt body is appended to the system prompt of every request.
+  ```
+
+- Found in `<workspace>/.suga/agents/*.md` and `$SUGA_HOME/agents/*.md`; a project definition shadows a user one of the same name. The start-up line names the definition, its source and the model it uses (`agent reviewer (project .suga/agents/reviewer.md) model fake/m1`), and `agent ls` shows the shadowed files too. Any failure - not found, a bad header, an unknown tool name, an unusable model - stops the start instead of falling back to "no agent"; an unknown field is an error with a hint for the old `config/agents/*.md` fields (`role`, `expertise`, `constraints`) and for the widening ones (`allow_write`, `approve`).
+- The body is the segment's own `agent_prompt` section, so it is appended to the system prompt and survives a segment break, a compaction and `--clear-ctx`; it never replaces `--append-system-prompt` (the definition comes first).
+- Priority of the narrowed settings: `--model` > the session's last `:model` > the definition's `model`; `--read-only` may narrow further; `--allow-write` together with `read_only: true` is an error; `--approve trust` leaves a read-only definition read-only and says so. A whitelist intersects the session's usual tools (after `tools.disabled`), so it can only take tools away - a sub-agent or worker of the session loses them as well.
+- The session records the agent it started with: `--resume` / `--session-id` without `--agent` load the definition again by name (its latest content: the plan's Q3=A - a definition can only narrow, so a changed file never gives the restored session more than it had), another name is refused, `--agent` on a session that has none is refused, a deleted definition is an error, and `--from` inherits no agent. `:fork` copies nothing of it either.
+- ACP: `session/new` offers an `agent` select (the label carries the source) that may be set before the first prompt only; the definition is then fixed for the session, a read-only one pins the mode to `read_only` (both `session/set_mode` and the mode select refuse `default`), and `session/load` / `session/resume` restore it from the session. See [docs/usage/gofer-personal-agent.md](docs/usage/gofer-personal-agent.md).
+- **The capability baseline is the same command without `--agent`**: the first stage of definitions has no field that widens a session, so a definition only removes tools, adds read-only, picks an already configured model and appends a prompt. A definition is a convenience preset, not a security boundary - a model that can run `shell_exec` can still rewrite the definition file itself (that is why a definition never grants writes); for the same reason a whitelist without `agent` keeps chat's `:bg` working, because chat holds the fork tool directly instead of the registry (the fork is read-only, so the baseline still holds). `config/agents/{architect,coder,reviewer}.md` are examples in this format.
+
 ## Skills
 
 Details: [references/sessions.md#skills](skills/suga-guide/references/sessions.md#skills) (Chinese)
