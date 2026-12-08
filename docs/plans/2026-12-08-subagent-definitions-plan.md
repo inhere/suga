@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 子 agent 使用 agent 定义（suga-fuqg 第二期）实施计划
 
-> 状态：Draft 0.3 / 待人工计划批准（0.3 为第 2 轮后的未复核修订）
+> 状态：Draft 0.3 / 已批准（用户 2026-12-08 原话“批准 fuqg 第二期计划 0.3，开始执行”；含第 2 轮后未复核的纠正修订，已于 Gate 披露）
 
 ## 修订记录
 
