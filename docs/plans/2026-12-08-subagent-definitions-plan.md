@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 子 agent 使用 agent 定义（suga-fuqg 第二期）实施计划
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.3 / 待人工计划批准（0.3 为第 2 轮后的未复核修订）
 
 ## 修订记录
 
@@ -9,6 +9,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-08 | Claude | 初稿，消费已批准设计 0.3（Q1=A） |
 | 0.2 | 2026-12-08 | Claude | 第 1 轮两轴评审（均 BLOCKED）修订：子 runner 同时填 `AgentPrompt` 与 `AgentMeta`，删 `ChildRequest.Agent`（P-1）；新增 chat 进度行任务 T3b、屏幕断言改为状态行、页脚经 trace/工具结果断言（P-2、PM-1）；派发判定按运行时实际环境（提供的类型、disabled、模型集）在 wiring 内计算，`agent ls` 用同一函数按配置构造环境，`Check` 失败的定义 `dispatch_error` 即为该错误（P-3、P-4、PM-8）；`Dispatch` 赋值位置（P-5）；`agent ls` 不加任何开关、`--no-project-rules` 只用于 chat/run（P-6、PM-3）；trace attr 由工具结果 Label 写入（P-7）；manifest 经 `runCLI` 的基线回放用例（PM-2）；命令运行目录与 T5 具体命令（PM-4）；包级检查移到波次末（PM-5）；workspace baseline（PM-6）；可追溯表 exact（PM-7） |
+| 0.3 | 2026-12-08 | Claude | 第 2 轮两轴均 PASS 后的**未复核修订**：前台派发的 `agent` 写进工具结果 Metadata（P-7 余项）；T3 补 `--resume` 用例（R2-1）；吸收建议：golden 与基线回放用隔离临时工作区（基线已含仓库 `.suga/agents`）、`DispatchReasons` 的 worker 按 chat 口径计入且只对生效（未被同名覆盖）的定义给原因、状态行格式 `<description> · <name>` 为有意选择（task 摘要行不变）、T3b 文件含 `render.go:195`、“不再读配置”改为不另读模型集、T4 页脚断言以假模型记录的请求为来源 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -84,8 +85,8 @@
 ### T1 `agent` 工具参数、schema、页脚与 trace 标签（pkg/agentcore）
 
 - 文件: `pkg/agentcore/tools/native/agent.go`、`agent_test.go`（必要时 `agent_worker.go`）。
-- 动作: `AgentRequest` 加 `Agent string`；`type AgentChoice struct{ Name, Description string }`；`func (t *AgentTool) SetDefinitions(choices []AgentChoice)`（拷贝、按 Name 排序、截前 20、description 截 120 字符；nil/空 = 不提供参数）；有 choices 时 schema 加 `agent`（`type: string`、`enum`），描述末尾逐行 `name: description`，超 20 个时提示 `suga agent ls`；解析参数时 `fork`+`agent` 返回错误；`AgentReport` 加 `Agent string`；`agentFooter` 在有定义时显示 `<type> · <name>`；前台与后台两条路径都 `r.Label("agent", name)`（与 `agent_type` 同处）。不 import `internal/*`。
-- 验证（运行目录同上）: `go test -count=1 -run 'TestAgent' ./pkg/agentcore/tools/native/`。golden：先在基线提交上把未调用 `SetDefinitions` 时 `Schema()`、`Description()` 的 JSON 写成 testdata，再在改动后比对逐字相等（基线回放）。反向验证：删掉 `fork`+`agent` 检查，对应用例失败。
+- 动作: `AgentRequest` 加 `Agent string`；`type AgentChoice struct{ Name, Description string }`；`func (t *AgentTool) SetDefinitions(choices []AgentChoice)`（拷贝、按 Name 排序、截前 20、description 截 120 字符；nil/空 = 不提供参数）；有 choices 时 schema 加 `agent`（`type: string`、`enum`），描述末尾逐行 `name: description`，超 20 个时提示 `suga agent ls`；解析参数时 `fork`+`agent` 返回错误；`AgentReport` 加 `Agent string`；`agentFooter` 在有定义时显示 `<type> · <name>`；后台路径 `r.Label("agent", name)`（与 `agent_type` 同处）；前台路径没有 Reporter，在 `agentResult`/`startedResult` 的工具结果 Metadata 写 `agent`，trace 从 Metadata 取得 attr。不 import `internal/*`。
+- 验证（运行目录同上）: `go test -count=1 -run 'TestAgent' ./pkg/agentcore/tools/native/`。golden：在隔离临时目录（不在仓库内，基线提交已含仓库 `.suga/agents`）中，先在基线提交上把未调用 `SetDefinitions` 时 `Schema()`、`Description()` 的 JSON 写成 testdata，再在改动后比对逐字相等（基线回放）。反向验证：删掉 `fork`+`agent` 检查，对应用例失败。
 - 完成标准: 上述用例通过；golden 文件与生成它的基线提交号记在提交说明。
 - 依赖: 无。
 - 推荐执行者: sonnet 子 agent。
@@ -95,7 +96,7 @@
 - 文件: `internal/wiring/agent_options.go`、新 `internal/wiring/subagent_def.go`（+ `_test.go`）、`subagent.go`、`subagent_worker.go`、`runtime.go`（仅接线）、`manifest.go`；`internal/personal/observe.go`。
 - 动作:
   - `AgentOptions` 加 `Dispatch []agentdef.Definition`（cli 已做过 `Check`，只含无错误定义）；`ManifestOptions` 加 `Dispatch []agentdef.Definition`。
-  - `subagent_def.go`：`type dispatchEnv struct{ types []string; parentTools []string; models map[string]appconfig.ModelSpec }`（`types` = 本会话 `agent` 工具实际提供的 explore/research/worker；`parentTools` nil = 主会话无白名单；类型上限已扣除 disabled），`func dispatchError(def agentdef.Definition, env dispatchEnv) string`（空 = 可派发：定义 model 归一化后在 `models` 内；对 `types` 中至少一个类型交集非空，只读定义不计 worker）。运行时由 `Open` 用已有的 `modelSpecs`、worker 开关、disabled 结果构造 env 并过滤 `Dispatch`（不再读配置）。导出 `func DispatchReasons(workspace string, defs []agentdef.Definition) (map[string]string, error)`：按默认配置（无 `--model`、读 `agents.*` 与 `tools.disabled`）构造 env，供 `agent ls`；读配置失败返回 error。
+  - `subagent_def.go`：`type dispatchEnv struct{ types []string; parentTools []string; models map[string]appconfig.ModelSpec }`（`types` = 本会话 `agent` 工具实际提供的 explore/research/worker；`parentTools` nil = 主会话无白名单；类型上限已扣除 disabled），`func dispatchError(def agentdef.Definition, env dispatchEnv) string`（空 = 可派发：定义 model 归一化后在 `models` 内；对 `types` 中至少一个类型交集非空，只读定义不计 worker）。运行时由 `Open` 在 `wireWorker`（`runtime.go:652`）之后、`personal.New`（`:760`）之前，用已有的 `modelSpecs`、worker 开关与 disabled 结果构造 env 并过滤 `Dispatch`（不另读模型集）。导出 `func DispatchReasons(workspace string, defs []agentdef.Definition) (map[string]string, error)`：按默认配置（无 `--model`、读 `agents.*` 与 `tools.disabled`，worker 按 chat 口径计入）构造 env，供 `agent ls`；map 键为定义名，只含生效定义（被同名覆盖的文件不给原因）；读配置失败返回 error。
   - 派发路径：`RunAgent`/`runWorker` 在 `req.Agent != ""` 时在已过滤列表中按名找定义（找不到 = 未知名）→ `agentdef.Resolve(def, agentdef.Flags{})` → `read_only`+`worker` 拒绝 → 本次类型交集为空拒绝；`toolRegistry`/`assembleWorker` 在 `restrictToAllowed(…, s.agentTools)` 之后再 `restrictToAllowed(…, eff.Tools)`；`childModels` 增定义模型入参；子 runner 的 `personal.Config` 同时填 `AgentPrompt: eff.Prompt` 与 `AgentMeta: {name, source}`（与第一期主会话相同结构，`AgentMeta` 让 `agent_prompt` 节生效并写子会话 Meta）；`AgentReport.Agent` 回填。拒绝文案走 `s.translator`（wiring 已 import `internal/i18n`），中英文目录同步加键。
   - `observe.go` 的 `agentAttrKeys` 加 `agent`（值由 T1 的 Label 提供）。
   - `runtime.go`：只加构造 env、过滤、`SetDefinitions` 与交给 `subAgents` 的接线（验收 ≤1000 行）；`manifest.go:620-631` 同样处理。
@@ -108,15 +109,15 @@
 
 - 文件: `internal/cli/agent_flag.go`、`acp.go`、`agent.go`、`manifest.go` 及对应测试。
 - 动作: 新小函数加载定义并丢掉 `Check` 失败项（复用 `agentRoots`/`agentChecks`）；chat/run 在 `guardResumeCwd` 与 `applyAgent` **之后** 设 `o.agent.Dispatch`（`applyAgent` 在 `:133` 整体赋值 `o.agent`，所以必须在它之后），`NoProjectRules` 时去掉 `Source.Kind == project` 的定义；ACP 在 `acp.go` 声明 `opts` 并执行完 `if agent != nil` 块之后设 `opts.Agent.Dispatch`；`inspect manifest` 填 `ManifestOptions.Dispatch`；`agent ls` 调 `wiring.DispatchReasons`，文本加原因列，JSON 加 `dispatch_error`（`Check` 失败的定义填其错误）。**不给 `agent ls` 加任何参数。**
-- 验证: 经 `runCLI`：`agent ls --json` 含 `dispatch_error`（可派发、模型不在集合、`Check` 失败三种）；`inspect manifest --json` 在无定义工作区与基线逐字相同（基线回放：`git archive <基线> | tar -x -C /tmp/sgotmp/base` 上跑同一用例生成期望值），有定义时含 `agent` 参数；不带 `--agent` 的 `run` 用假 provider 记录请求，工具 schema 含 `agent` 参数；`--no-project-rules` 时不含项目定义；`--agent X` 同时可派发 Y；ACP 一个用例：prompt 的工具 schema 含定义。`go test -count=1 -run 'Agent|Manifest' ./internal/cli/`。
+- 验证: 经 `runCLI`：`agent ls --json` 含 `dispatch_error`（可派发、模型不在集合、`Check` 失败三种）；`inspect manifest --json` 在无定义的隔离临时工作区与基线逐字相同（基线回放：`git archive <基线> | tar -x -C /tmp/sgotmp/base` 上跑同一用例生成期望值），有定义时含 `agent` 参数；不带 `--agent` 的 `run` 用假 provider 记录请求，工具 schema 含 `agent` 参数；`--no-project-rules` 时不含项目定义；`--agent X` 同时可派发 Y；`--resume` 用例（改定义文件后恢复，schema 反映新内容）；ACP 一个用例：prompt 的工具 schema 含定义。`go test -count=1 -run 'Agent|Manifest' ./internal/cli/`。
 - 完成标准: 上述用例通过。
 - 依赖: T2。
 - 推荐执行者: suga（cmdc deepseek-v4.1-flash）。
 
 ### T3b chat 状态行显示定义名
 
-- 文件: `internal/chat/render_agents.go` 及其测试。
-- 动作: `agentCallDetails` 同时解析 `agent`；`agentProgressState`/`agentStatusPart` 加 `agent`；状态行标签在有定义时为 `<description> · <agent>`（description 照旧截 24）。
+- 文件: `internal/chat/render_agents.go`、`internal/chat/render.go`（`:195` `agentProgressState`）及其测试。
+- 动作: `agentCallDetails` 同时解析 `agent`；`agentProgressState`/`agentStatusPart` 加 `agent`；状态行标签在有定义时为 `<description> · <agent>`（description 照旧截 24）。这是有意选择：状态行原本以 description 区分子 agent，保留它再附定义名；task 摘要行（`render_agents.go:88`、`:231`）不变。
 - 验证: `go test -count=1 -run 'Agent' ./internal/chat/`：有/无 `agent` 参数两种标签；反向验证一次。
 - 完成标准: 用例通过；无 `agent` 时标签与原来逐字相同。
 - 依赖: T1。
@@ -125,7 +126,7 @@
 ### T4 端到端冒烟与文档
 
 - 文件: `test/ptye2e/chat_agent_dispatch_test.go`（新）、`README.md`、`README.zh-CN.md`、`docs/usage/gofer-personal-agent.md`（ACP 一句）、`CHANGELOG.md`。
-- 动作: 冒烟：工作区放只读 `reviewer`（白名单不含 `file_grep`）；假模型调用 `agent{type: explore, agent: reviewer}` 且子 agent 回合稍慢；断言屏幕状态行含 `· reviewer`（屏幕模型）；回合结束后 `suga inspect trace --json` 中子 agent 事件 attr `agent` = reviewer、工具结果含 `explore · reviewer`；子 agent 收到的工具表不含写工具与 `file_grep`，系统提示词含定义正文；`worker`+只读定义被拒且主回合继续。反向验证一次（去掉被派发定义收窄，冒烟失败）。文档：README 中英“Agent 定义”节补“子 agent 派发”（用法、能力上限、`--no-project-rules`、thinking 不生效、ACP 每回合加载）；CHANGELOG `[未发布]` 新增一条。
+- 动作: 冒烟：工作区放只读 `reviewer`（白名单不含 `file_grep`）；假模型调用 `agent{type: explore, agent: reviewer}` 且子 agent 回合稍慢；断言屏幕状态行含 `· reviewer`（屏幕模型）；回合结束后 `suga inspect trace --json` 中子 agent 事件 attr `agent` = reviewer；假模型记录的主会话下一次请求里 agent 工具结果含 `explore · reviewer`（trace 只存 attrs，不以它判断页脚）；子 agent 收到的工具表不含写工具与 `file_grep`，系统提示词含定义正文；`worker`+只读定义被拒且主回合继续。反向验证一次（去掉被派发定义收窄，冒烟失败）。文档：README 中英“Agent 定义”节补“子 agent 派发”（用法、能力上限、`--no-project-rules`、thinking 不生效、ACP 每回合加载）；CHANGELOG `[未发布]` 新增一条。
 - 验证: `go test -tags ptye2e -count=1 -run 'TestChatAgentDispatch' -timeout 30m ./test/ptye2e/`；回合结束用 `waitTurnEnd`，行内容用屏幕模型。
 - 完成标准: 冒烟通过且反向验证记录在汇报中；文档不改已发布小节。
 - 依赖: T3、T3b。
