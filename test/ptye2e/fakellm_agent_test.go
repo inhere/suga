@@ -48,6 +48,11 @@ func (f *fakeLLM) agentCall(user string, toolDone bool) *toolCall {
 	if f.Background {
 		args["background"] = true
 	}
+	// A scenario dispatching an agent definition names it here (type and agent), so
+	// the call stays the one script of this mode.
+	for key, value := range f.AgentArgs {
+		args[key] = value
+	}
 	return &toolCall{"agent", args}
 }
 
