@@ -1,18 +1,19 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 子 agent 使用 agent 定义（suga-fuqg 第二期）设计
 
-> 状态：Draft 0.1 / 待人工计划批准
+> 状态：Draft 0.2 / 待人工计划批准
 
 ## 修订记录
 
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
 | 0.1 | 2026-12-08 | Claude | 初稿：用户 2026-12-08 选定下一批“按推荐顺序进行”，第 1 项为 fuqg 第二期子 agent 类型 |
+| 0.2 | 2026-12-08 | Claude | 第 1 轮两轴评审（均 PASS，无 CORE_BLOCKING）修订：加载由 cli 完成、经 `AgentOptions.Dispatch` 传入（M-1、S-4）；数据挂 agent_options.go、runtime.go ≤1000 行验收（M-2）；manifest 同步（M-3）；“可派发”含模型归一化后在可切换集合内，`agent ls` 只加不可派发原因（M-4、S-1）；thinking 对子 agent deferred（S-2）；ACP 每回合重载的影响写明（S-3）；白名单交集为空派发前拒绝（S-5）；项目定义自动进入 schema 的信任论证改引项目 skills 先例、`--no-project-rules` 排除项目定义、description 截断，Q1 增加选项 C（S-6）；scope freeze 列全接口面（M-5）；验收清单（M-6）；上限 20 的依据与 enum 同步截断（M-7、M-8） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
 - 思考模式：RIGOROUS。核心目标：主会话的模型能用 `agent` 工具按名派发一个 agent 定义（如只读的 reviewer），子 agent 带上该定义的提示词、模型与工具白名单。
-- scope freeze：只收窄、不放宽，沿用第一期能力基准；不新增定义字段；新增的只有 `agent` 工具的一个可选参数与它的宿主接线。
+- scope freeze：只收窄、不放宽，沿用第一期能力基准；不新增定义字段。对外接口面限于：`agent` 工具可选参数 `agent`（schema 与 `suga manifest`）、子会话 Meta `agent`、trace 子 agent 事件 attr `agent`、chat 进度行与报告页脚的定义名、`suga agent ls` 的不可派发原因（文本一列、JSON 字段 `dispatch_error`）。
 - 暴露度：Full（SR1409）：改变发给模型的工具 schema（外部 Interface），触及子 agent 工具边界；suga 有公开 release（tag `v0.64.0`，GitHub 公开仓库，release 二进制与 `make install`）。
 - review budget：两轴独立评审，ledger schema 2.2.0；第 2 轮起只因上一轮开放的 `CORE_BLOCKING` 进行；停止条件同 `planning-core-rigorous.md`。
 
@@ -53,20 +54,26 @@
 
 ## 总体方案
 
-1. **参数**：`agent` 工具新增可选字符串参数 `agent`（定义名）。仅当本会话有可派发定义时出现在 schema 中，值为 `enum`；描述里逐个列出 `名字: description`（最多 20 个，按名字排序，超出时只列前 20 个并提示 `suga agent ls`）。
-2. **能力上限**：子 agent 的能力 = 内置类型上限 ∩ 主会话定义白名单（已有）∩ 被派发定义的白名单；被派发定义 `read_only: true` 时与 `worker` 组合直接拒绝（错误回给模型：“定义 X 只读，换 explore/research”）。`fork` 带 `agent` 拒绝。不能借定义得到类型上限外的工具。
-3. **提示词与模型**：子 agent 的 `AgentPrompt` = 被派发定义正文；模型优先级：调用参数 `model` > 定义 `model` > `agents.model` > 父模型；定义的 `model` 必须在 `modelSpecs` 中，否则拒绝（与 per-call `model` 相同规则）。`thinking` 同理只在该模型支持时生效。
-4. **加载时点**：主会话装配运行时时 `agentdef.Load` 一次并缓存列表（与第一期同一 `Roots`）；schema 在会话内稳定。派发时用缓存的定义（不在每次调用读文件），恢复会话时重新加载（与第一期 Q3=A 一致）。
-5. **记录**：子会话 Meta 写 `agent`（与第一期同结构）；trace 子 agent 事件 attrs 加 `agent`；chat 进度行与报告页脚显示 `explore · reviewer`；`suga agent ls` 增一列/字段 `dispatchable`（无校验错误即为 true）。
+1. **参数**：`agent` 工具新增可选字符串参数 `agent`（定义名）。仅当本会话有可派发定义时出现在 schema 中；`enum` 与描述同一组：按名字排序取前 20 个，描述逐个列出 `名字: description`（description 截到 120 字符），超出 20 个时描述末尾提示其余见 `suga agent ls`。上限 20 的依据：每项约 40–150 字符，20 项约 3KB，控制 schema 体量（每次请求都带）；`agents.*` 现无对应配置，需要时再加。
+   - 可派发 = 第一期 `Check` 无错误，且定义的 `model`（若有）按可切换模型集的 `Ref()` 归一化后存在（与调用参数 `model` 同一校验），且三方白名单交集（见 2）对至少一个内置类型非空。不可派发的定义不进 schema，`agent ls` 显示原因。
+   - `--no-project-rules` 时项目定义不可派发（只剩用户定义），与它排除项目规则一致。
+2. **能力上限**：子 agent 的能力 = 内置类型上限 ∩ 主会话定义白名单（已有）∩ 被派发定义的白名单；被派发定义 `read_only: true` 时与 `worker` 组合直接拒绝（错误回给模型：“定义 X 只读，换 explore/research”）。`fork` 带 `agent` 拒绝。本次调用的交集为空时派发前拒绝（错误写明交集为空，不起一个无工具的子 agent）。不能借定义得到类型上限外的工具：子会话只注册 catalog 中类型白名单内的工具，无 MCP/late 工具、无 `agent`/`task` 工具（评审 S 轴核实）。
+3. **提示词与模型**：子 agent 的 `AgentPrompt` = 被派发定义正文；模型优先级：调用参数 `model` > 定义 `model` > `agents.model` > 父模型；定义 `model` 的校验见 1。定义的 `thinking` 对子 agent 不生效（子 agent 现在没有 thinking 通路，`childModels` 固定传空），`agent ls` 不因此报错，README 注明。
+4. **加载时点**：由 `internal/cli` 在打开运行时前加载并校验（复用第一期 `agentRoots`/`agentChecks` 与 `agentdef.Load/Check/Resolve`，不在 wiring 重做），结果作为 `wiring.AgentOptions.Dispatch`（已解析、只收窄的列表）传入；零值 = 无可派发定义，xhen 经 SDK 的会话因此不受影响。
+   - chat、run：进程启动时加载一次，会话内 schema 稳定；恢复会话时重新加载（与第一期 Q3=A 一致）。
+   - ACP：每个 prompt 重开运行时（`internal/cli/acp.go`），列表随之每回合加载。定义文件在会话中途被改动时，下一回合 schema 随之变化，前缀缓存失效一次；文件不变时 schema 逐字相同。本期接受这一点，不在 ACP 会话状态里另缓存（SR1403）。
+5. **记录**：子会话 Meta 写 `agent`（与第一期同结构）；trace 子 agent 事件 attrs 加 `agent`；chat 进度行与报告页脚显示 `explore · reviewer`；`suga agent ls` 对不可派发的定义加原因（文本一列，JSON `dispatch_error`；空 = 可派发）。
 
 ## 架构
 
 代码组织（参照第一期与 `internal/wiring` 现有分层，GR108）：
 
 - `pkg/agentcore/tools/native/agent.go`：`AgentRequest` 加 `Agent string`；`AgentTool` 加 `SetDefinitions([]AgentChoice)`（名字+描述），schema/描述据此生成；校验 `fork`+`agent` 拒绝。不依赖 `internal/*`（`layering_test.go` 守住）。
-- `internal/wiring/subagent.go`/`subagent_worker.go`：`subAgents` 持有 `defs agentdef.Listing` 与 `resolve` 函数；`toolRegistry`/`assembleWorker` 在现有 `restrictToAllowed(…, s.agentTools)` 之后再按被派发定义收窄；`childModels` 接受定义模型。单独新文件 `subagent_def.go` 放解析与校验，避免 subagent.go 超过 1000 行。
-- `internal/wiring/runtime.go`：只把已加载的列表传给 `subAgents` 与 `AgentTool`（一行级接线，不加逻辑）。
-- `internal/cli/agent.go`：`agent ls` 输出 `dispatchable`。
+- `internal/wiring/agent_options.go`：`AgentOptions` 加 `Dispatch []agentdef.Effective`；派发校验（交集、只读+worker、fork）放新文件 `internal/wiring/subagent_def.go`。
+- `internal/wiring/subagent.go`/`subagent_worker.go`：`toolRegistry`/`assembleWorker` 在现有 `restrictToAllowed(…, s.agentTools)` 之后再按被派发定义收窄；`childModels` 接受定义模型。
+- `internal/wiring/runtime.go`（现 996 行）：只把 `opts.Agent.Dispatch` 交给 `subAgents` 与 `AgentTool`，不加逻辑；验收 ≤1000 行。
+- `internal/wiring/manifest.go:620-631`：同样调用 `SetDefinitions`，`suga manifest` 的 schema 与真实请求一致。
+- `internal/cli`：chat/run/ACP 三处在已有加载点填 `Dispatch`；`agent ls` 输出不可派发原因。
 
 ## 关键流程
 
@@ -89,7 +96,7 @@ sequenceDiagram
 
 ## 安全、数据、运维与回滚
 
-- 安全：能力只收窄，复用第一期 `restrictToAllowed` 与 `Resolve`；子 agent 审批策略、外部来源守卫不变。项目定义的提示词进入子 agent 系统提示词，与第一期进入主会话同等信任（第一期 Q2=A：项目定义不需首次确认）。
+- 安全：能力只收窄，复用第一期 `restrictToAllowed` 与 `Resolve`；子 agent 审批策略、外部来源守卫不变。与第一期不同，项目定义的 description 会自动进入主会话 schema、由模型决定派发，不再以用户显式选择为前提。信任依据改为项目 skills 的先例：工作区 `.agents/skills` 与 `skills` 下的 skill 描述同样自动进入 skills 列表并由模型选用（README:203、210）；项目 AGENTS.md 同样自动进入系统提示词。缓解：description 截断、`--no-project-rules` 排除项目定义、能力只收窄（最坏情况是被诱导派发一个更窄的子 agent）。若不接受此前提，选 Q1=C。
 - 数据：只新增 Meta/trace 字段，无迁移；旧版本读到新字段忽略。
 - 缓存：schema 在会话内稳定；无定义时 schema 与现在逐字相同（验收项）。
 - 回滚：revert 即可；无持久格式变化。
@@ -102,8 +109,16 @@ sequenceDiagram
 
 ## 待确认事项
 
-- Q1 哪些定义可被派发：**A 所有无校验错误的定义（推荐，最小）**；B 只有在头部写 `dispatch: true` 的定义（需新增字段，超出 scope freeze）。
+- Q1 哪些定义可被派发：**A 所有可派发的定义，含项目与用户（推荐，与项目 skills 同等信任）**；B 只有在头部写 `dispatch: true` 的定义（需新增字段，超出 scope freeze）；C 只派发用户定义（`$SUGA_HOME/agents`），项目定义只能经 `--agent` 用于主会话。
 - Q2 主会话以 `--agent X` 启动时，模型能否派发其他定义 Y：**A 能，但工具仍受 X 的白名单约束（推荐，符合“只收窄”）**；B 只能派发 X 自己。
+
+## 验收要点（供计划细化）
+
+- 单测：交集计算、只读+worker/fork/空交集拒绝、模型归一化与优先级、无定义时 schema 与 manifest 逐字不变、有定义时 enum/描述截断；反向验证（去掉收窄确认会失败）。
+- `suga agent ls` 经 `app.Run` 分发的测试（GR110），含不可派发原因。
+- ptye2e：chat 中假模型派发 reviewer，进度行/页脚显示定义名，trace 有 `agent` attr，写工具不在子 agent 工具表。
+- 真实 provider 一轮带工具调用的派发；ACP probe（`acp_probe.py`）一轮派发。
+- runtime.go ≤1000 行；`pkg/agentcore` 分层测试通过。
 
 ## 结论与人工计划 Gate
 
