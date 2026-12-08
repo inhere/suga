@@ -88,12 +88,18 @@ func (m *sessionMessenger) Peers(ctx context.Context) ([]native.SessionPeer, err
 // Send delivers one message to the session to names, with the hop depth of this
 // turn plus one and this session as the sender.
 func (m *sessionMessenger) Send(ctx context.Context, to, text, mode string) (native.SessionSendResult, error) {
-	records, err := personalprocess.List(m.root)
+	scan, err := personalprocess.ScanDir(m.root)
 	if err != nil {
 		return native.SessionSendResult{}, err
 	}
-	record, err := personalprocess.Resolve(records, to)
+	records := scan.Records
+	record, err := personalprocess.ResolveScan(scan, to)
 	switch {
+	case errors.Is(err, personalprocess.ErrRecordUnreadable):
+		// A record that could not be read may be the target's: telling the sender
+		// "not online" would be a guess and would hide a running session
+		// (issue suga-t0kp).
+		return native.SessionSendResult{}, fmt.Errorf("会话记录暂时读不出，无法确认对方会话 %q 是否在线，请重试（%v）", to, err)
 	case errors.Is(err, personalprocess.ErrNotOnline):
 		return native.SessionSendResult{}, fmt.Errorf("对方会话 %q 不存在或已退出（可用 action=list 查看正在运行的会话）", to)
 	case errors.Is(err, personalprocess.ErrAmbiguous):
@@ -143,12 +149,15 @@ func (m *sessionMessenger) Send(ctx context.Context, to, text, mode string) (nat
 // (`session_message action=status`). An ID that process never saw is reported as
 // unknown instead of guessed: another process, or a restarted chat.
 func (m *sessionMessenger) Status(ctx context.Context, to, id string) (string, error) {
-	records, err := personalprocess.List(m.root)
+	scan, err := personalprocess.ScanDir(m.root)
 	if err != nil {
 		return "", err
 	}
-	record, err := personalprocess.Resolve(records, to)
+	record, err := personalprocess.ResolveScan(scan, to)
 	switch {
+	case errors.Is(err, personalprocess.ErrRecordUnreadable):
+		// Same as Send: a record that could not be read may be the target's.
+		return "", fmt.Errorf("会话记录暂时读不出，无法确认对方会话 %q 是否在线，请重试（%v）", to, err)
 	case errors.Is(err, personalprocess.ErrNotOnline):
 		return "", fmt.Errorf("对方会话 %q 不存在或已退出（可用 action=list 查看正在运行的会话）", to)
 	case errors.Is(err, personalprocess.ErrAmbiguous):

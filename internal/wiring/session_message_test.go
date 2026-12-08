@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	gkconfig "github.com/gookit/config/v2"
@@ -129,6 +130,36 @@ func TestSessionMessageRequestCarriesSenderAndHops(t *testing.T) {
 	assert.Eq(t, personalprocess.SessionFromPrefix+"ctx-session", req.From)
 	assert.Eq(t, "", req.FromName)
 	assert.Eq(t, 1, req.Hops)
+}
+
+// TestSessionMessengerReportsUnreadableRecord: a target that matches no readable
+// record while a record file cannot be read gets a retryable message instead of
+// "对方会话不存在或已退出", which would claim a running session is gone
+// (issue suga-t0kp).
+func TestSessionMessengerReportsUnreadableRecord(t *testing.T) {
+	root := sessionMessageRoot(t)
+	messenger := &sessionMessenger{root: root}
+	// A directory named like a record fails the read of that record on every
+	// platform, which is the transient read failure a loaded machine produces.
+	assert.Require(t, assert.NoErr(t, os.Mkdir(filepath.Join(root, "9.json"), 0o700)))
+	ctx := context.Background()
+	t.Run("send", func(t *testing.T) {
+		_, err := messenger.Send(ctx, "suga-maybe", "hi", personalprocess.ModeFollowUp)
+		assert.Require(t, assert.Err(t, err))
+		assert.StrContains(t, err.Error(), "会话记录暂时读不出")
+		assert.StrContains(t, err.Error(), "请重试")
+		assert.False(t, strings.Contains(err.Error(), "不存在或已退出"))
+	})
+	t.Run("status", func(t *testing.T) {
+		_, err := messenger.Status(ctx, "suga-maybe", "first")
+		assert.Require(t, assert.Err(t, err))
+		assert.StrContains(t, err.Error(), "会话记录暂时读不出")
+	})
+	t.Run("list of peers still answers", func(t *testing.T) {
+		peers, err := messenger.Peers(ctx)
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Len(t, peers, 0)
+	})
 }
 
 // TestNewSessionMessengerFollowsTheSwitch: the tool is on by default and turned

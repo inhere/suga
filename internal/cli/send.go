@@ -89,11 +89,17 @@ func newSendCommand(stdin io.Reader, stderr io.Writer) *capp.Cmd {
 		if err != nil {
 			return err
 		}
-		records, err := personalprocess.List(root)
+		scan, err := personalprocess.ScanDir(root)
 		if err != nil {
 			return err
 		}
-		record, err := personalprocess.Resolve(records, sendSession)
+		record, err := personalprocess.ResolveScan(scan, sendSession)
+		if errors.Is(err, personalprocess.ErrRecordUnreadable) {
+			// A record that could not be read may be the target's: exit 3 would tell a
+			// script "not online" and send gofer down its offline path while the
+			// session is probably running (issue suga-t0kp).
+			return processExitError{code: 1, err: fmt.Errorf("%w: cannot tell whether the session is online, please retry", err)}
+		}
 		if errors.Is(err, personalprocess.ErrNotOnline) {
 			return processExitError{code: 3, err: err}
 		}
