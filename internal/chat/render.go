@@ -194,9 +194,12 @@ type Renderer struct {
 // turn; a background one lives while its task in the tasks manager runs.
 type agentProgressState struct {
 	description string
-	calls       int
-	started     time.Time
-	background  bool
+	// agent is the name of the agent definition the call dispatched (empty: the
+	// call named none); the status line shows it after the description.
+	agent      string
+	calls      int
+	started    time.Time
+	background bool
 	// taskID is the background task the call started (empty: a foreground call
 	// or one whose result never arrived).
 	taskID string

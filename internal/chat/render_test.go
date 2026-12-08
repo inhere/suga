@@ -619,6 +619,59 @@ func TestRendererAgentStatusLifecycle(t *testing.T) {
 	})
 }
 
+// TestRendererAgentCallDetails: the arguments of an agent tool call carry the
+// description, the name of the dispatched agent definition and the background
+// flag.
+func TestRendererAgentCallDetails(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		text        string
+		description string
+		agent       string
+		background  bool
+	}{
+		{name: "without a definition", text: `{"description":"survey"}`, description: "survey"},
+		{name: "with a definition", text: `{"description":"survey","agent":"reviewer"}`, description: "survey", agent: "reviewer"},
+		{name: "background with a definition", text: `{"description":" survey ","agent":" reviewer ","background":true}`, description: "survey", agent: "reviewer", background: true},
+		{name: "not json", text: "survey"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			description, agent, background := agentCallDetails(tc.text)
+			assert.Eq(t, tc.description, description)
+			assert.Eq(t, tc.agent, agent)
+			assert.Eq(t, tc.background, background)
+		})
+	}
+}
+
+// TestRendererAgentStatusDefinition: the status line names the dispatched agent
+// definition after the sub-agent's description, and keeps exactly the earlier
+// label when the call named no definition.
+func TestRendererAgentStatusDefinition(t *testing.T) {
+	label := func(text string) string {
+		r := newRenderer(rendererOptions{Out: io.Discard, AgentProgress: "summary"})
+		r.Handle(personal.Event{Kind: "tool_call", ToolName: "agent", CallID: "c1", Text: text})
+		r.Handle(personal.Event{Kind: "agent_progress", CallID: "c1", Agent: "survey", ToolName: "file_grep"})
+		return r.agentStatusLabel()
+	}
+
+	t.Run("without a definition the label is the earlier wording", func(t *testing.T) {
+		got := label(`{"description":"survey"}`)
+		assert.StrContains(t, got, "survey 1 次调用")
+		assert.NotContains(t, got, "·")
+	})
+
+	t.Run("with a definition the name follows the description", func(t *testing.T) {
+		assert.StrContains(t, label(`{"description":"survey","agent":"reviewer"}`), "survey · reviewer 1 次调用")
+	})
+
+	t.Run("the description truncates before the name", func(t *testing.T) {
+		description := strings.Repeat("调", 30)
+		got := label(`{"description":"` + description + `","agent":"reviewer"}`)
+		assert.StrContains(t, got, strings.Repeat("调", 23)+"… · reviewer 1 次调用")
+	})
+}
+
 // TestRendererLoopGuardLine: the loop guard's reminder is one gray line of its
 // own (it never colors the tool_result line above it).
 func TestRendererLoopGuardLine(t *testing.T) {
