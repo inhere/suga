@@ -378,7 +378,8 @@ func TestVariantEndToEnd(t *testing.T) {
 		ev := func(lines ...string) string { return strings.Join(lines, "\n") + "\n" }
 		assert.NoErr(t, os.WriteFile(filepath.Join(tr, "parent.jsonl"), []byte(ev(
 			mdl("t1", 1000, 600, "ok", ""),
-			tool("t1", "agent", "", "sg_child1"),
+			bgAgent("t1", "t1"), // background dispatch: the session is on the task event
+			taskEv("t1", "sg_child1"),
 			tool("t1", "file_read", "pkg/a/x.go", ""), // overlaps the child's read
 			tool("t1", "file_grep", "", ""),           // no path: workspace root
 			tool("t1", "file_read", "docs/y.md", ""),  // untouched by the child
@@ -386,12 +387,19 @@ func TestVariantEndToEnd(t *testing.T) {
 			mdl("t2", 2000, 0, "ok", ""),
 			mdl("t2", 300, 0, "ok", "compact"),
 			tool("t2", "file_read", "pkg/a/x.go", ""), // another turn: not a re-read
+			bgAgent("t2", "t1"),                       // the task name restarts at t1 in run 2
+			taskEv("t1", "sg_child2"),
+			tool("t2", "file_read", "docs/y.md", ""), // overlaps sg_child2's read
 			mdl("t2", 2500, 0, "ok", ""),
 		)), 0o644))
 		assert.NoErr(t, os.WriteFile(filepath.Join(tr, "sg_child1.jsonl"), []byte(ev(
 			mdl("c1", 700, 0, "ok", ""),
 			tool("c1", "file_read", "pkg/a", ""),
 			mdl("c1", 700, 0, "ok", ""),
+		)), 0o644))
+		assert.NoErr(t, os.WriteFile(filepath.Join(tr, "sg_child2.jsonl"), []byte(ev(
+			mdl("c2", 500, 0, "ok", ""),
+			tool("c2", "file_read", "docs", ""),
 		)), 0o644))
 
 		vdir := filepath.Join(t.TempDir(), "subv")
@@ -424,19 +432,19 @@ func TestVariantEndToEnd(t *testing.T) {
 		assert.Eq(t, 5, m.ParentCalls)
 		assert.Eq(t, int64(7300), m.ParentPromptTokens)
 		assert.Eq(t, int64(300), m.ParentCompactTokens)
-		assert.Eq(t, 1, m.AgentCalls)
-		assert.Eq(t, 2, m.ChildCalls)
-		assert.Eq(t, int64(1400), m.ChildPromptTokens)
-		assert.Eq(t, 4, m.ParentReadCalls)
-		assert.Eq(t, 2, m.PostAgentReads)
+		assert.Eq(t, 2, m.AgentCalls)
+		assert.Eq(t, 3, m.ChildCalls)
+		assert.Eq(t, int64(1900), m.ChildPromptTokens)
+		assert.Eq(t, 5, m.ParentReadCalls)
+		assert.Eq(t, 3, m.PostAgentReads)
 		assert.Eq(t, 1, m.PostAgentReadsRootless)
-		assert.Eq(t, int64(10-7300-1400), m.UsageGap) // the stub's stats report 10 prompt tokens
+		assert.Eq(t, int64(10-7300-1900), m.UsageGap) // the stub's stats report 10 prompt tokens
 		assert.True(t, strings.Contains(string(raw), `"parent_prompt_tokens":7300`), string(raw))
 
 		md, err := os.ReadFile(filepath.Join(out, "compare.md"))
 		assert.NoErr(t, err)
 		assert.True(t, strings.Contains(string(md), "| 后续回合父提示量 | 末回合上下文 | 总提示量 | cost_usd | agent_calls | post_agent_reads | 子会话占比% |"), string(md))
-		assert.True(t, strings.Contains(string(md), "| 4800 (4800-4800) | 2500 (2500-2500) | 10 (10-10) | 0.0000 (0.0000-0.0000) | 1 (1-1) | 2 (2-2) | 16.1 (16.1-16.1) |"), string(md))
+		assert.True(t, strings.Contains(string(md), "| 4800 (4800-4800) | 2500 (2500-2500) | 10 (10-10) | 0.0000 (0.0000-0.0000) | 2 (2-2) | 3 (3-3) | 20.7 (20.7-20.7) |"), string(md))
 	})
 }
 

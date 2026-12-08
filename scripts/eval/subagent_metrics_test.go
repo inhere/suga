@@ -63,6 +63,16 @@ func tool(tid, name, target, child string) string {
 	return fmt.Sprintf(`{"kind":"tool","name":%q,"status":"ok","turn_id":%q,"attrs":{%s}}`, name, tid, strings.Join(attrs, ","))
 }
 
+// bgAgent is an agent event of a background dispatch (task_id, no
+// child_session_id); taskEv the kind=task event that names its session.
+func bgAgent(tid, taskID string) string {
+	return fmt.Sprintf(`{"kind":"tool","name":"agent","status":"ok","turn_id":%q,"attrs":{"task_id":%q}}`, tid, taskID)
+}
+
+func taskEv(name, child string) string {
+	return fmt.Sprintf(`{"kind":"task","name":%q,"status":"ok","turn_id":"","attrs":{"kind":"agent","child_session_id":%q}}`, name, child)
+}
+
 func TestSubagentMetrics(t *testing.T) {
 	parent := traceLines(
 		mdl("t1", 1000, 600, "ok", ""),
@@ -110,6 +120,32 @@ func TestSubagentMetrics(t *testing.T) {
 		assert.Eq(t, 0, m.ChildCalls)
 		assert.Eq(t, int64(0), m.ChildPromptTokens)
 		assert.Eq(t, int64(0), m.UsageGap)
+	})
+	t.Run("background dispatch: session from the task event, paired by position", func(t *testing.T) {
+		// Both runs name their task t1; run 2's t1 must not pick up run 1's session.
+		bg := traceLines(
+			mdl("t1", 100, 0, "ok", ""),
+			bgAgent("t1", "t1"), taskEv("t1", "b1"),
+			bgAgent("t1", "t2"), taskEv("t2", "b2"),
+			mdl("t2", 200, 0, "ok", ""),
+			bgAgent("t2", "t1"), taskEv("t1", "b3"),
+			bgAgent("t2", "t9"), // no task event follows: unresolved, adds nothing
+		)
+		got := map[string]int{}
+		kids := map[string][]byte{
+			"b1": traceLines(mdl("x", 10, 0, "ok", "")),
+			"b2": traceLines(mdl("x", 20, 0, "ok", "")),
+			"b3": traceLines(mdl("x", 40, 0, "ok", "")),
+		}
+		m := buildSubagentMetrics(bg, nil, func(sid string) ([]byte, error) { got[sid]++; return kids[sid], nil }, 0)
+		assert.Eq(t, 4, m.AgentCalls)
+		assert.Eq(t, map[string]int{"b1": 1, "b2": 1, "b3": 1}, got)
+		assert.Eq(t, int64(70), m.ChildPromptTokens)
+		assert.Eq(t, 3, m.ChildCalls)
+	})
+	t.Run("an agent event's own child_session_id wins over a task event", func(t *testing.T) {
+		own := `{"kind":"tool","name":"agent","status":"ok","turn_id":"t1","attrs":{"task_id":"t1","child_session_id":"own"}}`
+		assert.Eq(t, "own", childSessions(parseTraceEvents(traceLines(own, taskEv("t1", "other"))))[0])
 	})
 	t.Run("no events means no metrics", func(t *testing.T) {
 		assert.Nil(t, buildSubagentMetrics([]byte("[]\n"), nil, fetch, 10))
@@ -233,6 +269,18 @@ func TestPostAgentReads(t *testing.T) {
 			map[string][]byte{"c1": traceLines(mdl("x", 10, 0, "ok", ""))})
 		assert.Eq(t, 0, got)
 		assert.Eq(t, 0, rootless)
+	})
+	t.Run("a background child counts from the dispatch position", func(t *testing.T) {
+		bgChild := map[string][]byte{"b1": traceLines(tool("x", "file_read", "pkg/a", ""))}
+		parent := traceLines(
+			tool("t1", "file_read", "pkg/a", ""), // before the dispatch
+			bgAgent("t1", "t1"),
+			taskEv("t1", "b1"),
+			tool("t1", "file_read", "pkg/a/x.go", ""), // after: a re-read although the report comes later
+			tool("t1", "file_read", "docs/y.md", ""),
+		)
+		got, _ := count(parent, bgChild)
+		assert.Eq(t, 1, got)
 	})
 	t.Run("a target given as a list", func(t *testing.T) {
 		list := `{"kind":"tool","name":"file_read","status":"ok","turn_id":"t1","attrs":{"target":["x/y","pkg/a/q.go"]}}`

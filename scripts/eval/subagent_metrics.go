@@ -65,6 +65,8 @@ type traceEvent struct {
 	Attrs      struct {
 		Purpose        string          `json:"purpose"`
 		ChildSessionID string          `json:"child_session_id"`
+		TaskID         string          `json:"task_id"` // agent event of a background dispatch
+		Kind           string          `json:"kind"`    // task event: "agent" for a sub-agent task
 		Target         json.RawMessage `json:"target"`
 	} `json:"attrs"`
 }
@@ -173,6 +175,35 @@ func readTrace(bin, sid, ws string, env []string) []byte {
 	return out
 }
 
+// childSessions gives, per event index, the child session of an `agent` tool
+// event ("" for any other event or an unresolved one). A foreground dispatch
+// carries child_session_id itself. A background one (attrs.task_id) does not:
+// its session is on the first kind=task event after it with name == task_id and
+// attrs.kind == "agent". Task names restart at t1 in every `suga run`, so they
+// are paired by position, never by name alone: the scan stops at the next agent
+// event with the same task_id (a later run's dispatch).
+func childSessions(evs []traceEvent) []string {
+	out := make([]string, len(evs))
+	for i, ev := range evs {
+		if ev.Kind != "tool" || ev.Name != "agent" {
+			continue
+		}
+		if out[i] = ev.Attrs.ChildSessionID; out[i] != "" || ev.Attrs.TaskID == "" {
+			continue
+		}
+		for _, next := range evs[i+1:] {
+			if next.Kind == "tool" && next.Name == "agent" && next.Attrs.TaskID == ev.Attrs.TaskID {
+				break
+			}
+			if next.Kind == "task" && next.Name == ev.Attrs.TaskID && next.Attrs.Kind == "agent" {
+				out[i] = next.Attrs.ChildSessionID
+				break
+			}
+		}
+	}
+	return out
+}
+
 // buildSubagentMetrics derives the metrics from the final parent trace.
 // turnIDs is the per-turn split (turnSplitter.ids); fetchChild returns the
 // trace of a child session; statsPrompt is the stats prompt total
@@ -195,7 +226,8 @@ func buildSubagentMetrics(parent []byte, turnIDs [][]string, fetchChild func(sid
 		}
 	}
 	var children []string
-	for _, ev := range evs {
+	sessions := childSessions(evs)
+	for i, ev := range evs {
 		switch {
 		case ev.Kind == "model":
 			c := traceCall{Input: ev.Input, CacheRead: ev.CacheRead, CacheWrite: ev.CacheWrite}
@@ -217,7 +249,7 @@ func buildSubagentMetrics(parent []byte, turnIDs [][]string, fetchChild func(sid
 			}
 		case ev.Kind == "tool" && ev.Name == "agent":
 			m.AgentCalls++
-			if sid := ev.Attrs.ChildSessionID; sid != "" && !slices.Contains(children, sid) {
+			if sid := sessions[i]; sid != "" && !slices.Contains(children, sid) {
 				children = append(children, sid) // one read per distinct child session
 			}
 		case ev.Kind == "tool" && readTools[ev.Name]:
@@ -253,14 +285,19 @@ func buildSubagentMetrics(parent []byte, turnIDs [][]string, fetchChild func(sid
 // those children. A call with no target is the workspace root and overlaps any
 // child read; it is counted again in the rootless total. A child that read
 // nothing (or whose trace could not be read) makes no call a re-read.
+//
+// A background sub-agent (agent tool background=true) delivers its report only
+// when its task ends, later than the dispatch; it is counted as reported from
+// the dispatch position, an approximation.
 func postAgentReads(parent []traceEvent, childReads map[string][]traceEvent) (total, rootless int) {
 	dispatched := map[string][]string{} // turn_id -> child sessions already reported
-	for _, ev := range parent {
+	sessions := childSessions(parent)
+	for i, ev := range parent {
 		if ev.Kind != "tool" {
 			continue
 		}
 		if ev.Name == "agent" {
-			if sid := ev.Attrs.ChildSessionID; sid != "" {
+			if sid := sessions[i]; sid != "" {
 				dispatched[ev.TurnID] = append(dispatched[ev.TurnID], sid)
 			}
 			continue

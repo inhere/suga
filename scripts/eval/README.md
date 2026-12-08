@@ -320,7 +320,9 @@ timing (turn + compaction + overhead = duration; provider faults are inside turn
 - 复查：`post_agent_reads` 数父会话在某次 `agent` 事件之后、**同一 `turn_id` 内**的读/搜调用（`file_read`、`file_grep`、`file_find`、`file_list`、
   `file_symbols`、`file_refs`），其 `attrs.target` 与该次之前已派出的子会话的读/搜调用的 `attrs.target` 重叠（路径相同，或一方是另一方的目录前缀；统一 `/` 分隔，
   `./` 与反斜杠先归一）。没有 `target` 的调用按工作区根计（与任何子会话读/搜重叠），同时计入 `post_agent_reads_rootless`；
-  子会话什么都没读时不算复查。`parent_read_calls` 是父会话全部读/搜调用数（各 variant 可比）。
+  子会话什么都没读时不算复查。后台派发（`agent` 工具 `background=true`）的 `agent` 事件只有 `task_id`、没有 `child_session_id`：子会话取它之后第一条
+  `kind=task`、`name==task_id`、`attrs.kind=="agent"` 的事件的 `child_session_id`（task 名每次 `suga run` 都从 `t1` 重排，所以按位置配对，到下一个同 `task_id`
+  的派发为止）。后台子会话的报告实际在任务结束时才到达，复查这里仍按派发位置起算，是近似。`parent_read_calls` 是父会话全部读/搜调用数（各 variant 可比）。
 
 有任一结果带这些字段时，`compare.md` 的 variant 总览在 WEB（与盲评胜率）列之后追加 7 列，各为“中位数 (最小-最大)”（只统计带字段的行，没有则 `-`）：
 后续回合父提示量（`turn_parent_prompt[1:]` 之和）、末回合上下文、总提示量（stats）、`cost_usd`、`agent_calls`、`post_agent_reads`、子会话占比%
