@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 子 agent 使用 agent 定义（suga-fuqg 第二期）设计
 
-> 状态：Draft 0.3 / 待人工计划批准（0.3 为第 2 轮后的未复核修订，见修订记录）
+> 状态：Draft 0.3 / 已批准（用户 2026-12-08 原话“批准 fuqg 第二期设计 0.3（Q1=A）”：Q1=A 项目与用户定义都可派发，`--no-project-rules` 排除项目定义；0.3 含第 2 轮后的未复核修订，已在 Gate 披露）
 
 ## 修订记录
 
