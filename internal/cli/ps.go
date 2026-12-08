@@ -22,9 +22,19 @@ func newPSCommand(stdout, stderr io.Writer) *capp.Cmd {
 		if err != nil {
 			return err
 		}
-		records, err := personalprocess.List(root)
+		scan, err := personalprocess.ScanDir(root)
 		if err != nil {
 			return err
+		}
+		records := scan.Records
+		// A listing never fails over one bad record, but it says what it could
+		// not read: dropping the file silently hides a session that may be
+		// running (issue suga-t0kp).
+		if len(scan.Unreadable) > 0 {
+			tr := cliTranslator()
+			for _, name := range scan.Unreadable {
+				fmt.Fprintln(stderr, cliText(tr, "cli.ps.unreadable_record", map[string]any{"record": name}))
+			}
 		}
 		if psJSON {
 			return json.NewEncoder(stdout).Encode(records)
