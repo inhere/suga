@@ -266,8 +266,8 @@ func TestValueEvalTasksLoad(t *testing.T) {
 	variants := map[string]map[string]any{
 		"off":         {"enabled": false},
 		"on":          nil,
-		"on-cheap":    {"model": "opencode-go/deepseek-v4.1-flash"},
-		"on-cheap-hy": {"model": "opencode-go/hy4-flash"},
+		"on-cheap":    {"model": "command-code/deepseek-v4.1-flash"},
+		"on-cheap-hy": {"model": "command-code/hy4-flash"},
 		"on-hint":     nil,
 	}
 	for name, agents := range variants {

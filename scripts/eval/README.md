@@ -337,8 +337,8 @@ timing (turn + compaction + overhead = duration; provider faults are inside turn
   - `multi-survey-model-type`（ref `6f792b6`，3 轮：调研 → 追问 → 实现 `repo-feat-model-type` 的需求，沿用其验收测试）
   - `multi-module-qa`（ref `v0.64.0`，5 轮只读问答，期望值只在 Go 代码里出现）
   - 对照：`explore-callers`
-- variant 在 `variants/subagent-value/`：`off`（`agents.enabled: false`）、`on`（默认）、`on-cheap`（`opencode-go/deepseek-v4.1-flash`）、
-  `on-cheap-hy`（`opencode-go/hy4-flash`）、`on-hint`（`workspace/AGENTS.md` 鼓励派 explore，预跑中 `on` 平均派发不到 1 次时才用）。
+- variant 在 `variants/subagent-value/`：`off`（`agents.enabled: false`）、`on`（默认）、`on-cheap`（`command-code/deepseek-v4.1-flash`）、
+  `on-cheap-hy`（`command-code/hy4-flash`）、`on-hint`（`workspace/AGENTS.md` 鼓励派 explore，预跑中 `on` 平均派发不到 1 次时才用）。
 - 跑法：每个（任务, variant）单独一次 `--variant variants/subagent-value/<v> --repeat 3 --timeout 25m --out tmp/eval/value-full/<任务>/<v>`，
   再用 `eval compare <.../off> <.../<v>>` 逐对比较；`TestValueEvalTasksLoad` 守住任务与 variant 可加载。
 

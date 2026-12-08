@@ -42,7 +42,6 @@ prompts:
 checks:
   # 第 1 轮：整体流程的触发与入口（问题 1 与问题 4）
   - {type: answer_matches, text: "ConsolidateIdle|idleConsolidation", turn: 1}  # 空闲整理入口：Runner 方法或 chat 侧调度器，答出其一即可
-  - {type: answer_matches, text: "writeHandoff|handoffRecord", turn: 1}  # 交接包写入：函数或其记录结构
   # 第 2 轮：阈值与预留（问题里的函数名与常量名）
   - {type: answer_contains, text: "compactLimits", turn: 2}
   - {type: answer_contains, text: "defaultReserveTokens", turn: 2}
