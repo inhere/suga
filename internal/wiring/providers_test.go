@@ -209,6 +209,32 @@ func TestOpenTraceUsesConfiguredProviderID(t *testing.T) {
 	assert.Eq(t, "some-model", events[0].Attrs["model"])
 }
 
+func TestRuntimeSwitchAcceptsProviderAlias(t *testing.T) {
+	// A store of its own, like TestRuntimeSwitchPreservesFallbackModels.
+	t.Setenv("SUGA_HOME", t.TempDir())
+	resetConfig(t)
+	srv := fakeServer(t, http.StatusOK, "cc", nil)
+	assert.NoErr(t, gkconfig.Set("model", "command-code/m1"))
+	setProviders(t, map[string]any{"command-code": map[string]any{
+		"type": "openai", "api_key": "k", "base_url": srv.URL,
+		"aliases": []string{"cmdc"},
+		"models":  map[string]any{"m1": map[string]any{}, "m2": map[string]any{}},
+	}})
+	rt := openTestRuntime(t, "")
+	session, err := rt.Runner.NewSession(context.Background(), "switch-alias", "test")
+	assert.Require(t, assert.NoErr(t, err))
+
+	// The :model argument goes through ResolveModel, so the alias works and the
+	// option it returns carries the official provider id.
+	option, err := rt.SwitchModel(context.Background(), session.ID, "cmdc/m2")
+	assert.Require(t, assert.NoErr(t, err))
+	assert.Eq(t, "command-code/m2", option.Ref())
+
+	_, err = rt.SwitchModel(context.Background(), session.ID, "nope/m2")
+	assert.Require(t, assert.Err(t, err))
+	assert.StrContains(t, err.Error(), "is not configured")
+}
+
 func TestOpenRejectsLegacyConfig(t *testing.T) {
 	resetConfig(t)
 	assert.NoErr(t, gkconfig.Set("llm", map[string]any{"api_type": "openai", "model": "gpt-4o"}))

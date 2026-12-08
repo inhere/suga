@@ -39,6 +39,7 @@ SUGA_LANGUAGE=zh suga inspect manifest
 | `providers.<id>` | 内置预设 openai / anthropic / deepseek | provider 定义，逐字段覆盖同名预设；其它 id 必须写 `type` |
 | `providers.<id>.type` | 预设自带；其它 id 必填 | `openai`（`/chat/completions`）、`openai-responses`（Responses API `/responses`）、`anthropic`（`/v1/messages`） |
 | `providers.<id>.compat` | 按 base_url/模型 id 自动匹配 | 网关适配名列表，自动匹配不上时在此追加 |
+| `providers.<id>.aliases` | 不设 | 别名列表（`[cmdc, cc]` 或 `cmdc,cc`），之后模型引用可写 `<别名>/<model>`；ref、trace、会话 Meta、`suga models` 仍只出现正式 id。受保护键：与 provider id 同名、被两个 provider 共用或含 `/` 都启动报错 |
 | `providers.<id>.base_url` | 预设自带 | 地址，支持 `${VAR}` |
 | `providers.<id>.api_key` | 预设读对应环境变量 | 密钥，支持 `${VAR}` |
 | `providers.<id>.headers` | `User-Agent: suga` | 附加请求头，值支持 `${VAR}` 与占位符 `{{session_id}}`、`{{turn_id}}`、`{{model}}`、`{{provider}}`（取不到值时该头不发送）；有的网关（Codex 渠道）靠会话头分上游会话、决定 prompt 缓存能否命中，见 `references/providers.md` 的 Codex 示例 |

@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+### 新增
+
+- provider 可分别名（issue `suga-jjxv`）：`providers.<id>.aliases`（如 `aliases: [cmdc, cc]`，也接受 `aliases: cmdc,cc`），之后一切模型引用都能写 `<别名>/<model>`（`--model`、`SUGA_MODEL`、`model`、`compact_model`、`fallback_models`、`models.*`、`agents.model`、chat 的 `:model`），解析与写正式 provider id 完全相同；`ModelSpec.Ref()`（trace、会话 Meta、页脚、`suga models`）仍是正式 id。别名与 provider id 同名、被两个 provider 共用、或含有 `/` 时启动报错并写明冲突双方；`aliases` 是受保护键。
+
 ### 变更
 
 - agent 定义示例从 `config/agents/` 移到仓库的 `.suga/agents/`（在本仓库里即为可用的项目定义）。

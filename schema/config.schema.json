@@ -676,6 +676,13 @@
     "providers": {
       "additionalProperties": {
         "properties": {
+          "aliases": {
+            "description": "provider 的别名列表，<别名>/<model> 与正式 id 等价；正式 id 仍是 ref、trace 与模型列表里的唯一写法（受保护键）",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "api_key": {
             "description": "密钥，支持 ${VAR}",
             "type": "string"

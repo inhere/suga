@@ -32,6 +32,7 @@ fallback_models:
 - `providers.<id>.type`：协议，`openai`（`/chat/completions`）、`openai-responses`（OpenAI Responses API，`/responses`）或 `anthropic`（`/v1/messages`）。内置预设可省略；自定义 provider 必填。也可写在单个模型上（见下）。
 - `openai-responses`：每次发送完整历史（`store: false`，不用 `previous_response_id`），系统提示放在 `instructions`；思考档位作为 `reasoning.effort`（`off` 发送 `none`），推理项随工具调用保存并在之后的请求里原样回传；会话 id 作为 `prompt_cache_key`。
 - `providers.<id>.compat`：网关适配名列表（可选）。适配按 base_url 域名与模型 id 自动匹配：`openai`（api.openai.com）、`commandcode`（api.commandcode.ai：推理摘要与加密推理、不发 tool_choice、输出上限 64000）、`deepseek`（模型 id 含 deepseek 或 api.deepseek.com：思考模式下每个助手回合回传推理文本、缓存命中读 `prompt_cache_hit_tokens`）；自动匹配不到时在这里写名字追加。适配实现在 `pkg/agentcore/llm/compat_*.go`，新增网关加一个文件。
+- `providers.<id>.aliases`：该 provider 的别名列表（可选），可写 YAML 列表（`aliases: [cmdc, cc]`）或逗号分隔字符串（`aliases: cmdc,cc`）；去空白、去空项。之后任何模型引用都可以写 `<别名>/<model>`——`--model`、`SUGA_MODEL`、`model`、`compact_model`、`fallback_models`、`models.*`、`agents.model`、chat 的 `:model`——解析结果与写正式 provider id 完全相同。别名只是引用入口：`ModelSpec.Ref()`（trace、会话 Meta、页脚、`suga models` 输出）始终是正式 id，`suga models` 也只列正式 id。别名不能与任一个 provider id（含预置 `openai`/`anthropic`/`deepseek`）同名、不能被两个 provider 共用、不能包含 `/`，否则启动时报错并写明冲突双方。`aliases` 是受保护键（新别名会让原本按「前缀不是 provider 就整串当模型 id」解析的引用改投到别的 provider）。
 - `providers.<id>.base_url`、`api_key`：地址与密钥，值支持 `${VAR}`。
 - `providers.<id>.headers`：附加的 HTTP 请求头，值支持 `${VAR}`。
 - `providers.<id>.context_window`：该 provider 下所有模型的默认上下文窗口（如网关统一为 1M 时写一次即可）。

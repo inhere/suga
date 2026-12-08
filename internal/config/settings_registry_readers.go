@@ -599,6 +599,8 @@ func effectiveProviderValue(key string) (any, bool, error) {
 		return provider.PromptCache, true, nil
 	case "compat":
 		return provider.Compat, true, nil
+	case "aliases":
+		return provider.Aliases, true, nil
 	default:
 		return nil, false, fmt.Errorf("unknown provider configuration key %q", key)
 	}
