@@ -32,7 +32,7 @@ git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n '<期�
 ### `ConsolidateIdle`（turn 1，空闲整理的入口）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n ConsolidateIdle v0.64.0 -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n ConsolidateIdle v0.64.0 -- '*.go'
 v0.64.0:internal/chat/chat_idle.go:145:	out, err := c.runner.ConsolidateIdle(ctx, c.sid)
 v0.64.0:internal/personal/compact.go:769:// ConsolidateIdle starts a new segment between turns with reason idle, as
 v0.64.0:internal/personal/compact.go:781:func (r *Runner) ConsolidateIdle(ctx context.Context, sessionID string) (CompactResult, error) {
@@ -58,7 +58,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n Conso
 ### `writeHandoff`（turn 1，交接包写到哪（写盘函数））
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n writeHandoff v0.64.0 -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n writeHandoff v0.64.0 -- '*.go'
 v0.64.0:internal/personal/handoff.go:90:	if err := r.writeHandoff(ctx, model, rec); err != nil {
 v0.64.0:internal/personal/handoff.go:149:// writeHandoff appends the handoff entry and inherits loaded tools into meta.
 v0.64.0:internal/personal/handoff.go:150:func (r *Runner) writeHandoff(ctx context.Context, model Session, rec handoffRecord) error {
@@ -72,7 +72,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n write
 ### `compactLimits`（turn 2，窗口与预留的取值函数）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n compactLimits v0.64.0 -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n compactLimits v0.64.0 -- '*.go'
 v0.64.0:internal/personal/compact.go:59:// compactLimits resolves the window and reserve budgets (tokens).
 v0.64.0:internal/personal/compact.go:72:// resolved here so every caller of compactLimits/thresholdOf sees the same
 v0.64.0:internal/personal/compact.go:75:func (r *Runner) compactLimits() (window, reserve int) {
@@ -98,7 +98,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n compa
 ### `defaultReserveTokens`（turn 2，默认预留常量）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n defaultReserveTokens v0.64.0 -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n defaultReserveTokens v0.64.0 -- '*.go'
 v0.64.0:internal/personal/compact.go:21:	defaultReserveTokens = 16000
 v0.64.0:internal/personal/compact.go:84:			reserve = min(defaultReserveTokens, window/5)
 v0.64.0:internal/personal/gate_test.go:419:		assert.Eq(t, defaultContextWindow-defaultReserveTokens, r.ContextThreshold())
@@ -112,7 +112,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n defau
 ### `validCut`（turn 3，相邻两条消息能否切开的判定）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n validCut v0.64.0 -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n validCut v0.64.0 -- '*.go'
 v0.64.0:internal/personal/compact.go:98:// validCut reports whether a view may start at items[i] (0 < i < len): either
 v0.64.0:internal/personal/compact.go:103:func validCut(items []ctxItem, i int) bool {
 v0.64.0:internal/personal/compact.go:125:// package and its refs). Cut legality is always validCut's:
@@ -132,7 +132,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n valid
 ### `validEnd`（turn 3，允许丢弃全部内容的判定）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n validEnd v0.64.0 -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n validEnd v0.64.0 -- '*.go'
 v0.64.0:internal/personal/compact.go:111:// validEnd reports whether everything may be dropped (cut == len): the last
 v0.64.0:internal/personal/compact.go:114:func validEnd(items []ctxItem) bool {
 v0.64.0:internal/personal/compact.go:149:	if allowEnd && validEnd(items) {
@@ -146,7 +146,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n valid
 ### `keptInjected`（turn 4，换段后保留注入消息）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n keptInjected v0.64.0 -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n keptInjected v0.64.0 -- '*.go'
 v0.64.0:internal/personal/compact.go:276:// keptInjected returns the injected entries a cut of this turn leaves in the
 v0.64.0:internal/personal/compact.go:280:func keptInjected(injected []turnInjected, firstKeptSeq int64) []turnInjected {
 v0.64.0:internal/personal/compact.go:387:		b.injected = keptInjected(oldInjected, firstKept)
@@ -162,7 +162,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n keptI
 ### `withoutContextUpdates`（turn 4，渲染摘要时排除注入消息）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n withoutContextUpdates v0.64.0 -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n withoutContextUpdates v0.64.0 -- '*.go'
 v0.64.0:internal/personal/compact.go:380:		b.prev = withoutContextUpdates(oldPrev[cut:])
 v0.64.0:internal/personal/compact.go:599:	dropped := withoutContextUpdates(in.dropped)
 v0.64.0:internal/personal/compact.go:679:// withoutContextUpdates returns items without replayed context updates

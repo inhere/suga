@@ -23,7 +23,7 @@ git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n '<期�
 ### `ResolveModel`（turn 1，把 <provider>/<model> 解析成 ModelSpec）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n ResolveModel 6f792b6 -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n ResolveModel 6f792b6 -- '*.go'
 6f792b6:internal/config/providers.go:264:// ResolveModel parses "provider/model" or a bare model id. It splits only at
 6f792b6:internal/config/providers.go:267:func ResolveModel(ref string, providers map[string]ProviderConfig, defaultProvider string) (ModelSpec, error) {
 6f792b6:internal/config/providers.go:358:		spec, err := ResolveModel(configRef, providers, "")
@@ -47,7 +47,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n Resol
 ### `readModelConfigs`（turn 1，读 providers.<id>.models 的函数）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n readModelConfigs 6f792b6 -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n readModelConfigs 6f792b6 -- '*.go'
 6f792b6:internal/config/providers.go:129:			Models:  readModelConfigs(entry["models"]),
 6f792b6:internal/config/providers.go:197:// readModelConfigs parses providers.<id>.models. It reads the raw map rather
 6f792b6:internal/config/providers.go:199:func readModelConfigs(raw any) map[string]ModelConfig {
@@ -61,7 +61,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n readM
 ### `ProviderConfig`（turn 2，覆盖后的 type/base_url 要落到这个结构体）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n ProviderConfig 6f792b6 -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n ProviderConfig 6f792b6 -- '*.go'
 6f792b6:internal/config/build_provider.go:27:			// Claude cache breakpoints, see ProviderConfig.PromptCache.
 6f792b6:internal/config/providers.go:45:// ProviderConfig is one resolved providers.<id> entry (preset merged with user
 6f792b6:internal/config/providers.go:47:type ProviderConfig struct {
@@ -86,7 +86,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n Provi
 ### `ModelConfig`（turn 2，模型级字段所在的结构体）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n ModelConfig 6f792b6 -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n ModelConfig 6f792b6 -- '*.go'
 6f792b6:internal/config/providers.go:21:// ModelConfig is the per-model override under providers.<id>.models.<model>.
 6f792b6:internal/config/providers.go:22:type ModelConfig struct {
 6f792b6:internal/config/providers.go:53:	Models  map[string]ModelConfig

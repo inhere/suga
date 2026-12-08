@@ -23,7 +23,7 @@ git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n '<期�
 ### `searchStart`（turn 1，file_grep / file_find 解析 path 的入口）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n searchStart f1676ff -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n searchStart f1676ff -- '*.go'
 f1676ff:pkg/agentcore/tools/native/find.go:59:	start, err := searchStart(t.workspace, t.readRoots, call.Arguments)
 f1676ff:pkg/agentcore/tools/native/grep.go:77:	start, err := searchStart(t.workspace, t.readRoots, args)
 f1676ff:pkg/agentcore/tools/native/grep.go:170:// searchStart resolves the optional path argument (default: the workspace),
@@ -38,7 +38,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n searc
 ### `walkWorkspace`（turn 1，两者共用的目录遍历）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n walkWorkspace f1676ff -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n walkWorkspace f1676ff -- '*.go'
 f1676ff:pkg/agentcore/tools/native/find.go:76:	walk, err := walkWorkspace(ctx, start.base, start.abs, noIgnore, func(_ *os.Root, rel string, d fs.DirEntry) error {
 f1676ff:pkg/agentcore/tools/native/grep.go:93:	walk, err := walkWorkspace(ctx, start.base, start.abs, noIgnore, func(root *os.Root, rel string, d fs.DirEntry) error {
 f1676ff:pkg/agentcore/tools/native/walk.go:32:// walkWorkspace visits the regular files under start (a path inside workspace)
@@ -53,7 +53,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n walkW
 ### `globMatch`（turn 2，共用的 glob 匹配函数）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n globMatch f1676ff -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n globMatch f1676ff -- '*.go'
 f1676ff:pkg/agentcore/tools/native/find.go:77:		if !globMatch(pattern, rel) {
 f1676ff:pkg/agentcore/tools/native/grep.go:94:		if glob != "" && !globMatch(glob, rel) {
 f1676ff:pkg/agentcore/tools/native/grep_test.go:151:		assert.Eq(t, tc.want, globMatch(tc.pattern, tc.rel), tc.pattern+" "+tc.rel)
@@ -69,7 +69,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n globM
 ### `matchSegments`（turn 2，按路径段递归匹配）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n matchSegments f1676ff -- *.go
+$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n matchSegments f1676ff -- '*.go'
 f1676ff:pkg/agentcore/tools/native/ignore.go:106:			if matchSegments(r.segs, segs[depth:]) {
 f1676ff:pkg/agentcore/tools/native/walk.go:94:	return matchSegments(strings.Split(pattern, "/"), strings.Split(rel, "/"))
 f1676ff:pkg/agentcore/tools/native/walk.go:97:func matchSegments(pat, segs []string) bool {
