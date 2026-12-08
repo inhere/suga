@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+### 新增
+
+- 子 agent 可按名派发 agent 定义（issue `suga-fuqg` 第二期，设计 `docs/design/2026-12-08-subagent-definitions-design.md`）：会话里有可派发的定义时，`agent` 工具多一个可选参数 `agent`，模型可以写成 `agent{type: explore, agent: reviewer, prompt: …}`——定义的正文进入子 agent 的 `agent_prompt` 节，定义的 `model` 优先于 `agents.model`（调用参数 `model` 又优先于两者），白名单在类型上限与主会话定义白名单之后再收窄一层，因此派发只收窄、不放宽。`fork` 不能带 `agent`，`read_only: true` 的定义不能作为 `worker` 运行，名字未知或本次类型下交集为空都在起子会话之前以工具错误返回、主回合继续。chat 与 `run` 不带 `--agent` 也加载可派发定义（以 `--agent X` 启动的会话也能派发 `Y`），`--no-project-rules` 同时去掉项目定义；ACP 每个 prompt 重新加载。可派发定义随 `agent` 工具的 `agent` 参数出现在 schema 里（按名排序前 20 个，描述截到 120 字符），没有可派发定义时 `agent` 工具与 `suga inspect manifest --json` 与之前逐字相同；`suga agent ls` 多一列不可派发原因（`--json` 的 `dispatch_error`，空 = 可派发）；trace 的 `agent` 工具事件带 attr `agent`，报告页脚与 chat 状态行分别是 `<type> · <name>`、`<description> · <name>`。定义的 `thinking` 对子 agent 不生效。
+
 ### 变更
 
 - agent 定义示例从 `config/agents/` 移到仓库的 `.suga/agents/`（在本仓库里即为可用的项目定义）。

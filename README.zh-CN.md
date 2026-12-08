@@ -186,6 +186,11 @@ providers:
 - 会话记下启动时用的 agent：`--resume` / `--session-id` 不给 `--agent` 时按名重新加载定义的最新内容（Q3=A：定义只能收窄，所以文件变了也不会让恢复的会话多出原来没有的能力），给不同名字被拒，给一个没有 agent 的会话加 `--agent` 被拒，定义已删除则报错，`--from` 不继承；`:fork` 也不复制。
 - ACP：`session/new` 多一个 `agent` 下拉项（标签带来源），只能在首个 prompt 前设置，之后整个会话固定；只读定义把模式钉在 `read_only`（`session/set_mode` 与模式选项都不能切回 `default`），`session/load`、`session/resume` 从会话恢复。详见 [docs/usage/gofer-personal-agent.md](docs/usage/gofer-personal-agent.md)。
 - **能力基准就是不带 `--agent` 的同一条命令**：第一期没有任何放宽字段，所以定义只能减少工具、加成只读、换一个已配置的模型、追加提示词。定义是便利预设而不是安全边界——模型能跑 `shell_exec` 就仍能改写定义文件本身（这正是定义从不授予写权限的原因）；同理，白名单不含 `agent` 时 chat 的 `:bg` 仍可起分身，因为 chat 直接持有 fork 工具而不经注册表（分身本身只读，基准仍成立）。本仓库的 `.suga/agents/{architect,coder,reviewer}.md` 就是这个格式的示例。
+- **把定义派发给子 agent**：会话里有可派发的定义时，`agent` 工具多一个可选参数 `agent` 用来按名指定——`enum` 与描述里列出这些名字（按名排序取前 20 个，每项描述截到 120 字符，其余见 `suga agent ls`）。`agent{type: explore, agent: reviewer, prompt: …}` 让子 agent 带上这份定义：正文成为子会话的 `agent_prompt` 节，定义的 `model` 优先于 `agents.model`（调用参数 `model` 又优先于两者），白名单在类型上限之上再收窄它的工具表。chat 与 `run` 无论是否给 `--agent` 都会加载，所以以 `--agent X` 启动的会话也能派发 `Y`。
+- **派发只收窄**：子 agent 的工具是「类型上限 ∩ 主会话定义白名单 ∩ 被派发定义白名单」，类型上限之外的东西一律不注册（没有 MCP 工具，没有 `agent`/`task`）。`type: fork` 不能带 `agent`（分身以本会话身份运行），`read_only: true` 的定义不能作为 `worker` 运行，名字未知或本次类型下交集为空都在起子会话之前以工具错误返回——主回合继续，模型可以换一个类型再试。定义的 `thinking` 对子 agent 不生效（子 agent 没有 thinking 通路），定义的 `model` 必须在本会话可切换模型集内，主会话的 `--model` 不会改写它。
+- `--no-project-rules`（chat、`run`）同时把项目定义（`.suga/agents/*.md`）从可派发列表里去掉，用户定义保留；ACP 没有这个开关，并且每个 prompt 都重新加载定义，改过的文件在下一个 prompt 生效（不在 ACP 会话里另做缓存）。
+- 派发留下什么：报告页脚是 `<类型> · <定义名>`，chat 运行中的状态行是 `<描述> · <定义名>`；子会话 meta 带 `agent`，trace 里 `agent` 工具事件带 attr `agent=<定义名>`。
+- `suga agent ls` 还会标出哪些定义可被 `agent` 工具派发：第三列为 `dispatchable` 或 `not dispatchable: <原因>`（自身检查失败的定义显示该错误），`--json` 里同一信息在 `dispatch_error`（空 = 可派发）。判定按默认配置——不带 `--model`，`agents.*` 提供什么、`tools.disabled` 去掉什么，worker 按 chat 的口径计入。
 
 ## Skills
 
