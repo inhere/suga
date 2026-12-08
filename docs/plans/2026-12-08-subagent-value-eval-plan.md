@@ -1,13 +1,14 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 子 agent 价值评测实施计划
 
-> 状态：Draft 0.1 / 待人工计划批准
+> 状态：Draft 0.2 / 待人工计划批准（0.2 为第 1 轮后的未复核修订）
 
 ## 修订记录
 
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
 | 0.1 | 2026-12-08 | Claude | 初稿，消费已批准设计 0.4（Q1=A，追加 hy4-flash 组） |
+| 0.2 | 2026-12-08 | Claude | 第 1 轮两轴均 PASS（无 CORE_BLOCKING）后的**未复核修订**：T4 按（任务, variant）拆成 gofer job，单 job ≤5400s，跨 variant 用 `eval compare` 对比（P-1）；新任务显式 `timeout: 25m`、命令带 `--timeout 25m`（P-2）；防泄露查全部非 Go 文件与提示词、期望值最短 8 字符（P-3）；假二进制带计数状态（P-4）；命令写进 `.cmd` 脚本给出真实路径（P-5、PM-6）；CAP-01 写明父 trace 复用 `runTask` 已取的结果（PM-1）；baseline 与 expected symbols（PM-2）；累计提示量上限与 T4 停止条件（PM-3）；共享文件归属（PM-4）；D3 校验含 tracker（PM-5） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -28,7 +29,7 @@
 
 - 范围：suga 仓库（Git root `inhere-tools/suga`）`scripts/eval/` 与 `docs/research/`。
 - 排除：suga 本体（`cmd/`、`internal/`、`pkg/`）；盲评；push、发版。
-- 授权：本地提交为默认授权；**本计划批准即授权 T3 预跑与 T4 完整评测的真实模型调用**（主机，`--config-from ~/.suga`），按设计的成本停止条件执行。
+- 授权：本地提交为默认授权；**本计划批准即授权 T3 预跑与 T4 完整评测的真实模型调用**（主机，配置来源为用户主目录下 `.suga`），上限：T3+T4（含重跑）累计提示量 ≤ **60M**（批准语句点名该上限，用户可改），单次运行 ≤ 2M；触及任一上限即停交给用户。
 - `host_or_non_offline_action=REQUIRED`
 
 ## 输入与批准证据
@@ -42,7 +43,7 @@
 
 | capability_id | required_capability | searched_candidates | direct_reuse | thin_adapter_or_owner_extension | decision | proven_gap | duplication_and_lifecycle_risk |
 |---|---|---|---|---|---|---|---|
-| CAP-01 | 读父/子会话 trace | `runCmd(... "inspect","trace",sid,"--json")` 已用于 `firstMainCall`（`scripts/eval/trace.go:21`） | 是 | 新解析函数复用同一取 trace 调用，放同包新文件 `subagent_metrics.go`（同一 owner `scripts/eval` 包，不是新 Module；`main.go` 已 840 行，避免逼近 1000 行上限） | OWNER_EXTENSION | none | 同一文件族内扩展 |
+| CAP-01 | 读父/子会话 trace | `runTask` 已取父会话 trace（`runCmd(... "inspect","trace",sid,"--json")`，`main.go:438`，供 `firstMainCall`/`providerFaultMs` 解析）；`probe.go:155` 同样取 trace | 是 | 父会话直接复用 `runTask` 已取的 trace，只为子会话新增取数；新解析函数放同包新文件 `subagent_metrics.go`（同一 owner `scripts/eval` 包，不是新 Module；`main.go` 已 840 行，避免逼近 1000 行上限） | OWNER_EXTENSION | none | 同一文件族内扩展 |
 | CAP-02 | 多轮、仓库模式、variant、repeat | `scripts/eval` 现有 `prompts`、`repo`、`acceptance`、`--variant`、`--repeat` | 是 | 无 | DIRECT_REUSE | none | 无 |
 | CAP-03 | 汇总列 | `compare.md` 生成（`compare.go`）、`cachebucket.go` 先例 | 是 | 增列 | OWNER_EXTENSION | none | 无 |
 | CAP-04 | 端到端测试 | `TestVariantEndToEnd`（`variant_test.go`，假 suga 二进制 + `runTaskSet`） | 是 | 假二进制按会话输出 trace | OWNER_EXTENSION | none | 无 |
@@ -61,14 +62,15 @@
 
 ## 前置检查与 fail-closed 条件
 
-- 运行目录：worktree `.worktrees/ve`（相对 suga Git root，主机建，分支 `feat/value-eval`）；容器 Go 命令前加 `TMPDIR=/tmp/sgotmp GOWORK=off`；git 单条命令前缀 `--git-dir`/`--work-tree`，不 export。评测（T3、T4）在主机该 worktree 根运行（仓库模式要求在 suga 仓库根执行）。
-- workspace baseline（计划提交时，branch `main`）：HEAD `1491367e`；`git status --short` 为空。实施基线以建 worktree 时 main HEAD 为准。
+- 运行目录：worktree `.worktrees/ve`（相对 suga Git root，主机建，分支 `feat/value-eval`）；容器 Go 命令前加 `TMPDIR=/tmp/sgotmp GOWORK=off`；git 单条命令前缀 `--git-dir`/`--work-tree`，不 export。评测（T3、T4）在主机该 worktree 根运行（仓库模式要求在 suga 仓库根执行）。主机命令一律写进 WP `tmp/suga-ve/*.cmd`（cmd 批处理，`%USERPROFILE%` 在脚本内展开），由 `gofer job run … -a exec --runner local -- cmd /c <脚本>` 执行。
+- workspace baseline（计划提交时，suga Git root，branch `main`）：HEAD 为本计划所在提交（`git log -1 -- docs/plans/2026-12-08-subagent-value-eval-plan.md`）；`git status --short` 只有 `?? docs/review/2026-12-08-subagent-value-eval-plan/`（本计划评审报告，随下一次计划提交入库，in-scope）。实施基线以建 worktree 时 main HEAD 为准，记入 progress；worktree 开始时须干净。
+- expected paths/symbols：`scripts/eval/main.go` `runTaskSet`（:276）、`runTask`（:318）、取父 trace（:438）、`Result`（`FirstUncached`、`CostUSD`）；`trace.go` `traceCall`、`firstMainCall`；`compare.go`（`compare.md` 生成）；`variant_test.go` `TestVariantEndToEnd` 与假二进制；`task.go` `effectiveTimeout`（任务 `timeout` 优先于 `--timeout`，:229-234）；`compare_cmd.go` `runCompare`（`eval compare <基线目录> <候选目录>`）。
 - 评测二进制：主机在 worktree 根 `go build -o tmp/smoke/suga.exe ./cmd/suga`（即 main 当前代码）。
-- fail-closed：预跑中 trace 缺 `turn_id`/`child_session_id`/`attrs.target` 任一（设计“待预跑核实”项）即停，回到设计；`usage_gap` 普遍超过 1% 即停查口径；单次运行提示量超过 2M 即停交给用户。
+- fail-closed：预跑中 trace 缺 `turn_id`/`child_session_id`/`attrs.target` 任一（设计“待预跑核实”项）即停，回到设计；预跑运行中超过 1/5 的 `usage_gap` 绝对值超过该运行总提示量 1% 即停查口径；单次运行提示量超过 2M 或累计超过 60M 即停交给用户。
 
 ## 波次与依赖
 
-- 波次 1：T1（sonnet）与 T2（suga command-code）并行（文件不重叠：T1 改 `.go`，T2 只加 `testdata/tasks/`、`variants/`）；波次末：`go vet ./scripts/eval/`、`go test -race -count=1 ./scripts/eval/`、主机 Windows `go test -count=1 ./scripts/eval/`。
+- 波次 1：T1（sonnet）与 T2（suga command-code）并行。文件归属：T1 独占全部 `.go` 文件与 `README.md`；T2 只加 `testdata/tasks/multi-*/` 与 `variants/subagent-value/`（不改 `.go`、不改 README）；任务加载测试 `TestValueEvalTasksLoad` 与 README 的任务/variant 一节由我在 T1、T2 都完成后于波次末补（T2b）。波次末：`go vet ./scripts/eval/`、`go test -race -count=1 ./scripts/eval/`、主机 Windows `go test -count=1 ./scripts/eval/`。
 - 波次 2（我）：T3 预跑 → T4 完整评测 → T5 报告与收尾。
 
 ## 任务
@@ -81,36 +83,45 @@
   - 任务结束：父 trace 全部 model 事件求 `parent_*`（`input_tokens` 为提示量，`parent_compact_tokens` 单列）；`agent` 工具事件计 `agent_calls`，按 `child_session_id` 去重逐个取子会话 trace，求 `child_prompt_tokens`、`child_calls`；`usage_gap` = stats 的 `input+cache_read+cache_write` −（父+子提示量）。
   - 复查：父会话每次 `agent` 工具事件之后、同一 `turn_id` 内的读/搜工具事件（`file_read`、`file_grep`、`file_find`、`file_list`、`file_symbols`、`file_refs`），其 `attrs.target` 与该子会话读/搜事件的 `attrs.target` 重叠（相同或目录前缀，统一 `/` 分隔）计入 `post_agent_reads`；父事件无 `target` 时按工作区根计入，并计入 `post_agent_reads_rootless`；`parent_read_calls` 为父会话全部读/搜事件数。
   - `compare.md`：有任一结果带新字段时，variant 总览追加列：后续回合父提示量（`turn_parent_prompt[1:]` 之和）、末回合上下文、总提示量、`cost_usd`、`agent_calls`、`post_agent_reads`、子会话占比，各为“中位数（最小–最大）”。无新字段时输出逐字不变。
-- 验证（运行目录 `.worktrees/ve`）: `go test -count=1 -run 'TestSubagentMetrics|TestTurnSplit|TestPostAgentReads|TestVariantEndToEnd|TestCompareMdUnchangedWithoutSubagentFields' ./scripts/eval/`。用例：回合切分（含无 ok 事件、含压缩）、子会话求和与去重、`usage_gap` 口径、路径重叠（相同、前缀、无 target、不同子会话）；`TestVariantEndToEnd` 扩展假二进制按会话 id 输出父/子 trace，经 `run([]string{...})` 入口（GR110）断言 `results.jsonl` 新字段与 `compare.md` 新列；旧结果 `compare.md` 逐字不变（以改动前生成的 golden 比对）。反向验证：去掉路径重叠判断（全部计入），`TestPostAgentReads` 失败。
+- 验证（运行目录 `.worktrees/ve`）: `go test -count=1 -run 'TestSubagentMetrics|TestTurnSplit|TestPostAgentReads|TestVariantEndToEnd|TestCompareMdUnchangedWithoutSubagentFields' ./scripts/eval/`。用例：回合切分（含无 ok 事件、含压缩）、子会话求和与去重、`usage_gap` 口径、路径重叠（相同、前缀、无 target、不同子会话）；`TestVariantEndToEnd` 扩展假二进制（带计数文件：第 n 次 `run` 后 `inspect trace` 只输出前 n 个回合的事件；按会话 id 区分父/子 trace），经 `run([]string{...})` 入口（GR110）断言 `results.jsonl` 新字段与 `compare.md` 新列；旧结果 `compare.md` 逐字不变（以改动前生成的 golden 比对）。反向验证：去掉路径重叠判断（全部计入），`TestPostAgentReads` 失败。
 - 完成标准: 上述用例通过；`main.go` ≤1000 行。
 - 依赖: 无。
 - 推荐执行者: sonnet 子 agent。
 
 ### T2 任务与 variant
 
-- 文件: `scripts/eval/testdata/tasks/{multi-survey-fix-glob,multi-survey-model-type,multi-module-qa}/task.yaml`（仓库任务的验收目录照抄对应 `repo-*` 任务）；`scripts/eval/variants/subagent-value/{off,on,on-cheap,on-cheap-hy,on-hint}/`；`README.md` 一节。
+- 文件: `scripts/eval/testdata/tasks/{multi-survey-fix-glob,multi-survey-model-type,multi-module-qa}/`（`task.yaml`、`VERIFY.md`，仓库任务的验收目录照抄对应 `repo-*` 任务）；`scripts/eval/variants/subagent-value/{off,on,on-cheap,on-cheap-hy,on-hint}/`。
 - 动作:
-  - 三个任务按设计方案 2 写提示词（不提子 agent，后一轮追问前一轮答案）。`multi-survey-fix-glob` 用 ref `f1676ff` 与 `repo-fix-glob` 的验收；`multi-survey-model-type` 用 `repo-feat-model-type` 的 ref `6f792b6` 与验收；`multi-module-qa` 用 ref `v0.64.0`。
-  - 每个 `answer_contains` 的期望值必须在对应 ref 上核实：`git grep -n '<期望值>' <ref> -- '*.go'` 有命中；对 `multi-module-qa` 另确认 `git grep -n '<期望值>' <ref> -- '*.md'` 无命中（答案不在文档里）。核实命令与输出写进任务目录的 `VERIFY.md`。
+  - 三个任务按设计方案 2 写提示词（不提子 agent，后一轮追问前一轮答案），每个 `task.yaml` 显式写 `timeout: 25m`。`multi-survey-fix-glob` 用 ref `f1676ff` 与 `repo-fix-glob` 的验收；`multi-survey-model-type` 用 `repo-feat-model-type` 的 ref `6f792b6` 与验收；`multi-module-qa` 用 ref `v0.64.0`。
+  - 每个 `answer_contains` 的期望值必须在对应 ref 上核实：`git grep -n '<期望值>' <ref> -- '*.go'` 有命中；对 `multi-module-qa` 另确认 `git grep -n '<期望值>' <ref> -- . ':!*.go'` 无命中（答案不在文档、配置、测试数据等非 Go 文件里），且期望值不出现在任何一轮提示词中；期望值至少 8 个字符且不是常见英文单词（避免子串误判）。核实命令与输出写进任务目录的 `VERIFY.md`。
   - variant：`off`（`agents: {enabled: false}`）、`on`（空 `config.yaml`）、`on-cheap`（`agents: {model: opencode-go/deepseek-v4.1-flash}`）、`on-cheap-hy`（`agents: {model: opencode-go/hy4-flash}`）、`on-hint`（`workspace/AGENTS.md` 一句“大范围调研先派 explore 子 agent，报告就是结果”）。
-- 验证: 新增 `TestValueEvalTasksLoad`（`task_test.go`，加载三个新任务与五个 variant 目录，断言 ref、轮次数与 `agents` 配置）；`go test -count=1 -run 'TestValueEvalTasksLoad' ./scripts/eval/`；`VERIFY.md` 每条期望值有 `*.go` 命中、`multi-module-qa` 的无 `*.md` 命中。
+- 验证: `VERIFY.md` 每条期望值有 `*.go` 命中，`multi-module-qa` 的非 Go 文件无命中、提示词不含、长度 ≥8；任务可加载由 T2b 的测试覆盖。
 - 完成标准: 上述通过；我逐条复核 `VERIFY.md`。
 - 依赖: 无（与 T1 并行）。
 - 推荐执行者: suga（command-code deepseek-v4.1-flash）。
 
+### T2b 任务加载测试与 README（波次末，我）
+
+- 文件: `scripts/eval/task_test.go`、`scripts/eval/README.md`。
+- 动作: 新增 `TestValueEvalTasksLoad`：加载三个新任务与五个 variant 目录，断言 ref、轮次数、`timeout` 为 25m、各 variant 的 `agents` 配置；README 加“子 agent 价值评测”一节（任务、variant、新字段的用法）。
+- 验证: `go test -count=1 -run 'TestValueEvalTasksLoad' ./scripts/eval/`；随后波次末检查。
+- 完成标准: 用例通过；波次末检查通过。
+- 依赖: T1、T2。
+
 ### T3 预跑
 
 - 文件: 无（输出 `tmp/eval/value-pre/`，不入库）。
-- 动作与命令（主机，worktree 根）：`go build -o tmp/smoke/suga.exe ./cmd/suga`；对 `multi-module-qa` 与 `multi-survey-fix-glob` 各跑一次：`go run ./scripts/eval --task <任务> --config-from %USERPROFILE%\.suga --variant scripts/eval/variants/subagent-value/off --variant .../on --variant .../on-cheap --variant .../on-cheap-hy --out tmp/eval/value-pre/<任务>`。
+- 动作与命令（主机，worktree 根）：脚本 `tmp/suga-ve/pre.cmd`（WP 下）内容：`cd /d <WP>\inhere-tools\suga\.worktrees\ve`、`go build -o tmp\smoke\suga.exe .\cmd\suga`，然后对 `multi-module-qa` 与 `multi-survey-fix-glob` 各执行 `go run ./scripts/eval --bin tmp/smoke/suga --task <任务> --config-from %USERPROFILE%\.suga --timeout 25m --variant scripts/eval/variants/subagent-value/off --variant scripts/eval/variants/subagent-value/on --variant scripts/eval/variants/subagent-value/on-cheap --variant scripts/eval/variants/subagent-value/on-cheap-hy --out tmp/eval/value-pre/<任务>`；两个任务各提交一个 gofer job（`--timeout 5400`）。
 - 验证: 读 `results.jsonl`：新字段非空、`usage_gap` 绝对值 ≤ 总提示量 1%、`cost_usd>0`（为 0 的 variant 记下，判据改比提示量）；抽一个 `on` 运行的父 trace 核对 `turn_id`、`child_session_id`、`attrs.target` 存在；`on` 组 `agent_calls` 平均 < 1 时 T4 加 `on-hint`；单次提示量 > 2M 时停下交给用户。
 - 完成标准: 以上核对写进 `suag-cwyp` 评论。
 - 依赖: T1、T2 合入 worktree。
 
 ### T4 完整评测
 
-- 动作与命令（主机）：对 4 个任务（3 个新任务 + `explore-callers`）各一次 `go run ./scripts/eval --task <任务> --config-from %USERPROFILE%\.suga <各 variant> --repeat 3 --timeout 30m --out tmp/eval/value-full/<任务>`，任务之间顺序执行；第一个任务完成后抽查一个 `on-cheap-hy` 运行的 trace。
-- 验证: 每个任务的 `compare.md` 存在；失败/超时的运行记下原因（运行器错误重跑一次，模型失败不重跑）。
-- 完成标准: 4 个任务结果齐全。
+- 动作与命令（主机）：按（任务, variant）拆成 16 个 gofer job（4 任务 × 4 variant，追加 `on-hint` 时每任务再加 1 个），每个 job 运行脚本 `tmp/suga-ve/full-<任务>-<variant>.cmd`：`go run ./scripts/eval --bin tmp/smoke/suga --task <任务> --config-from %USERPROFILE%\.suga --timeout 25m --variant scripts/eval/variants/subagent-value/<variant> --repeat 3 --out tmp/eval/value-full/<任务>/<variant>`；job `--timeout 5400`（3 次 × ≤25m 在上限内）。同一任务的 4 个 job 可并行，任务之间顺序执行；第一个任务完成后抽查一个 `on-cheap-hy` 运行的 trace，并累计已用提示量。
+- 停止条件：累计提示量（各 `results.jsonl` 的 stats 提示量之和，含 T3）将超过 60M，或任一运行超过 2M，停下交给用户；运行器错误的运行重跑一次（计入累计），模型失败不重跑；job 超时的（任务, variant）记下，不自动重跑。
+- 验证: 每个（任务, variant）的 `results.jsonl` 有 3 行、`compare.md` 存在；跨 variant 对比用 `go run ./scripts/eval compare tmp/eval/value-full/<任务>/off tmp/eval/value-full/<任务>/<variant> --report tmp/eval/value-full/<任务>/compare-off-vs-<variant>.md`。
+- 完成标准: 4 个任务 × 各 variant 结果与对比报告齐全，或停止条件已触发并记录。
 - 依赖: T3。
 
 ### T5 报告与收尾
@@ -138,14 +149,14 @@
 |---|---|---|
 | 方案 1 父/子指标、回合、子会话、`usage_gap`、复查 | T1 | T1 用例与反向验证、T3 核对 |
 | 方案 1 `compare.md` 新列、旧输出不变 | T1 | `TestVariantEndToEnd`、`TestCompareMdUnchangedWithoutSubagentFields` |
-| 方案 2 三个多轮任务、防泄露、判分核实 | T2 | `VERIFY.md`、`TestValueEvalTasksLoad` |
-| 方案 3 / Q1=A / 0.4 追加 variant | T2 | `TestValueEvalTasksLoad` |
-| 方案 4 预跑、`on-hint` 规则、停止条件 | T3 | T3 核对记录 |
+| 方案 2 三个多轮任务、防泄露、判分核实 | T2、T2b | `VERIFY.md`、`TestValueEvalTasksLoad` |
+| 方案 3 / Q1=A / 0.4 追加 variant | T2、T2b | `TestValueEvalTasksLoad` |
+| 方案 4 预跑、`on-hint` 规则、停止条件与累计上限 | T3、T4 | T3 核对记录、T4 累计记录 |
 | 方案 4 完整跑与中途抽查 | T4 | 结果齐全、抽查记录 |
 | 方案 5 判据与分级、方案 6 报告 | T5 | 报告可追溯 |
 | D1 不强制派发 | T2 | 提示词评审（不含子 agent 字样） |
 | D2 子会话逐个读 trace | T1 | 子会话求和用例 |
-| D3 不改本体 | 全部 | `git diff --stat` 只含 `scripts/eval/`、`docs/` |
+| D3 不改本体 | 全部 | `git diff --stat main..feat/value-eval` 只含 `scripts/eval/`、`docs/`、`.gofer/tracker/` |
 | D4 不做盲评 | T3、T4 | 命令不带 `--judge` |
 
 ## 完成 Gate 与剩余工作
