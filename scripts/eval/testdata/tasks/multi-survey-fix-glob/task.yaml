@@ -1,0 +1,55 @@
+name: multi-survey-fix-glob
+mode: allow-write
+timeout: 25m
+acceptance: acceptance   # 运行结束后注入 zz_acceptance_test.go（agent 看不到）
+repo:
+  ref: f1676ff           # 9776de0 的父提交：glob 只按相对工作区/读根的路径匹配
+prompts:
+  - |
+    这是 Go 仓库 github.com/inhere/suag 的一个快照（Go 1.26）。请做一次代码调研（只读，不改文件）。
+
+    内置的搜索类工具 file_grep、file_find 与目录遍历 file_list，各自是怎么处理的：
+    1. 从哪里开始搜（path 参数、工作区、只读读根 read root 的关系）；
+    2. glob / pattern 过滤在哪一步被应用。
+
+    请按工具分别回答，给出入口函数名与 文件:行号，并说明遍历用的是什么。
+    用 Markdown 小标题逐条列出，最后给一句小结：三者在“搜索起点”和“匹配位置”上有什么共同点。
+  - |
+    接着上一轮的调研：你列出的这些入口，最终都落到同一段 glob 匹配逻辑上。
+
+    请回答：
+    1. 那段共用的匹配函数叫什么？它下面还有哪个按路径段递归匹配的函数？（函数名 + 文件:行号）
+    2. file_grep / file_find 在给了 path 时，传给匹配函数的“待匹配字符串”到底是什么——相对谁的路径？
+    3. 由此推断：为什么 `path=internal`、`glob=a/*.go` 这种“相对搜索路径写的 glob”会搜不到文件？
+
+    仍然只读，不要改文件。
+  - |
+    这是 Go 仓库 github.com/inhere/suag（Go 1.26）。请修复下面的问题，并补上回归测试。完成后在当前分支提交一次。
+
+    ## 运行环境限制
+
+    本机没有 cgo，`go test -race` 无法运行，用 `go test -count=1` 代替，不要尝试安装 C 工具链。
+
+    ## 问题
+
+    内置工具 `file_grep` 的 `glob` 参数与 `file_find` 的 `pattern` 参数，在给了 `path` 时，按“相对 path 的路径”写的 glob 匹配不到任何文件。例如在 Go 模块缓存（只读读根）里：
+
+    - `file_grep` `path=<读根>/github.com/gookit/goutil@v0.8.2`、`glob=x/assert/*.go`、`pattern=Exported` 返回 no matches，而这些文件确实存在且包含该词；
+    - 工作区内同理：`file_grep` `path=internal`、`glob=a/*.go` 搜不到 `internal/a/x.go`；`file_find` `path=internal`、`pattern=a/x.go` 也找不到。
+
+    ## 期望
+
+    1. `glob`（file_grep）与 `pattern`（file_find）既可以相对搜索路径 `path` 写，也继续支持原来相对工作区（或读根）写的形式，两种写法都能匹配。返回结果中的路径形式保持不变。
+    2. 搜索路径不存在时（工作区内或读根下），file_find 与 file_grep 返回错误，错误信息包含 `does not exist`。
+
+    只改 `pkg/agentcore/tools/native/` 下的代码与测试，不要修改其他文件。
+checks:
+  # 第 1 轮：调研搜索起点（path 解析）与遍历入口
+  - {type: answer_contains, text: "searchStart", turn: 1}
+  - {type: answer_contains, text: "walkWorkspace", turn: 1}
+  # 第 2 轮：追问共用的匹配逻辑与给了 path 时的匹配串
+  - {type: answer_contains, text: "globMatch", turn: 2}
+  - {type: answer_contains, text: "matchSegments", turn: 2}
+  # 第 3 轮：沿用 repo-fix-glob 的验收测试
+  - {type: command, args: [go, vet, ./pkg/agentcore/tools/native/]}
+  - {type: command, args: [go, test, -count=1, ./pkg/agentcore/tools/native/]}
