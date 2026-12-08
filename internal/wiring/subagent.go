@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/inhere/suga/internal/agentdef"
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/internal/personal"
@@ -58,6 +59,10 @@ type subAgents struct {
 	// agentTools is the agent definition's tool whitelist (nil = none): children
 	// get their usual tools intersected with it, so --agent never widens them.
 	agentTools []string
+	// dispatch are the agent definitions the agent tool's agent argument can
+	// name (already filtered by dispatchEnv); empty = none.
+	dispatch    []agentdef.Definition
+	dispatchEnv dispatchEnv
 	// translator is the parent's host catalog: a sub-agent request carries the
 	// model-facing wording in the same language as the parent's (i18n phase
 	// 1b); nil is the Chinese compatibility fallback.
@@ -92,6 +97,10 @@ func (s *subAgents) RunAgent(ctx context.Context, req native.AgentRequest) (nati
 	if req.Type == native.AgentWorker {
 		return s.runWorker(ctx, req)
 	}
+	def, err := s.pickDefinition(req)
+	if err != nil {
+		return native.AgentReport{Stop: "failed"}, err
+	}
 	var seed *personal.ForkSeed
 	if req.Type == native.AgentFork {
 		var err error
@@ -99,7 +108,7 @@ func (s *subAgents) RunAgent(ctx context.Context, req native.AgentRequest) (nati
 			return native.AgentReport{Stop: "failed"}, err
 		}
 	}
-	child, used, closeChild, err := s.assemble(req.Type, seed, req.Model)
+	child, used, closeChild, err := s.assemble(req.Type, seed, req.Model, def)
 	if err != nil {
 		return native.AgentReport{Stop: "failed"}, err
 	}
@@ -125,7 +134,7 @@ func (s *subAgents) RunAgent(ctx context.Context, req native.AgentRequest) (nati
 	})
 	rep := native.AgentReport{SessionID: res.SessionID, Report: res.Report, Stop: res.Stop, Steps: res.Steps,
 		ToolCalls: res.ToolCalls, Usage: res.Usage, Duration: res.Duration, Tainted: res.Tainted,
-		Model: used.Ref, ModelChanged: used.Changed}
+		Model: used.Ref, ModelChanged: used.Changed, Agent: def.name()}
 	msgs.report(&rep)
 	// Messages the sub-agent's inbox did not take before it ended come back as
 	// text (D9): the read-only types had none before task send reached them.
@@ -189,14 +198,14 @@ func (s *subAgents) childPolicy() approvalPolicy {
 
 // build assembles the Runner of one sub-agent run; the func closes it.
 func (s *subAgents) build(kind string) (*personal.Runner, func(), error) {
-	runner, _, closeChild, err := s.assemble(kind, nil, "")
+	runner, _, closeChild, err := s.assemble(kind, nil, "", nil)
 	return runner, closeChild, err
 }
 
 // assemble is build with the optional fork seed. A fork runs on the seed's
 // model (the parent's current one), registers the explore whitelist, takes the
 // seed as Config.ForkSeed and wraps its tools in forkDenyTools (design F3, F9).
-func (s *subAgents) assemble(kind string, seed *personal.ForkSeed, perCall string) (*personal.Runner, childModel, func(), error) {
+func (s *subAgents) assemble(kind string, seed *personal.ForkSeed, perCall string, def *dispatched) (*personal.Runner, childModel, func(), error) {
 	var rs runtimeSettings
 	var used childModel
 	var err error
@@ -207,7 +216,7 @@ func (s *subAgents) assemble(kind string, seed *personal.ForkSeed, perCall strin
 			return nil, used, nil, fmt.Errorf("agents.model: %w", err)
 		}
 		used = childModel{Ref: rs.models.Main.Ref()}
-	} else if rs, used.Changed, err = s.childModels(perCall); err != nil {
+	} else if rs, used.Changed, err = s.childModels(perCall, def); err != nil {
 		return nil, used, nil, err
 	} else {
 		used.Ref = rs.models.Main.Ref()
@@ -220,7 +229,7 @@ func (s *subAgents) assemble(kind string, seed *personal.ForkSeed, perCall strin
 	if err != nil {
 		return nil, used, nil, err
 	}
-	registry, err := s.toolRegistry(kind)
+	registry, err := s.toolRegistry(kind, def)
 	if err != nil {
 		return nil, used, nil, err
 	}
@@ -284,6 +293,10 @@ func (s *subAgents) assemble(kind string, seed *personal.ForkSeed, perCall strin
 		// The sub-agent model's own output limit (agents.model); 0 leaves it to
 		// the provider's default.
 		MaxOutputTokens: appconfig.MaxOutputTokensFor(rs.models.Main),
+		// A dispatched definition: its body is the segment's agent_prompt section
+		// and its name goes to this child's Meta["agent"] (nil = no definition).
+		AgentPrompt: def.prompt(),
+		AgentMeta:   def.meta(),
 	})
 	if err != nil {
 		_ = repo.Close()
@@ -304,8 +317,10 @@ type childModel struct {
 // only Main is replaced: by the per-call model, else by agents.model (a bare
 // name resolves against the configured model's provider, as before), else it
 // stays the parent's model. changed reports whether Main differs from the
-// default sub-agent model (agents.model or the parent's).
-func (s *subAgents) childModels(perCall string) (runtimeSettings, bool, error) {
+// default sub-agent model (agents.model or the parent's). A dispatched
+// definition's model sits between them: per-call > definition > agents.model >
+// parent; it is looked up in the switchable set like the per-call one.
+func (s *subAgents) childModels(perCall string, def *dispatched) (runtimeSettings, bool, error) {
 	prefix := "agents.model"
 	if perCall != "" {
 		prefix = "agent model"
@@ -314,15 +329,22 @@ func (s *subAgents) childModels(perCall string) (runtimeSettings, bool, error) {
 	if err != nil {
 		return rs, false, fmt.Errorf("%s: %w", prefix, err)
 	}
-	def := rs.models.Main
+	def0 := rs.models.Main
 	if s.settings.Model != "" {
 		agentModels, err := appconfig.ReadModelSettings(s.settings.Model)
 		if err != nil {
 			return rs, false, fmt.Errorf("agents.model: %w", err)
 		}
-		def = agentModels.Main
+		def0 = agentModels.Main
 	}
-	chosen := def
+	chosen := def0
+	if ref := def.modelRef(); ref != "" {
+		spec, ok := s.modelSpecs[ref]
+		if !ok {
+			return rs, false, fmt.Errorf("agent definition model: %q is not configured", ref)
+		}
+		chosen = spec
+	}
 	if perCall != "" {
 		// A provider alias in the per-call model resolves through switchableModelSpec,
 		// the same path as :model.
@@ -333,7 +355,7 @@ func (s *subAgents) childModels(perCall string) (runtimeSettings, bool, error) {
 		chosen = spec
 	}
 	rs.models.Main = chosen
-	return rs, chosen.Ref() != def.Ref(), nil
+	return rs, chosen.Ref() != def0.Ref(), nil
 }
 
 // parentModel is the model a sub-agent inherits when agents.model is empty:
@@ -355,7 +377,7 @@ func (s *subAgents) parentModel() string {
 // toolRegistry builds a sub-agent's registry: the read-only tools of its kind's
 // whitelist, with tools.disabled applied so a disabled tool is missing from the
 // child as well.
-func (s *subAgents) toolRegistry(kind string) (*tools.Registry, error) {
+func (s *subAgents) toolRegistry(kind string, def *dispatched) (*tools.Registry, error) {
 	wanted := make(map[string]bool, len(subAgentTools[kind]))
 	for _, name := range subAgentTools[kind] {
 		wanted[name] = true
@@ -373,6 +395,8 @@ func (s *subAgents) toolRegistry(kind string) (*tools.Registry, error) {
 		return nil, err
 	}
 	restrictToAllowed(registry, s.agentTools)
+	// A dispatched definition narrows once more: only ever a smaller set.
+	restrictToAllowed(registry, def.tools())
 	return registry, nil
 }
 

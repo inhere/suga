@@ -253,6 +253,10 @@ func (s *subAgents) runWorker(ctx context.Context, req native.AgentRequest) (nat
 	if s.worker == nil {
 		return native.AgentReport{Stop: "failed"}, errors.New("agent: type worker is not available")
 	}
+	def, err := s.pickDefinition(req)
+	if err != nil {
+		return native.AgentReport{Stop: "failed"}, err
+	}
 	cwd, err := resolveWorkerCwd(s.workspace, s.addDirs, req.Cwd)
 	if err != nil {
 		return native.AgentReport{Stop: "failed"}, err
@@ -260,7 +264,7 @@ func (s *subAgents) runWorker(ctx context.Context, req native.AgentRequest) (nat
 	clock := personal.NewPausableClock(nil)
 	ch := newWorkerChanges(cwd)
 	run := &workerRun{}
-	child, used, closeChild, err := s.assembleWorker(req, cwd, clock, ch, run)
+	child, used, closeChild, err := s.assembleWorker(req, cwd, clock, ch, run, def)
 	if err != nil {
 		return native.AgentReport{Stop: "failed"}, err
 	}
@@ -285,7 +289,7 @@ func (s *subAgents) runWorker(ctx context.Context, req native.AgentRequest) (nat
 	})
 	rep := native.AgentReport{SessionID: res.SessionID, Report: res.Report, Stop: res.Stop, Steps: res.Steps,
 		ToolCalls: res.ToolCalls, Usage: res.Usage, Duration: res.Duration, Tainted: res.Tainted,
-		Model: used.Ref, ModelChanged: used.Changed}
+		Model: used.Ref, ModelChanged: used.Changed, Agent: def.name()}
 	// Messages task send could not hand over (a full inbox, or a worker whose turn
 	// was closing when the message arrived) are reported like the steers the run
 	// handed back. bind already counted them as returned, so they are not
@@ -312,9 +316,9 @@ func (s *subAgents) runWorker(ctx context.Context, req native.AgentRequest) (nat
 // workerApprover; around the approval stack sit the origin observer (external
 // results feed the shared origin set), the change list and the worker
 // whitelist / refusal conversion.
-func (s *subAgents) assembleWorker(req native.AgentRequest, cwd string, clock *personal.PausableClock, ch *workerChanges, run *workerRun) (*personal.Runner, childModel, func(), error) {
+func (s *subAgents) assembleWorker(req native.AgentRequest, cwd string, clock *personal.PausableClock, ch *workerChanges, run *workerRun, def *dispatched) (*personal.Runner, childModel, func(), error) {
 	var used childModel
-	rs, changed, err := s.childModels(req.Model)
+	rs, changed, err := s.childModels(req.Model, def)
 	if err != nil {
 		return nil, used, nil, err
 	}
@@ -345,6 +349,8 @@ func (s *subAgents) assembleWorker(req native.AgentRequest, cwd string, clock *p
 		return nil, used, nil, err
 	}
 	restrictToAllowed(registry, s.agentTools)
+	// A dispatched definition narrows once more: only ever a smaller set.
+	restrictToAllowed(registry, def.tools())
 	approver := s.newWorkerApprover(req, cwd, clock, ch, run)
 	events := &runnerEvents{run: run}
 	s.wireForward(approver, req, clock, events)
@@ -391,6 +397,10 @@ func (s *subAgents) assembleWorker(req native.AgentRequest, cwd string, clock *p
 		OutputTexts:     resolveToolTexts(s.translator),
 		Translator:      s.translator,
 		MaxOutputTokens: appconfig.MaxOutputTokensFor(rs.models.Main),
+		// A dispatched definition: its body is the segment's agent_prompt section
+		// and its name goes to this child's Meta["agent"] (nil = no definition).
+		AgentPrompt: def.prompt(),
+		AgentMeta:   def.meta(),
 	})
 	if err != nil {
 		_ = repo.Close()

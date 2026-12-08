@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/inhere/suga/internal/agentdef"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 	"github.com/inhere/suga/pkg/agentcore/tools/native"
 )
@@ -22,6 +23,11 @@ type AgentOptions struct {
 	// Prompt is the definition's body, kept as the segment's agent_prompt
 	// section (apart from the --append-system-prompt text).
 	Prompt string
+	// Dispatch are the definitions the agent tool's agent argument may name
+	// (internal/cli loaded and Checked them; the runtime keeps the ones its
+	// sub-agent types and model set allow). Nil = none: the schema is then what
+	// it is without definitions.
+	Dispatch []agentdef.Definition
 }
 
 // Meta is the session meta value (personal.MetaAgent) of a new session; nil

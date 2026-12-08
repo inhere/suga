@@ -106,7 +106,7 @@ func TestReadDenyInSubAgent(t *testing.T) {
 	assert.Require(t, assert.NoErr(t, err))
 
 	t.Run("sub-agent registry", func(t *testing.T) {
-		reg, err := (&subAgents{workspace: ws, readDeny: deny}).toolRegistry("explore")
+		reg, err := (&subAgents{workspace: ws, readDeny: deny}).toolRegistry("explore", nil)
 		assert.Require(t, assert.NoErr(t, err))
 		_, err = reg.ExecuteTool(context.Background(), api.ToolCall{CallID: "c", Name: "file_read", Arguments: map[string]any{"path": ".env"}})
 		assert.Require(t, assert.Err(t, err))

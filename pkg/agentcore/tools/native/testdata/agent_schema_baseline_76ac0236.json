@@ -1,0 +1,149 @@
+{
+  "full": {
+    "Name": "agent",
+    "Description": "Hand a self-contained exploration or research task to a sub-agent: it works in a context of its own with read-only tools and returns only its report, so reading many files does not fill this conversation. Use it when the task means reading or searching widely (tracing callers across a codebase, comparing implementations, surveying a dependency) and you only need the conclusion; for one or two files, read them yourself. Give it a full prompt: what to find, where, and what the report should hold (findings with file:line). The sub-agent cannot write files, run commands or ask the user; explore and research start empty, seeing nothing of this conversation, while fork carries all of it. Its report is the result: do not repeat its searches to check it; read only what you then need to change. With background: true it runs as a background task and returns a task id at once; you are told when it ends (task wait / task output read its report): start several to explore in parallel.\n\nType worker is a sub-agent that can also write files and run shell commands, in the workspace root cwd (default: this session's), and returns a change list with its report. Hand each worker one change with a clear boundary. Workers running in parallel must not edit the same files: when they might overlap, run them one after another, or first create a git worktree with shell and give each worker its own through cwd, then merge the results yourself. A background worker's result reaches you with your next request; task send adds requirements while it runs. When a worker needs approval it sends you an approval request: pass it to the person with task approve, or refuse it with task deny. Under ACP a background task may be ended when the prompt ends, so task wait for it within the same prompt.",
+    "InputSchema": {
+      "properties": {
+        "background": {
+          "description": "Run as a background task: return a task id at once, report when it ends",
+          "type": "boolean"
+        },
+        "cwd": {
+          "description": "Only for type worker: the worker's workspace root (an existing directory inside this workspace or an added read-write directory; default: this workspace)",
+          "type": "string"
+        },
+        "description": {
+          "description": "A short label for the task (3-8 words), shown to the user",
+          "type": "string"
+        },
+        "model": {
+          "description": "Model for this sub-agent; omit for the default sub-agent model. Not for type fork.",
+          "enum": [
+            "a/m1",
+            "b/m2"
+          ],
+          "type": "string"
+        },
+        "prompt": {
+          "description": "The full task for the sub-agent: what to find, where to look, what to report",
+          "type": "string"
+        },
+        "type": {
+          "description": "explore (default): workspace read tools; research: also the web; fork: carries this whole conversation's context, runs in the background, read-only; worker: also writes files and runs commands in cwd, returns a change list",
+          "enum": [
+            "explore",
+            "research",
+            "fork",
+            "worker"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "prompt"
+      ],
+      "type": "object"
+    }
+  },
+  "models": {
+    "Name": "agent",
+    "Description": "Hand a self-contained exploration or research task to a sub-agent: it works in a context of its own with read-only tools and returns only its report, so reading many files does not fill this conversation. Use it when the task means reading or searching widely (tracing callers across a codebase, comparing implementations, surveying a dependency) and you only need the conclusion; for one or two files, read them yourself. Give it a full prompt: what to find, where, and what the report should hold (findings with file:line). The sub-agent cannot write files, run commands or ask the user; it sees nothing of this conversation. Its report is the result: do not repeat its searches to check it; read only what you then need to change.",
+    "InputSchema": {
+      "properties": {
+        "description": {
+          "description": "A short label for the task (3-8 words), shown to the user",
+          "type": "string"
+        },
+        "model": {
+          "description": "Model for this sub-agent; omit for the default sub-agent model. Not for type fork.",
+          "enum": [
+            "a/m1",
+            "b/m2"
+          ],
+          "type": "string"
+        },
+        "prompt": {
+          "description": "The full task for the sub-agent: what to find, where to look, what to report",
+          "type": "string"
+        },
+        "type": {
+          "description": "explore (default): workspace read tools; research: also the web",
+          "enum": [
+            "explore",
+            "research"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "prompt"
+      ],
+      "type": "object"
+    }
+  },
+  "plain": {
+    "Name": "agent",
+    "Description": "Hand a self-contained exploration or research task to a sub-agent: it works in a context of its own with read-only tools and returns only its report, so reading many files does not fill this conversation. Use it when the task means reading or searching widely (tracing callers across a codebase, comparing implementations, surveying a dependency) and you only need the conclusion; for one or two files, read them yourself. Give it a full prompt: what to find, where, and what the report should hold (findings with file:line). The sub-agent cannot write files, run commands or ask the user; it sees nothing of this conversation. Its report is the result: do not repeat its searches to check it; read only what you then need to change.",
+    "InputSchema": {
+      "properties": {
+        "description": {
+          "description": "A short label for the task (3-8 words), shown to the user",
+          "type": "string"
+        },
+        "prompt": {
+          "description": "The full task for the sub-agent: what to find, where to look, what to report",
+          "type": "string"
+        },
+        "type": {
+          "description": "explore (default): workspace read tools; research: also the web",
+          "enum": [
+            "explore",
+            "research"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "prompt"
+      ],
+      "type": "object"
+    }
+  },
+  "tasks": {
+    "Name": "agent",
+    "Description": "Hand a self-contained exploration or research task to a sub-agent: it works in a context of its own with read-only tools and returns only its report, so reading many files does not fill this conversation. Use it when the task means reading or searching widely (tracing callers across a codebase, comparing implementations, surveying a dependency) and you only need the conclusion; for one or two files, read them yourself. Give it a full prompt: what to find, where, and what the report should hold (findings with file:line). The sub-agent cannot write files, run commands or ask the user; explore and research start empty, seeing nothing of this conversation, while fork carries all of it. Its report is the result: do not repeat its searches to check it; read only what you then need to change. With background: true it runs as a background task and returns a task id at once; you are told when it ends (task wait / task output read its report): start several to explore in parallel.",
+    "InputSchema": {
+      "properties": {
+        "background": {
+          "description": "Run as a background task: return a task id at once, report when it ends",
+          "type": "boolean"
+        },
+        "description": {
+          "description": "A short label for the task (3-8 words), shown to the user",
+          "type": "string"
+        },
+        "prompt": {
+          "description": "The full task for the sub-agent: what to find, where to look, what to report",
+          "type": "string"
+        },
+        "type": {
+          "description": "explore (default): workspace read tools; research: also the web; fork: carries this whole conversation's context, runs in the background, read-only",
+          "enum": [
+            "explore",
+            "research",
+            "fork"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "prompt"
+      ],
+      "type": "object"
+    }
+  }
+}

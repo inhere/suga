@@ -109,6 +109,15 @@ func RunPersonalACP(ctx context.Context, input io.Reader, output io.Writer, appr
 			opts.Model = agent.Model
 			opts.Agent = wiring.AgentOptions{Name: agent.Name, Source: agent.Source.String(), Tools: agent.Tools, Prompt: agent.Prompt}
 		}
+		// Every prompt opens its runtime, so every prompt loads the workspace's
+		// definitions (design 方案 4): a file changed mid-session changes the next
+		// turn's schema, an unchanged set keeps the request prefix. ACP has no
+		// --no-project-rules, so no definition is excluded here.
+		dispatch, err := loadDispatchable(workspace)
+		if err != nil {
+			return acpserver.Runtime{}, err
+		}
+		opts.Agent.Dispatch = dispatch
 		// The session's own model (the client's select, or the one a restored
 		// session last used) beats the default and the definition's model on every
 		// opening; the server carries it on the context.

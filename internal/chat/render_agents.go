@@ -36,7 +36,7 @@ func (r *Renderer) agentStatusLabel() string {
 	texts := make([]string, 0, len(parts))
 	for _, part := range parts {
 		texts = append(texts, r.tr().T("approval.render.agent.calls", map[string]any{
-			"description": truncateLine(part.description, 24), "calls": part.calls,
+			"description": agentStatusDescription(part), "calls": part.calls,
 		}))
 	}
 	return truncateLine(r.tr().T("approval.render.agent.running", map[string]any{
@@ -44,11 +44,26 @@ func (r *Renderer) agentStatusLabel() string {
 	}), 120)
 }
 
+// agentStatusDescription is the label the status line shows for one running
+// sub-agent: the description of its call, truncated as before, and - when the
+// call dispatched an agent definition - that definition's name after a middle
+// dot. A call without a definition keeps exactly the earlier label.
+func agentStatusDescription(part agentStatusPart) string {
+	description := truncateLine(part.description, 24)
+	if part.agent == "" {
+		return description
+	}
+	return description + " · " + part.agent
+}
+
 // agentStatusPart is one running agent the status line counts.
 type agentStatusPart struct {
 	id          string
 	description string
-	calls       int
+	// agent is the dispatched agent definition's name (empty: the call named
+	// none), shown after the description.
+	agent string
+	calls int
 }
 
 // runningAgents is what the status line counts as running, in display order: the
@@ -72,14 +87,14 @@ func (r *Renderer) runningAgents() []agentStatusPart {
 			continue
 		}
 		if state.taskID == "" {
-			parts = append(parts, agentStatusPart{id: id, description: state.description, calls: state.calls})
+			parts = append(parts, agentStatusPart{id: id, description: state.description, agent: state.agent, calls: state.calls})
 			continue
 		}
 		if _, running := tasksByID[state.taskID]; !running {
 			delete(r.agentProgress, id)
 			continue
 		}
-		parts = append(parts, agentStatusPart{id: id, description: state.description, calls: state.calls})
+		parts = append(parts, agentStatusPart{id: id, description: state.description, agent: state.agent, calls: state.calls})
 		delete(tasksByID, state.taskID)
 	}
 	// A running agent task no entry knows (its call ended without a result) is
@@ -131,12 +146,12 @@ func (r *Renderer) beginAgent(event personal.Event) {
 	if event.ToolName != "agent" {
 		return
 	}
-	description, background := agentCallDetails(event.Text)
+	description, agent, background := agentCallDetails(event.Text)
 	if description == "" {
 		return
 	}
 	r.agentMu.Lock()
-	r.agentProgress[agentEntryKey(event.CallID, description)] = &agentProgressState{description: description, started: time.Now(), background: background}
+	r.agentProgress[agentEntryKey(event.CallID, description)] = &agentProgressState{description: description, agent: agent, started: time.Now(), background: background}
 	r.agentMu.Unlock()
 }
 
@@ -149,15 +164,19 @@ func agentEntryKey(callID, description string) string {
 	return "desc:" + description
 }
 
-func agentCallDetails(text string) (string, bool) {
+// agentCallDetails reads the arguments of an agent tool call: the description
+// that labels it, the name of the agent definition it dispatches (empty: none)
+// and its background flag.
+func agentCallDetails(text string) (string, string, bool) {
 	var args struct {
 		Description string `json:"description"`
+		Agent       string `json:"agent"`
 		Background  bool   `json:"background"`
 	}
 	if err := json.Unmarshal([]byte(text), &args); err != nil {
-		return "", false
+		return "", "", false
 	}
-	return strings.TrimSpace(args.Description), args.Background
+	return strings.TrimSpace(args.Description), strings.TrimSpace(args.Agent), args.Background
 }
 
 // finishAgent ends the entry of an agent tool result. Any end counts - a report,

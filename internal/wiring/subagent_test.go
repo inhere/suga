@@ -61,7 +61,7 @@ func TestSubAgentModelParamAlias(t *testing.T) {
 	assert.Require(t, assert.NoErr(t, err))
 	s := &subAgents{workspace: workspace, ruleCWD: workspace, modelSpecs: specs,
 		settings: appconfig.AgentSettings{MaxSteps: 5}}
-	rs, changed, err := s.childModels("cmdc/m1")
+	rs, changed, err := s.childModels("cmdc/m1", nil)
 	assert.Require(t, assert.NoErr(t, err))
 	assert.True(t, changed)
 	assert.Eq(t, "command-code/m1", rs.models.Main.Ref())
@@ -94,7 +94,7 @@ func TestSubAgentModelParam(t *testing.T) {
 	}
 	assemble := func(t *testing.T, s *subAgents, perCall string) (string, childModel, error) {
 		t.Helper()
-		runner, used, closeIt, err := s.assemble("explore", nil, perCall)
+		runner, used, closeIt, err := s.assemble("explore", nil, perCall, nil)
 		if err != nil {
 			return "", used, err
 		}
@@ -127,7 +127,7 @@ func TestSubAgentModelParam(t *testing.T) {
 		// The parent runs p3/x, a provider without a models list.
 		s := &subAgents{workspace: workspace, ruleCWD: workspace, modelSpecs: specs, mainModel: "p3/x",
 			settings: appconfig.AgentSettings{Model: "gpt-4o-mini", MaxSteps: 5}}
-		rs, _, err := s.childModels("")
+		rs, _, err := s.childModels("", nil)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, "openai/gpt-4o-mini", rs.models.Main.Ref())
 		assert.Eq(t, srvA.URL, rs.models.Main.Provider.BaseURL)
@@ -138,7 +138,7 @@ func TestSubAgentModelParam(t *testing.T) {
 	t.Run("fallbacks and compact stay the parent's with a per-call model", func(t *testing.T) {
 		workspace, specs := setup(t)
 		s := &subAgents{workspace: workspace, ruleCWD: workspace, modelSpecs: specs, settings: appconfig.AgentSettings{MaxSteps: 5}}
-		rs, changed, err := s.childModels("other/m1")
+		rs, changed, err := s.childModels("other/m1", nil)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.True(t, changed)
 		assert.Eq(t, "other/m1", rs.models.Main.Ref())
@@ -151,7 +151,7 @@ func TestSubAgentModelParam(t *testing.T) {
 		workspace, specs := setup(t)
 		s := &subAgents{workspace: workspace, ruleCWD: workspace, modelSpecs: specs,
 			settings: appconfig.AgentSettings{Model: "other/m1", MaxSteps: 5}}
-		rs, changed, err := s.childModels("")
+		rs, changed, err := s.childModels("", nil)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.False(t, changed)
 		assert.Eq(t, "other/m1", rs.models.Main.Ref())
@@ -163,27 +163,27 @@ func TestSubAgentModelParam(t *testing.T) {
 	t.Run("error prefixes follow the source of the model", func(t *testing.T) {
 		workspace, specs := setup(t)
 		s := &subAgents{workspace: workspace, ruleCWD: workspace, modelSpecs: specs, settings: appconfig.AgentSettings{MaxSteps: 5}}
-		_, _, _, err := s.assemble("explore", nil, "nope/x")
+		_, _, _, err := s.assemble("explore", nil, "nope/x", nil)
 		assert.Require(t, assert.Err(t, err))
 		assert.StrContains(t, err.Error(), "agent model:")
 		assert.StrContains(t, err.Error(), "nope/x")
 
 		s.settings.Model = "openai/"
-		_, _, _, err = s.assemble("explore", nil, "")
+		_, _, _, err = s.assemble("explore", nil, "", nil)
 		assert.Require(t, assert.Err(t, err))
 		assert.True(t, strings.HasPrefix(err.Error(), "agents.model:"))
 	})
 	t.Run("changed is false when the choice is the default", func(t *testing.T) {
 		workspace, specs := setup(t)
 		s := &subAgents{workspace: workspace, ruleCWD: workspace, modelSpecs: specs, settings: appconfig.AgentSettings{MaxSteps: 5}}
-		_, changed, err := s.childModels("openai/gpt-4o")
+		_, changed, err := s.childModels("openai/gpt-4o", nil)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.False(t, changed)
 		s.settings.Model = "other/m1"
-		_, changed, err = s.childModels("other/m1")
+		_, changed, err = s.childModels("other/m1", nil)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.False(t, changed)
-		_, changed, err = s.childModels("openai/gpt-4o")
+		_, changed, err = s.childModels("openai/gpt-4o", nil)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.True(t, changed)
 	})
@@ -211,7 +211,7 @@ func TestSubAgentModelFollowsSwitch(t *testing.T) {
 		settings: appconfig.AgentSettings{MaxSteps: 5}}
 	ref := func(t *testing.T) string {
 		t.Helper()
-		rs, _, err := s.childModels("")
+		rs, _, err := s.childModels("", nil)
 		assert.Require(t, assert.NoErr(t, err))
 		return rs.models.Main.Ref()
 	}

@@ -262,7 +262,7 @@ func TestSessionTimelineRegistration(t *testing.T) {
 	t.Run("sub-agents never get it", func(t *testing.T) {
 		resetConfig(t)
 		for _, kind := range []string{native.AgentExplore, native.AgentResearch} {
-			reg, err := (&subAgents{workspace: t.TempDir()}).toolRegistry(kind)
+			reg, err := (&subAgents{workspace: t.TempDir()}).toolRegistry(kind, nil)
 			assert.Require(t, assert.NoErr(t, err))
 			assert.NotContains(t, reg.List(), name, kind)
 		}

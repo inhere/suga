@@ -186,6 +186,12 @@ func runPersonalWithOptions(ctx context.Context, mode string, opts personalOptio
 	if err := opts.applyAgent(ctx, stderr, dirs); err != nil {
 		return err
 	}
+	// The definitions the agent tool may dispatch are loaded once per process
+	// (the schema is then stable for the whole chat/run session) and after
+	// applyAgent, which replaces opts.agent (design 方案 4).
+	if err := opts.setDispatch(); err != nil {
+		return err
+	}
 	// Background tasks (write modes): chat wakes on a task end while it
 	// waits for input; the manager is closed (its tasks killed) before the
 	// runtime, so their end events still reach the store.

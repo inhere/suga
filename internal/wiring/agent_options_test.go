@@ -109,9 +109,9 @@ func TestAgentToolsSubset(t *testing.T) {
 		resetConfig(t)
 		ws := t.TempDir()
 		for _, kind := range []string{native.AgentExplore, native.AgentResearch} {
-			base, err := (&subAgents{workspace: ws}).toolRegistry(kind)
+			base, err := (&subAgents{workspace: ws}).toolRegistry(kind, nil)
 			assert.Require(t, assert.NoErr(t, err))
-			with, err := (&subAgents{workspace: ws, agentTools: []string{"file_read", "web_fetch", "shell_exec", "file_write"}}).toolRegistry(kind)
+			with, err := (&subAgents{workspace: ws, agentTools: []string{"file_read", "web_fetch", "shell_exec", "file_write"}}).toolRegistry(kind, nil)
 			assert.Require(t, assert.NoErr(t, err))
 			assertSubset(t, base.List(), with.List(), nil, func(name string) bool {
 				return slices.Contains([]string{"file_read", "web_fetch", "shell_exec", "file_write"}, name)

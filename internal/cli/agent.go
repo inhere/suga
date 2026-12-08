@@ -11,6 +11,7 @@ import (
 	"github.com/gookit/goutil/cflag/capp"
 	"github.com/inhere/suga/internal/agentdef"
 	appconfig "github.com/inhere/suga/internal/config"
+	"github.com/inhere/suga/internal/wiring"
 )
 
 // newAgentCommand builds the `agent` group (singular: `agents.*` in the config
@@ -35,6 +36,11 @@ type agentRow struct {
 	// Error is a failed check (unknown tool, unusable model); the definition
 	// cannot be started until it is fixed.
 	Error string `json:"error,omitempty"`
+	// DispatchError is why the agent tool cannot name this definition under the
+	// default configuration (empty = it can be dispatched; a failed check is
+	// this error). A shadowed file has none: only the winning definition is in
+	// effect, so only it can be dispatched.
+	DispatchError string `json:"dispatch_error,omitempty"`
 }
 
 type agentListing struct {
@@ -57,7 +63,14 @@ func newAgentListCommand(stdout, stderr io.Writer) *capp.Cmd {
 		if err != nil {
 			return err
 		}
-		listing := buildAgentListing(agentdef.Load(roots))
+		loaded := agentdef.Load(roots)
+		// Only the effective definitions need a reason: a shadowed file is not what
+		// the agent tool sees.
+		dispatch, err := wiring.DispatchReasons(workspace, loaded.Defs)
+		if err != nil {
+			return err
+		}
+		listing := buildAgentListing(loaded, dispatch)
 		if asJSON {
 			enc := json.NewEncoder(stdout)
 			enc.SetIndent("", "  ")
@@ -70,11 +83,16 @@ func newAgentListCommand(stdout, stderr io.Writer) *capp.Cmd {
 	return cmd
 }
 
-func buildAgentListing(l agentdef.Listing) agentListing {
+// buildAgentListing is the listing of `agent ls`. dispatch holds wiring's reason
+// per definition name ("" = dispatchable under the default configuration): the
+// same rule the runtime applies with its real environment, so the two cannot
+// disagree.
+func buildAgentListing(l agentdef.Listing, dispatch map[string]string) agentListing {
 	disabled, _ := appconfig.DisabledToolNames()
 	checks := agentChecks()
-	row := func(def agentdef.Definition) agentRow {
-		r := agentRow{Name: def.Name, Source: def.Source, Description: def.Description, Model: def.Model, Tools: def.Tools, ReadOnly: def.IsReadOnly()}
+	row := func(def agentdef.Definition, reason string) agentRow {
+		r := agentRow{Name: def.Name, Source: def.Source, Description: def.Description,
+			Model: def.Model, Tools: def.Tools, ReadOnly: def.IsReadOnly(), DispatchError: reason}
 		for _, name := range def.Tools {
 			if slices.Contains(disabled, name) {
 				r.DisabledTools = append(r.DisabledTools, name)
@@ -82,15 +100,20 @@ func buildAgentListing(l agentdef.Listing) agentListing {
 		}
 		if err := agentdef.Check(def, checks); err != nil {
 			r.Error = err.Error()
+			// A definition that cannot start cannot be dispatched either; its
+			// reason is the check error itself.
+			r.DispatchError = err.Error()
 		}
 		return r
 	}
 	out := agentListing{Agents: []agentRow{}, Errors: l.Errors}
 	for _, def := range l.Defs {
-		out.Agents = append(out.Agents, row(def))
+		out.Agents = append(out.Agents, row(def, dispatch[def.Name]))
 	}
 	for _, def := range l.Shadowed {
-		out.Shadowed = append(out.Shadowed, row(def))
+		// No reason for a shadowed file: the winning definition's one is what the
+		// agent tool sees.
+		out.Shadowed = append(out.Shadowed, row(def, ""))
 	}
 	return out
 }
@@ -112,7 +135,7 @@ func writeAgentListing(out io.Writer, l agentListing) error {
 		if r.Error != "" {
 			note += " ERROR: " + r.Error
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\n", r.Name, r.Source, note)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", r.Name, r.Source, dispatchCell(r.DispatchError), note)
 	}
 	for _, r := range l.Shadowed {
 		fmt.Fprintf(tw, "%s\t%s\tshadowed by a definition of the same name in a higher-priority directory\n", r.Name, r.Source)
@@ -125,4 +148,14 @@ func writeAgentListing(out io.Writer, l agentListing) error {
 	}
 	_, err := io.WriteString(out, b.String())
 	return err
+}
+
+// dispatchCell is the agent-tool column of the text listing: the reason a
+// definition cannot be dispatched, or that it can (the JSON keeps "" for that,
+// where an absent field reads as empty).
+func dispatchCell(reason string) string {
+	if reason == "" {
+		return "dispatchable"
+	}
+	return "not dispatchable: " + reason
 }

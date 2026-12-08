@@ -650,6 +650,7 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 		return nil, err
 	}
 	wireWorker(opts, sa, forkTool, taskToolOf(capabilities.Registry), chatApproverOf(opts.Approver), origin, judge, allowWrite, agentSettings)
+	wireDispatch(sa, forkTool, opts.Agent.Dispatch, opts.Agent.Tools, modelSpecs)
 	// The write ledger (D7) sits under the approval layer; a session that never
 	// started a worker has no partition, so its calls pass through untouched.
 	ledgeredTools := processLedger().wrap(capabilities.Registry, "", func(context.Context) string { return workspace })

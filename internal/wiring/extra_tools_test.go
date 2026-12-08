@@ -165,7 +165,7 @@ func TestExtraToolsNotInSubAgent(t *testing.T) {
 	resetConfig(t)
 	for _, kind := range []string{native.AgentExplore, native.AgentResearch} {
 		t.Run(kind, func(t *testing.T) {
-			reg, err := (&subAgents{workspace: t.TempDir()}).toolRegistry(kind)
+			reg, err := (&subAgents{workspace: t.TempDir()}).toolRegistry(kind, nil)
 			assert.Require(t, assert.NoErr(t, err))
 			assert.False(t, slices.Contains(reg.List(), "host_ping"))
 			// Only the kind's catalog tools are there (web_search is absent without

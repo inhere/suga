@@ -150,6 +150,10 @@ type fakeLLM struct {
 	AgentWhen  string
 	ChildFail  bool
 	ChildDelay time.Duration
+	// AgentArgs are further arguments of that agent call (merged over its
+	// description and background): a scenario that dispatches an agent definition
+	// names it here with type explore/research/worker and the definition's name.
+	AgentArgs map[string]any
 	// SessionText is the text a session mode session_message send carries
 	// (fakellm.py --session-text).
 	SessionText string
