@@ -11,6 +11,7 @@
 ### 修复
 
 - 会话记录读不出时不再当成「不在线」（issue `suga-t0kp`）：`internal/personal/process` 的 `List` 以前遇到 `os.ReadFile` 失败就跳过该记录，一个仍在运行的会话会从 `suga ps` 里消失，选择器随后报 `ErrNotOnline`，`session_message` 与 `suga send` 于是一致地说「对方会话 … 不存在或已退出」（2026-12-07 高负载、内存耗尽时复现过一次）。现在读取失败（`ErrNotExist` 除外，文件刚被删属于正常的已退出）会先重试 3 次、间隔 20ms；仍失败时 `ScanDir` 如实报出读不出的记录文件名，`List` 照旧不因一条坏记录整体失败，`ResolveScan` 在「选择器没匹配到、同时存在读不出的记录」时返回新的 `ErrRecordUnreadable`（消息说明会话记录暂时读不出、请重试并列出文件名），`session_message` 的 send/status 与 `suga send` 改用该路径（`suga send` 此时退出 1 而非 3，避免 gofer 误判离线降级）；`suga ps` 照旧输出可读的会话，并在 stderr 警告读不出的记录（`cli.ps.unreadable_record`）。已退出的会话照旧不列出、照旧清理记录与 socket。
+- 按 Enter 发送后输入栏不再多出一个空行：控制台把一次 Enter 作为 CRLF 上报时（win32-input-mode 下为 Enter + Ctrl+Enter 两条记录），编辑器只把前半当作提交，后半（LF 那一半）不再当作输入内换行（suga-p15k，xhen-kk95）。
 
 ## [0.64.0] - 2026-12-08
 

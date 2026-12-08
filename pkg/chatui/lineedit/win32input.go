@@ -95,7 +95,9 @@ func (t *Terminal) SetWin32InputMode(on bool) {
 	defer t.lock.Unlock()
 
 	t.win32Input = on
-	// A record cut in half by the switch or a restarted read is not continued.
+	// A record cut in half by the switch or a restarted read is not continued. The
+	// press an Enter record stands for is not forgotten: the byte of that press may
+	// be read after the mode went off and on again (a turn's read).
 	t.win32Repeat = nil
 	t.win32High = 0
 }
@@ -103,35 +105,37 @@ func (t *Terminal) SetWin32InputMode(on bool) {
 // win32Key reads the next key press of win32-input-mode from *rest. It returns
 // utf8.RuneError with *rest unchanged when the input holds no complete key yet
 // (the caller reads more), keyIgnored when a record carried no key (a key-up),
-// and otherwise the key with the bytes it was read from cut off *rest. Anything
-// that is not a record takes the byte parser, bracketed-paste markers included;
-// a record inside a paste (a terminal that turns pasted text into key records as
-// well) is read like any other, and handleKey inserts its character as text
-// because the paste is active (paste.go).
+// and otherwise the key with the bytes it was read from cut off *rest. fromBytes
+// reports that the byte parser read the key, not a record: the key may then be
+// the second report of a press a record already made (dropRepeatedEnter).
+// Anything that is not a record takes the byte parser, bracketed-paste markers
+// included; a record inside a paste (a terminal that turns pasted text into key
+// records as well) is read like any other, and handleKey inserts its character
+// as text because the paste is active (paste.go).
 // t.lock must be held.
-func (t *Terminal) win32Key(rest *[]byte) rune {
+func (t *Terminal) win32Key(rest *[]byte) (key rune, fromBytes bool) {
 	b := *rest
 	if len(b) == 0 {
 		// A partial sequence like any other.
 		key, after := bytesToKey(b, t.pasteActive)
 		*rest = after
-		return key
+		return key, true
 	}
 	rec, after, state := parseWin32Record(b)
 	switch state {
 	case win32Incomplete:
-		return utf8.RuneError
+		return utf8.RuneError, false
 	case win32NotRecord:
 		// Bytes, not a record: the byte parser reads them, text of a paste and the
 		// bracketed-paste markers included.
 		key, consumed := bytesToKey(b, t.pasteActive)
 		*rest = consumed
-		return key
+		return key, true
 	}
 	*rest = after
 	if rec.kd != 1 {
 		// Kd=0 is the key going up again, never a key press.
-		return keyIgnored
+		return keyIgnored, false
 	}
 	key, ok := win32KeyOf(rec, &t.win32High)
 	if !ok {
@@ -140,9 +144,9 @@ func (t *Terminal) win32Key(rest *[]byte) rune {
 		// does not understand.
 		if key, rem := bytesToKey(after, false); key != utf8.RuneError {
 			*rest = rem
-			return key
+			return key, true
 		}
-		return keyUnknown
+		return keyUnknown, false
 	}
 	if rec.rc > 1 && key != keyIgnored {
 		// A held key: the record stands for rc presses, this one and the rest, which
@@ -152,7 +156,74 @@ func (t *Terminal) win32Key(rest *[]byte) rune {
 			t.win32Repeat[i] = key
 		}
 	}
-	return key
+	return key, false
+}
+
+// enterReport tells how the key read last was reported when it turned out to be
+// Enter or a line break (dropRepeatedEnter).
+type enterReport uint8
+
+const (
+	// enterReportNone: the key read last was no Enter.
+	enterReportNone enterReport = iota
+	// enterReportByte: Enter arrived as its plain byte (CR, or LF).
+	enterReportByte
+	// enterReportRecord: Enter arrived as a win32-input-mode record.
+	enterReportRecord
+)
+
+// dropRepeatedEnter reports whether key is the second report of one Enter press
+// and must therefore be dropped, and remembers how the key read last came in when
+// it was Enter.
+//
+// A console ends a typed line with CRLF, and one press is then two keys: the pump
+// takes care of that for plain bytes (it drops the LF that follows the CR). A
+// terminal in win32-input-mode reports the same press as records instead of bytes
+// - Enter for the CR and Ctrl+Enter for the LF (Windows Terminal and ConPTY turn a
+// bare LF into that record) - and it may also hand the byte of a press over next to
+// its record. Read as keys of their own, either half put a line break into the
+// input line right after the submit had emptied it: one more blank row in the
+// input, the reported symptom (suga-p15k, xhen-kk95).
+//
+// Only the two reports of one press are paired: the LF half is a newline record or
+// a byte LF, and a byte Enter after an Enter record is the byte half. An Enter
+// reported as a record is never dropped - that is how a person pressing Enter a
+// second time arrives - and neither is a newline the caller declared as text (a
+// paste, Alt+Enter, Ctrl+J).
+// t.lock must be held.
+func (t *Terminal) dropRepeatedEnter(fromBytes bool, key rune) bool {
+	if key == keyIgnored {
+		// No key press behind it (the key-up record of a press, half of a surrogate
+		// pair): it neither makes such a pair nor ends one.
+		return false
+	}
+	if t.newlineAsText {
+		// Text of a paste, or the line break Alt+Enter and Ctrl+J ask for.
+		t.enterLast = enterReportNone
+		return false
+	}
+	last := t.enterLast
+	report, drop := enterReportNone, false
+	switch {
+	case key == keyNewline:
+		// The LF half of a typed CRLF, which win32-input-mode reports as Ctrl+Enter.
+		report = enterReportRecord
+		drop = last != enterReportNone
+	case (key == keyEnter || key == keyLF) && fromBytes:
+		report = enterReportByte
+		// The byte of an Enter the terminal also reported as a record, or the LF half
+		// of a CRLF the byte parser reads whole (no terminal to pair them in the pump).
+		drop = last == enterReportRecord || (last == enterReportByte && key == keyLF)
+	case key == keyEnter || key == keyLF:
+		report = enterReportRecord
+	}
+	if drop {
+		// The press is accounted for: what comes next is a new one.
+		t.enterLast = enterReportNone
+		return true
+	}
+	t.enterLast = report
+	return false
 }
 
 // win32KeyOf maps one key-down record to the key press it stands for. ok is false
