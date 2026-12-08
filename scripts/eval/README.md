@@ -303,6 +303,29 @@ timing (turn + compaction + overhead = duration; provider faults are inside turn
   longsession-hard-naming-rules-r1  turn 612.4s  compaction 18.0s  fault 12.3s  overhead 0.4s  = 630.8s
 ```
 
+## 父/子会话分开的指标（结果字段）
+
+`--agent suga` 的每行结果在读得到父会话 trace 时多出下列字段（读不到、trace 无事件时整组缺省；旧的 results.jsonl 没有它们）。
+数据来自 `suga inspect trace <会话> --json`：父会话 trace 复用运行器已取的那份，每个 `agent` 工具事件的 `child_session_id`
+（去重后）再各取一次子会话 trace。**提示量**一律指 trace model 事件的 `input_tokens`（含缓存读写），与 stats 的
+`input + cache_read + cache_write` 同口径。
+
+- `parent_calls`、`parent_prompt_tokens`、`parent_uncached_tokens`、`parent_compact_tokens`：父会话全部 model 事件（含压缩与失败的调用）的次数、
+  提示量、未缓存部分；`parent_compact_tokens` 是其中 `purpose=compact` 的提示量。
+- 回合（任务 `prompts[i]` 的一次 `suga run`）：每次运行后重读父 trace，**新出现的 `turn_id`** 归入该回合（回合之间强制换段 `suga session compact`
+  产生的事件归入它跟着的那一回合）。`turn_context[i]` 是回合内最后一次 ok 的非压缩父调用的提示量（没有则为 `null`）；
+  `turn_parent_prompt[i]` 是回合内父 model 事件的提示量之和；`turn_has_compact[i]` 表示回合内有压缩调用。
+- `agent_calls`：父会话 `agent` 工具事件数；`child_prompt_tokens`、`child_calls`：各子会话 model 事件的提示量之和与次数（读不到的子会话 trace 计 0）。
+- `usage_gap`：stats 提示量减去（父 + 子）提示量。只是两个数据源的校验差，不参与结论；非 0 说明某一侧看不到的调用，绝对值超过运行总提示量 1% 的要在报告里标注。
+- 复查：`post_agent_reads` 数父会话在某次 `agent` 事件之后、**同一 `turn_id` 内**的读/搜调用（`file_read`、`file_grep`、`file_find`、`file_list`、
+  `file_symbols`、`file_refs`），其 `attrs.target` 与该次之前已派出的子会话的读/搜调用的 `attrs.target` 重叠（路径相同，或一方是另一方的目录前缀；统一 `/` 分隔，
+  `./` 与反斜杠先归一）。没有 `target` 的调用按工作区根计（与任何子会话读/搜重叠），同时计入 `post_agent_reads_rootless`；
+  子会话什么都没读时不算复查。`parent_read_calls` 是父会话全部读/搜调用数（各 variant 可比）。
+
+有任一结果带这些字段时，`compare.md` 的 variant 总览在 WEB（与盲评胜率）列之后追加 7 列，各为“中位数 (最小-最大)”（只统计带字段的行，没有则 `-`）：
+后续回合父提示量（`turn_parent_prompt[1:]` 之和）、末回合上下文、总提示量（stats）、`cost_usd`、`agent_calls`、`post_agent_reads`、子会话占比%
+（子提示量 / (父 + 子)）。没有任何结果带这些字段时 `compare.md` 逐字不变（`TestCompareMdUnchangedWithoutSubagentFields` 守住）。
+
 ## variant 对比
 
 `--variant <dir>`（可重复，仅 suga）让你用同一批任务在多个配置/规则下对比：每个任务对每个 variant 各跑
