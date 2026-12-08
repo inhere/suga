@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/inhere/suga/internal/adddir"
 	"github.com/inhere/suga/internal/agentdef"
@@ -52,6 +53,52 @@ func loadAgent(name, workspace string, flags agentdef.Flags) (agentdef.Effective
 		return agentdef.Effective{}, err
 	}
 	return agentdef.Resolve(def, flags)
+}
+
+// loadDispatchable is the definitions this workspace offers the agent tool's
+// agent argument (design 2026-12-08 方案 4: the CLI loads, the runtime decides).
+// A definition whose Check fails is listed by `agent ls` with its error but is
+// never offered to the model: the model must not be able to pick something that
+// cannot start. What is left still meets the same checks `--agent` applies, so
+// loading and checking happen in exactly one place; the runtime afterwards drops
+// the definitions its sub-agent types or model set do not allow.
+func loadDispatchable(workspace string) ([]agentdef.Definition, error) {
+	roots, err := agentRoots(workspace)
+	if err != nil {
+		return nil, err
+	}
+	checks := agentChecks()
+	var out []agentdef.Definition
+	for _, def := range agentdef.Load(roots).Defs {
+		if err := agentdef.Check(def, checks); err != nil {
+			continue
+		}
+		out = append(out, def)
+	}
+	return out, nil
+}
+
+// setDispatch loads the definitions chat and run let the agent tool dispatch. It
+// runs after guardResumeCwd (the project definitions are the session workspace's)
+// and after applyAgent, whose last statement assigns o.agent as a whole, so it
+// must come later to keep both fields. --no-project-rules also drops the
+// project definitions: they are project content like the rule files it skips.
+func (o *personalOptions) setDispatch() error {
+	workspace, err := effectiveWorkspace()
+	if err != nil {
+		return err
+	}
+	defs, err := loadDispatchable(workspace)
+	if err != nil {
+		return err
+	}
+	if o.NoProjectRules {
+		defs = slices.DeleteFunc(defs, func(def agentdef.Definition) bool {
+			return def.Source.Kind == agentdef.SourceProject
+		})
+	}
+	o.agent.Dispatch = defs
+	return nil
 }
 
 // resumeAgent ties --agent to the session being continued (--resume, or

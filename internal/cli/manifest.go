@@ -22,7 +22,18 @@ func newManifestCommand(ctx context.Context, stdout, stderr io.Writer) *capp.Cmd
 		if len(c.RemainArgs()) > 0 {
 			return fmt.Errorf("usage: suga inspect manifest [--model m] [--thinking level] [--json]")
 		}
-		m, err := wiring.LoadManifest(wiring.ManifestOptions{Model: model, Thinking: thinking})
+		// The manifest reports the agent tool's schema, so it loads the same
+		// definitions chat and run let the tool dispatch (design 方案 4). The
+		// workspace is the command's own, as it is for the tools and the rules.
+		workspace, err := effectiveWorkspace()
+		if err != nil {
+			return err
+		}
+		dispatch, err := loadDispatchable(workspace)
+		if err != nil {
+			return err
+		}
+		m, err := wiring.LoadManifest(wiring.ManifestOptions{Model: model, Thinking: thinking, Dispatch: dispatch})
 		if err != nil {
 			return err
 		}
