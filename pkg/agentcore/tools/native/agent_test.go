@@ -214,13 +214,13 @@ func TestAgentFooter(t *testing.T) {
 		// A model set but not changed is still the default one: the text stays.
 		unchanged := report
 		unchanged.Model = "openai/gpt-4o"
-		assert.Eq(t, plain, agentFooter(unchanged))
+		assert.Eq(t, plain, agentFooter("explore", unchanged))
 	})
 	t.Run("a changed model is appended before the bracket", func(t *testing.T) {
 		changed := report
 		changed.Model, changed.ModelChanged = "other/m1", true
 		assert.Eq(t, "[sub-agent sess_c · 4 steps · in 85k (cache 60k) / out 1k · 41s · stop=final · other/m1]",
-			agentFooter(changed))
+			agentFooter("explore", changed))
 	})
 	t.Run("a background run records the requested and the used model", func(t *testing.T) {
 		m := newAgentTaskManager(t, tasks.Limits{})

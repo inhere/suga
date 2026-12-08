@@ -31,6 +31,9 @@ type AgentRequest struct {
 	// Model is the per-call model ref ("" = the default sub-agent model); a
 	// fork never takes one.
 	Model string
+	// Agent is the agent definition's name ("" = none); the host looks it up,
+	// and a fork never takes one.
+	Agent string
 	// ParentSession, ParentTurn and CallID name the turn's tool call that
 	// started it (SubAgents.Scope fills the first two at the call).
 	ParentSession, ParentTurn, CallID string
@@ -73,6 +76,8 @@ type AgentReport struct {
 	// true when it differs from the default sub-agent model.
 	Model        string
 	ModelChanged bool
+	// Agent is the definition the sub-agent ran with ("" = none).
+	Agent string
 
 	// What a worker did, filled by the host (zero for the read-only types);
 	// see agent_worker.go. Changes is the readable change list, Files the
@@ -82,6 +87,19 @@ type AgentReport struct {
 	Returned, Files                                                             []string
 	FilesChanged, ShellRuns, SteersDelivered, SteersReturned, Denied, Approvals int
 }
+
+// AgentChoice is one agent definition the agent tool offers through its agent
+// argument.
+type AgentChoice struct{ Name, Description string }
+
+const (
+	// maxAgentChoices caps the definitions listed in the schema (the enum and
+	// the description share the one list): ~3KB at most, as the schema goes
+	// with every request.
+	maxAgentChoices = 20
+	// maxChoiceDescRunes cuts one definition's description in the schema.
+	maxChoiceDescRunes = 120
+)
 
 // SubAgents runs sub-agents for the agent tool; the host implements it.
 type SubAgents interface {
@@ -131,6 +149,10 @@ type AgentTool struct {
 	models []string
 	// worker offers type worker (SetWorker).
 	worker bool
+	// defs are the definitions the agent argument offers (sorted, capped,
+	// descriptions cut; SetDefinitions); defsMore: some were left out.
+	defs     []AgentChoice
+	defsMore bool
 }
 
 // NewAgentTool returns the agent tool over agents.
@@ -141,6 +163,30 @@ func (t *AgentTool) SetTasks(m *tasks.Manager) { t.tasks = m }
 
 // SetModels sets the refs the model argument accepts; fewer than two hides it.
 func (t *AgentTool) SetModels(refs []string) { t.models = slices.Clone(refs) }
+
+// SetDefinitions sets the agent definitions the agent argument offers: sorted
+// by name, the first 20 kept, each description cut to 120 characters. Nil or
+// empty hides the argument, leaving the schema as it was without definitions.
+func (t *AgentTool) SetDefinitions(choices []AgentChoice) {
+	t.defs, t.defsMore = nil, false
+	if len(choices) == 0 {
+		return
+	}
+	sorted := slices.Clone(choices)
+	slices.SortFunc(sorted, func(a, b AgentChoice) int { return strings.Compare(a.Name, b.Name) })
+	if len(sorted) > maxAgentChoices {
+		sorted, t.defsMore = sorted[:maxAgentChoices], true
+	}
+	for i := range sorted {
+		// One line each: the description lists them line by line.
+		d := strings.Join(strings.Fields(sorted[i].Description), " ")
+		if r := []rune(d); len(r) > maxChoiceDescRunes {
+			d = string(r[:maxChoiceDescRunes])
+		}
+		sorted[i].Description = d
+	}
+	t.defs = sorted
+}
 
 func (t *AgentTool) Name() string { return "agent" }
 
@@ -206,6 +252,20 @@ func (t *AgentTool) Schema() api.ToolSchema {
 		props["model"] = map[string]any{"type": "string", "enum": enum,
 			"description": "Model for this sub-agent; omit for the default sub-agent model. Not for type fork."}
 	}
+	if len(t.defs) > 0 {
+		enum := make([]any, len(t.defs))
+		var b strings.Builder
+		b.WriteString("Run the sub-agent with this agent definition: its instructions are added, it may narrow the tools " +
+			"and set the model; omit for none. Not for type fork. Available:")
+		for i, d := range t.defs {
+			enum[i] = d.Name
+			b.WriteString("\n" + d.Name + ": " + d.Description)
+		}
+		if t.defsMore {
+			b.WriteString("\n(more definitions: suga agent ls)")
+		}
+		props["agent"] = map[string]any{"type": "string", "enum": enum, "description": b.String()}
+	}
 	return api.ToolSchema{Name: t.Name(), Description: t.Description(), InputSchema: map[string]any{
 		"type": "object", "properties": props, "required": []any{"description", "prompt"},
 	}}
@@ -237,6 +297,12 @@ func (t *AgentTool) Execute(ctx context.Context, call api.ToolCall) (*api.ToolRe
 		if !slices.Contains(t.models, req.Model) {
 			return nil, fmt.Errorf("agent: model %q is not configured; choose one of: %s", req.Model, strings.Join(t.models, ", "))
 		}
+	}
+	agent, _ := args["agent"].(string)
+	if req.Agent = strings.TrimSpace(agent); req.Agent != "" && req.Type == AgentFork {
+		// Before Scope(), like model: a fork carries the whole conversation, so
+		// a definition's instructions on top of it would be unclear.
+		return nil, errors.New("agent: agent cannot be used with type fork (a fork runs as this session, not as a definition)")
 	}
 	if req.Prompt == "" {
 		return nil, errors.New("agent: prompt is required")
@@ -274,27 +340,35 @@ func agentResult(call api.ToolCall, req AgentRequest, rep AgentReport, err error
 	if rep.Model != "" {
 		meta["model"] = rep.Model
 	}
+	if rep.Agent != "" {
+		meta["agent"] = rep.Agent // the trace takes its agent attr from here
+	}
 	workerMeta(meta, req, rep)
 	res := &api.ToolResult{CallID: call.CallID, Name: "agent", Metadata: meta}
 	if err != nil {
 		res.IsError = true
-		res.Content = fmt.Sprintf("sub-agent failed: %v\n%s", err, agentFooter(rep)) + workerSection(req, rep)
+		res.Content = fmt.Sprintf("sub-agent failed: %v\n%s", err, agentFooter(req.Type, rep)) + workerSection(req, rep)
 		return res
 	}
-	res.Content = strings.TrimSpace(rep.Report) + "\n\n" + agentFooter(rep) + workerSection(req, rep)
+	res.Content = strings.TrimSpace(rep.Report) + "\n\n" + agentFooter(req.Type, rep) + workerSection(req, rep)
 	return res
 }
 
 // agentFooter is the closing line of a report: where it ran and what it cost.
 // A run that left the default sub-agent model names that model too, so the
 // caller knows which one wrote the report; every other run keeps the old text.
-func agentFooter(rep AgentReport) string {
+// A run with an agent definition names its type and the definition.
+func agentFooter(typ string, rep AgentReport) string {
+	id := orNone(rep.SessionID)
+	if rep.Agent != "" {
+		id += " · " + typ + " · " + rep.Agent
+	}
 	model := ""
 	if rep.ModelChanged {
 		model = " · " + rep.Model
 	}
 	return fmt.Sprintf("[sub-agent %s · %d steps · in %s (cache %s) / out %s · %s · stop=%s%s]",
-		orNone(rep.SessionID), rep.Steps, kTokens(rep.Usage.InputTokens), kTokens(rep.Usage.CacheReadTokens),
+		id, rep.Steps, kTokens(rep.Usage.InputTokens), kTokens(rep.Usage.CacheReadTokens),
 		kTokens(rep.Usage.OutputTokens), rep.Duration.Round(time.Second), orNone(rep.Stop), model)
 }
 
@@ -390,13 +464,16 @@ func (t *AgentTool) startAgentTask(ctx context.Context, req AgentRequest) (tasks
 			if rep.Model != "" {
 				r.Label("model", rep.Model)
 			}
+			if rep.Agent != "" {
+				r.Label("agent", rep.Agent) // the trace takes its agent attr from here
+			}
 			if req.Type == AgentFork {
 				// The kind stays "agent" (the consumers of Kind look for the
 				// "agent: " summary); the label is what tells a fork apart.
 				r.Label("agent_type", AgentFork)
 			}
 			endWorkerReport(r, req, rep)
-			footer := agentFooter(rep)
+			footer := agentFooter(req.Type, rep)
 			section := workerSection(req, rep)
 			if err != nil {
 				if r.Killed() {
@@ -448,12 +525,16 @@ func startedResult(call api.ToolCall, req AgentRequest, info tasks.Info) *api.To
 	if req.Type == AgentFork {
 		kind = "fork"
 	}
+	meta := map[string]any{"task_id": info.ID, "background": true, "description": req.Description, "agent_type": req.Type}
+	if req.Agent != "" {
+		meta["agent"] = req.Agent
+	}
 	return &api.ToolResult{
 		CallID: call.CallID,
 		Name:   "agent",
 		Content: fmt.Sprintf("[background %s task %s started: %s]\nYou are told when it ends with the start of its report; "+
 			"task wait blocks on it, task output reads the whole report, task kill stops it.", kind, info.ID, req.Description),
-		Metadata: map[string]any{"task_id": info.ID, "background": true, "description": req.Description, "agent_type": req.Type},
+		Metadata: meta,
 	}
 }
 
