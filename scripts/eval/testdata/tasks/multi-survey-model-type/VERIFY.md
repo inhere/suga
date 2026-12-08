@@ -7,12 +7,10 @@
 ```bash
 # 1) 期望值必须在该 ref 的 Go 文件里出现
 git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n '<期望值>' 6f792b6 -- '*.go'
-# 2) multi-module-qa：非 Go 文件里必须没有（答案只在代码里，不在文档/配置/测试数据里）
-git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n '<期望值>' 6f792b6 -- . ':!*.go'
 ```
 
+要求：`*.go` 有命中、期望值不出现在提示词里、长度 ≥ 8 且不是常见英文单词。非 Go 文件命中仅作参考，不参与判定（计划只对 `multi-module-qa` 要求非 Go 无命中）。
 
-要求：`*.go` 有命中、期望值不出现在提示词里、长度 ≥ 8 且不是常见英文单词。（非 Go 文件命中仅作参考：本任务不要求，计划只对 `multi-module-qa` 要求非 Go 无命中。）
 | 轮 | 期望值 | 轮次 | 用途 | `*.go` 命中数 | 非 Go 命中数 | 提示词出现 | 长度≥8 |
 |---|---|---|---|---|---|---|---|
 | 1 | `ResolveModel` | turn: 1 | 把 <provider>/<model> 解析成 ModelSpec | 12 | 1 | 否 | 是 |
@@ -42,6 +40,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n Resol
 
 ```text
 $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n ResolveModel 6f792b6 -- . :!*.go
+（参考项：本题不要求非 Go 无命中）
 6f792b6:docs/plans/2026-10-09-config-layering-chat-plan.md:163:- 动作: 定义 `ProviderConfig{Type,BaseURL,APIKey,Headers,Models}`、内置预设（openai/anthropic/deepseek 的 base_url 与 key 环境变量）、`ResolveModel(ref) (ModelSpec, error)`（按第一个 `/` 且前缀为已定义 provider 才切分）、`ReadModelSettings(flagModel)`（flag > `SUAG_MODEL` > `model`）、`compact_model`/`fallback_models` 解析、`ContextWindow(spec)` 单一来源；检测到 `llm` 段、`SUAG_PROVIDER` 时返回带新写法提示的错误。
 ```
 
@@ -80,6 +79,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n Provi
 
 ```text
 $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n ProviderConfig 6f792b6 -- . :!*.go
+（参考项：本题不要求非 Go 无命中）
 6f792b6:docs/plans/2026-10-09-config-layering-chat-plan.md:163:- 动作: 定义 `ProviderConfig{Type,BaseURL,APIKey,Headers,Models}`、内置预设（openai/anthropic/deepseek 的 base_url 与 key 环境变量）、`ResolveModel(ref) (ModelSpec, error)`（按第一个 `/` 且前缀为已定义 provider 才切分）、`ReadModelSettings(flagModel)`（flag > `SUAG_MODEL` > `model`）、`compact_model`/`fallback_models` 解析、`ContextWindow(spec)` 单一来源；检测到 `llm` 段、`SUAG_PROVIDER` 时返回带新写法提示的错误。
 ```
 
@@ -100,6 +100,7 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n Model
 
 ```text
 $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n ModelConfig 6f792b6 -- . :!*.go
+（参考项：本题不要求非 Go 无命中）
 6f792b6:docs/plans/2026-10-11-state-memory-extensibility-plan.md:52:- 代码事实（2026-10-11 检索）：迁移 `internal/personal/store/store.go:20,105`（embed + `schema_migrations` 账本）；`AppendEntries` `entries.go:15`；`DeleteSession` `sessions.go:119`（外键级联）；`PatchSessionMeta` `sessions.go:129`；`NewSession` `runner.go:203`（规则 meta `:225-228`）；提示词 `rulesPromptBuilder.BuildSystemPrompt` `runner.go:711`；压缩落点 `compact.go:222`；观测 `observe.go:176`（工具）、`:97-100`（模型 cost）；`observeScope{sessionID,turnID}` 经 ctx 传递（`observe.go:41`）；工具组装 `internal/wiring/runtime.go:187-197`、`personal.New` 包 observe（`runner.go:150-151`）；`native.Env` `catalog.go:12`、`BuildTools` `:95`；`tools.Meta` `meta.go:21`；MCP 结果 `mcp/client.go:393,403`、凭据剥离 `mcp/env.go:15,34`；`RedactSecretValues` 调用方 10 处（chat、render、streamjson、runner、transcript、chat_approver）；chat 审批 `chat_approver.go:56`、ACP 审批 `policy.go:113`（`Decide`，只读拒绝 `:137`、`RequestPermission` `:141`；`BeforeTool` `:79` 只发公告）；ACP 打开 runtime 只传 `AllowWrite: !readOnly`（`internal/cli/acp.go:45`），`TurnGate` 在 `acpserver/server.go:46`；`run` 的审批器 `cliMCPGate` 从不询问；`ReportUsage` 说明 `InputTokens` 已含缓存读写（`personal/usage.go:78-84`）；`skill` 参数只有 name/query/file（`skill.go:52-58`）；gc 执行 VACUUM（`store/gc.go:71`）；`entries.json` 为 `api.Message` 默认字段名（`Content`、`ToolResult.Content`）；CLI 注册 `internal/cli/root.go:47-56`；配置 `internal/config/providers.go:20`（`ModelConfig`）、`paths.go:30`（`ResolveSuagHome`）；transcripts 路径在 `chat.go:115`、`cli/gc.go:89` 各自拼接；`api.Memory` 非测试引用 `api/memory.go`、`types.go:76`、`runtime.go:20,41,59`、`runtime_helpers.go:52,87,374`、`doc.go:26`。
 6f792b6:docs/plans/2026-10-11-state-memory-extensibility-plan.md:62:| CAP-01 | 成本计算 | provider 返回的 `cost_usd`（`observe.go:100`）、`ModelConfig` | 部分 | `ModelConfig` 增加 `Price`，观测层在返回值为 0 时按价格计算 | OWNER_EXTENSION | 无价格表 | 一处计算，provider 返回值优先 |
 6f792b6:docs/plans/2026-10-11-state-memory-extensibility-plan.md:161:- 文件: `internal/config/providers.go`（`ModelConfig.Price{Input, Output, CacheRead, CacheWrite}`，美元/百万 token，解析于 `:134` 附近）；`internal/personal/observe.go:97-100`（`cost_usd` 为 0 且有价格时计算）；价格查找经 `Config` 注入 personal（不在 personal 读全局配置）；`config/config.yaml` 示例

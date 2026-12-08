@@ -7,12 +7,10 @@
 ```bash
 # 1) 期望值必须在该 ref 的 Go 文件里出现
 git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n '<期望值>' f1676ff -- '*.go'
-# 2) multi-module-qa：非 Go 文件里必须没有（答案只在代码里，不在文档/配置/测试数据里）
-git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n '<期望值>' f1676ff -- . ':!*.go'
 ```
 
+要求：`*.go` 有命中、期望值不出现在提示词里、长度 ≥ 8 且不是常见英文单词。非 Go 文件命中仅作参考，不参与判定（计划只对 `multi-module-qa` 要求非 Go 无命中）。
 
-要求：`*.go` 有命中、期望值不出现在提示词里、长度 ≥ 8 且不是常见英文单词。（非 Go 文件命中仅作参考：本任务不要求，计划只对 `multi-module-qa` 要求非 Go 无命中。）
 | 轮 | 期望值 | 轮次 | 用途 | `*.go` 命中数 | 非 Go 命中数 | 提示词出现 | 长度≥8 |
 |---|---|---|---|---|---|---|---|
 | 1 | `searchStart` | turn: 1 | file_grep / file_find 解析 path 的入口 | 4 | 0 | 否 | 是 |

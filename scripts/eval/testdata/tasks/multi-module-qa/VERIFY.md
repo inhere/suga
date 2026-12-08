@@ -7,9 +7,14 @@
 ```bash
 # 1) 期望值必须在该 ref 的 Go 文件里出现
 git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n '<期望值>' v0.64.0 -- '*.go'
-# 2) multi-module-qa：非 Go 文件里必须没有（答案只在代码里，不在文档/配置/测试数据里）
+```
+
+```bash
+# 2) 本题额外要求：非 Go 文件里必须没有（答案只在代码里，不在文档/配置/测试数据里）
 git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n '<期望值>' v0.64.0 -- . ':!*.go'
 ```
+
+要求：`*.go` 有命中、期望值不出现在提示词里、长度 ≥ 8 且不是常见英文单词、非 Go 文件无命中。
 
 | 轮 | 期望值 | 轮次 | 用途 | `*.go` 命中数 | 非 Go 命中数 | 提示词出现 | 长度≥8 |
 |---|---|---|---|---|---|---|---|
