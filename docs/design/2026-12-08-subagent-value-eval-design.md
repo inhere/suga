@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 子 agent 价值评测设计
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.3 / 待人工计划批准（0.3 为第 2 轮后的未复核修订）
 
 ## 修订记录
 
@@ -9,6 +9,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-08 | Claude | 初稿：issue `suag-cwyp`，用户 2026-12-08 原话“cwyp 开始设计” |
 | 0.2 | 2026-12-08 | Claude | 第 1 轮两轴评审（spec BLOCKED、standards PASS）修订：子会话用量改为按 `child_session_id` 逐个读子会话 trace 求和，父/子统一用含缓存的提示量、父侧取全部 model 事件，stats 总量只作校验（S-1）；复查调用只算与子 agent 读过路径重叠的读，另附可比的读调用总数（S-2）；回合对齐按每次 `suga run` 新增的 `turn_id`，缺失写 null、标注回合内压缩（S-3）；去掉盲评（S-4）；任务轮次改为相互依赖、主指标改为后续回合父提示量与 `cost_usd`，预跑派发不足时自动加 `on-hint`（S-5，原 Q1 改为规则）；中位数与范围、事先写好判据与结论分级（S-6）；问答任务 ref 取 `v0.64.0` 并在其上核实答案（S-7）；暴露度如实判为 Full（M-1、M-2）；收回过度的事实表述（M-3）；GR110 按原意引用并安排分发测试（M-4）；新解析放 `trace.go`/新文件（M-5） |
+| 0.3 | 2026-12-08 | Claude | 第 2 轮两轴均 PASS 后的**未复核修订**：复查的路径改用工具事件结构化的 `attrs.target`（`arg` 是截断摘要），无 path 的搜索按工作区根计并单列（R2-1）；成本缺价格（`cost_usd` 为 0）时判据只比较提示量，预跑核对（R2-2）；`usage_gap` 超总量 1% 的运行标注（R2-3）；补“倾向有害”条件（R2-4）；trace 字段的出处改为实际核对的导出文件，并列入预跑核对项（N-1） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -35,7 +36,7 @@ issue `suag-cwyp`（2026-10-13）：单轮评测 `explore-callers`（`docs/desig
 - 回合：任务 `prompts[i]` 的一次 `suga run`；回合的事件 = 该次运行后 trace 中新出现的 `turn_id` 下的事件。
 - 回合上下文：回合内父会话最后一次 ok 的 model 调用的提示量。
 - 后续回合：第 2 轮起的回合（第 1 轮的派发若有价值，应体现在后续回合父提示量更小）。
-- 复查调用：父会话在某次 `agent` 工具结果之后、同一回合内发起的读/搜工具调用（`file_read`、`file_grep`、`file_find`、`file_list`、`file_symbols`、`file_refs`），其 `path` 与该子会话读/搜过的 `path` 重叠（相同文件，或一方是另一方的目录前缀）。
+- 复查调用：父会话在某次 `agent` 工具结果之后、同一回合内发起的读/搜工具调用（`file_read`、`file_grep`、`file_find`、`file_list`、`file_symbols`、`file_refs`），其 `attrs.target` 与该子会话读/搜工具事件的 `attrs.target` 重叠（相同路径，或一方是另一方的目录前缀）；没有 `target` 的调用（未给 path 的搜索）按工作区根计，即与任何路径重叠，另单独计数。
 
 ## 范围与非目标
 
@@ -59,7 +60,7 @@ issue `suag-cwyp`（2026-10-13）：单轮评测 `explore-callers`（`docs/desig
 
 - `suga inspect stats --session <id>` 的用量包含子会话（`internal/cli/stats.go:68-69`，`WithAgents: true`），含父会话的压缩与失败调用；评测运行器的 `calls/input/cache/cost` 取自它（`scripts/eval/main.go:430`、`parseStats`），其中 `input_tokens` 为未缓存量。现有结果分不出父会话。
 - `scripts/eval/trace.go` 目前只从 trace 取首次主调用（`firstMainCall`，`:21`，跳过 `purpose=compact`）与失败重试耗时（`providerFaultMs`，`:49`），没有按回合或按工具事件的解析，本期新增。`traceCall.Input` 为含缓存的提示量（`uncached()` 为它减去缓存读写，`:17`）。
-- trace 的 model 与工具事件都带 `turn_id`；`agent` 工具事件 attrs 含 `child_session_id`、`agent_type`、`input_tokens`、`cache_read_tokens`、`model`；读/搜工具事件 attrs 的 `arg` 形如 `path=README.md`（`suga-fuqg` 第二期真实探测记录，见该 issue 2026-12-08 评论，会话 `sg_gkohc7a2p1mo` 与子会话 `sg_pmj6vpgghg93`）。
+- trace 的 model 与工具事件都带 `turn_id`；`agent` 工具事件 attrs 含 `child_session_id`、`agent_type`、`input_tokens`、`cache_read_tokens`、`model`（2026-12-08 第二期真实探测的会话 `sg_gkohc7a2p1mo` 与子会话 `sg_pmj6vpgghg93` 的 `suga inspect trace --json` 导出，存于工作区 `tmp/suga-sd/trace-*.jsonl`，不入库；预跑再核对一次）。每次 `suga run` 新建 `turn_id`（`internal/personal/runner.go:607`）。读/搜工具事件的 `arg` 是截断到 160 字符、工作区路径换成 `<ws>` 的摘要，结构化的路径在 `attrs.target`（来自参数 `path`/`dir`/`paths`，`internal/personal/observe.go:491-505`）。
 - 已有能力（`scripts/eval/README.md`）：多轮 `prompts`、仓库模式 `repo: {ref}` 与注入验收测试 `acceptance`、`--variant`（`config.yaml` 叠加、`workspace/` 覆盖文件）、`--repeat`、`compare` 台账。
 - 现有仓库任务 `repo-fix-glob`（ref `f1676ff`，验收 `TestAcceptGlobRelativeToSearchPath`）与 `repo-feat-model-type`（起点 `b121dab^`，验收 `TestAcceptModelTypeOverride`）已验证在起点失败、在原提交通过。
 - `explore-callers` 的提示词写了“如果你有 agent 工具，先派一个 explore 子 agent”（强制派发）。
@@ -73,8 +74,8 @@ issue `suag-cwyp`（2026-10-13）：单轮评测 `explore-callers`（`docs/desig
    - 父会话（父 trace 的全部 model 事件，含压缩与失败事件，另列其中的压缩提示量）：`parent_calls`、`parent_prompt_tokens`、`parent_uncached_tokens`、`parent_compact_tokens`；
    - 回合：`turn_context`（每回合一个值，回合无 ok model 事件写 null）、`turn_parent_prompt`（每回合父提示量之和）、`turn_has_compact`（回合内有压缩调用）；
    - 子会话：`agent_calls`；按 `agent` 工具事件的 `child_session_id` 逐个取子会话 trace，`child_prompt_tokens`、`child_calls`；
-   - 校验：`usage_gap` = stats 提示量（`input + cache_read + cache_write`）−（父 + 子提示量），非 0 时写进结果供排查，不参与结论；
-   - 复查：`post_agent_reads`（按名词定义，路径重叠）与 `parent_read_calls`（父会话全部读/搜调用数，各 variant 可比）；
+   - 校验：`usage_gap` = stats 提示量（`input + cache_read + cache_write`）−（父 + 子提示量），非 0 时写进结果供排查，不参与结论；超过该运行总提示量 1% 的在报告中标注；
+   - 复查：`post_agent_reads`（按名词定义，路径重叠）、其中无 `target` 的 `post_agent_reads_rootless`，与 `parent_read_calls`（父会话全部读/搜调用数，各 variant 可比）；
    - `compare.md` 的 variant 总览加列（各列给中位数与最小–最大）：后续回合父提示量、末回合上下文、总提示量、`cost_usd`、`agent_calls`、`post_agent_reads`、子会话提示量占比。没有这些字段的旧结果，现有列与输出不变。
 2. **新任务**（`scripts/eval/testdata/tasks/`，提示词不提子 agent，轮次相互依赖）：
    - `multi-survey-fix-glob`（仓库模式，ref `f1676ff`）：第 1 轮调研 `file_grep`/`file_find`/目录遍历如何处理 glob 与搜索路径，回答各自入口函数；第 2 轮追问“你找到的这几个入口共用哪段匹配逻辑、给了 `path` 时匹配串是什么”；第 3 轮给 `repo-fix-glob` 的症状要求修复。判分：前两轮 `answer_contains`（计划阶段在 ref 上核实符号名），第 3 轮沿用验收测试。
@@ -83,11 +84,12 @@ issue `suag-cwyp`（2026-10-13）：单轮评测 `explore-callers`（`docs/desig
    - 对照：`explore-callers`（单轮窄任务，保留原提示词）。
 3. **variant**（`scripts/eval/variants/subagent-value/`）：`off`（`agents.enabled: false`）、`on`（默认）、`on-cheap`（`agents.model` 设为便宜模型，见 Q1）。`off` 少一个 `agent` 工具，提示前缀与 `on` 不同，这是两种真实配置之间的差别，报告里单列首次调用的提示量（`first_call_uncached` 已有），不做抵消。主模型为 `--config-from ~/.suga` 的默认模型，评测时记入报告。
 4. **执行**：
-   - 预跑：每个 variant 跑 `multi-module-qa` 与 `multi-survey-fix-glob` 各 1 次，核对新指标取值、`usage_gap`、子 agent 是否被调用；若 `on` 组 `agent_calls` 平均 < 1，追加 variant `on-hint`（工作区 `AGENTS.md` 写“大范围调研先派 explore 子 agent，报告就是结果”）；预跑单次运行超过 2M 提示量时停下交给用户决定是否缩减。
+   - 预跑：每个 variant 跑 `multi-module-qa` 与 `multi-survey-fix-glob` 各 1 次，核对新指标取值、`usage_gap`、子 agent 是否被调用、trace 字段（`turn_id`、`child_session_id`、`attrs.target`）与 `cost_usd > 0`（缺价格的模型在判据中只比较提示量）；若 `on` 组 `agent_calls` 平均 < 1，追加 variant `on-hint`（工作区 `AGENTS.md` 写“大范围调研先派 explore 子 agent，报告就是结果”）；预跑单次运行超过 2M 提示量时停下交给用户决定是否缩减。
    - 完整跑：4 任务 × 各 variant × `--repeat 3`；中途抽查一次 trace。
 5. **判据（事先写定）与结论分级**：对每个多轮任务比较 `on`/`on-cheap` 与 `off` 的中位数：
    - “明确有益”：后续回合父提示量中位数低 ≥30%，且总 `cost_usd` 中位数不高于 `off` 的 1.2 倍，且通过次数不少于 `off`，且三次的范围不与 `off` 重叠；
-   - “倾向有益/有害”：中位数满足方向但范围重叠；
+   - “倾向有益”：上述中位数条件满足但范围重叠；“倾向有害”：后续回合父提示量中位数不低于 `off`，或总成本中位数高于 `off` 的 1.2 倍，或通过次数少于 `off`；
+   - 某组 `cost_usd` 为 0（缺价格）时，成本条件改为总提示量中位数不高于 `off` 的 1.2 倍；
    - “无结论”：其余。
    报告只按这三级表述，不从 3 次样本推断显著性。
 6. **报告**：`docs/research/<完成日期>-subagent-value-report.md`：各 variant × 任务的通过次数、指标中位数与范围、回合上下文曲线、复查频率、`usage_gap`、成本与耗时；按判据的分级结论与建议，建议项各开 issue。
