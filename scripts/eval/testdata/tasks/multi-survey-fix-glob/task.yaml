@@ -45,8 +45,8 @@ prompts:
     只改 `pkg/agentcore/tools/native/` 下的代码与测试，不要修改其他文件。
 checks:
   # 第 1 轮：调研搜索起点（path 解析）与遍历入口
-  - {type: answer_contains, text: "searchStart", turn: 1}
-  - {type: answer_contains, text: "walkWorkspace", turn: 1}
+  - {type: answer_matches, text: "searchStart|readTarget", turn: 1}  # 搜索起点：函数或其返回结构
+  - {type: answer_matches, text: "walkWorkspace|walkResult", turn: 1}  # 遍历：函数或其结果结构
   # 第 2 轮：追问共用的匹配逻辑与给了 path 时的匹配串
   - {type: answer_contains, text: "globMatch", turn: 2}
   - {type: answer_contains, text: "matchSegments", turn: 2}

@@ -91,3 +91,8 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n match
 
 - `acceptance/pkg/agentcore/tools/native/zz_acceptance_test.go` ← `repo-fix-glob` 的同名文件
 - checks：`go vet ./pkg/agentcore/tools/native/`、`go test -count=1 ./pkg/agentcore/tools/native/`
+
+## 2026-12-08 预跑后修订（第 1 轮）
+
+预跑 `on` 组只因第 1 轮具体函数名不中而失败，第 1 轮改为 `answer_matches` 命中其一：`searchStart|readTarget`、`walkWorkspace|walkResult`。
+新增候选核实（ref f1676ff）：`readTarget` *.go 命中 2 个文件，`walkResult` *.go 命中 1 个文件；均不在提示词中。

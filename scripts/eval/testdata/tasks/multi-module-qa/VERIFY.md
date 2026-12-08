@@ -181,3 +181,15 @@ $ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n witho
 ## 判分构成
 
 本题只读、无验收目录与 command check：5 轮全部由 `answer_contains`（`turn:`）判定。
+
+## 2026-12-08 预跑后修订（第 1 轮）
+
+预跑 4 组中 3 组只因第 1 轮的具体函数名不中而失败（调研回答点了同一环节的另一个名字），第 1 轮改为 `answer_matches` 命中其一：
+`ConsolidateIdle|idleConsolidation`、`writeHandoff|handoffRecord`。新增候选核实（ref v0.64.0）：
+
+```
+idleConsolidation  *.go 命中 2 个文件；非 Go 文件 0
+handoffRecord      *.go 命中 8 个文件；非 Go 文件 0
+buildHandoff       非 Go 文件有命中（文档），不用
+```
+两个候选均不出现在任何一轮提示词中。
