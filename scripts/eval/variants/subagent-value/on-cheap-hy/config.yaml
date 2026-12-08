@@ -1,0 +1,3 @@
+# 同 on-cheap，只换更便宜的模型（同一个 provider）。
+agents:
+  model: opencode-go/hy4-flash

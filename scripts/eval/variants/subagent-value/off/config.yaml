@@ -1,0 +1,3 @@
+# 关闭子 agent：不注册 agent 工具（internal/config/agents.go 的 agents.enabled）。
+agents:
+  enabled: false
