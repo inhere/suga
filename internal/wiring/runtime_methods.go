@@ -33,7 +33,10 @@ func (rt *Runtime) SwitchModel(ctx context.Context, sessionID, ref string) (Mode
 		return ModelOption{}, errors.New("personal runtime is nil")
 	}
 	ref = strings.TrimSpace(ref)
-	spec, ok := rt.modelSpecs[ref]
+	// Provider aliases (providers.<id>.aliases) work here too: switchableModelSpec
+	// goes through ResolveModel, the only reader that knows about them, so the
+	// :model argument may name a provider by its alias.
+	spec, ok := switchableModelSpec(rt.modelSpecs, ref)
 	if !ok {
 		refs := make([]string, 0, len(rt.modelOptions))
 		for _, option := range rt.modelOptions {
