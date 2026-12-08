@@ -9,16 +9,16 @@ import (
 	"time"
 )
 
-// TestChatEnterReportsOnce: one Enter press sends the line once, whatever bytes
-// the terminal spells it with. A terminal that reports the press twice - the
-// win32-input-mode record of the key and the plain byte of the same press - used
-// to give the line editor a second, empty submit, which it echoed as one more
-// blank input row above the live prompt (xhen-kk95, suga-p15k).
+// TestChatEnterReportsOnce: one Enter press sends the line once, whatever the
+// terminal makes of it. A console ends a typed line with CRLF, and with
+// chat.win32_input_mode on the two halves arrive as records of their own: Enter
+// for the CR, Ctrl+Enter for the LF. The line editor read the second one as a line
+// break, which put an empty row into the input right after the submit had emptied
+// it - the reported extra blank line in the input (xhen-kk95, suga-p15k).
 //
-// The check reads the screen model, not the byte stream: the reported extra blank
-// line is a bare prompt row above the live one, and a repaint (ConPTY above all)
-// rewrites rows with cursor moves, so the bytes no longer spell out what the
-// terminal shows.
+// The check reads the screen model, not the byte stream: a repaint (ConPTY above
+// all) rewrites rows with cursor moves, so the bytes no longer spell out what the
+// terminal shows, and "the input line is one row" is what the issue is about.
 func TestChatEnterReportsOnce(t *testing.T) {
 	binary := buildSuga(t)
 	cases := []struct {
@@ -31,13 +31,16 @@ func TestChatEnterReportsOnce(t *testing.T) {
 		// CRLF is Enter of a console that hands a cooked line over; the pump drops
 		// the LF that belongs to the CR before it.
 		{name: "crlf", enter: "\r\n"},
-		// A win32-input-mode record pair followed by the CR of the same press: the
-		// shape the issue reports on Windows Terminal.
-		{name: "win32record", win32: true, enter: win32Enter + "\r"},
+		// The record of one press: what Windows Terminal sends while the mode is on.
+		{name: "win32record", win32: true, enter: win32Enter},
+		// The same CRLF with the mode on: ConPTY reports the CR as Enter and the LF
+		// as Ctrl+Enter, so the press arrives as two records.
+		{name: "win32crlf", win32: true, enter: "\r\n"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			fake := &fakeLLM{Mode: "text", Delay: 100 * time.Millisecond, Reply: "完成"}
+			// The turn takes a while, so its own input line is there to type into.
+			fake := &fakeLLM{Mode: "text", Delay: 2 * time.Second, Reply: "完成"}
 			server := httptest.NewServer(fake)
 			defer server.Close()
 			extra := ""
@@ -63,6 +66,26 @@ func TestChatEnterReportsOnce(t *testing.T) {
 				s.Send(text)
 			}
 			s.Send(tc.enter)
+			// The turn reads the input line as well, under the ↳ prompt.
+			expect(t, s, `↳ `, turnMark)
+
+			// A character typed now belongs on that input row, next to the prompt: an
+			// LF that came with the Enter would have put it on a row of its own.
+			if tc.win32 {
+				s.Send(win32Text("x"))
+			} else {
+				s.Send("x")
+			}
+			if !check2(t, "the input line is one row", waitInputRow(t, s, 100, steerPrompt+"x", 15*time.Second)) {
+				t.Logf("screen rows %q", screenRows(s, 100))
+			}
+			// Ctrl+U drops the character again: it is no message to the running turn.
+			if tc.win32 {
+				s.Send(win32Press(85, 21, 8, 0, 1))
+			} else {
+				s.Send("\x15")
+			}
+
 			waitTurnEnd(t, s, turnMark)
 			check(t, "the model got the line once", countUserWith(fake, text) == 1)
 			promptReady(t, s, turnMark)
@@ -77,10 +100,8 @@ func TestChatEnterReportsOnce(t *testing.T) {
 			// The live input row is the last row, with nothing typed on it.
 			check(t, "the input row is the last row",
 				strings.TrimRight(rows[len(rows)-1], " ") == promptOnly)
-			// One bare input row only, the live one: a second one is the echo of the
-			// empty submit of a duplicate Enter. The turn's own read draws the steer
-			// prompt ("↳"), so that row counts as an input row too - a leftover of it
-			// is the same extra blank line.
+			// One bare input row only, the live one: another one is the echo of an
+			// empty submit or of the line break a second Enter half made.
 			bare := 0
 			for _, row := range rows {
 				if row == promptOnly || row == strings.TrimRight(steerPrompt, " ") {

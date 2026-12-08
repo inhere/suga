@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+### 修复
+
+- 按 Enter 发送后输入栏不再多出一个空行：控制台把一次 Enter 作为 CRLF 上报时（win32-input-mode 下为 Enter + Ctrl+Enter 两条记录），编辑器只把前半当作提交，后半（LF 那一半）不再当作输入内换行（suga-p15k，xhen-kk95）。
+
 ### 变更
 
 - agent 定义示例从 `config/agents/` 移到仓库的 `.suga/agents/`（在本仓库里即为可用的项目定义）。

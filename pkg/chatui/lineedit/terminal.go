@@ -150,6 +150,10 @@ type Terminal struct {
 	// terminal reported as one record per code unit.
 	win32Repeat []rune
 	win32High   rune
+	// enterLast records how the key read last was reported when it was Enter: a
+	// console may report one press twice, and the second report is not a press of its
+	// own (dropRepeatedEnter, suga-p15k).
+	enterLast enterReport
 	// EscCallback, when non-nil, is called for a lone Esc press the caller declared
 	// with SetEscAlone. It is called from inside ReadLine with the terminal lock
 	// released (like AutoCompleteCallback), so it must not use the terminal; a
@@ -288,15 +292,19 @@ func (t *Terminal) readLine() (line string, err error) {
 		lineOk := false
 		for !lineOk {
 			var key rune
+			// fromBytes tells that the byte parser read the key, not a
+			// win32-input-mode record: one press must not count twice (dropRepeatedEnter).
+			fromBytes := false
 			switch {
 			case len(t.win32Repeat) > 0:
 				// The rest of a held key (win32-input-mode Rc>1): one press per loop turn,
 				// like the bytes of that many presses.
 				key, t.win32Repeat = t.win32Repeat[0], t.win32Repeat[1:]
 			case t.win32Input:
-				key = t.win32Key(&rest)
+				key, fromBytes = t.win32Key(&rest)
 			default:
 				key, rest = bytesToKey(rest, t.pasteActive)
+				fromBytes = true
 			}
 			if key == keyEscape && t.win32Input && !t.pasteActive {
 				// win32-input-mode: an Esc is a record of its own, so it is the Esc key
@@ -325,6 +333,13 @@ func (t *Terminal) readLine() (line string, err error) {
 					escCallback()
 					t.lock.Lock()
 				}
+				continue
+			}
+			if t.dropRepeatedEnter(fromBytes, key) {
+				// The second report of one Enter press: no key press of its own. A
+				// newline the pump declared as text of a paste goes with it, the
+				// declaration being for one key.
+				t.newlineAsText = false
 				continue
 			}
 			if !t.pasteActive {
