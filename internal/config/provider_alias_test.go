@@ -140,12 +140,12 @@ providers:
 
 	t.Run("an alias keeps the loose model match inside its provider", func(t *testing.T) {
 		ps := providers(t)
-		spec, err := ResolveModel("cmdc/flash", ps, "")
+		_, err := ResolveModel("cmdc/flash", ps, "")
 		assert.Require(t, assert.Err(t, err)) // several listed models contain "flash"
 		assert.StrContains(t, err.Error(), "command-code/deepseek-v4.1-flash")
 		assert.StrContains(t, err.Error(), "command-code/deepseek-v4.1-flash-fast")
 
-		spec, err = ResolveModel("cmdc/DeepSeek-V4.1-Flash", ps, "")
+		spec, err := ResolveModel("cmdc/DeepSeek-V4.1-Flash", ps, "")
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, "command-code/deepseek-v4.1-flash", spec.Ref())
 	})
