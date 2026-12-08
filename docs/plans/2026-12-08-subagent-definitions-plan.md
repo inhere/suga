@@ -1,13 +1,14 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 子 agent 使用 agent 定义（suga-fuqg 第二期）实施计划
 
-> 状态：Draft 0.1 / 待人工计划批准
+> 状态：Draft 0.2 / 待人工计划批准
 
 ## 修订记录
 
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
 | 0.1 | 2026-12-08 | Claude | 初稿，消费已批准设计 0.3（Q1=A） |
+| 0.2 | 2026-12-08 | Claude | 第 1 轮两轴评审（均 BLOCKED）修订：子 runner 同时填 `AgentPrompt` 与 `AgentMeta`，删 `ChildRequest.Agent`（P-1）；新增 chat 进度行任务 T3b、屏幕断言改为状态行、页脚经 trace/工具结果断言（P-2、PM-1）；派发判定按运行时实际环境（提供的类型、disabled、模型集）在 wiring 内计算，`agent ls` 用同一函数按配置构造环境，`Check` 失败的定义 `dispatch_error` 即为该错误（P-3、P-4、PM-8）；`Dispatch` 赋值位置（P-5）；`agent ls` 不加任何开关、`--no-project-rules` 只用于 chat/run（P-6、PM-3）；trace attr 由工具结果 Label 写入（P-7）；manifest 经 `runCLI` 的基线回放用例（PM-2）；命令运行目录与 T5 具体命令（PM-4）；包级检查移到波次末（PM-5）；workspace baseline（PM-6）；可追溯表 exact（PM-7） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -18,18 +19,18 @@
 
 ## 目标与完成定义
 
-1. 有可派发定义时，`agent` 工具 schema 多一个参数 `agent`（enum 与描述同一组，按名排序前 20 个，description 截到 120 字符）；无可派发定义时 schema 与 `suga manifest` 输出与改动前逐字相同。
-2. 派发：`Dispatch` 中按名找到定义 → 复核可派发 → `agentdef.Resolve(def, agentdef.Flags{})` → 工具 = 类型上限 −disabled ∩ 主定义白名单 ∩ 被派发定义白名单；`read_only`+`worker`、`fork`+`agent`、交集为空、未知名都在起子会话前以工具错误返回。
-3. 模型：调用参数 `model` > 定义 `model` > `agents.model` > 父模型；定义 `model` 按可切换集合 `Ref()` 归一化后校验。子会话 `AgentPrompt` = 定义正文。
-4. 子会话 Meta `agent`（结构同第一期 `{name, source}`）、trace 子 agent 事件 attr `agent`、报告页脚显示 `<type> · <name>`。
-5. `suga agent ls` 文本对不可派发定义加原因列，`--json` 加 `dispatch_error`（空 = 可派发）；`--no-project-rules` 时项目定义不可派发（原因写明）。
-6. chat/run 不带 `--agent` 也加载 `Dispatch`；ACP 每回合加载；manifest 命令同样填入。
+1. 有可派发定义时，`agent` 工具 schema 多一个参数 `agent`（enum 与描述同一组，按名排序前 20 个，description 截到 120 字符）；无可派发定义时 `agent` 工具 schema/描述与 `suga inspect manifest --json` 输出与基线逐字相同。
+2. 派发：在本会话的可派发列表中按名找到定义 → `agentdef.Resolve(def, agentdef.Flags{})` → 工具 = 类型上限 − disabled ∩ 主定义白名单 ∩ 被派发定义白名单；`read_only`+`worker`、`fork`+`agent`、本次类型交集为空、未知名都在起子会话前以工具错误返回（主回合不中断）。
+3. 模型：调用参数 `model` > 定义 `model` > `agents.model` > 父模型；定义 `model` 按本会话可切换模型集 `Ref()` 归一化后校验；主会话 `--model` 不改写被派发定义的模型。子会话的定义正文进入其系统提示词（`agent_prompt` 节）。定义 `thinking` 对子 agent 不生效。
+4. 子会话 Meta `agent`（`{name, source}`，同第一期）；trace 子 agent 事件 attr `agent`；工具结果页脚 `<type> · <name>`；chat 运行中的子 agent 状态行显示 `<description> · <name>`。
+5. `suga agent ls`（不新增参数）：`Check` 失败的定义照旧在错误列；其余定义按默认配置计算不可派发原因，文本加一列，`--json` 加 `dispatch_error`（空 = 可派发；`Check` 失败时为该错误）。
+6. chat/run 不带 `--agent` 也提供可派发定义；`--no-project-rules` 时 chat/run 去掉项目定义；ACP 每个 prompt 加载；`inspect manifest` 同样提供。恢复会话按最新文件加载（同第一期 Q3=A）。
 7. 容器 `go test -race ./...`、staticcheck、`make smoke-go`，主机 Windows `go test ./...`、`make smoke-go` 通过；真实 provider 一轮派发与 ACP probe 一轮派发；合入 main、主机安装；不 push、不发版。
 
 ## 范围、排除项与授权
 
-- 范围：suga 仓库（Git root `inhere-tools/suga`）：`pkg/agentcore/tools/native/agent.go`（参数、schema、页脚）、`internal/wiring`（`agent_options.go`、新 `subagent_def.go`、`subagent.go`、`subagent_worker.go`、`runtime.go` 仅接线、`manifest.go`）、`internal/personal/subagent.go`（Meta、`ChildRequest.Agent`）与 `observe.go` attr 列表、`internal/cli`（`agent_flag.go`、`acp.go`、`agent.go`、manifest 命令）、`test/ptye2e`、`README*.md`、`CHANGELOG.md`。
-- 排除：push、发版；设计 deferred 各项；gofer、xhen 改动。
+- 范围：suga 仓库（Git root `inhere-tools/suga`）：`pkg/agentcore/tools/native/agent.go`（参数、schema、页脚）、`internal/wiring`（`agent_options.go`、新 `subagent_def.go`、`subagent.go`、`subagent_worker.go`、`runtime.go` 仅接线、`manifest.go`）、`internal/personal/observe.go` attr 列表、`internal/chat/render_agents.go`（状态行）、`internal/cli`（`agent_flag.go`、`acp.go`、`agent.go`、`manifest.go`）、`test/ptye2e`、`README*.md`、`CHANGELOG.md`。
+- 排除：push、发版；设计 deferred 各项；gofer、xhen 改动；`agent ls` 新增任何参数（包括 `--no-project-rules`）。
 - 授权：本地提交为默认授权；push 与发版需用户另行授权；主机 job 只做建 worktree、构建、测试、真实探测、合并、`make install`，以及合入后删除本计划的 worktree 与分支（既有收尾流程）。
 - `host_or_non_offline_action=REQUIRED`
 
@@ -66,65 +67,81 @@
 
 ## 前置检查与 fail-closed 条件
 
-- 基线：main `9dc3d96c` 之后（含设计 0.3 批准提交），工作树只有 tracker 改动；实施在主机建的 worktree `.worktrees/sd`（分支 `feat/sd`）进行，容器内 git 按单条命令前缀 `--git-dir`/`--work-tree`，不 export。
-- expected symbols：`native.AgentRequest`、`AgentTool.SetModels`、`agentFooter`（`agent.go:291`）、`AgentOptions`、`subAgents.toolRegistry/childModels/assemble/assembleWorker`、`personal.ChildRequest`、`agentAttrKeys`（`observe.go:560`）、`personalOptions.applyAgent`（`agent_flag.go:96`）。
-- fail-closed：`runtime.go` 超过 1000 行、`pkg/agentcore/layering_test.go` 失败、无定义时 schema golden 不等，任一出现即停在该任务修正，不进入下一任务。
-- 实施中发现需要改设计 0.3 未列的外部接口（新配置键、新定义字段、改 ACP 协议）为 Semantic Amendment，停止回到 Gate。
+- 运行目录：除另注明外，所有命令在 worktree 根 `.worktrees/sd` 运行（相对 suga Git root）；容器内 Go 命令前加 `TMPDIR=/tmp/sgotmp GOWORK=off`；git 用单条命令前缀 `--git-dir=<suga>/.git/worktrees/sd --work-tree=.`，不 export。
+- workspace baseline（计划提交时，suga Git root，branch `main`）：HEAD `3d62764d`（之后只会多出本计划与评审文档提交，实施基线以建 worktree 时的 main HEAD 为准并记入 progress）；`git status --short`：` M .gofer/tracker/issues.jsonl`、` M .gofer/tracker/memories.jsonl`、`?? .gofer/tracker/memories-archive.jsonl` 归 tracker（随 tracker 提交，实施不碰），`docs/review/2026-12-08-subagent-definitions-plan/` 归本计划评审（随计划提交）。worktree 内开始时须干净。
+- expected symbols：`native.AgentRequest/AgentReport/AgentTool.SetModels/agentFooter`（`agent.go:291`）、工具结果 `Label`（`agent.go:372-389`、`agent_worker.go:131`）、`AgentOptions`、`subAgents.toolRegistry/childModels/assemble/assembleWorker`、`personal.Config.AgentPrompt/AgentMeta`（`runner.go:98-101`，`segment.go:208-211` 只在 `AgentMeta != nil` 时用 `AgentPrompt`）、`agentAttrKeys`（`observe.go:560`）、`agentCallDetails`（`internal/chat/render_agents.go:152`）、`personalOptions.applyAgent`（`agent_flag.go:96`，`:133` 整体赋值 `o.agent`）、ACP `opts`（`acp.go:103-111`）。
+- fail-closed：`runtime.go` 超过 1000 行、`pkg/agentcore/layering_test.go` 失败、无定义时 golden 不等，任一出现即停在该任务修正。
+- 实施中发现需要改设计 0.3 未列的外部接口（新配置键、新定义字段、改 ACP 协议、`agent ls` 新参数）为 Semantic Amendment，停止回到 Gate。
 
 ## 波次与依赖
 
-- 波次 1（sonnet 子 agent，核心）：T1 → T2。
-- 波次 2（suga，cmdc/oc-go 交替）：T3（依赖 T2）、T4（依赖 T3）。
-- 波次 3（我）：T5（依赖 T1–T4）。
+- 波次 1（sonnet 子 agent，核心）：T1 → T2；波次末：`go test -race -count=1 ./pkg/agentcore/... ./internal/wiring/... ./internal/personal/...`、`go vet ./...`。
+- 波次 2（suga，cmdc/oc-go 交替）：T3（依赖 T2）→ T3b（依赖 T1）→ T4（依赖 T3、T3b）；波次末：`go test -race -count=1 ./internal/cli/... ./internal/acpserver/... ./internal/chat/...`、`go vet ./...`。
+- 波次 3（我）：T5。
 
 ## 任务
 
-### T1 `agent` 工具参数、schema 与页脚（pkg/agentcore）
+### T1 `agent` 工具参数、schema、页脚与 trace 标签（pkg/agentcore）
 
 - 文件: `pkg/agentcore/tools/native/agent.go`、`agent_test.go`（必要时 `agent_worker.go`）。
-- 动作: `AgentRequest` 加 `Agent string`；新增 `type AgentChoice struct{ Name, Description string }` 与 `func (t *AgentTool) SetDefinitions(choices []AgentChoice)`（拷贝、按 Name 排序、截前 20、description 截 120 字符）；有 choices 时 schema 加 `agent`（`type: string`、`enum`），描述末尾逐行 `name: description`，超 20 个时提示 `suga agent ls`；解析参数时 `fork`+`agent` 返回错误；`AgentReport` 加 `Agent string`，`agentFooter` 在有定义时显示 `<type> · <name>`。不 import `internal/*`。
-- 验证: `go test -count=1 -run 'TestAgent' ./pkg/agentcore/tools/native/`；golden 用例：未调用 `SetDefinitions` 时 `Schema()` 与 `Description()` 的 JSON 与改动前提交上生成的值逐字相等（在基线提交上先生成 golden）。反向验证：删掉 `fork`+`agent` 检查后对应用例失败。
-- 完成标准: 上述用例与 `go test ./pkg/agentcore/...`（含 `layering_test.go`）通过。
+- 动作: `AgentRequest` 加 `Agent string`；`type AgentChoice struct{ Name, Description string }`；`func (t *AgentTool) SetDefinitions(choices []AgentChoice)`（拷贝、按 Name 排序、截前 20、description 截 120 字符；nil/空 = 不提供参数）；有 choices 时 schema 加 `agent`（`type: string`、`enum`），描述末尾逐行 `name: description`，超 20 个时提示 `suga agent ls`；解析参数时 `fork`+`agent` 返回错误；`AgentReport` 加 `Agent string`；`agentFooter` 在有定义时显示 `<type> · <name>`；前台与后台两条路径都 `r.Label("agent", name)`（与 `agent_type` 同处）。不 import `internal/*`。
+- 验证（运行目录同上）: `go test -count=1 -run 'TestAgent' ./pkg/agentcore/tools/native/`。golden：先在基线提交上把未调用 `SetDefinitions` 时 `Schema()`、`Description()` 的 JSON 写成 testdata，再在改动后比对逐字相等（基线回放）。反向验证：删掉 `fork`+`agent` 检查，对应用例失败。
+- 完成标准: 上述用例通过；golden 文件与生成它的基线提交号记在提交说明。
 - 依赖: 无。
 - 推荐执行者: sonnet 子 agent。
 
-### T2 派发校验、收窄与接线（internal/wiring、internal/personal）
+### T2 派发环境、校验、收窄与接线（internal/wiring、internal/personal）
 
-- 文件: `internal/wiring/agent_options.go`、新 `internal/wiring/subagent_def.go`（+ `_test.go`）、`subagent.go`、`subagent_worker.go`、`runtime.go`（仅接线）、`manifest.go`；`internal/personal/subagent.go`、`observe.go`。
+- 文件: `internal/wiring/agent_options.go`、新 `internal/wiring/subagent_def.go`（+ `_test.go`）、`subagent.go`、`subagent_worker.go`、`runtime.go`（仅接线）、`manifest.go`；`internal/personal/observe.go`。
 - 动作:
-  - `AgentOptions` 加 `Dispatch []agentdef.Definition`；`ManifestOptions` 加 `Dispatch []agentdef.Definition`。
-  - `subagent_def.go` 导出 `func DispatchError(def agentdef.Definition, parentTools []string) string`（空 = 可派发；读可切换模型集，校验：`Check` 已由 cli 做过的不重复；定义 model 归一化后在集合内；对 explore、research、worker 至少一个类型的交集非空，只读定义不计 worker），与 `func FilterDispatch(defs []agentdef.Definition, parentTools []string) []agentdef.Definition`。错误文案中文/英文走现有 i18n 目录（若该包无 i18n 则英文，与第一期 `agent ls` 错误一致）。
-  - 派发路径：`RunAgent`/`runWorker` 在 `req.Agent != ""` 时按名找定义 → `DispatchError` 复核 → `agentdef.Resolve(def, agentdef.Flags{})` → `read_only`+`worker` 拒绝 → 本次类型交集为空拒绝；`toolRegistry`/`assembleWorker` 在 `restrictToAllowed(…, s.agentTools)` 后再 `restrictToAllowed(…, eff.Tools)`；`childModels` 新增定义模型入参（优先级见目标 3）；子 runner `AgentPrompt` = `eff.Prompt`；`ChildRequest` 加 `Agent` 写 Meta `agent`（`{name, source}`）；`agentAttrKeys` 加 `agent`；`AgentReport.Agent` 回填。
-  - `runtime.go`：`opts.Agent.Dispatch` 经 `FilterDispatch` 后交给 `subAgents` 与 `agentTool.SetDefinitions`（只加接线行，验收 ≤1000 行）；`manifest.go:620-631` 同样处理。
-- 验证: `go test -count=1 -run 'Dispatch|SubAgent' ./internal/wiring/`；用例覆盖交集、只读+worker、空交集、未知名、模型优先级与归一化、主会话 `--model` 不改写定义模型、Meta/attr；反向验证：去掉被派发定义的 `restrictToAllowed` 后收窄用例失败。`wc -l internal/wiring/runtime.go` ≤1000。
-- 完成标准: `go test -race -count=1 ./internal/wiring/... ./internal/personal/...` 通过，`go vet ./...` 无输出。
+  - `AgentOptions` 加 `Dispatch []agentdef.Definition`（cli 已做过 `Check`，只含无错误定义）；`ManifestOptions` 加 `Dispatch []agentdef.Definition`。
+  - `subagent_def.go`：`type dispatchEnv struct{ types []string; parentTools []string; models map[string]appconfig.ModelSpec }`（`types` = 本会话 `agent` 工具实际提供的 explore/research/worker；`parentTools` nil = 主会话无白名单；类型上限已扣除 disabled），`func dispatchError(def agentdef.Definition, env dispatchEnv) string`（空 = 可派发：定义 model 归一化后在 `models` 内；对 `types` 中至少一个类型交集非空，只读定义不计 worker）。运行时由 `Open` 用已有的 `modelSpecs`、worker 开关、disabled 结果构造 env 并过滤 `Dispatch`（不再读配置）。导出 `func DispatchReasons(workspace string, defs []agentdef.Definition) (map[string]string, error)`：按默认配置（无 `--model`、读 `agents.*` 与 `tools.disabled`）构造 env，供 `agent ls`；读配置失败返回 error。
+  - 派发路径：`RunAgent`/`runWorker` 在 `req.Agent != ""` 时在已过滤列表中按名找定义（找不到 = 未知名）→ `agentdef.Resolve(def, agentdef.Flags{})` → `read_only`+`worker` 拒绝 → 本次类型交集为空拒绝；`toolRegistry`/`assembleWorker` 在 `restrictToAllowed(…, s.agentTools)` 之后再 `restrictToAllowed(…, eff.Tools)`；`childModels` 增定义模型入参；子 runner 的 `personal.Config` 同时填 `AgentPrompt: eff.Prompt` 与 `AgentMeta: {name, source}`（与第一期主会话相同结构，`AgentMeta` 让 `agent_prompt` 节生效并写子会话 Meta）；`AgentReport.Agent` 回填。拒绝文案走 `s.translator`（wiring 已 import `internal/i18n`），中英文目录同步加键。
+  - `observe.go` 的 `agentAttrKeys` 加 `agent`（值由 T1 的 Label 提供）。
+  - `runtime.go`：只加构造 env、过滤、`SetDefinitions` 与交给 `subAgents` 的接线（验收 ≤1000 行）；`manifest.go:620-631` 同样处理。
+- 验证: `go test -count=1 -run 'Dispatch|SubAgent' ./internal/wiring/`；用例覆盖交集、只读+worker、空交集、未知名、模型优先级与归一化、主会话 `--model` 不改写定义模型、子会话系统提示词含定义正文（读子 runner 的请求或段 `agent_prompt`）、Meta `agent`、trace attr；反向验证：去掉被派发定义的 `restrictToAllowed` 后收窄用例失败。`wc -l internal/wiring/runtime.go` ≤1000。
+- 完成标准: 上述用例通过，`runtime.go` ≤1000 行。
 - 依赖: T1。
 - 推荐执行者: sonnet 子 agent。
 
 ### T3 cli 加载、ACP、manifest 与 `agent ls`
 
-- 文件: `internal/cli/agent_flag.go`、`acp.go`、`agent.go`、`manifest.go`（`internal/cli/manifest.go:25`）及对应测试。
-- 动作: chat/run 无条件加载定义列表（新小函数，`applyAgent` 的主会话部分仍以 `--agent` 为条件），`NoProjectRules` 时去掉项目定义，填 `opts.Agent.Dispatch`；ACP 在 `acp.go:77` 之后、`if agent != nil` 之外填；manifest 命令填 `ManifestOptions.Dispatch`；`agent ls` 调 `wiring.DispatchError` 输出原因列与 JSON `dispatch_error`（`--no-project-rules` 的项目定义原因写明）。
-- 验证: 经 `runCLI` 分发：`agent ls --json` 含 `dispatch_error`；不带 `--agent` 的 `run` 用假 provider 记录请求，工具 schema 含 `agent` 参数；`--no-project-rules` 时不含项目定义；ACP 一个用例：prompt 的工具 schema 含定义。`go test -count=1 ./internal/cli/ -run 'Agent'`。
-- 完成标准: `go test -race -count=1 ./internal/cli/... ./internal/acpserver/...` 通过。
+- 文件: `internal/cli/agent_flag.go`、`acp.go`、`agent.go`、`manifest.go` 及对应测试。
+- 动作: 新小函数加载定义并丢掉 `Check` 失败项（复用 `agentRoots`/`agentChecks`）；chat/run 在 `guardResumeCwd` 与 `applyAgent` **之后** 设 `o.agent.Dispatch`（`applyAgent` 在 `:133` 整体赋值 `o.agent`，所以必须在它之后），`NoProjectRules` 时去掉 `Source.Kind == project` 的定义；ACP 在 `acp.go` 声明 `opts` 并执行完 `if agent != nil` 块之后设 `opts.Agent.Dispatch`；`inspect manifest` 填 `ManifestOptions.Dispatch`；`agent ls` 调 `wiring.DispatchReasons`，文本加原因列，JSON 加 `dispatch_error`（`Check` 失败的定义填其错误）。**不给 `agent ls` 加任何参数。**
+- 验证: 经 `runCLI`：`agent ls --json` 含 `dispatch_error`（可派发、模型不在集合、`Check` 失败三种）；`inspect manifest --json` 在无定义工作区与基线逐字相同（基线回放：`git archive <基线> | tar -x -C /tmp/sgotmp/base` 上跑同一用例生成期望值），有定义时含 `agent` 参数；不带 `--agent` 的 `run` 用假 provider 记录请求，工具 schema 含 `agent` 参数；`--no-project-rules` 时不含项目定义；`--agent X` 同时可派发 Y；ACP 一个用例：prompt 的工具 schema 含定义。`go test -count=1 -run 'Agent|Manifest' ./internal/cli/`。
+- 完成标准: 上述用例通过。
 - 依赖: T2。
 - 推荐执行者: suga（cmdc deepseek-v4.1-flash）。
+
+### T3b chat 状态行显示定义名
+
+- 文件: `internal/chat/render_agents.go` 及其测试。
+- 动作: `agentCallDetails` 同时解析 `agent`；`agentProgressState`/`agentStatusPart` 加 `agent`；状态行标签在有定义时为 `<description> · <agent>`（description 照旧截 24）。
+- 验证: `go test -count=1 -run 'Agent' ./internal/chat/`：有/无 `agent` 参数两种标签；反向验证一次。
+- 完成标准: 用例通过；无 `agent` 时标签与原来逐字相同。
+- 依赖: T1。
+- 推荐执行者: suga（oc-go deepseek-v4.1-flash），与 T3 顺序执行。
 
 ### T4 端到端冒烟与文档
 
 - 文件: `test/ptye2e/chat_agent_dispatch_test.go`（新）、`README.md`、`README.zh-CN.md`、`docs/usage/gofer-personal-agent.md`（ACP 一句）、`CHANGELOG.md`。
-- 动作: 冒烟：工作区放只读 `reviewer` 与白名单不含 `file_grep` 的定义；假模型调用 `agent{type: explore, agent: reviewer}`，断言屏幕页脚含 `explore · reviewer`、trace 子 agent 事件 attr `agent`、子 agent 请求的工具表不含写工具与被排除工具、子 agent 系统提示词含定义正文；`worker`+只读定义被拒；反向验证一次（去掉被派发定义收窄，冒烟失败）。文档：README 中英“Agent 定义”节补“子 agent 派发”（用法、能力上限、`--no-project-rules`、thinking 不生效、ACP 每回合加载）；CHANGELOG `[未发布]` 新增一条。
+- 动作: 冒烟：工作区放只读 `reviewer`（白名单不含 `file_grep`）；假模型调用 `agent{type: explore, agent: reviewer}` 且子 agent 回合稍慢；断言屏幕状态行含 `· reviewer`（屏幕模型）；回合结束后 `suga inspect trace --json` 中子 agent 事件 attr `agent` = reviewer、工具结果含 `explore · reviewer`；子 agent 收到的工具表不含写工具与 `file_grep`，系统提示词含定义正文；`worker`+只读定义被拒且主回合继续。反向验证一次（去掉被派发定义收窄，冒烟失败）。文档：README 中英“Agent 定义”节补“子 agent 派发”（用法、能力上限、`--no-project-rules`、thinking 不生效、ACP 每回合加载）；CHANGELOG `[未发布]` 新增一条。
 - 验证: `go test -tags ptye2e -count=1 -run 'TestChatAgentDispatch' -timeout 30m ./test/ptye2e/`；回合结束用 `waitTurnEnd`，行内容用屏幕模型。
 - 完成标准: 冒烟通过且反向验证记录在汇报中；文档不改已发布小节。
-- 依赖: T3。
+- 依赖: T3、T3b。
 - 推荐执行者: suga（oc-go deepseek-v4.1-flash）。
 
 ### T5 全量验证、真实探测、合并、安装
 
-- 文件: 无新文件（主机脚本在 WP `tmp/`）。
-- 动作: 容器 `go test -race ./...`、staticcheck、`make smoke-go`；主机 Windows `go test ./...`、`make smoke-go`；真实 provider：`suga run` 在含 reviewer 定义的临时工作区让模型派发 reviewer 一次，`suga inspect trace --json` 核对 attr `agent` 与子 agent 工具表；ACP：`acp_probe.py` 一轮同样派发；主机合并 `feat/sd`（先提交 tracker，确认 `merge_rc=0`、`is_ancestor=0` 后再单独清理），核对 CHANGELOG 已发布小节与 tag v0.64.0 一致，`make install`。
+- 文件: 无新文件（主机脚本在 WP `tmp/suga-sd/`）。
+- 动作与命令:
+  - 容器（运行目录 `.worktrees/sd`）：`TMPDIR=/tmp/sgotmp GOWORK=off go test -race -count=1 ./...`；`go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...`（输出须为空）；`go test -tags ptye2e -count=1 -timeout 60m ./test/ptye2e/`。
+  - 主机 Windows：`gofer job run -p my-tools-dev -a exec --runner local --sync --cwd inhere-tools/suga/.worktrees/sd -- cmd /c "go test -count=1 ./... && make smoke-go"`。
+  - 真实 provider：在 `tmp/suga-sd/ws`（放只读 reviewer 定义）用主机构建的二进制 `suga run -p "请派发 reviewer 子 agent 读一下 README 并概括"`，再 `suga inspect trace --json` 核对子 agent 事件 attr `agent` 与工具表。
+  - ACP：`python scripts/acpprobe/acp_probe.py --bin <构建> --cwd <同上 ws> --config-from %USERPROFILE%\.suga --prompt "请派发 reviewer 子 agent 读一下 README 并概括"`，核对 trace。
+  - 主机合并 `feat/sd`：先提交 tracker；确认 `merge_rc=0`、`is_ancestor=0` 后再单独跑清理；核对 CHANGELOG 已发布小节与 tag v0.64.0 一致；`make install`。
 - 验证: 各命令输出；真实探测记录 trace 片段；做不到时记 `UNVERIFIED_REAL_ENV` 并说明。
-- 完成标准: 全部通过，issue 评论与 plan todo 记录结果。
+- 完成标准: 全部通过，`suga-fuqg` 评论与 plan todo 记录结果。
 - 依赖: T1–T4。
 
 ## 回滚与恢复
@@ -141,13 +158,22 @@
 
 | 设计条目 | 任务 | 验证 |
 |---|---|---|
-| 方案 1 参数、schema、截断、无定义逐字不变 | T1、T2（接线）、T3 | T1 golden、T3 schema 用例 |
-| 方案 2 能力上限与拒绝条件 | T1（fork）、T2 | T2 单测、T4 冒烟、T5 真实探测 |
-| 方案 3 提示词与模型、thinking 不生效 | T2、T4（文档） | T2 单测、T4 冒烟 |
-| 方案 4 加载时点（chat/run 无条件、ACP、manifest、`--no-project-rules`） | T3 | T3 分发用例、T5 ACP probe |
-| 方案 5 记录与 `agent ls` | T1（页脚）、T2（Meta/attr）、T3（ls） | T2、T3、T4 |
-| 安全：只收窄、项目定义信任前提 | T2、T3 | T2 反向验证、T4 反向验证 |
-| 验收要点（ptye2e、真实 provider、ACP、GR110、行数、分层） | T1–T5 | 各任务验证 |
+| 方案 1 参数、enum/描述截断 | T1 | T1 用例 |
+| 方案 1 无定义逐字不变（schema、manifest） | T1、T3 | T1 golden、T3 manifest 基线回放 |
+| 方案 1 可派发判定（模型归一化、交集非空、只读不计 worker） | T2、T3 | T2 `dispatchError` 用例、T3 `agent ls --json` |
+| 方案 1 `--no-project-rules` 排除项目定义（Q1=A） | T3 | T3 run 用例 |
+| 方案 2 能力上限与拒绝条件、失败不中断主回合 | T1（fork）、T2 | T2 用例与反向验证、T4 冒烟（worker 被拒且回合继续）、T5 真实探测 |
+| 方案 3 模型优先级、主会话 `--model` 不改写、提示词进入子会话、thinking 不生效 | T2、T4（文档） | T2 用例、T4 冒烟系统提示词断言 |
+| 方案 4 chat/run 无条件加载、`--agent X` 可派发 Y（Q2 已并入设计） | T3 | T3 run 用例 |
+| 方案 4 ACP 每回合加载 | T3 | T3 ACP 用例、T5 ACP probe |
+| 方案 4 恢复会话按最新文件加载 | T3 | T3 run `--resume` 用例（改定义文件后恢复，schema 反映新内容） |
+| 方案 5 Meta、trace attr、页脚、状态行 | T1、T2、T3b | T2 Meta/attr 用例、T3b 用例、T4 冒烟 |
+| 方案 5 `agent ls` 原因列与 `dispatch_error` | T3 | T3 用例 |
+| D1 参数而非新类型 | T1 | T1 schema 用例 |
+| D2 fork 不支持定义 | T1 | T1 用例 |
+| D3 schema 只在有定义时变化 | T1、T3 | T1 golden、T3 manifest |
+| 安全：只收窄 | T2 | T2 反向验证、T4 反向验证 |
+| 验收：GR110、runtime.go ≤1000、分层、ptye2e、真实 provider、ACP、Windows | T2、T3、T4、T5 | 对应任务验证与波次末检查 |
 
 ## 完成 Gate 与剩余工作
 
