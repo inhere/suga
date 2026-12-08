@@ -185,7 +185,7 @@ providers:
 - 收窄项的优先级：`--model` > 会话上次 `:model` > 定义的 `model`；`--read-only` 可再收窄；`--allow-write` 与 `read_only: true` 同时给出是错误；`--approve trust` 遇只读定义仍保持只读并给出提示。白名单与（去掉 `tools.disabled` 之后的）常规工具集取交集，所以只会减少工具——本会话的子 agent 与 worker 同样少这些工具。
 - 会话记下启动时用的 agent：`--resume` / `--session-id` 不给 `--agent` 时按名重新加载定义的最新内容（Q3=A：定义只能收窄，所以文件变了也不会让恢复的会话多出原来没有的能力），给不同名字被拒，给一个没有 agent 的会话加 `--agent` 被拒，定义已删除则报错，`--from` 不继承；`:fork` 也不复制。
 - ACP：`session/new` 多一个 `agent` 下拉项（标签带来源），只能在首个 prompt 前设置，之后整个会话固定；只读定义把模式钉在 `read_only`（`session/set_mode` 与模式选项都不能切回 `default`），`session/load`、`session/resume` 从会话恢复。详见 [docs/usage/gofer-personal-agent.md](docs/usage/gofer-personal-agent.md)。
-- **能力基准就是不带 `--agent` 的同一条命令**：第一期没有任何放宽字段，所以定义只能减少工具、加成只读、换一个已配置的模型、追加提示词。定义是便利预设而不是安全边界——模型能跑 `shell_exec` 就仍能改写定义文件本身（这正是定义从不授予写权限的原因）；同理，白名单不含 `agent` 时 chat 的 `:bg` 仍可起分身，因为 chat 直接持有 fork 工具而不经注册表（分身本身只读，基准仍成立）。`config/agents/{architect,coder,reviewer}.md` 就是这个格式的示例。
+- **能力基准就是不带 `--agent` 的同一条命令**：第一期没有任何放宽字段，所以定义只能减少工具、加成只读、换一个已配置的模型、追加提示词。定义是便利预设而不是安全边界——模型能跑 `shell_exec` 就仍能改写定义文件本身（这正是定义从不授予写权限的原因）；同理，白名单不含 `agent` 时 chat 的 `:bg` 仍可起分身，因为 chat 直接持有 fork 工具而不经注册表（分身本身只读，基准仍成立）。本仓库的 `.suga/agents/{architect,coder,reviewer}.md` 就是这个格式的示例。
 
 ## Skills
 

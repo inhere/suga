@@ -162,11 +162,11 @@ func TestAgentList(t *testing.T) {
 	})
 }
 
-// TestExampleAgentDefinitions keeps the shipped examples in config/agents
+// TestExampleAgentDefinitions keeps the shipped examples in .suga/agents
 // usable: every file parses, its tool names exist in the catalog, and reviewer is
 // the read-only one (the plan's T5 completion criterion).
 func TestExampleAgentDefinitions(t *testing.T) {
-	root := filepath.Join("..", "..", "config", "agents")
+	root := filepath.Join("..", "..", ".suga", "agents")
 	listing := agentdef.Load([]agentdef.Root{{Kind: agentdef.SourceProject, Dir: root, Rel: filepath.Join("..", "..")}})
 	assert.Eq(t, 0, len(listing.Errors))
 	assert.Eq(t, 3, len(listing.Defs))

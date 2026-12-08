@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+### 变更
+
+- agent 定义示例从 `config/agents/` 移到仓库的 `.suga/agents/`（在本仓库里即为可用的项目定义）。
+
 ## [0.64.0] - 2026-12-08
 
 记忆写入可交给判断模型放行（`memory.write_tainted: judge`），判断放行的记忆在 chat 中单独标注并可用 `suga memory judged` 查看；新增 agent 定义文件（`--agent`、`suga agent ls`、ACP agent 选项，定义只能收窄能力）；评测脚本支持盲评 `--judge`；ACP 客户端选的模型跨回合与恢复保持，恢复会话后发送 prompt 不再崩溃。
