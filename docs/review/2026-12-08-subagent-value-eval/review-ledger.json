@@ -1,0 +1,512 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "commit": "9ac2f1295db3fa706426a5d11594f281e9ef4ca6",
+  "subject_path": "docs/design/2026-12-08-subagent-value-eval-design.md",
+  "document_revision": "0.2"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1,
+  2
+ ],
+ "required_sections": [
+  "修订记录",
+  "背景与目标",
+  "名词",
+  "范围与非目标",
+  "已确认事实与规范",
+  "总体方案",
+  "架构",
+  "关键流程",
+  "安全、数据、运维与回滚",
+  "决策",
+  "待确认事项",
+  "结论与人工计划 Gate"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "e37ac87d661aec38752349ff008b5fbe2dac2ea9",
+    "subject_path": "docs/design/2026-12-08-subagent-value-eval-design.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-08-subagent-value-eval-design.md",
+    "docs/review/2026-12-08-subagent-value-eval/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-08-subagent-value-eval/standards-review.md",
+    "source_report_commit_oid": "8024b952a31f5953212f85ce980b121b40b75858",
+    "source_report_blob_oid": "68dd7da07610b173175d75128162bf284ce90391",
+    "direct_repo_paths": [
+     "docs/design/2026-12-08-subagent-value-eval-design.md",
+     "docs/review/2026-12-08-subagent-value-eval/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只改 scripts/eval 不改 suga 本体",
+    "父/子提示量同一口径",
+    "结论按事先判据分级"
+   ],
+   "findings": [
+    {
+     "finding_id": "M-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "暴露度正向事实",
+     "impact": "暴露度正向事实",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "M-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "review budget 与档位",
+     "impact": "review budget 与档位",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "M-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "事实表述过度",
+     "impact": "事实表述过度",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "M-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "GR110 引用",
+     "impact": "GR110 引用",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "M-5",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "main.go 行数",
+     "impact": "main.go 行数",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "M-6",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "计划阶段落实项",
+     "impact": "计划阶段落实项",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "e37ac87d661aec38752349ff008b5fbe2dac2ea9",
+    "subject_path": "docs/design/2026-12-08-subagent-value-eval-design.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-08-subagent-value-eval-design.md",
+    "docs/review/2026-12-08-subagent-value-eval/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-08-subagent-value-eval/spec-review.md",
+    "source_report_commit_oid": "8024b952a31f5953212f85ce980b121b40b75858",
+    "source_report_blob_oid": "dded80e61beb8233cd2edd939130456b4c17ba97",
+    "direct_repo_paths": [
+     "docs/design/2026-12-08-subagent-value-eval-design.md",
+     "docs/review/2026-12-08-subagent-value-eval/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只改 scripts/eval 不改 suga 本体",
+    "父/子提示量同一口径",
+    "结论按事先判据分级"
+   ],
+   "findings": [
+    {
+     "finding_id": "S-1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "子会话用量口径不成立",
+     "impact": "[SAFETY_OR_FEASIBILITY] 子会话用量口径不成立",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "父/子分开的成本结论",
+     "necessary_causal_chain": [
+      "不修→子会话用量含缓存量纲错与父压缩重试，结论错误"
+     ],
+     "minimal_owner": [
+      "按 child_session_id 读子 trace，统一含缓存提示量"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "S-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "复查计数口径",
+     "impact": "复查计数口径",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "S-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "回合对齐边界",
+     "impact": "回合对齐边界",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "S-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "盲评不可按任务开且近似随机",
+     "impact": "盲评不可按任务开且近似随机",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "S-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "任务测不出后续差异",
+     "impact": "任务测不出后续差异",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "S-6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "样本小需判据",
+     "impact": "样本小需判据",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "S-7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "问答任务答案泄露",
+     "impact": "问答任务答案泄露",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "S-8",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-9",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-10",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "9ac2f1295db3fa706426a5d11594f281e9ef4ca6",
+    "subject_path": "docs/design/2026-12-08-subagent-value-eval-design.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r2",
+   "session_id": "reviewer-standards-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-08-subagent-value-eval-design.md",
+    "docs/review/2026-12-08-subagent-value-eval/standards-review-r2.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-08-subagent-value-eval/standards-review-r2.md",
+    "source_report_commit_oid": "7688fd3aa137126696174aa7850d2a5c2062befd",
+    "source_report_blob_oid": "ab4c53bb5675f22d78039046516ef5acc5430451",
+    "direct_repo_paths": [
+     "docs/design/2026-12-08-subagent-value-eval-design.md",
+     "docs/review/2026-12-08-subagent-value-eval/standards-review-r2.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只改 scripts/eval 不改 suga 本体",
+    "父/子提示量同一口径",
+    "结论按事先判据分级"
+   ],
+   "findings": [
+    {
+     "finding_id": "N-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "trace 字段出处",
+     "impact": "trace 字段出处",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "9ac2f1295db3fa706426a5d11594f281e9ef4ca6",
+    "subject_path": "docs/design/2026-12-08-subagent-value-eval-design.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r2",
+   "session_id": "reviewer-spec-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-08-subagent-value-eval-design.md",
+    "docs/review/2026-12-08-subagent-value-eval/spec-review-r2.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-08-subagent-value-eval/spec-review-r2.md",
+    "source_report_commit_oid": "7688fd3aa137126696174aa7850d2a5c2062befd",
+    "source_report_blob_oid": "1d4115d1a2827ea057b84087ff82a995b78ced73",
+    "direct_repo_paths": [
+     "docs/design/2026-12-08-subagent-value-eval-design.md",
+     "docs/review/2026-12-08-subagent-value-eval/spec-review-r2.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只改 scripts/eval 不改 suga 本体",
+    "父/子提示量同一口径",
+    "结论按事先判据分级"
+   ],
+   "findings": [
+    {
+     "finding_id": "R2-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "复查路径改用 attrs.target",
+     "impact": "复查路径改用 attrs.target",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R2-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "缺价格时成本判据恒真",
+     "impact": "缺价格时成本判据恒真",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R2-3",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "usage_gap 标注",
+     "impact": "usage_gap 标注",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R2-4",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "倾向有害条件",
+     "impact": "倾向有害条件",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "PASS"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "总体方案",
+   "to": "架构"
+  },
+  {
+   "from": "总体方案",
+   "to": "关键流程"
+  },
+  {
+   "from": "决策",
+   "to": "结论与人工计划 Gate"
+  }
+ ],
+ "global_invariants": [
+  "只改 scripts/eval 不改 suga 本体",
+  "父/子提示量同一口径",
+  "结论按事先判据分级"
+ ],
+ "open_core_blockers": [],
+ "status": "PASS"
+}
