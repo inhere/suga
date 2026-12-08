@@ -45,6 +45,28 @@ func TestSubAgentModel(t *testing.T) {
 	})
 }
 
+// TestSubAgentModelParamAlias: the per-call model of the agent tool accepts a
+// provider alias, and the child still runs on (and reports) the official ref.
+func TestSubAgentModelParamAlias(t *testing.T) {
+	t.Setenv("SUGA_HOME", t.TempDir())
+	t.Setenv("SUGA_SESSION_ID", "")
+	srv := noUsageServer(t, 200, "cc", nil)
+	workspace := manifestConfig(t) // model openai/gpt-4o
+	setProviders(t, map[string]any{
+		"openai": map[string]any{"type": "openai", "api_key": "k1", "base_url": srv.URL},
+		"command-code": map[string]any{"type": "openai", "api_key": "k2", "base_url": srv.URL,
+			"aliases": []string{"cmdc"}, "models": map[string]any{"m1": map[string]any{}}},
+	})
+	_, specs, err := configuredModelOptions("")
+	assert.Require(t, assert.NoErr(t, err))
+	s := &subAgents{workspace: workspace, ruleCWD: workspace, modelSpecs: specs,
+		settings: appconfig.AgentSettings{MaxSteps: 5}}
+	rs, changed, err := s.childModels("cmdc/m1")
+	assert.Require(t, assert.NoErr(t, err))
+	assert.True(t, changed)
+	assert.Eq(t, "command-code/m1", rs.models.Main.Ref())
+}
+
 // TestSubAgentModelParam: the per-call model of the agent tool replaces only
 // the main model of a sub-agent (per-call > agents.model > the parent's); the
 // fallbacks and the compact model stay the parent runtime's resolved ones.

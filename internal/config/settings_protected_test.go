@@ -159,6 +159,7 @@ var protectedClassification = map[string]string{
 	"providers.<id>.prompt_cache":                    "provider_tuning",
 	"providers.<id>.prompt_cache_retention":          "provider_tuning",
 	"providers.<id>.compat":                          "provider_tuning",
+	"providers.<id>.aliases":                         "other_protected",
 	"providers.<id>.retry.max_attempts":              "provider_tuning",
 	"providers.<id>.retry.base_delay":                "provider_tuning",
 	"providers.<id>.retry.max_delay":                 "provider_tuning",

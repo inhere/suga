@@ -118,6 +118,11 @@ type ProviderConfig struct {
 	// Compat (providers.<id>.compat) names gateway adapters applied on top
 	// of the ones matched by base URL and model (llm.ResolveCompat).
 	Compat []string
+	// Aliases (providers.<id>.aliases) are further names this provider answers
+	// to: a model reference "<alias>/<model>" resolves to this provider, whose
+	// ID stays the canonical one (refs, trace, session meta and the model lists
+	// only show it). See ResolveModel.
+	Aliases []string
 	// PromptCacheRetention (providers.<id>.prompt_cache_retention) is how long an
 	// OpenAI Responses backend keeps this prompt's cache: "24h" or "in_memory".
 	// Empty leaves the API default, which an idle session outlives between turns.
@@ -248,6 +253,8 @@ func ReadProviders() (map[string]ProviderConfig, error) {
 		streamRequired, streamRequiredSet := entry["stream_required"].(bool)
 		vision, visionSet := entry["vision"].(bool)
 		user.Compat = normalizeStringList(entry["compat"])
+		// Aliases take both the YAML list form and a comma separated string.
+		user.Aliases = normalizeAliasList(entry["aliases"])
 
 		if err := normalizeThinking(id, &user); err != nil {
 			return nil, err
@@ -288,6 +295,9 @@ func ReadProviders() (map[string]ProviderConfig, error) {
 		if len(user.Compat) > 0 {
 			merged.Compat = user.Compat
 		}
+		if len(user.Aliases) > 0 {
+			merged.Aliases = user.Aliases
+		}
 		merged.PromptCacheRetention = firstNonEmpty(user.PromptCacheRetention, merged.PromptCacheRetention)
 		// The global retry: policy is the default; providers.<id>.retry changes
 		// only the fields it names.
@@ -319,6 +329,12 @@ func ReadProviders() (map[string]ProviderConfig, error) {
 			}
 		}
 		providers[id] = merged
+	}
+	// Aliases are checked once every provider is known: an alias must not shadow
+	// a provider id (the presets are already in the map) and no two providers
+	// may share one.
+	if err := validateProviderAliases(providers); err != nil {
+		return nil, err
 	}
 	return providers, nil
 }
@@ -470,6 +486,8 @@ func intValue(raw any) int {
 // ResolveModel parses "provider/model" or a bare model id. It splits only at
 // the first "/" and only when the prefix is a defined provider; otherwise the
 // whole string is the model id (e.g. "meta/llama-3") served by defaultProvider.
+// The prefix may also be one of a provider's aliases (providers.<id>.aliases):
+// it then stands for that provider, see providerByAlias.
 //
 // A name that is no configured model of a provider listing its models (and a
 // bare name without a default provider) is then looked up loosely, see
@@ -484,6 +502,12 @@ func ResolveModel(ref string, providers map[string]ProviderConfig, defaultProvid
 	if prefix, rest, found := strings.Cut(ref, "/"); found {
 		if _, defined := providers[prefix]; defined {
 			providerID, model, explicit = prefix, rest, true
+		} else if id := providerByAlias(prefix, providers); id != "" {
+			// An alias resolves to the provider that declares it and the rest of the
+			// reference is the model, exactly as if the prefix had been the provider
+			// id. providerID stays the canonical id, so the spec ref (trace, session
+			// meta, footer, model lists) never shows the alias.
+			providerID, model, explicit = id, rest, true
 		}
 	}
 	if model == "" {

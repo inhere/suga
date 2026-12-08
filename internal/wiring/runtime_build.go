@@ -250,6 +250,33 @@ func configuredModelOptions(model string) ([]ModelOption, map[string]appconfig.M
 	return options, specs, nil
 }
 
+// switchableModelSpec looks ref up in the switchable model set (keyed by the
+// official "provider/model" ref). A ref that is not a key may still be a
+// provider alias (providers.<id>.aliases): it goes through ResolveModel, the one
+// reader that knows about aliases, and the official ref it returns is looked up
+// again. ok is false when neither matches.
+func switchableModelSpec(specs map[string]appconfig.ModelSpec, ref string) (appconfig.ModelSpec, bool) {
+	if spec, ok := specs[ref]; ok {
+		return spec, true
+	}
+	// Only a "<prefix>/<model>" reference can name a provider by its alias; a bare
+	// name keeps the old behaviour (not switchable) instead of being loose-matched
+	// across every provider here.
+	if !strings.Contains(ref, "/") {
+		return appconfig.ModelSpec{}, false
+	}
+	providers, err := appconfig.ReadProviders()
+	if err != nil {
+		return appconfig.ModelSpec{}, false
+	}
+	resolved, err := appconfig.ResolveModel(ref, providers, "")
+	if err != nil {
+		return appconfig.ModelSpec{}, false
+	}
+	spec, ok := specs[resolved.Ref()]
+	return spec, ok
+}
+
 func appendSystemPrompt(flagValue string) string {
 	if flagValue != "" {
 		return flagValue

@@ -346,7 +346,9 @@ func (s *subAgents) childModels(perCall string, def *dispatched) (runtimeSetting
 		chosen = spec
 	}
 	if perCall != "" {
-		spec, ok := s.modelSpecs[perCall]
+		// A provider alias in the per-call model resolves through switchableModelSpec,
+		// the same path as :model.
+		spec, ok := switchableModelSpec(s.modelSpecs, perCall)
 		if !ok {
 			return rs, false, fmt.Errorf("agent model: %q is not configured", perCall)
 		}

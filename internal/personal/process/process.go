@@ -647,22 +647,91 @@ const codeImageRejected = "image_rejected"
 // instead of queueing without bound.
 var ErrQueueFull = errors.New("delivery queue is full")
 
-func List(root string) ([]Record, error) {
-	entries, err := os.ReadDir(root)
-	if errors.Is(err, os.ErrNotExist) {
-		return []Record{}, nil
+// Scan is what reading a process directory found: the records it could read and
+// the names of the record files it could not. A read of a record fails now and
+// then on a loaded machine (a swapped-in page that does not come back in time),
+// and such a file must not silently hide a session that is still running (issue
+// suga-t0kp), so ScanDir reports it instead of dropping it like List does.
+// Unreadable is empty in the normal case.
+type Scan struct {
+	Records []Record
+	// Unreadable holds the file names below root of the record files that could
+	// not be read (sorted). Their content is unknown: the session behind one of
+	// them may well be online.
+	Unreadable []string
+}
+
+// How a record file is read: one failed read can be a transient error of a
+// loaded machine, so it is retried a few times before the file is reported as
+// unreadable. The interval stays short: a directory listing of `suga ps` pays
+// it only for a file that really fails.
+const (
+	recordReadAttempts = 3
+	recordReadInterval = 20 * time.Millisecond
+)
+
+// recordReader reads one record file. ScanDir and readFileWith take it as a
+// parameter, so a test can reproduce a failed read on every platform (a
+// permission problem and a locked file behave differently per OS, the
+// classification does not).
+type recordReader func(path string) ([]byte, error)
+
+// readFileWith reads one record file with read, retrying a failed read
+// recordReadAttempts times in total. os.ErrNotExist is returned as it is: a
+// record removed in the meantime belongs to a session that exited, which is a
+// normal "not online" and not a read failure.
+func readFileWith(path string, read recordReader) ([]byte, error) {
+	for attempt := 0; ; attempt++ {
+		data, err := read(path)
+		if err == nil || errors.Is(err, os.ErrNotExist) || attempt+1 >= recordReadAttempts {
+			return data, err
+		}
+		time.Sleep(recordReadInterval)
 	}
+}
+
+// List returns the records of the sessions that run right now. A record file
+// whose read fails is left out: a listing (`suga ps`, gc, the short-name lookup)
+// must not fail as a whole over one bad file. A caller that has to tell "no such
+// session" from "cannot tell right now" reads the directory through ScanDir and
+// resolves with ResolveScan.
+func List(root string) ([]Record, error) {
+	scan, err := ScanDir(root)
 	if err != nil {
 		return nil, err
 	}
+	return scan.Records, nil
+}
+
+// ScanDir reads the session records of root, keeping the records that could be
+// read and naming the record files that could not: the caller decides what a
+// failed read means for its question (see ResolveScan).
+func ScanDir(root string) (Scan, error) { return scanDirWith(root, os.ReadFile) }
+
+// scanDirWith is ScanDir with the record reader the reads go through.
+func scanDirWith(root string, read recordReader) (Scan, error) {
+	entries, err := os.ReadDir(root)
+	if errors.Is(err, os.ErrNotExist) {
+		return Scan{Records: []Record{}}, nil
+	}
+	if err != nil {
+		return Scan{}, err
+	}
 	records := make([]Record, 0)
+	unreadable := make([]string, 0)
 	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+		// A name ending in .json that cannot be read as a file (a directory among
+		// them) is reported like any other unreadable record: it is not dropped
+		// silently, and nothing is removed on the strength of a name alone.
+		if !strings.HasSuffix(entry.Name(), ".json") {
 			continue
 		}
 		path := filepath.Join(root, entry.Name())
-		data, err := os.ReadFile(path)
+		data, err := readFileWith(path, read)
 		if err != nil {
+			if !errors.Is(err, os.ErrNotExist) {
+				unreadable = append(unreadable, entry.Name())
+			}
 			continue
 		}
 		var record Record
@@ -681,7 +750,8 @@ func List(root string) ([]Record, error) {
 		records = append(records, record)
 	}
 	sort.Slice(records, func(i, j int) bool { return records[i].SessionID < records[j].SessionID })
-	return records, nil
+	sort.Strings(unreadable)
+	return Scan{Records: records, Unreadable: unreadable}, nil
 }
 
 func Send(record Record, request Request) (Response, error) {
@@ -826,3 +896,27 @@ func Resolve(records []Record, selector string) (Record, error) {
 }
 
 var ErrAmbiguous = errors.New("session selector matches multiple processes")
+
+// ErrRecordUnreadable is what ResolveScan reports when a selector matches none
+// of the records that could be read while some record files of the directory
+// could not be read at all: the session the selector names may be behind one of
+// them, so the answer is "ask again", never "not online" (issue suga-t0kp).
+var ErrRecordUnreadable = errors.New("session record cannot be read right now, try again")
+
+// ResolveScan resolves selector against a scanned directory: Resolve over the
+// records that could be read, with one difference. A selector that matches none
+// of them while some record files could not be read gets ErrRecordUnreadable
+// instead of ErrNotOnline, because the target may be one of those files; an
+// ambiguous selector stays ambiguous (the target is certainly online), and an
+// empty one stays a plain ErrNotOnline (it is a caller error, not a missing
+// session).
+func ResolveScan(scan Scan, selector string) (Record, error) {
+	record, err := Resolve(scan.Records, selector)
+	switch {
+	case err == nil:
+		return record, nil
+	case len(scan.Unreadable) == 0, strings.TrimSpace(selector) == "", !errors.Is(err, ErrNotOnline):
+		return record, err
+	}
+	return Record{}, fmt.Errorf("%w (%s)", ErrRecordUnreadable, strings.Join(scan.Unreadable, ", "))
+}

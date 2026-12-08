@@ -118,6 +118,7 @@ providers:
       type: openai
       base_url: "${MY_GATEWAY_BASE_URL}"
       api_key: "${MY_GATEWAY_API_KEY}"
+      aliases: [gw, my-gw]   # 之后可直接写 gw/my-model（等价于 my-gateway/my-model）
       # headers: {x-session: "{{session_id}}"}
   ```
 

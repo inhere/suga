@@ -116,6 +116,7 @@ Details: [references/config.md](skills/suga-guide/references/config.md) (every k
       type: openai
       base_url: "${MY_GATEWAY_BASE_URL}"
       api_key: "${MY_GATEWAY_API_KEY}"
+      aliases: [gw, my-gw]   # afterwards gw/my-model means my-gateway/my-model
       # headers: {x-session: "{{session_id}}"}
   ```
 
