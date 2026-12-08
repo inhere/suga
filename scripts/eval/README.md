@@ -326,6 +326,20 @@ timing (turn + compaction + overhead = duration; provider faults are inside turn
 后续回合父提示量（`turn_parent_prompt[1:]` 之和）、末回合上下文、总提示量（stats）、`cost_usd`、`agent_calls`、`post_agent_reads`、子会话占比%
 （子提示量 / (父 + 子)）。没有任何结果带这些字段时 `compare.md` 逐字不变（`TestCompareMdUnchangedWithoutSubagentFields` 守住）。
 
+### 子 agent 价值评测（suag-cwyp）
+
+设计 `docs/design/2026-12-08-subagent-value-eval-design.md`，计划 `docs/plans/2026-12-08-subagent-value-eval-plan.md`。
+
+- 任务（均为仓库模式、显式 `timeout: 25m`，提示词不提子 agent，后一轮追问前一轮答案；判分期望值的核实记录见各目录 `VERIFY.md`）：
+  - `multi-survey-fix-glob`（ref `f1676ff`，3 轮：调研 → 追问 → 用 `repo-fix-glob` 的问题修复，沿用其验收测试）
+  - `multi-survey-model-type`（ref `6f792b6`，3 轮：调研 → 追问 → 实现 `repo-feat-model-type` 的需求，沿用其验收测试）
+  - `multi-module-qa`（ref `v0.64.0`，5 轮只读问答，期望值只在 Go 代码里出现）
+  - 对照：`explore-callers`
+- variant 在 `variants/subagent-value/`：`off`（`agents.enabled: false`）、`on`（默认）、`on-cheap`（`opencode-go/deepseek-v4.1-flash`）、
+  `on-cheap-hy`（`opencode-go/hy4-flash`）、`on-hint`（`workspace/AGENTS.md` 鼓励派 explore，预跑中 `on` 平均派发不到 1 次时才用）。
+- 跑法：每个（任务, variant）单独一次 `--variant variants/subagent-value/<v> --repeat 3 --timeout 25m --out tmp/eval/value-full/<任务>/<v>`，
+  再用 `eval compare <.../off> <.../<v>>` 逐对比较；`TestValueEvalTasksLoad` 守住任务与 variant 可加载。
+
 ## variant 对比
 
 `--variant <dir>`（可重复，仅 suga）让你用同一批任务在多个配置/规则下对比：每个任务对每个 variant 各跑

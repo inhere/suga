@@ -237,3 +237,52 @@ func TestSetConfigKey(t *testing.T) {
 	assert.NotNil(t, cfg["context"].(map[string]any)["idle_after"])
 	assert.Err(t, setConfigKey(cfg, "no-equals"))
 }
+
+// TestValueEvalTasksLoad keeps the sub-agent value eval inputs loadable: the
+// three multi-turn tasks (repo snapshot, turn count, the 25m timeout the
+// plan sets so the task's own timeout does not cut a multi-turn run short)
+// and the five variants (suag-cwyp).
+func TestValueEvalTasksLoad(t *testing.T) {
+	tasks := map[string]struct {
+		ref   string
+		turns int
+	}{
+		"multi-survey-fix-glob":   {ref: "f1676ff", turns: 3},
+		"multi-survey-model-type": {ref: "6f792b6", turns: 3},
+		"multi-module-qa":         {ref: "v0.64.0", turns: 5},
+	}
+	for name, want := range tasks {
+		t.Run(name, func(t *testing.T) {
+			task, err := loadTask(filepath.Join("testdata", "tasks", name))
+			assert.Require(t, assert.NoErr(t, err))
+			assert.NotNil(t, task.Repo)
+			assert.Eq(t, want.ref, task.Repo.Ref)
+			assert.Len(t, task.Prompts, want.turns)
+			assert.Eq(t, 25*time.Minute, task.effectiveTimeout(10*time.Minute))
+		})
+	}
+
+	// agents is the config overlay of each variant: nil = no agents key.
+	variants := map[string]map[string]any{
+		"off":         {"enabled": false},
+		"on":          nil,
+		"on-cheap":    {"model": "opencode-go/deepseek-v4.1-flash"},
+		"on-cheap-hy": {"model": "opencode-go/hy4-flash"},
+		"on-hint":     nil,
+	}
+	for name, agents := range variants {
+		t.Run("variant "+name, func(t *testing.T) {
+			v, err := loadVariant(filepath.Join("variants", "subagent-value", name))
+			assert.Require(t, assert.NoErr(t, err))
+			got, _ := v.Config["agents"].(map[string]any)
+			if agents == nil {
+				assert.Nil(t, got)
+			} else {
+				assert.Eq(t, agents, got)
+			}
+			if name == "on-hint" {
+				assert.NotEmpty(t, v.WorkDir) // workspace/AGENTS.md carries the hint
+			}
+		})
+	}
+}
