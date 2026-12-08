@@ -1,0 +1,529 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "commit": "61eebcb2ad9bd645bea855ad13095cd9de6e7598",
+  "subject_path": "docs/design/2026-12-08-subagent-definitions-design.md",
+  "document_revision": "0.2"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1,
+  2
+ ],
+ "required_sections": [
+  "修订记录",
+  "背景与目标",
+  "名词",
+  "范围与非目标",
+  "已确认事实与规范",
+  "总体方案",
+  "架构",
+  "关键流程",
+  "安全、数据、运维与回滚",
+  "决策",
+  "待确认事项",
+  "结论与人工计划 Gate"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "e1dfc492409a0b9a45733cee7726b344397e3f54",
+    "subject_path": "docs/design/2026-12-08-subagent-definitions-design.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-08-subagent-definitions-design.md",
+    "docs/review/2026-12-08-subagent-definitions/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-08-subagent-definitions/standards-review.md",
+    "source_report_commit_oid": "61eebcb2ad9bd645bea855ad13095cd9de6e7598",
+    "source_report_blob_oid": "d75c38853a1055337c391b3c900d2387aa037cbe",
+    "direct_repo_paths": [
+     "docs/design/2026-12-08-subagent-definitions-design.md",
+     "docs/review/2026-12-08-subagent-definitions/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "定义只能收窄能力",
+    "无定义时 schema 逐字不变",
+    "子 agent 不超出内置类型上限"
+   ],
+   "findings": [
+    {
+     "finding_id": "M-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "定义加载归属，避免 wiring 重做",
+     "impact": "定义加载归属，避免 wiring 重做",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "M-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "runtime.go 行数归属",
+     "impact": "runtime.go 行数归属",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "M-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "manifest 的 agent schema 站点",
+     "impact": "manifest 的 agent schema 站点",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "M-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "可派发判定与派发校验不一致",
+     "impact": "可派发判定与派发校验不一致",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "M-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "scope freeze 接口面与 thinking",
+     "impact": "scope freeze 接口面与 thinking",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "M-6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "验收清单",
+     "impact": "验收清单",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "M-7",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "空交集与 enum 截断",
+     "impact": "空交集与 enum 截断",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "M-8",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "上限 20 的依据",
+     "impact": "上限 20 的依据",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "e1dfc492409a0b9a45733cee7726b344397e3f54",
+    "subject_path": "docs/design/2026-12-08-subagent-definitions-design.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-08-subagent-definitions-design.md",
+    "docs/review/2026-12-08-subagent-definitions/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-08-subagent-definitions/spec-review.md",
+    "source_report_commit_oid": "61eebcb2ad9bd645bea855ad13095cd9de6e7598",
+    "source_report_blob_oid": "515e231749eff16c7022e91b427d87c86c12cdc4",
+    "direct_repo_paths": [
+     "docs/design/2026-12-08-subagent-definitions-design.md",
+     "docs/review/2026-12-08-subagent-definitions/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "定义只能收窄能力",
+    "无定义时 schema 逐字不变",
+    "子 agent 不超出内置类型上限"
+   ],
+   "findings": [
+    {
+     "finding_id": "S-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "定义模型未按可切换集合归一化",
+     "impact": "定义模型未按可切换集合归一化",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "S-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "thinking 无通路",
+     "impact": "thinking 无通路",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "S-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "ACP 每回合重载",
+     "impact": "ACP 每回合重载",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "S-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "加载归属与字段",
+     "impact": "加载归属与字段",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "S-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "白名单交集为空",
+     "impact": "白名单交集为空",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "S-6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "项目定义自动进入 schema 的信任论证",
+     "impact": "项目定义自动进入 schema 的信任论证",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "S-7",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-8",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-9",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-10",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "S-11",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "61eebcb2ad9bd645bea855ad13095cd9de6e7598",
+    "subject_path": "docs/design/2026-12-08-subagent-definitions-design.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r2",
+   "session_id": "reviewer-standards-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-08-subagent-definitions-design.md",
+    "docs/review/2026-12-08-subagent-definitions/standards-review-r2.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-08-subagent-definitions/standards-review-r2.md",
+    "source_report_commit_oid": "c667f98cf064af29f50215b9993b99726c0e797e",
+    "source_report_blob_oid": "2ec44a97b4f2b69756fdee8cbbdb754ac4324aca",
+    "direct_repo_paths": [
+     "docs/design/2026-12-08-subagent-definitions-design.md",
+     "docs/review/2026-12-08-subagent-definitions/standards-review-r2.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "定义只能收窄能力",
+    "无定义时 schema 逐字不变",
+    "子 agent 不超出内置类型上限"
+   ],
+   "findings": [
+    {
+     "finding_id": "N-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "流程图与受影响项目措辞",
+     "impact": "流程图与受影响项目措辞",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "N-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "可派发判定唯一归属与 manifest 输入",
+     "impact": "可派发判定唯一归属与 manifest 输入",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "N-3",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "--no-project-rules 列入接口面",
+     "impact": "--no-project-rules 列入接口面",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "61eebcb2ad9bd645bea855ad13095cd9de6e7598",
+    "subject_path": "docs/design/2026-12-08-subagent-definitions-design.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r2",
+   "session_id": "reviewer-spec-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-08-subagent-definitions-design.md",
+    "docs/review/2026-12-08-subagent-definitions/spec-review-r2.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-08-subagent-definitions/spec-review-r2.md",
+    "source_report_commit_oid": "c667f98cf064af29f50215b9993b99726c0e797e",
+    "source_report_blob_oid": "8442b2593d6eb078772a1848a2e87d69351f5502",
+    "direct_repo_paths": [
+     "docs/design/2026-12-08-subagent-definitions-design.md",
+     "docs/review/2026-12-08-subagent-definitions/spec-review-r2.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "定义只能收窄能力",
+    "无定义时 schema 逐字不变",
+    "子 agent 不超出内置类型上限"
+   ],
+   "findings": [
+    {
+     "finding_id": "R2-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "chat/run 无条件加载",
+     "impact": "chat/run 无条件加载",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R2-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Dispatch 类型与 Resolve Flags",
+     "impact": "Dispatch 类型与 Resolve Flags",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    }
+   ],
+   "verdict": "PASS"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "总体方案",
+   "to": "架构"
+  },
+  {
+   "from": "总体方案",
+   "to": "关键流程"
+  },
+  {
+   "from": "决策",
+   "to": "结论与人工计划 Gate"
+  }
+ ],
+ "global_invariants": [
+  "定义只能收窄能力",
+  "无定义时 schema 逐字不变",
+  "子 agent 不超出内置类型上限"
+ ],
+ "open_core_blockers": [],
+ "status": "PASS"
+}
