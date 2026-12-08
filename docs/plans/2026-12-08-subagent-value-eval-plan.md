@@ -42,7 +42,7 @@
 
 | capability_id | required_capability | searched_candidates | direct_reuse | thin_adapter_or_owner_extension | decision | proven_gap | duplication_and_lifecycle_risk |
 |---|---|---|---|---|---|---|---|
-| CAP-01 | 读父/子会话 trace | `runCmd(... "inspect","trace",sid,"--json")` 已用于 `firstMainCall`（`scripts/eval/trace.go:21`） | 是 | 新解析函数复用同一取 trace 调用 | OWNER_EXTENSION | none | 同一文件族内扩展 |
+| CAP-01 | 读父/子会话 trace | `runCmd(... "inspect","trace",sid,"--json")` 已用于 `firstMainCall`（`scripts/eval/trace.go:21`） | 是 | 新解析函数复用同一取 trace 调用，放同包新文件 `subagent_metrics.go`（同一 owner `scripts/eval` 包，不是新 Module；`main.go` 已 840 行，避免逼近 1000 行上限） | OWNER_EXTENSION | none | 同一文件族内扩展 |
 | CAP-02 | 多轮、仓库模式、variant、repeat | `scripts/eval` 现有 `prompts`、`repo`、`acceptance`、`--variant`、`--repeat` | 是 | 无 | DIRECT_REUSE | none | 无 |
 | CAP-03 | 汇总列 | `compare.md` 生成（`compare.go`）、`cachebucket.go` 先例 | 是 | 增列 | OWNER_EXTENSION | none | 无 |
 | CAP-04 | 端到端测试 | `TestVariantEndToEnd`（`variant_test.go`，假 suga 二进制 + `runTaskSet`） | 是 | 假二进制按会话输出 trace | OWNER_EXTENSION | none | 无 |
@@ -51,7 +51,7 @@
 
 | candidate_id | capability_id | proposed_module | searched_candidates | direct_reuse_gap | thin_adapter_or_owner_extension_gap | proven_gap | unique_owner_and_lifecycle | deletion_or_merge_handling |
 |---|---|---|---|---|---|---|---|---|
-| NM-01 | CAP-01 | `scripts/eval/subagent_metrics.go`（同包新文件） | `trace.go`（68 行，只有首调用与故障耗时）、`main.go`（840 行） | 无按回合/工具事件解析 | 放进 `main.go` 会逼近 1000 行上限 | 单文件行数（AGENTS.md） | `scripts/eval` 包内，随评测运行器 | 若后续合并进 `trace.go` 直接移动 |
+| NONE | none | none | none | none | none | none | none | none |
 
 ### Rejected new tools
 
