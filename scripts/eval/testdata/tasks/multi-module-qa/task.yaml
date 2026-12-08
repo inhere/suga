@@ -40,13 +40,13 @@ prompts:
     - 每一节都必须写出该环节的关键函数名 / 常量名（就是你在各轮回答里给出的那些），不要只写文件名；
     - 最后一句话概括“新段保留的粒度”。
 checks:
-  # 第 1 轮：整体流程的触发与入口
+  # 第 1 轮：整体流程的触发与入口（问题 1 与问题 4）
   - {type: answer_contains, text: "ConsolidateIdle", turn: 1}
   - {type: answer_contains, text: "writeHandoff", turn: 1}
-  # 第 2 轮：阈值与预留
+  # 第 2 轮：阈值与预留（问题里的函数名与常量名）
   - {type: answer_contains, text: "compactLimits", turn: 2}
   - {type: answer_contains, text: "defaultReserveTokens", turn: 2}
-  # 第 3 轮：新段从哪条消息开始
+  # 第 3 轮：新段从哪条消息开始、能否全部丢弃
   - {type: answer_contains, text: "validCut", turn: 3}
   - {type: answer_contains, text: "validEnd", turn: 3}
   # 第 4 轮：注入消息的保留与摘要渲染时的排除
