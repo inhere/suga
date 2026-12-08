@@ -202,6 +202,7 @@ var configKeyDescriptions = map[string]string{
 	"providers.<id>.prompt_cache":           "仅 anthropic 类型：加 cache_control 断点",
 	"providers.<id>.prompt_cache_retention": "仅 openai-responses 类型：in_memory / 24h，prompt 缓存保留多久",
 	"providers.<id>.compat":                 "网关适配名列表，自动匹配不上时追加",
+	"providers.<id>.aliases":                "provider 的别名列表，<别名>/<model> 与正式 id 等价；正式 id 仍是 ref、trace 与模型列表里的唯一写法（受保护键）",
 
 	"providers.<id>.models.<name>.model_id":          "请求里实际发送的模型 id，便于用短名引用长 id（受保护键）",
 	"providers.<id>.models.<name>.type":              "该模型自己的协议类型（受保护键）",

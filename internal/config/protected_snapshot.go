@@ -36,7 +36,7 @@ const (
 	// protectedGeneration is the generation of the protected key table. Bump it
 	// when a key becomes protected and register the pattern in
 	// protectedPatternSince, so upgrading does not report that key as changed.
-	protectedGeneration = 2
+	protectedGeneration = 3
 )
 
 // protectedPatternSince maps a protected pattern to the generation that made it
@@ -45,6 +45,7 @@ const (
 // generation 1.
 var protectedPatternSince = map[string]int{
 	"providers.<id>.models.<name>.model_id": 2,
+	"providers.<id>.aliases":                3,
 }
 
 // errProtectedSnapshotUnreadable marks a snapshot that exists but cannot be

@@ -364,6 +364,11 @@ var providerKeyDescriptors = map[string]ConfigKey{
 	// prompt's cache (in_memory | 24h); empty leaves the API default.
 	"prompt_cache_retention": {Pattern: "providers.<id>.prompt_cache_retention", Type: ConfigTypeEnum, Writable: true, Reader: "providers"},
 	"compat":                 {Pattern: "providers.<id>.compat", Type: ConfigTypeStringList, Writable: true, Reader: "providers"},
+	// aliases is Protected: a new alias makes every reference whose prefix was no
+	// provider id (so far read as a whole model id of the default provider) start
+	// resolving to another provider, so a session-side write could redirect
+	// requests.
+	"aliases": {Pattern: "providers.<id>.aliases", Type: ConfigTypeStringList, Writable: true, Reader: "providers", Protected: true},
 }
 
 var providerModelKeyDescriptors = map[string]ConfigKey{
