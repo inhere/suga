@@ -53,6 +53,9 @@ func manifestIsolatedWorkspace(t *testing.T, defs map[string]string) (root strin
 	// The manifest reports the language it resolved (setting, resolved, source):
 	// pin it, so the golden does not depend on the machine's locale.
 	t.Setenv("SUGA_LANGUAGE", "zh")
+	// A host running suga as an agent (gofer jobs) sets the appended system
+	// prompt; it would land in the manifest's context section.
+	t.Setenv("SUGA_APPEND_SYSTEM_PROMPT", "")
 	t.Chdir(workspace)
 	assert.NoErr(t, gkconfig.Set("workspace", workspace))
 	assert.NoErr(t, gkconfig.Set("model", "openai/gpt-4o"))

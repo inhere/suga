@@ -61,7 +61,7 @@ func TestSubAgentModelParamAlias(t *testing.T) {
 	assert.Require(t, assert.NoErr(t, err))
 	s := &subAgents{workspace: workspace, ruleCWD: workspace, modelSpecs: specs,
 		settings: appconfig.AgentSettings{MaxSteps: 5}}
-	rs, changed, err := s.childModels("cmdc/m1")
+	rs, changed, err := s.childModels("cmdc/m1", nil)
 	assert.Require(t, assert.NoErr(t, err))
 	assert.True(t, changed)
 	assert.Eq(t, "command-code/m1", rs.models.Main.Ref())

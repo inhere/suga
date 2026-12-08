@@ -253,8 +253,8 @@
       "limit_bytes": 8192
     },
     "append_prompt": {
-      "bytes": 101,
-      "tokens": 30
+      "bytes": 0,
+      "tokens": 0
     },
     "host_context": {
       "bytes": 0,
