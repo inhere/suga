@@ -1,9 +1,9 @@
 package lineedit
 
-// One Enter press that a terminal reports twice (suga-p15k, xhen-kk95): a
-// terminal in win32-input-mode reports the key as a record, and where it also
-// hands the plain byte of the same press over, that byte used to be a submit of
-// its own - an empty line that the editor echoed as one more blank row.
+// One Enter press that a console reports as more than one key (suga-p15k,
+// xhen-kk95): a console ends a typed line with CRLF, and win32-input-mode reports
+// those two halves as Enter and Ctrl+Enter. Read as two keys, the second one put a
+// line break into the input line right after the submit - one more blank row.
 
 import (
 	"testing"
