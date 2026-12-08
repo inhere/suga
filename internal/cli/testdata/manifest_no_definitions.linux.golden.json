@@ -1,0 +1,607 @@
+{
+  "version": "dev",
+  "language": {
+    "setting": "zh",
+    "resolved": "zh",
+    "source": "env"
+  },
+  "models": {
+    "main": {
+      "provider": "openai",
+      "model": "gpt-4o",
+      "context_window": 128000,
+      "vision": true
+    }
+  },
+  "tools": [
+    {
+      "name": "agent",
+      "category": "other",
+      "read_only": true,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "file_edit",
+      "category": "edit",
+      "read_only": false,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": true
+    },
+    {
+      "name": "file_find",
+      "category": "search",
+      "read_only": true,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "file_grep",
+      "category": "search",
+      "read_only": true,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "file_list",
+      "category": "read",
+      "read_only": true,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "file_read",
+      "category": "read",
+      "read_only": true,
+      "external": false,
+      "rereadable": true,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "file_refs",
+      "category": "search",
+      "read_only": true,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "file_remove",
+      "category": "delete",
+      "read_only": false,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": true
+    },
+    {
+      "name": "file_symbols",
+      "category": "read",
+      "read_only": true,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "file_write",
+      "category": "edit",
+      "read_only": false,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": true
+    },
+    {
+      "name": "memory",
+      "category": "edit",
+      "read_only": false,
+      "external": false,
+      "rereadable": false,
+      "agent_state": true,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "recall",
+      "category": "search",
+      "read_only": true,
+      "external": false,
+      "rereadable": true,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "session_message",
+      "category": "other",
+      "read_only": true,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "session_search",
+      "category": "search",
+      "read_only": true,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "session_timeline",
+      "category": "search",
+      "read_only": true,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "shell_exec",
+      "category": "execute",
+      "read_only": false,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": true
+    },
+    {
+      "name": "skill",
+      "category": "read",
+      "read_only": true,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "suga_manifest",
+      "category": "read",
+      "read_only": true,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "task",
+      "category": "other",
+      "read_only": false,
+      "external": false,
+      "rereadable": false,
+      "agent_state": true,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "update_plan",
+      "category": "think",
+      "read_only": true,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
+      "name": "web_fetch",
+      "category": "fetch",
+      "read_only": true,
+      "external": true,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    }
+  ],
+  "mcp_servers": [],
+  "preferred_tools": [],
+  "skills": {
+    "roots": [
+      "\u003croot\u003e/workspace/.agents/skills",
+      "\u003croot\u003e/workspace/skills",
+      "\u003croot\u003e/home/skills",
+      "\u003croot\u003e/home/.agents/skills"
+    ],
+    "count": 1,
+    "skipped": [],
+    "shadowed": []
+  },
+  "context": {
+    "system_prompt": {
+      "bytes": 3559,
+      "tokens": 890
+    },
+    "environment": {
+      "bytes": 0,
+      "tokens": 0
+    },
+    "rules": {
+      "bytes": 0,
+      "tokens": 0,
+      "limit_bytes": 32768
+    },
+    "memory_index": {
+      "bytes": 644,
+      "tokens": 206,
+      "limit_bytes": 8192
+    },
+    "skills": {
+      "bytes": 294,
+      "tokens": 82,
+      "limit_bytes": 8192
+    },
+    "append_prompt": {
+      "bytes": 0,
+      "tokens": 0
+    },
+    "host_context": {
+      "bytes": 0,
+      "tokens": 0
+    },
+    "deferred_tools": {
+      "bytes": 0,
+      "tokens": 0,
+      "note": "no MCP server is started by this command; a session lists deferred tools (native and MCP) when it has some"
+    },
+    "total_bytes": 0,
+    "total_tokens": 0,
+    "over_budget": []
+  },
+  "memory": [
+    {
+      "scope": "user",
+      "backend": "files",
+      "reason": "default",
+      "location": "\u003croot\u003e/home/memory/user",
+      "replaceable": true,
+      "trusted": false
+    },
+    {
+      "scope": "project:\u003cscope\u003e",
+      "backend": "files",
+      "reason": "config",
+      "location": "\u003croot\u003e/home/projects/workspace-\u003chash\u003e/memory",
+      "replaceable": true,
+      "trusted": false
+    }
+  ],
+  "output": {
+    "inline_bytes": 8000,
+    "spill_bytes": 1048576,
+    "sessions_dir": "\u003croot\u003e/home/sessions"
+  },
+  "read_roots": [],
+  "taint": {
+    "taint_tools": [],
+    "taint_on_spill": [
+      "shell_exec"
+    ]
+  },
+  "write_policy": {
+    "memory_write": "auto",
+    "memory_write_tainted": "ask"
+  },
+  "approval_rules": {
+    "enabled": true,
+    "user": {
+      "path": "\u003croot\u003e/home/approval-rules.yaml",
+      "effective_rules": 0,
+      "ignored": []
+    },
+    "project": {
+      "path": "\u003croot\u003e/workspace/.suga/approval-rules.yaml",
+      "effective_rules": 0,
+      "ignored": [],
+      "trust_reason": "project rule file is not present"
+    },
+    "defaults": {
+      "tools_approval": "ask"
+    }
+  },
+  "nudge_rules": [
+    {
+      "name": "promise-zh",
+      "kind": "promise",
+      "source": "builtin"
+    },
+    {
+      "name": "promise-en",
+      "kind": "promise",
+      "source": "builtin"
+    },
+    {
+      "name": "unverified-write",
+      "kind": "unverified_write",
+      "source": "builtin"
+    },
+    {
+      "name": "plan-open",
+      "kind": "plan_open",
+      "source": "builtin"
+    }
+  ],
+  "output_rules": [
+    {
+      "name": "go-build",
+      "source": "builtin"
+    },
+    {
+      "name": "go-vet",
+      "source": "builtin"
+    },
+    {
+      "name": "go-test",
+      "source": "builtin"
+    },
+    {
+      "name": "cargo-test",
+      "source": "builtin"
+    },
+    {
+      "name": "tsc",
+      "source": "builtin"
+    },
+    {
+      "name": "eslint",
+      "source": "builtin"
+    },
+    {
+      "name": "js-test",
+      "source": "builtin"
+    },
+    {
+      "name": "ruff-check",
+      "source": "builtin"
+    },
+    {
+      "name": "mypy",
+      "source": "builtin"
+    },
+    {
+      "name": "pytest",
+      "source": "builtin"
+    },
+    {
+      "name": "maven",
+      "source": "builtin"
+    },
+    {
+      "name": "gradle",
+      "source": "builtin"
+    },
+    {
+      "name": "git-log",
+      "source": "builtin"
+    },
+    {
+      "name": "git-diff",
+      "source": "builtin"
+    },
+    {
+      "name": "git-status",
+      "source": "builtin"
+    },
+    {
+      "name": "grep",
+      "source": "builtin"
+    },
+    {
+      "name": "docker-build",
+      "source": "builtin"
+    },
+    {
+      "name": "docker-compose-build",
+      "source": "builtin"
+    },
+    {
+      "name": "docker-compose-up",
+      "source": "builtin"
+    },
+    {
+      "name": "make",
+      "source": "builtin"
+    },
+    {
+      "name": "gh-readonly",
+      "source": "builtin"
+    },
+    {
+      "name": "phpunit",
+      "source": "builtin"
+    },
+    {
+      "name": "pest",
+      "source": "builtin"
+    },
+    {
+      "name": "flutter-test",
+      "source": "builtin"
+    },
+    {
+      "name": "dart-analyze",
+      "source": "builtin"
+    },
+    {
+      "name": "flutter-build",
+      "source": "builtin"
+    },
+    {
+      "name": "dart-pub-get",
+      "source": "builtin"
+    }
+  ],
+  "output_rule_skips": [],
+  "lang_rules": [
+    {
+      "name": "Go",
+      "exts": [
+        ".go"
+      ],
+      "source": "code",
+      "blocks": "code",
+      "ctags": true,
+      "approx": false
+    },
+    {
+      "name": "JavaScript/TypeScript",
+      "exts": [
+        ".ts",
+        ".tsx",
+        ".mts",
+        ".cts",
+        ".js",
+        ".jsx",
+        ".mjs",
+        ".cjs"
+      ],
+      "source": "builtin",
+      "blocks": "brace",
+      "ctags": true,
+      "approx": true
+    },
+    {
+      "name": "Python",
+      "exts": [
+        ".py",
+        ".pyi"
+      ],
+      "source": "builtin",
+      "blocks": "indent",
+      "ctags": true,
+      "approx": true
+    },
+    {
+      "name": "Java",
+      "exts": [
+        ".java"
+      ],
+      "source": "builtin",
+      "blocks": "brace",
+      "ctags": true,
+      "approx": true
+    },
+    {
+      "name": "PHP",
+      "exts": [
+        ".php"
+      ],
+      "source": "code",
+      "blocks": "code",
+      "ctags": true,
+      "approx": true
+    },
+    {
+      "name": "YAML",
+      "exts": [
+        ".yaml",
+        ".yml"
+      ],
+      "source": "code",
+      "blocks": "code",
+      "ctags": false,
+      "approx": false
+    },
+    {
+      "name": "TOML",
+      "exts": [
+        ".toml"
+      ],
+      "source": "code",
+      "blocks": "code",
+      "ctags": false,
+      "approx": false
+    },
+    {
+      "name": "C#",
+      "exts": [
+        ".cs"
+      ],
+      "source": "builtin",
+      "blocks": "brace",
+      "ctags": true,
+      "approx": true
+    },
+    {
+      "name": "Kotlin",
+      "exts": [
+        ".kt",
+        ".kts"
+      ],
+      "source": "builtin",
+      "blocks": "brace",
+      "ctags": true,
+      "approx": true
+    },
+    {
+      "name": "Ruby",
+      "exts": [
+        ".rb",
+        ".rake"
+      ],
+      "source": "builtin",
+      "blocks": "end_keyword",
+      "ctags": true,
+      "approx": true
+    },
+    {
+      "name": "C/C++",
+      "exts": [
+        ".c",
+        ".h",
+        ".cc",
+        ".cpp",
+        ".cxx",
+        ".hpp",
+        ".hh"
+      ],
+      "source": "builtin",
+      "blocks": "brace",
+      "ctags": true,
+      "approx": true
+    },
+    {
+      "name": "Dart",
+      "exts": [
+        ".dart"
+      ],
+      "source": "builtin",
+      "blocks": "brace",
+      "ctags": true,
+      "approx": true
+    }
+  ],
+  "lang_rule_skips": [],
+  "tool_conflicts": []
+}

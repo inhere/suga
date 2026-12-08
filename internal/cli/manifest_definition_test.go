@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -26,8 +27,11 @@ import (
 const manifestGoldenEnv = "SUGA_WRITE_MANIFEST_GOLDEN"
 
 // manifestNoDefinitionsGolden is the output of the baseline build; the file name
-// says what the workspace held when it was recorded.
-const manifestNoDefinitionsGolden = "manifest_no_definitions.golden.json"
+// says what the workspace held when it was recorded. There is one per platform:
+// the tool set and the system prompt differ (session_message is not registered on
+// Windows, which also adds its own append_prompt), so each was recorded from the
+// baseline on its own platform.
+var manifestNoDefinitionsGolden = "manifest_no_definitions." + runtime.GOOS + ".golden.json"
 
 // manifestIsolatedWorkspace prepares one run of `inspect manifest` outside any
 // repository: a fresh workspace (no project rules, no .suga/agents unless defs
@@ -152,6 +156,10 @@ func TestManifestNoDefinitions(t *testing.T) {
 	// Absolute, because each subtest moves to its own workspace.
 	golden, err := filepath.Abs(filepath.Join("testdata", manifestNoDefinitionsGolden))
 	assert.Require(t, assert.NoErr(t, err))
+	if _, err := os.Stat(golden); err != nil && os.Getenv(manifestGoldenEnv) == "" {
+		// Recorded for linux and windows only; other platforms have no baseline.
+		t.Skipf("no baseline manifest for %s", runtime.GOOS)
+	}
 	t.Run("no definition: the baseline output", func(t *testing.T) {
 		root := manifestIsolatedWorkspace(t, nil)
 		got := normalizeManifest(t, manifestJSON(t), root)
