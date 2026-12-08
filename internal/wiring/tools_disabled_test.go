@@ -106,7 +106,7 @@ func TestDisabledToolsSubAgentRegistry(t *testing.T) {
 	t.Run("web_fetch is missing from explore", func(t *testing.T) {
 		resetConfig(t)
 		disabledToolsConfig(t, "web_fetch")
-		reg, err := (&subAgents{workspace: workspace}).toolRegistry(native.AgentExplore)
+		reg, err := (&subAgents{workspace: workspace}).toolRegistry(native.AgentExplore, nil)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.False(t, slices.Contains(reg.List(), "web_fetch"))
 		assert.True(t, slices.Contains(reg.List(), "file_read"))
@@ -114,7 +114,7 @@ func TestDisabledToolsSubAgentRegistry(t *testing.T) {
 
 	t.Run("the list keeps them when empty", func(t *testing.T) {
 		resetConfig(t)
-		reg, err := (&subAgents{workspace: workspace}).toolRegistry(native.AgentResearch)
+		reg, err := (&subAgents{workspace: workspace}).toolRegistry(native.AgentResearch, nil)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.True(t, slices.Contains(reg.List(), "web_fetch"))
 	})

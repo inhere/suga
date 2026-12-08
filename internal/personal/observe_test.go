@@ -192,6 +192,38 @@ func TestObserveAgentModelAttr(t *testing.T) {
 	assert.StrContains(t, text.String(), "type=explore model=other/m1")
 }
 
+// TestObserveAgentDefinitionAttr: the definition an agent call ran with (the
+// result Metadata "agent") is kept on its tool event as attr agent; a call
+// without one has no such attr.
+func TestObserveAgentDefinitionAttr(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		meta map[string]any
+		want any
+	}{
+		{"with a definition", map[string]any{"agent_type": "explore", "agent": "reviewer"}, "reviewer"},
+		{"without", map[string]any{"agent_type": "explore"}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := openObserveRepo(t)
+			registry := tools.NewRegistry()
+			registry.Register(fnTool{name: "agent", fn: func() (*agentcore.ToolResult, error) {
+				return &agentcore.ToolResult{Content: "report", Metadata: tc.meta}, nil
+			}})
+			runner, err := New(Config{Repository: repo, Tools: registry, Provider: mock.NewProvider(
+				mock.ToolCall("c1", "agent", map[string]any{"description": "d", "prompt": "p"}),
+				mock.Final("done"),
+			)})
+			assert.NoErr(t, err)
+			res, err := runner.Run(context.Background(), RunRequest{Prompt: "go"})
+			assert.NoErr(t, err)
+			events := eventsOf(t, repo, res.SessionID, store.EventTool)
+			assert.Require(t, assert.Len(t, events, 1))
+			assert.Eq(t, tc.want, events[0].Attrs["agent"])
+		})
+	}
+}
+
 func TestStreamingProviderStaysStreamingAndRecordsTTFT(t *testing.T) {
 	repo := openObserveRepo(t)
 	delta := agentcore.StreamEvent{Kind: agentcore.StreamEventTextDelta, Delta: "he"}

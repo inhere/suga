@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	gkconfig "github.com/gookit/config/v2"
+	"github.com/inhere/suga/internal/agentdef"
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/personal"
 	capskills "github.com/inhere/suga/pkg/agentcore/skills"
@@ -564,6 +565,9 @@ type ManifestOptions struct {
 	// Workspace is the directory whose skills and rules apply; "" resolves
 	// the configured workspace (or the current directory).
 	Workspace string
+	// Dispatch are the agent definitions the agent tool offers, as in
+	// AgentOptions.Dispatch (the caller loaded and Checked them).
+	Dispatch []agentdef.Definition
 }
 
 // LoadManifest builds the manifest from the current configuration without
@@ -627,6 +631,7 @@ func loadManifest(opts ManifestOptions) (Manifest, manifestParts, error) {
 		// schema shows the model argument too.
 		if _, specs, err := configuredModelOptions(opts.Model); err == nil {
 			agentTool.SetModels(sortedModelRefs(specs))
+			manifestDispatch(agentTool, opts.Dispatch, specs)
 		}
 		reg.Register(agentTool)
 	}
