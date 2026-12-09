@@ -149,6 +149,8 @@ SUGA_LANGUAGE=zh suga inspect manifest
 | `tools.deferred_native` | `never` | 内置工具按需加载：`auto`（9 个低频工具：`agent`、`file_symbols`、`memory`、`recall`、`session_search`、`session_message`、`skill`、`suga_manifest`、`web_fetch`）、`never`、或内置工具名列表。名单里的名字必须是内置工具；`tool_search`、隐藏别名与宿主工具不允许进名单 |
 | `tools.deferred_apply` | `segment` | 加载后何时进工具表（仅作用于 native，MCP 保持立即入表）：`segment`（换段时才入表，段内用常驻的 `tool_call {name, arguments}` 调用已加载工具）、`immediate`（加载即入表，每次加载让前缀缓存失效一次） |
 | `tools.preferred` | `[]` | 优先工具声明列表：每项 `name`、`kind`（`command` 的可执行文件名，或 `mcp` 的 `mcp.servers` id）、`when`（适用场景）。可用项写进环境说明，缺失项不列出；`command` 项只在本会话注册了 `shell_exec` 的可写会话里列出；`mcp` 项不被延迟加载，但不自动放行（见 references/tools.md 的“优先工具”） |
+| `tools.session_message.enabled` | `true` | 是否向模型提供 `session_message`（列出并给同一 `SUGA_HOME` 下其他 chat 会话发消息；受保护键）；`SUGA_SESSION_MESSAGE=off` 对一个进程树关闭 |
+| `tools.session_message.max_hops` | `3` | 两个会话之间自动回复的深度上限：收到的消息到这个深度不再自己起回合（受保护键） |
 | `tools.session_message.in_gofer_jobs` | `false` | **仅 gofer job**（进程环境有 `GOFER_JOB_ID`）：是否仍向模型提供 `session_message`。job 只跑 `suga run`、不登记本地消息端点（只有 chat 登记），发给 chat 的消息回不来，所以默认不提供。要在 job 内提供需显式设 `true`；`tools.session_message.enabled: false` 或 `SUGA_SESSION_MESSAGE=off` 仍是全局关闭且优先（即使 `in_gofer_jobs: true` 也不提供），反过来 `SUGA_SESSION_MESSAGE` 也不能越过它。未提供时模型调用会得到说明原因的拒绝信息 |
 | `tools.snapshots.enabled` | `true` | 是否为 `file_write`、`file_edit`、`file_remove` 保存写前快照；关闭只停止新快照，不删除已有快照或命令 |
 | `tools.snapshots.max_file_bytes` | `16777216`（16 MiB） | 单次调用保留的写前内容上限；超过时照常写入但标记不可恢复 |
@@ -458,3 +460,18 @@ suga version
 chat 里的命令：`:session`（会话 ID）、`:compact`（开启新段）、`:quit` / `:exit`（退出）。退出码：会话不存在 `4`、被中断 `130`、其它 `1`。
 
 `suga session undo` 不依赖 provider，session 参数接受完整 ID 或唯一前缀。`--list` 只读；破坏性操作在非终端 stdin 下必须 `--yes`，`--force` 只覆盖内容冲突。退出码为：`0` 完整恢复或幂等无操作，`3` 无快照/部分恢复/不可恢复文件，`4` 会话不存在，`5` 会话忙，`1` 参数、取消或其它错误。`--json` 输出 checkpoint 清单或回滚结果。chat 的 `:checkpoints` 和 `:undo [N] [force]` 只认本地提示符输入；shell_exec 只列出不回滚，cwd 或可写附加目录变化会使旧快照不可恢复。
+
+## `suga run` 的交付检查与输出契约
+
+- **交付检查**（仅 `run`）：`suga run --verify "go test ./..." --prompt "..."` 在回合正常结束后，于会话工作区（与 `shell_exec` 同一 shell）跑这条命令；失败就注入一回合交还模型修。
+  - `--verify-rounds N`（默认 2，1–5）限制修复轮数；`--verify-timeout D`（默认 10m）限制单次运行，超时算失败。
+  - 命令由调用方给出，不走审批；取消运行会杀掉其进程树。回合失败、yield 或取消时不检查。
+  - 可见性：文本模式 stderr 一行 `verify #1: go test ./... → exit 1 (12.3s)`，始终不过时再给尾部摘要（stdout 仍是回答）；stream-json 多一行 `{"type":"verify",…}`，结果行多 `"verify":{"passed":…,"rounds":…}`；trace 有 `verify` 事件。
+- **输出契约**（仅 `run`）：`--output-schema <文件|-|内联 JSON>` 要求最终回答是满足调用方 JSON Schema 的 JSON 值，否则明确失败。
+  - schema 在建会话前编译；语法错、顶层不是 object/boolean、超过 32 KiB、外部 `$ref`、未知 `$schema` 都是用法错误（退出码 2，不建会话）。
+  - schema 只放在本次请求末尾的临时上下文里，不存进会话（续接不继承），系统提示词与工具 schema 不变。
+  - 判定在流水线最后（回合 → 后台任务 → 收工检查 → `--verify` → 契约）；不满足时注入一次只带校验错误的修正回合。
+  - 提取顺序：整段回答 → 代码块（先 `json`，再无标签，靠后的优先）→ 文中配平的 `{...}`/`[...]`，第一个满足的胜出；数字不经 float64 舍入。
+  - `format` 只是注解，断言用 `pattern`/`enum`。契约失败时 stdout 仍是回答（文本模式 stderr 多一行 `[output schema] ...`），退出码 6。
+- **`run` 的退出码**：`0` 完成（检查通过或没给 `--verify`），`1` 回合失败，`2` 用法错误，`4` 续接的会话不存在，`5` 多轮后 `--verify` 仍失败，`6` 输出契约不满足，`130` 被中断。
+- **一次性判定 `suga decide`**：`suga decide -q "这条消息要不要接？" --option accept=要 --option ignore=不要 --state-file msg.txt --json` 让判断模型从选项里选一个，或 `--score 1..5` 打分；输出一行 JSON（选项或期望分、概率、路径、耗时），不建会话、不写库。

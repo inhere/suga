@@ -14,6 +14,7 @@
 | `web_search` | 读 | SerpAPI 搜索（需 `serpapi_key`） |
 | `skill` | 读 | 加载 skill、读取其文件，或检索 skills（`query`；`"*"` 列出全部名字） |
 | `session_search` | 读 | 全文检索过往消息与摘要（`scope`：workspace、current、all，`kind`：user、assistant、compaction、handoff）；tool 输出不进索引，用 `recall` 读；带 `ref=out:...` 时在那份已保存的输出内检索 |
+| `session_timeline` | 读 | 按时间顺序列出本会话的关键时刻 |
 | `recall` | 读 | 按 ref 读取命中附近内容：`<session>/<seq>` 起的消息，或已保存输出 `out:<session>:<hex>` 的带行号文本 |
 | `agent` | 读 | 把一件独立的任务交给子 agent：它在自己的上下文里大量读取，只把报告带回来（`description`、`prompt`、`type`：`explore`、`research` 或可写的 `worker`、`background`；`cwd` 只给 worker）；见下文“子 agent” |
 | `suga_manifest` | 读 | 以 JSON 返回本实例的能力清单（与 `suga inspect manifest` 相同） |
@@ -306,6 +307,7 @@ suga session undo <session> [--turn <turn-id> | -n <count>] [--force] [--yes] [-
 
 - **查找**：`<工作区>/.suga/agents/*.md` 与 `$SUGA_HOME/agents/*.md`，同名时项目定义优先；`suga agent ls [--json]` 列出名字、来源、是否可派发与校验错误。
 - **内置定义**：`architect`、`coder`、`reviewer`（只读）、`supervisor`（调研 → 计划 → 派 worker → 按改动清单的退出码核对；工具不收窄；项目规则与用户指定的流程优先，被派为子 agent 时不套用）。会话启动（chat、`run`）、`suga agent ls`、ACP 加载定义与 `suga session compact` 时释放到 `$SUGA_HOME/agents/`，规则同内置 skill：依据 `$SUGA_HOME/agents/.suga-builtin.json` 按文件判断，没改过的随升级替换，用户改过或用户自己的同名文件不动。`suga inspect manifest` 不释放。要改内置定义的行为：直接改 `$SUGA_HOME/agents/` 里的文件（改过就不再被替换），或在工作区放同名项目定义。
+- **报错即退出**：找不到、头部写错、工具名不存在、模型不可用都在打开会话前报错，不会当作没有 agent；未知字段报错，旧格式字段（`role`、`expertise`、`constraints`）与放宽类字段（`allow_write`、`approve`）给出迁移提示。
 - **启动**：`suga chat --agent <name>`、`suga run --agent <name>`；也接受定义文件路径（以 `.md` 结尾或含 `/`、`\`），如 `--agent ./my/agent.md`，相对路径按当前目录解析。启动行 `agent <name> (<来源>) model …`，路径定义的来源是 `file <绝对路径>`。
 - **续接**：会话记下所用定义（路径定义记绝对路径）。`--resume` 不给 `--agent` 时按名或路径重新加载最新内容；定义（文件）已删除时报错；给不同的名字或路径被拒（Windows 路径不分大小写）。
 - **派发给子 agent**：会话里有可派发的定义时，`agent` 工具多一个参数 `agent`（如 `agent{type: explore, agent: reviewer, prompt: …}`），定义正文与白名单随之带给子 agent，只收窄。内置定义因此出现在每个会话的派发列表里；路径定义不进入派发列表。

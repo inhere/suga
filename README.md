@@ -7,10 +7,15 @@ English | [简体中文](README.zh-CN.md)
 
 > **Status:** suga is currently v0 (0.x). Minor releases may include incompatible changes; see [CHANGELOG.md](CHANGELOG.md).
 
-Suga is a personal coding agent written in Go. One persistent conversation engine serves two interfaces: a terminal CLI (`chat` and one-shot `run`) and an ACP stdio server (`acp`).
+Suga is a personal coding agent written in Go.
+
+One persistent conversation engine serves a terminal CLI (`chat`, one-shot `run`) and an ACP stdio server (`acp`).
+
 [Gofer](https://github.com/inhere/gofer) can launch either one and adds jobs, workers, logs and interactive approval on top.
 
-> The full documentation lives in the reference docs of the built-in skill [suga-guide](skills/suga-guide/SKILL.md) (`references/`, written in Chinese). Suga unpacks it to `~/.suga/skills/suga-guide/` on first run, so you can simply ask chat how to configure suga.
+> Full documentation: the built-in skill [suga-guide](skills/suga-guide/SKILL.md) (`references/`, in Chinese).
+>
+> Suga unpacks it to `~/.suga/skills/suga-guide/` on first run, so you can ask chat how to configure suga.
 
 ![suga chat demo: reading a project, queueing a message, approving an edit](docs/images/demo.gif)
 
@@ -18,20 +23,26 @@ Suga is a personal coding agent written in Go. One persistent conversation engin
 
 ## Features
 
-- **Development tools**: read files in line windows, list, grep and find, exact-replacement edits, shell commands (PowerShell on Windows), web fetch and search.
-- **Safe by default**: read-only unless writing is enabled; chat asks before writing or running commands; file tools stay in the workspace; web fetches refuse private networks.
+- **Development tools**: line-window reads, list/grep/find, exact-replacement edits, shell (PowerShell on Windows), web fetch and search.
+- **Safe by default**: read-only unless enabled; chat asks before writes and commands; web fetches refuse private networks.
 - **Persistent sessions**: one SQLite database with resume, automatic compaction, plans, handoff and an event log for tracing and stats.
-- **Sub-agents and background tasks**: sub-agents bring back only a report - read-only ones (`explore`, `research`, `fork`) and the writable `worker`, whose calls still need the person's approval; long commands and watchers run in the background and notify the model.
+- **Sub-agents**: read-only `explore`, `research`, `fork` and the writable `worker` bring back only a report.
+- **Background tasks**: long commands and watchers run in the background and notify the model when they end.
 - **Skills**: standard `SKILL.md` skills, listed or searched on demand; a built-in configuration and usage guide, `suga-guide`.
 - **MCP**: stdio MCP servers with allowlists and deferred loading for large tool sets.
 - **Persistent memory**: user and project memory across sessions, with swappable backends (files, gofer or an external command).
-- **History search and output offloading**: full-text search over earlier sessions; oversized tool results are saved aside, the context keeps the head, the tail and a ref.
+- **History search and offloading**: full-text search over past sessions; oversized tool results are saved aside with a ref.
 
 ## Positioning
 
-Suga is deliberately a local-first, single-binary tool. It combines read-only-by-default operation and approvals with persistent sessions, automatic context segmentation, long-session evaluation and regression gates. It can run as an ACP server or be embedded through `pkg/sugasdk`.
+Suga is deliberately a local-first, single-binary tool:
 
-It is a good fit when you want a hackable Go agent for local coding work, durable conversations, auditable tool calls, or an embeddable engine. It is not a replacement for a hosted SaaS, a graphical IDE, a multi-project control plane such as Gofer, or a stable v1 API; provider credentials and model access remain your responsibility.
+- Read-only by default with approvals, persistent sessions and automatic context segmentation.
+- Long-session evaluation and regression gates; runs as an ACP server or embeds through `pkg/sugasdk`.
+
+- Good fit: a hackable Go agent for local coding, durable conversations, auditable tool calls, an embeddable engine.
+- Not a replacement for a hosted SaaS, a graphical IDE, a control plane such as Gofer, or a stable v1 API.
+- Provider credentials and model access remain your responsibility.
 
 ## Install
 
@@ -39,7 +50,8 @@ It is a good fit when you want a hackable Go agent for local coding work, durabl
 - With Go: `go install github.com/inhere/suga/cmd/suga@latest`
 - Download an archive from [GitHub Releases](https://github.com/inhere/suga/releases) (a pushed `v*` tag publishes Linux, macOS and Windows builds) and put `suga` on your `PATH`.
 - From source (Go 1.26+): `git clone https://github.com/inhere/suga.git && cd suga && make install`
-  - Builds (compressing with `upx` when available) and installs to `$(go env GOPATH)/bin`; on Windows it first moves aside a binary that a running chat still uses.
+  - Installs to `$(go env GOPATH)/bin` (compressed with `upx` when available).
+  - On Windows it first moves aside a binary that a running chat still uses.
 - Make sure the install directory is on the `PATH` of your shell (and of the Gofer server, if used), then check `suga version`.
 
 ## Quick start
@@ -66,7 +78,9 @@ suga inspect rules output --builtin               # print a built-in rule templa
 suga chat                                         # start an interactive chat in the current directory
 ```
 
-The presets `openai`, `deepseek` and `anthropic` already provide their official base URLs. Keep secrets in `$SUGA_HOME/.env`, not in YAML. To enable writing and command execution in chat, set `tools.allow_write: true`; it still asks for approval by default.
+- The presets `openai`, `deepseek` and `anthropic` already provide their official base URLs.
+- Keep secrets in `$SUGA_HOME/.env`, not in YAML.
+- `tools.allow_write: true` lets chat write and run commands; it still asks for approval by default.
 
 - One turn: `suga run --prompt "..."` (read-only); add `--allow-write` to let it write, `--resume <session-id>` to continue.
 - `suga -p "..."` without a subcommand means `suga run`.
@@ -75,7 +89,7 @@ The presets `openai`, `deepseek` and `anthropic` already provide their official 
 - Stopping-too-early check (`agents.nudge`, default `on`) and stall judge (`agents.nudge_judge`) push the model back when a turn ends half done.
 - `suga decide` asks the judge models one single-choice question or score and prints one JSON line.
 
-Details: [docs/guide.md#quick-start](docs/guide.md#quick-start); onboarding and configuration commands: [references/config.md](skills/suga-guide/references/config.md) (Chinese).
+Details: [references/config.md](skills/suga-guide/references/config.md) (onboarding and configuration commands, Chinese)
 
 ## Chat
 
@@ -86,7 +100,7 @@ Details: [docs/guide.md#quick-start](docs/guide.md#quick-start); onboarding and 
 - `!cmd` runs in the local shell without the model; `!!cmd` also attaches the result to your next message.
 - Resume shows the last reply first; `:image <path>` or `Alt+V` attaches a picture to the next message.
 
-Details: [docs/guide.md#chat](docs/guide.md#chat); [references/chat.md](skills/suga-guide/references/chat.md) (Chinese)
+Details: [references/chat.md](skills/suga-guide/references/chat.md) (Chinese)
 
 ## Configuration
 
@@ -97,18 +111,19 @@ Details: [docs/guide.md#chat](docs/guide.md#chat); [references/chat.md](skills/s
 - Protected settings (exec, relax, endpoints, judge) change only from a terminal outside suga; chat's banner lists changed keys.
 - `language` sets the UI text (`auto`, `zh`, `en`); [schema/config.schema.json](schema/config.schema.json) gives editors key completion.
 
-Details: [docs/guide.md#configuration](docs/guide.md#configuration); [references/config.md](skills/suga-guide/references/config.md) (every key and default), [references/providers.md](skills/suga-guide/references/providers.md) (providers and models) (Chinese)
+Details: [references/config.md](skills/suga-guide/references/config.md) (every key and default), [references/providers.md](skills/suga-guide/references/providers.md) (providers and models) (Chinese)
 
 ## Tools and permissions
 
 - Tools: file read/search/write, `web_fetch`/`web_search`, `shell_exec`, `task`, `agent`, `memory`, `skill` and session search.
 - Read-only by default: writes need `run --allow-write`, `tools.allow_write: true` in chat or ACP `default` mode; `--read-only` always wins.
-- Approval: `tools.approval: ask` asks before writes and shell; `--approve ask|auto|trust` picks the tier; `approval-rules.yaml` holds allow/ask/deny globs.
+- Approval: `tools.approval: ask` asks before writes and shell; `--approve ask|auto|trust` picks the tier.
+- `approval-rules.yaml` holds allow/ask/deny globs for commands and paths.
 - Undo: file tools snapshot first; `:undo` in chat or `suga session undo <session>` rolls back; `file_remove` keeps a 7-day trash.
 - Credential files such as `.env*` are never read; MCP calls are denied until allowed in `tools.auto_allow`.
 - `--add-dir <dir>[:ro|:rw]` adds directories; `shell_exec` with `background: true` runs as a background task.
 
-Details: [docs/guide.md#tools-and-permissions](docs/guide.md#tools-and-permissions); [references/tools.md](skills/suga-guide/references/tools.md) (Chinese)
+Details: [references/tools.md](skills/suga-guide/references/tools.md) (Chinese)
 
 ## Sub-agents
 
@@ -119,7 +134,7 @@ Details: [docs/guide.md#tools-and-permissions](docs/guide.md#tools-and-permissio
 - Limits: `agents.max_steps` (30), `agents.max_tokens` (400000), `agents.timeout` (10m); `agents.model` picks another model.
 - Each call is a child session: `suga session list --agents` lists them, and their usage counts toward the parent.
 
-Details: [docs/guide.md#sub-agents](docs/guide.md#sub-agents); [references/tools.md#子-agent](skills/suga-guide/references/tools.md#子-agent) (Chinese)
+Details: [references/tools.md#子-agent](skills/suga-guide/references/tools.md#子-agent) (Chinese)
 
 ## Agent definitions
 
@@ -130,16 +145,17 @@ Details: [docs/guide.md#sub-agents](docs/guide.md#sub-agents); [references/tools
 - `--agent` also takes a definition file: `suga chat --agent ./my-agent.md`; `--resume` reloads it from the recorded path.
 - The `agent` tool can dispatch a definition to a sub-agent (`agent: reviewer`); the sub-agent only ever gets fewer tools.
 
-Details: [docs/guide.md#agent-definitions](docs/guide.md#agent-definitions)
+Details: [references/tools.md#agent-定义--agent](skills/suga-guide/references/tools.md#agent-定义--agent) (Chinese)
 
 ## Skills
 
 - Scanned in order: `<workspace>/.agents/skills`, `<workspace>/skills`, `~/.suga/skills`, `~/.agents/skills`; the first of a name wins.
 - The built-in `suga-guide` is unpacked on first run and refreshed on upgrade only while you have not changed its files.
-- Beyond `skills.list_max` only names are listed; load one by name or search with `skill(query=…)`; `skills.always_load` keeps a body in every prompt.
+- Beyond `skills.list_max` only names are listed; load one by name or search with `skill(query=…)`.
+- `skills.always_load` keeps a skill body in every prompt.
 - `suga inspect manifest` lists skipped `SKILL.md` files and same-name skills shadowed by an earlier root.
 
-Details: [docs/guide.md#skills](docs/guide.md#skills); [references/sessions.md#skills](skills/suga-guide/references/sessions.md#skills) (Chinese)
+Details: [references/sessions.md#skills](skills/suga-guide/references/sessions.md#skills) (Chinese)
 
 ## Resident context
 
@@ -148,7 +164,7 @@ Details: [docs/guide.md#skills](docs/guide.md#skills); [references/sessions.md#s
 - Rules are hard-capped at 64KB per file and 128KB in total.
 - Keep resident text scarce: short rules in `AGENTS.md`, triggered content as a skill, deterministic steps as a script or hook.
 
-Details: [docs/guide.md#resident-context](docs/guide.md#resident-context)
+Details: [references/sessions.md#系统提示词与段上下文](skills/suga-guide/references/sessions.md#系统提示词与段上下文) (Chinese)
 
 ## Memory
 
@@ -159,7 +175,7 @@ Details: [docs/guide.md#resident-context](docs/guide.md#resident-context)
 - The index is frozen per segment: what this session writes shows up in the next segment.
 - After reading outside content, memory writes need confirmation (`memory.write_tainted`: `ask` default, `judge`, `deny`, `allow`).
 
-Details: [docs/guide.md#memory](docs/guide.md#memory); [references/sessions.md#记忆](skills/suga-guide/references/sessions.md#记忆) (Chinese)
+Details: [references/sessions.md#记忆](skills/suga-guide/references/sessions.md#记忆) (Chinese)
 
 ## Sessions
 
@@ -170,7 +186,7 @@ Details: [docs/guide.md#memory](docs/guide.md#memory); [references/sessions.md#�
 - History folding (`context.fold_at`, off by default) and idle compaction (`context.idle_after`) keep the context small.
 - The system prompt holds only stable content; environment, rules, memory index and skills list go into each segment's context message.
 
-Details: [docs/guide.md#sessions](docs/guide.md#sessions); [references/sessions.md](skills/suga-guide/references/sessions.md) (Chinese)
+Details: [references/sessions.md](skills/suga-guide/references/sessions.md) (Chinese)
 
 ## Embedding (pkg/sugasdk, experimental)
 
@@ -179,14 +195,14 @@ Details: [docs/guide.md#sessions](docs/guide.md#sessions); [references/sessions.
 - One engine per process (`ErrEngineOpen` on a second `Open`); the data root is guarded.
 - SDK sessions record origin `sdk`; hosts that need long-lived sessions use `Engine.Pin`.
 
-Details: [docs/guide.md#embedding-pkgsugasdk-experimental](docs/guide.md#embedding-pkgsugasdk-experimental)
+Details: [pkg/sugasdk/doc.go](pkg/sugasdk/doc.go) (package documentation)
 
 ## Using with Gofer
 
 - Gofer launches `suga run` (CLI jobs) or `suga acp` (persistent sessions with per-call approval through `permission_policy`).
 - Agent configuration, read-only and writable runs, stream-json events and the denial contract are covered in the two documents above.
 
-Details: [docs/guide.md#using-with-gofer](docs/guide.md#using-with-gofer); [references/gofer.md](skills/suga-guide/references/gofer.md) (Chinese), [docs/usage/gofer-personal-agent.md](docs/usage/gofer-personal-agent.md)
+Details: [references/gofer.md](skills/suga-guide/references/gofer.md) (Chinese), [docs/usage/gofer-personal-agent.md](docs/usage/gofer-personal-agent.md)
 
 ## Observability
 
@@ -206,7 +222,7 @@ suga ps | suga inspect manifest                       # running chats / capabili
 - Diagnostic logs go to `$SUGA_HOME/logs/suga-<YYYYMMDD>.log`; `SUGA_DEBUG=1` forces debug and also writes to stderr.
 - Session subprocesses get `SUGA_SESSION_ID`, `SUGA_SESSION_NAME` and `SUGA_TURN_ID` in their environment.
 
-Details: [docs/guide.md#observability](docs/guide.md#observability); [references/observability.md](skills/suga-guide/references/observability.md) (Chinese)
+Details: [references/observability.md](skills/suga-guide/references/observability.md) (Chinese)
 
 ## Development
 
@@ -218,8 +234,10 @@ make build-all          # cross-compile to dist/
 ```
 
 - Evals: multi-turn tasks, `first_call_uncached` reporting, `--probe-prefix` cache probes and `--agent omp` comparisons; see [scripts/eval/README.md](scripts/eval/README.md).
-- `cmd/suga`: entry point; `internal/cli`: one file per command; `internal/wiring`: builds providers, tools, skills, the system prompt and the runner for CLI and ACP.
-- `internal/personal`: turns, segments, handoff and events (`internal/personal/store` is the SQLite store); `internal/chat`: terminal chat; `internal/acpserver`: the ACP server.
+- `cmd/suga`: entry point; `internal/cli`: one file per command.
+- `internal/wiring`: builds providers, tools, skills, the system prompt and the runner for CLI and ACP.
+- `internal/personal`: turns, segments, handoff and events; `internal/personal/store` is the SQLite store.
+- `internal/chat`: terminal chat; `internal/acpserver`: the ACP server.
 - `pkg/agentcore`: the reusable layers below the app (kernel loop, `llm`, `tools`, `skills`, `memory`, …), independent of `internal/*`; see its [README](pkg/agentcore/README.md).
 - Release notes: [CHANGELOG.md](CHANGELOG.md); designs and plans: [docs/](docs/README.md). CI tests Ubuntu and Windows with Go 1.26 and stable.
 - The old control plane (team, cron, orchestrator) is kept at the `v0.1.0` tag.

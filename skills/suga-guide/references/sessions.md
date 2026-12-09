@@ -61,6 +61,8 @@
 - 环境（系统、shell、工作区）、项目规则（每级一个文件，`rules.file`，默认 `AGENTS.md`，另有 `~/.suga/AGENTS.md`）、`--append-system-prompt`、记忆索引、skills 列表和延迟工具列表放在每段开头的上下文消息里。
 - 段内发生变化（如规则文件被改）时，追加一条“上下文更新”消息，不改写已有内容。
 - `--no-project-rules` 跳过项目规则。
+- **常驻上下文的大小**：`suga inspect manifest` 列出每部分的字节与估算 token。软上限（只警告、不丢内容）：规则 32KB、记忆索引 8KB、skills 列表 8KB、合计 64KB，超出标 `OVER` 并给出缩减办法。规则另有硬上限：单文件 64KB、合计 128KB，截断时 manifest 显示 `已截断（原 X 字节，保留 Y）`。
+- 常驻内容要少：通用短规则放 `AGENTS.md`，有触发场景的写成 skill，确定性的步骤写成脚本或 hook。
 
 ### 投递与 hooks
 
@@ -77,6 +79,7 @@
 - **仓库模式**：索引就是 `MEMORY.md`，每条记忆放在 `.suga/memory/<id>.md`，可随项目提交；根目录的 `MEMORY.md` 不会由 suga 创建。
 - **索引行带摘要**：索引行为 `- [标题](路径) — 类型：一句话摘要`；摘要是可空的元数据，为空时与旧格式逐字节相同，旧格式行照常解析。摘要折成一行，超过 120 字截断加 `…`。`memory` 工具 add/replace 的 `summary` 参数写它（add 必填，未给时用正文首句并提示，replace 留空则保留原摘要）；exec 后端用协议里的 `summary` 字段（旧脚本不返回时为空）；gofer 后端（≥ gofer v0.179.0）把摘要存到 `--summary`、标题存到 `--title`，索引行带摘要，旧版 gofer 退回旧行为（标题存 `--summary`、无摘要）并提示一次。旧条目的迁移见下一条。
 - **补摘要**：`suga memory summaries --missing` 列出缺摘要的条目，`--fill` 用正文首句预览，`--fill --apply` 才写入；只改 `MEMORY.md` 的索引行，不动条目正文与标题（`--scope user|project` 限定范围）。
+- **体检**：`suga memory lint [--scope user|project] [--json]` 只读、不调模型，列出疑似重复（规范化后相同或 token 相似度 ≥ 0.70）、疑似冲突（标题相同、正文不同）与疑似过期（365 天未更新）的条目，给出建议动作（`merge`/`review`），不执行、退出码恒为 0；不能枚举正文的后端（gofer、exec）只比标题与摘要（`bodies_read: false`）。
 - **gofer 旧条目迁移**：早期版本把标题存在 `--summary` 里；`suga memory gofer-titles`（默认预览，`--apply` 才写）把旧条目的摘要槽搬到 `--title`，并把 `--summary` 换成正文首句（无首句则用 `-` 清空）；只处理 gofer 项目后端、带 `suga` 标签且没有 `--title` 的条目。
 - **gofer 后端**：每条项目记忆是带 `suga` 标签的 gofer memory，只管理这些条目；需要有 `.gofer/tracker`（或 `memory.project.backend: gofer`），`memory` 的标题/摘要映射见上。
 - **exec 后端**：各范围也可用 `exec`（外部命令），键见 `references/config.md` 的 `memory.*`。
