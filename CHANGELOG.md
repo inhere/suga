@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+## [0.65.0] - 2026-12-09
+
+子 agent 可按名派发 agent 定义；内置 `architect`、`coder`、`reviewer`、`supervisor` 四个定义随二进制发布并释放到 `$SUGA_HOME/agents/`，`--agent` 也接受定义文件路径；`agent` 工具描述加入监督提示，worker 改动清单带退出码；provider 可设别名；README 精简为要点，细节集中在内置 skill `suga-guide`；修复会话记录读不出时被当成离线、按 Enter 后多出空行。
+
 ### 新增
 
 - 子 agent 可按名派发 agent 定义（issue `suga-fuqg` 第二期，设计 `docs/design/2026-12-08-subagent-definitions-design.md`）：会话里有可派发的定义时，`agent` 工具多一个可选参数 `agent`，模型可以写成 `agent{type: explore, agent: reviewer, prompt: …}`——定义的正文进入子 agent 的 `agent_prompt` 节，定义的 `model` 优先于 `agents.model`（调用参数 `model` 又优先于两者），白名单在类型上限与主会话定义白名单之后再收窄一层，因此派发只收窄、不放宽。`fork` 不能带 `agent`，`read_only: true` 的定义不能作为 `worker` 运行，名字未知或本次类型下交集为空都在起子会话之前以工具错误返回、主回合继续。chat 与 `run` 不带 `--agent` 也加载可派发定义（以 `--agent X` 启动的会话也能派发 `Y`），`--no-project-rules` 同时去掉项目定义；ACP 每个 prompt 重新加载。可派发定义随 `agent` 工具的 `agent` 参数出现在 schema 里（按名排序前 20 个，描述截到 120 字符），没有可派发定义时 `agent` 工具与 `suga inspect manifest --json` 与之前逐字相同；`suga agent ls` 多一列不可派发原因（`--json` 的 `dispatch_error`，空 = 可派发）；trace 的 `agent` 工具事件带 attr `agent`，报告页脚与 chat 状态行分别是 `<type> · <name>`、`<description> · <name>`。定义的 `thinking` 对子 agent 不生效。
@@ -16,6 +20,7 @@
 - `agent` 工具描述加入监督提示（issue `suga-q864`，设计 `docs/design/2026-12-09-supervisor-flow-design.md` 方案 1，所有会话生效）：派出后台子 agent 后做与它不重叠的事或 `task wait`，不自己探索它负责的范围；报告缺证据时只定点读它点名的 `file:line`；交给 worker 时写明验收命令，核对时看改动清单里该命令的退出码、只读清单列出的文件。带 worker 的 `agent` schema 增加 342 字符。这是独立的行为变更，可单独回滚（`pkg/agentcore/tools/native/agent.go`、`agent_worker.go`）；嵌入方（xhen 经 sugasdk）的工具表随之变化。
 - worker 改动清单的命令带退出码（issue `suga-q864`）：每行为 `- $ <cmd> (exit N)`，超时为 `(exit -1)`，取不到时为 `(exit ?)`；未真正运行的调用（被拒、参数错误）仍不列出。最多列 30 条：超出时非 0 的命令挤掉最晚的一条退出码为 0 的记录，全部非 0 时丢弃后来的命令；末行 `- ... and N more command(s)` 计入省略数。
 - 内置 skill `suga-guide` 补上 agent 定义（`--agent`、`suga agent ls`、内置定义与释放、路径定义、续接与派发；`references/tools.md` 新增“agent 定义”一节，`config.md` 的目录布局与命令表同步），worker 改动清单的退出码格式写进 skill、README 与 gofer 接入文档。
+- README（中英文）精简为每节几条要点，细节链接到内置 skill `suga-guide` 的参考文档；`readme_test.go` 限制每段或每条的显示长度（英文 140、中文 120 字符）。
 - agent 定义示例改为内置定义（issue `suga-q864`）：`architect`、`coder`、`reviewer` 从仓库 `.suga/agents/` 移到 `config/agents/` 并嵌入二进制，见“新增”中的内置定义。
 
 ### 修复
@@ -1640,7 +1645,8 @@ OpenAI Responses API provider 与网关适配层、`suag trace --web` 时间线�
 
 - 首个标记版本（旧控制面，代码保留在此 tag）。
 
-[未发布]: https://github.com/inhere/suga/compare/v0.64.0...HEAD
+[未发布]: https://github.com/inhere/suga/compare/v0.65.0...HEAD
+[0.65.0]: https://github.com/inhere/suga/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/inhere/suga/compare/v0.63.0...v0.64.0
 [0.63.0]: https://github.com/inhere/suga/compare/v0.62.1...v0.63.0
 [0.62.1]: https://github.com/inhere/suga/compare/v0.62.0...v0.62.1
