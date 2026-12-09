@@ -84,6 +84,9 @@ func loadDispatchable(workspace string) ([]agentdef.Definition, error) {
 // must come later to keep both fields. --no-project-rules also drops the
 // project definitions: they are project content like the rule files it skips.
 func (o *personalOptions) setDispatch() error {
+	// A session without --agent releases the built-in definitions here, before
+	// the dispatch list is loaded (applyAgent does it for --agent sessions).
+	wiring.EnsureBuiltinAgents()
 	workspace, err := effectiveWorkspace()
 	if err != nil {
 		return err
@@ -141,6 +144,9 @@ func (o *personalOptions) resumeAgent(ctx context.Context) error {
 // same entry --read-only uses: the MCP gate, memory, add-dir narrowing and the
 // worker switch all follow from it. dirs are only inspected for the notice.
 func (o *personalOptions) applyAgent(ctx context.Context, stderr io.Writer, dirs []adddir.Dir) error {
+	// The built-in definitions live in $SUGA_HOME/agents like any user
+	// definition, so they are released before anything looks for one.
+	wiring.EnsureBuiltinAgents()
 	if err := o.resumeAgent(ctx); err != nil {
 		return err
 	}

@@ -288,7 +288,7 @@ func NewPersonalCommand(ctx context.Context, mode string, stdin io.Reader, stdou
 	})
 	cmd.SetOutput(stderr)
 	cmd.StringVar(&opts.Model, "model", "", "model, <provider>/<model> or a bare model id (overrides SUGA_MODEL){[;m]}")
-	cmd.StringVar(&opts.Agent, "agent", "", "narrow the session with the agent definition <name> (<workspace>/.suga/agents or $SUGA_HOME/agents; see suga agent ls)")
+	cmd.StringVar(&opts.Agent, "agent", "", "narrow the session with the agent definition <name> (<workspace>/.suga/agents or $SUGA_HOME/agents, which holds the built-in definitions; see suga agent ls)")
 	cmd.StringVar(&opts.Thinking, "thinking", "", "thinking level of the main model: off, minimal, low, medium, high, xhigh, max, auto (overrides the config)")
 	cmd.IntVar(&opts.MaxOutputTokens, "max-output-tokens", 0, "max output tokens per model request, >= 1 (overrides SUGA_MAX_OUTPUT_TOKENS, models.<m>.max_output_tokens and providers.<id>.max_output_tokens)")
 	cmd.IntVar(&opts.Budget.Tokens, "budget-tokens", 0, "token budget for this turn or session, >= 0 (overrides SUGA_BUDGET_TOKENS and budget.tokens)")

@@ -59,6 +59,7 @@ func newAgentListCommand(stdout, stderr io.Writer) *capp.Cmd {
 		if err != nil {
 			return err
 		}
+		wiring.EnsureBuiltinAgents()
 		roots, err := agentRoots(workspace)
 		if err != nil {
 			return err
@@ -122,7 +123,7 @@ func writeAgentListing(out io.Writer, l agentListing) error {
 	var b strings.Builder
 	tw := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
 	if len(l.Agents) == 0 {
-		fmt.Fprintln(tw, "no agent definitions (put <name>.md in .suga/agents/ or $SUGA_HOME/agents/)")
+		fmt.Fprintln(tw, "no agent definitions (put <name>.md in .suga/agents/ or $SUGA_HOME/agents/; suga releases its built-in definitions into $SUGA_HOME/agents/)")
 	}
 	for _, r := range l.Agents {
 		note := r.Description

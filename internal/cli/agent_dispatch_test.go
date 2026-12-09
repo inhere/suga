@@ -138,7 +138,7 @@ func TestAgentListDispatch(t *testing.T) {
 		for _, row := range l.Agents {
 			byName[row.Name] = row
 		}
-		assert.Len(t, byName, 4)
+		assert.Len(t, byName, 8) // 4 here + the 4 built-in ones
 		return byName
 	}
 
@@ -187,7 +187,7 @@ func TestRunAgentDispatch(t *testing.T) {
 		_, _, err := runAddDirs(t, "--session-id", "dsp-none")
 		assert.NoErr(t, err)
 		got := provider.last()
-		assert.Eq(t, []any{"helper", "plain", "reviewer"}, got.agentEnum())
+		assert.Eq(t, []any{"architect", "coder", "helper", "plain", "reviewer", "supervisor"}, got.agentEnum())
 		// The description the model reads lists the same names with their words.
 		assert.StrContains(t, got.agentDescription(), "reviewer: review only")
 	})
@@ -197,25 +197,25 @@ func TestRunAgentDispatch(t *testing.T) {
 		assert.StrContains(t, stderr, "agent plain (project .suga/agents/plain.md)")
 		// The main session is narrowed by plain, the dispatch list is not: plain
 		// has no whitelist, so every definition stays dispatchable.
-		assert.Eq(t, []any{"helper", "plain", "reviewer"}, provider.last().agentEnum())
+		assert.Eq(t, []any{"architect", "coder", "helper", "plain", "reviewer", "supervisor"}, provider.last().agentEnum())
 	})
 	t.Run("--no-project-rules drops the project definitions", func(t *testing.T) {
 		_, _, err := runAddDirs(t, "--session-id", "dsp-noproject", "--no-project-rules")
 		assert.NoErr(t, err)
-		// Only the user definition is left: a project definition is project content
+		// Only the user definitions are left (the built-in ones too): a project definition is project content
 		// like the project rules the flag skips.
-		assert.Eq(t, []any{"helper"}, provider.last().agentEnum())
+		assert.Eq(t, []any{"architect", "coder", "helper", "supervisor"}, provider.last().agentEnum())
 	})
 	t.Run("--resume loads the latest files", func(t *testing.T) {
 		_, _, err := runAddDirs(t, "--session-id", "dsp-resume")
 		assert.Require(t, assert.NoErr(t, err))
-		assert.Eq(t, []any{"helper", "plain", "reviewer"}, provider.last().agentEnum())
+		assert.Eq(t, []any{"architect", "coder", "helper", "plain", "reviewer", "supervisor"}, provider.last().agentEnum())
 		// The files change between the two runs (design Q3=A: the latest content).
 		assert.NoErr(t, os.Remove(filepath.Join(ws, ".suga", "agents", "reviewer.md")))
 		writeAgentFile(t, ws, "later", "---\nname: later\ndescription: added later\n---\nLater.\n")
 		_, _, err = runAddDirs(t, "--resume", "dsp-resume")
 		assert.NoErr(t, err)
-		assert.Eq(t, []any{"helper", "later", "plain"}, provider.last().agentEnum())
+		assert.Eq(t, []any{"architect", "coder", "helper", "later", "plain", "reviewer", "supervisor"}, provider.last().agentEnum())
 	})
 }
 
@@ -250,15 +250,15 @@ func TestACPAgentDispatch(t *testing.T) {
 
 	t.Run("the turn's tool schema offers the definition", func(t *testing.T) {
 		got := prompt()
-		assert.Eq(t, []any{"reviewer"}, got.agentEnum())
+		assert.Eq(t, []any{"architect", "coder", "reviewer", "supervisor"}, got.agentEnum())
 		assert.StrContains(t, got.agentDescription(), "reviewer: review only")
 	})
 	t.Run("the next prompt loads the file written meanwhile", func(t *testing.T) {
 		writeAgentDef(t, cwd, "second", "---\nname: second\ndescription: written mid-session\n---\nSecond.\n")
-		assert.Eq(t, []any{"reviewer", "second"}, prompt().agentEnum())
+		assert.Eq(t, []any{"architect", "coder", "reviewer", "second", "supervisor"}, prompt().agentEnum())
 	})
 	t.Run("a definition that fails its check is not offered", func(t *testing.T) {
 		writeAgentDef(t, cwd, "typo", "---\nname: typo\ntools: [file_reed]\n---\nTypo.\n")
-		assert.Eq(t, []any{"reviewer", "second"}, prompt().agentEnum())
+		assert.Eq(t, []any{"architect", "coder", "reviewer", "second", "supervisor"}, prompt().agentEnum())
 	})
 }

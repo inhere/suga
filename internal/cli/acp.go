@@ -113,6 +113,7 @@ func RunPersonalACP(ctx context.Context, input io.Reader, output io.Writer, appr
 		// definitions (design 方案 4): a file changed mid-session changes the next
 		// turn's schema, an unchanged set keeps the request prefix. ACP has no
 		// --no-project-rules, so no definition is excluded here.
+		wiring.EnsureBuiltinAgents()
 		dispatch, err := loadDispatchable(workspace)
 		if err != nil {
 			return acpserver.Runtime{}, err

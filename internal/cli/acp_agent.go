@@ -5,6 +5,7 @@ import (
 
 	"github.com/inhere/suga/internal/acpserver"
 	"github.com/inhere/suga/internal/agentdef"
+	"github.com/inhere/suga/internal/wiring"
 )
 
 // acpAgents is the ACP agent select of a workspace (design 2026-12-07 T4): the
@@ -12,6 +13,7 @@ import (
 // the config option applies. The listing is discovery only — Check runs when a
 // name is actually selected, so one broken file never hides the others.
 func acpAgents(workspace string) ([]acpserver.AgentOption, func(ctx context.Context, name string, flags agentdef.Flags) (*agentdef.Effective, error), error) {
+	wiring.EnsureBuiltinAgents()
 	roots, err := agentRoots(workspace)
 	if err != nil {
 		return nil, nil, err
