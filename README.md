@@ -119,7 +119,7 @@ Details: [docs/guide.md#tools-and-permissions](docs/guide.md#tools-and-permissio
 - Limits: `agents.max_steps` (30), `agents.max_tokens` (400000), `agents.timeout` (10m); `agents.model` picks another model.
 - Each call is a child session: `suga session list --agents` lists them, and their usage counts toward the parent.
 
-Details: [docs/guide.md#sub-agents](docs/guide.md#sub-agents); [references/tools.md#子agent](skills/suga-guide/references/tools.md#子agent) (Chinese)
+Details: [docs/guide.md#sub-agents](docs/guide.md#sub-agents); [references/tools.md#子-agent](skills/suga-guide/references/tools.md#子-agent) (Chinese)
 
 ## Agent definitions
 

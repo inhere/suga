@@ -129,7 +129,7 @@ providers:
 - 上限 `agents.max_steps`（30）、`agents.max_tokens`（400000）、`agents.timeout`（10m）；`agents.model` 可换模型。
 - 每次调用是一个子会话：`suga session list --agents` 列出，用量计入父会话。
 
-详见：[docs/guide.zh-CN.md#子-agent](docs/guide.zh-CN.md#子-agent)；[references/tools.md#子agent](skills/suga-guide/references/tools.md#子agent)
+详见：[docs/guide.zh-CN.md#子-agent](docs/guide.zh-CN.md#子-agent)；[references/tools.md#子-agent](skills/suga-guide/references/tools.md#子-agent)
 
 ## Agent 定义
 
