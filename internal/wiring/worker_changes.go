@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -21,6 +22,15 @@ const (
 	maxShellListed = 30
 )
 
+// shellRun is one shell command a worker ran, with the exit status its result
+// reported: "0" for success, the code itself (e.g. "2") for a failure, "-1"
+// for a run the time limit killed (a normal result), "?" when the result
+// carried no exit code.
+type shellRun struct {
+	cmd  string
+	exit string
+}
+
 // workerChanges is what one worker did: the files its successful writes touched
 // (with how often), the shell commands that ran, and the counters the parent
 // reads in the result (approvals, refusals, steers). It is safe for concurrent
@@ -31,7 +41,7 @@ type workerChanges struct {
 	mu        sync.Mutex
 	files     []string // first-write order, display paths
 	writes    map[string]int
-	shells    []string // redacted, cut commands, capped at maxShellListed
+	shells    []shellRun // redacted, cut commands in run order, capped at maxShellListed
 	shellRuns int
 	delivered int
 	returned  int
@@ -56,8 +66,10 @@ func (c *workerChanges) displayPath(path string) string {
 	return filepath.ToSlash(path)
 }
 
-// record notes one successful call; reads and other tools change nothing.
-func (c *workerChanges) record(call agentcore.ToolCall) {
+// record notes one successful call; reads and other tools change nothing. res is
+// the result the call returned: a shell command's exit code comes from its
+// metadata (the tool result knows the status, the arguments do not).
+func (c *workerChanges) record(call agentcore.ToolCall, res *agentcore.ToolResult) {
 	switch call.Name {
 	case "file_write", "file_edit", "file_remove":
 		path, _ := call.Arguments["path"].(string)
@@ -80,10 +92,53 @@ func (c *workerChanges) record(call agentcore.ToolCall) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		c.shellRuns++
-		if len(c.shells) < maxShellListed {
-			c.shells = append(c.shells, command)
-		}
+		c.addShellLocked(shellRun{cmd: command, exit: exitCodeOf(res)})
 	}
+}
+
+// exitCodeOf is the exit status a result reports for the change list: the int
+// (or float64, for results decoded from JSON) under "exit_code", "?" when the
+// result carries none. A run the time limit killed reports -1 and is listed
+// like any other finished run.
+func exitCodeOf(res *agentcore.ToolResult) string {
+	if res == nil {
+		return "?"
+	}
+	switch v := res.Metadata["exit_code"].(type) {
+	case int:
+		return strconv.Itoa(v)
+	case float64:
+		return strconv.Itoa(int(v))
+	}
+	return "?"
+}
+
+// addShellLocked appends one run while keeping the list at most maxShellListed
+// long. The parent checks the failing commands' exit codes, so a failure that
+// arrives when the list is full squeezes out the latest successful run still
+// listed; the successes that stay are the earliest, and the list keeps run
+// order. When everything listed failed the new run is dropped, and a new
+// success is dropped too: the storage must stay bounded (keeping every failure
+// would not, a deliberate departure from the design), and the omitted count
+// still accounts for the drop. The caller holds c.mu.
+func (c *workerChanges) addShellLocked(run shellRun) {
+	if len(c.shells) >= maxShellListed {
+		if run.exit == "0" {
+			return // the earliest successes are listed already
+		}
+		evict := -1
+		for i := len(c.shells) - 1; i >= 0; i-- {
+			if c.shells[i].exit == "0" {
+				evict = i
+				break
+			}
+		}
+		if evict < 0 {
+			return // every listed run failed: keep them, drop the new one
+		}
+		c.shells = append(c.shells[:evict], c.shells[evict+1:]...)
+	}
+	c.shells = append(c.shells, run)
 }
 
 func (c *workerChanges) addApproval()      { c.mu.Lock(); c.approvals++; c.mu.Unlock() }
@@ -111,9 +166,11 @@ func (c *workerChanges) Text() string {
 	for _, name := range c.files {
 		fmt.Fprintf(&b, "- %s (%d write(s))\n", name, c.writes[name])
 	}
-	for _, command := range c.shells {
-		fmt.Fprintf(&b, "- $ %s\n", command)
+	for _, run := range c.shells {
+		fmt.Fprintf(&b, "- $ %s (exit %s)\n", run.cmd, run.exit)
 	}
+	// Every run is either listed or omitted (a dropped new run and an evicted
+	// listed one both land here), so the difference is the omitted count.
 	if extra := c.shellRuns - len(c.shells); extra > 0 {
 		fmt.Fprintf(&b, "- ... and %d more command(s)\n", extra)
 	}
@@ -156,7 +213,7 @@ func (r *changesRegistry) Get(name string) (agentcore.Tool, error) { return r.in
 func (r *changesRegistry) ExecuteTool(ctx context.Context, call agentcore.ToolCall) (*agentcore.ToolResult, error) {
 	res, err := r.inner.ExecuteTool(ctx, call)
 	if err == nil && res != nil && !res.IsError {
-		r.ch.record(call)
+		r.ch.record(call, res)
 	}
 	return res, err
 }
