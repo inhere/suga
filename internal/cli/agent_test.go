@@ -13,6 +13,7 @@ import (
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
 
+	"github.com/inhere/suga/config"
 	"github.com/inhere/suga/internal/agentdef"
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/personal/store"
@@ -140,14 +141,17 @@ func TestAgentList(t *testing.T) {
 		assert.NoErr(t, err)
 		var l agentListing
 		assert.NoErr(t, json.Unmarshal([]byte(out), &l))
-		assert.Eq(t, 2, len(l.Agents))
-		r := l.Agents[0]
+		// sorted by name: the three built-in ones that no project file shadows
+		// (architect, coder, supervisor) next to reviewer and typo; the user's own
+		// reviewer.md is never overwritten and stays shadowed
+		assert.Eq(t, 5, len(l.Agents))
+		r := l.Agents[2]
 		assert.Eq(t, "reviewer", r.Name)
 		assert.Eq(t, "project", r.Source.Kind)
 		assert.Eq(t, ".suga/agents/reviewer.md", r.Source.Path)
 		assert.True(t, r.ReadOnly)
 		assert.Eq(t, []string{"shell_exec"}, r.DisabledTools)
-		assert.StrContains(t, l.Agents[1].Error, "unknown tool file_reed")
+		assert.StrContains(t, l.Agents[4].Error, "unknown tool file_reed")
 		assert.Eq(t, 1, len(l.Errors))
 		assert.StrContains(t, l.Errors[0].Err, "role")
 		assert.Eq(t, 1, len(l.Shadowed))
@@ -162,14 +166,21 @@ func TestAgentList(t *testing.T) {
 	})
 }
 
-// TestExampleAgentDefinitions keeps the shipped examples in .suga/agents
-// usable: every file parses, its tool names exist in the catalog, and reviewer is
-// the read-only one (the plan's T5 completion criterion).
+// TestExampleAgentDefinitions keeps the built-in definitions (config/agents,
+// embedded as config.Agents) usable: every file parses, its tool names exist in
+// the catalog, reviewer is the read-only one and supervisor is not narrowed.
 func TestExampleAgentDefinitions(t *testing.T) {
-	root := filepath.Join("..", "..", ".suga", "agents")
-	listing := agentdef.Load([]agentdef.Root{{Kind: agentdef.SourceProject, Dir: root, Rel: filepath.Join("..", "..")}})
+	dir := t.TempDir()
+	entries, err := config.Agents.ReadDir("agents")
+	assert.Require(t, assert.NoErr(t, err))
+	for _, e := range entries {
+		data, err := config.Agents.ReadFile("agents/" + e.Name())
+		assert.Require(t, assert.NoErr(t, err))
+		assert.NoErr(t, os.WriteFile(filepath.Join(dir, e.Name()), data, 0o644))
+	}
+	listing := agentdef.Load([]agentdef.Root{{Kind: agentdef.SourceUser, Dir: dir}})
 	assert.Eq(t, 0, len(listing.Errors))
-	assert.Eq(t, 3, len(listing.Defs))
+	assert.Eq(t, 4, len(listing.Defs))
 	byName := map[string]agentdef.Definition{}
 	for _, def := range listing.Defs {
 		byName[def.Name] = def
@@ -178,13 +189,17 @@ func TestExampleAgentDefinitions(t *testing.T) {
 		assert.Eq(t, "", def.Model)
 		assert.NoErr(t, agentdef.Check(def, agentChecks()), def.Name)
 		assert.True(t, len(def.Prompt) > 0, def.Name)
+		assert.True(t, len([]rune(def.Description)) <= 120, def.Name)
 	}
-	for _, name := range []string{"architect", "coder", "reviewer"} {
+	for _, name := range []string{"architect", "coder", "reviewer", "supervisor"} {
 		_, ok := byName[name]
-		assert.True(t, ok, "missing example %s", name)
+		assert.True(t, ok, "missing built-in definition %s", name)
 	}
 	assert.True(t, byName["reviewer"].IsReadOnly())
 	assert.False(t, byName["coder"].IsReadOnly())
+	// supervisor keeps the baseline: no whitelist, not read-only.
+	assert.Eq(t, 0, len(byName["supervisor"].Tools))
+	assert.False(t, byName["supervisor"].IsReadOnly())
 	// The old format's fields are gone: role/expertise/constraints would have
 	// failed the parse (listing.Errors above).
 }

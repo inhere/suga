@@ -53,6 +53,17 @@ func newCompactCommand(ctx context.Context, stdout, stderr io.Writer) *capp.Cmd 
 		if mode, err := wiring.SessionRunMode(ctx, sessionID); err == nil && mode == personal.ModeAllowWrite {
 			wopts.AllowWrite = true
 		}
+		// The agent tool's schema lists the dispatchable definitions, so it is part
+		// of the same table: a turn process loads them (setDispatch) and so does this
+		// one, or every break would differ from the turn's request.
+		wiring.EnsureBuiltinAgents()
+		workspace, err := effectiveWorkspace()
+		if err != nil {
+			return err
+		}
+		if wopts.Agent.Dispatch, err = loadDispatchable(workspace); err != nil {
+			return err
+		}
 		taskManager, _, err := wiring.NewTaskManager(nil)
 		if err != nil {
 			return err

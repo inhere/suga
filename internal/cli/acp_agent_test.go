@@ -133,7 +133,7 @@ func TestAppACPAgentConfigOptionNarrowsTheSession(t *testing.T) {
 	created, err := conn.NewSession(ctx, acp.NewSessionRequest{Cwd: cwd, McpServers: []acp.McpServer{}})
 	assert.NoErr(t, err)
 	// The definition of the workspace is offered with its source.
-	assert.Eq(t, []string{"coder"}, acpConfigValues(created.ConfigOptions, "agent"))
+	assert.Eq(t, []string{"architect", "coder", "reviewer", "supervisor"}, acpConfigValues(created.ConfigOptions, "agent"))
 
 	// Without a definition the session keeps the base model and the write tools.
 	_, err = conn.Prompt(ctx, acp.PromptRequest{SessionId: created.SessionId, Prompt: []acp.ContentBlock{acp.TextBlock("hi")}})

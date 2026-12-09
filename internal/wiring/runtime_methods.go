@@ -182,8 +182,8 @@ func SessionRunMode(ctx context.Context, sessionID string) (string, error) {
 	return mode, nil
 }
 
-// SessionAgent reads the name of the --agent definition a persisted session was
-// created with ("" = none), before runtime assembly, so a resume can load the
+// SessionAgent reads the --agent value a persisted session was created with:
+// the definition file path when it was given as one, else the name ("" = none), before runtime assembly, so a resume can load the
 // same definition. A missing session is personal.ErrSessionNotFound.
 func SessionAgent(ctx context.Context, sessionID string) (string, error) {
 	dbPath, err := appconfig.ResolveCoreStorePath()
@@ -200,6 +200,9 @@ func SessionAgent(ctx context.Context, sessionID string) (string, error) {
 		return "", err
 	}
 	agent, _ := session.Meta[personal.MetaAgent].(map[string]any)
+	if path, _ := agent["path"].(string); path != "" {
+		return path, nil
+	}
 	name, _ := agent["name"].(string)
 	return name, nil
 }

@@ -5,7 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
+	"runtime"
 	"slices"
+	"strings"
 
 	"github.com/inhere/suga/internal/adddir"
 	"github.com/inhere/suga/internal/agentdef"
@@ -38,16 +41,52 @@ func agentRoots(workspace string) ([]agentdef.Root, error) {
 	return agentdef.Roots(workspace, home), nil
 }
 
-// loadAgent finds, checks and resolves the named definition for workspace. Any
-// failure is returned before a session opens; there is no fallback to "no agent".
-func loadAgent(name, workspace string, flags agentdef.Flags) (agentdef.Effective, error) {
-	roots, err := agentRoots(workspace)
-	if err != nil {
-		return agentdef.Effective{}, err
+// normalizeAgentRef makes a path-form --agent value absolute (against the
+// process working directory) and clean; a name is returned unchanged.
+func normalizeAgentRef(ref string) (string, error) {
+	if !agentdef.IsPath(ref) {
+		return ref, nil
 	}
-	def, err := agentdef.Load(roots).Find(name)
+	abs, err := filepath.Abs(ref)
 	if err != nil {
-		return agentdef.Effective{}, err
+		return "", fmt.Errorf("agent file %s: %w", ref, err)
+	}
+	return filepath.Clean(abs), nil
+}
+
+// sameAgentRef compares two normalized --agent values; paths compare
+// case-insensitively on Windows. A name never equals a path.
+func sameAgentRef(a, b string) bool {
+	if agentdef.IsPath(a) != agentdef.IsPath(b) {
+		return false
+	}
+	if agentdef.IsPath(a) && runtime.GOOS == "windows" {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
+}
+
+// loadAgent finds, checks and resolves the named definition (or the definition
+// file, when name is a path) for workspace. Any failure is returned before a
+// session opens; there is no fallback to "no agent".
+func loadAgent(name, workspace string, flags agentdef.Flags) (agentdef.Effective, error) {
+	var def agentdef.Definition
+	if agentdef.IsPath(name) {
+		path, err := normalizeAgentRef(name)
+		if err != nil {
+			return agentdef.Effective{}, err
+		}
+		if def, err = agentdef.LoadFile(path); err != nil {
+			return agentdef.Effective{}, err
+		}
+	} else {
+		roots, err := agentRoots(workspace)
+		if err != nil {
+			return agentdef.Effective{}, err
+		}
+		if def, err = agentdef.Load(roots).Find(name); err != nil {
+			return agentdef.Effective{}, err
+		}
 	}
 	if err := agentdef.Check(def, agentChecks()); err != nil {
 		return agentdef.Effective{}, err
@@ -84,6 +123,9 @@ func loadDispatchable(workspace string) ([]agentdef.Definition, error) {
 // must come later to keep both fields. --no-project-rules also drops the
 // project definitions: they are project content like the rule files it skips.
 func (o *personalOptions) setDispatch() error {
+	// A session without --agent releases the built-in definitions here, before
+	// the dispatch list is loaded (applyAgent does it for --agent sessions).
+	wiring.EnsureBuiltinAgents()
 	workspace, err := effectiveWorkspace()
 	if err != nil {
 		return err
@@ -117,6 +159,7 @@ func (o *personalOptions) resumeAgent(ctx context.Context) error {
 	if id == "" || o.FromID != "" {
 		return nil
 	}
+	// name is the recorded --agent value: a name, or an absolute file path.
 	name, err := wiring.SessionAgent(ctx, id)
 	if errors.Is(err, personal.ErrSessionNotFound) {
 		return nil // a new --session-id; a missing --resume is reported when it opens
@@ -124,12 +167,17 @@ func (o *personalOptions) resumeAgent(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if o.Agent != "" {
+		if o.Agent, err = normalizeAgentRef(o.Agent); err != nil {
+			return err
+		}
+	}
 	switch {
 	case name == "" && o.Agent != "":
 		return fmt.Errorf("session %s was created without an agent; --agent %s cannot be added to it (start a new session)", id, o.Agent)
 	case name != "" && o.Agent == "":
 		o.Agent = name
-	case name != "" && o.Agent != name:
+	case name != "" && !sameAgentRef(name, o.Agent):
 		return fmt.Errorf("session %s belongs to agent %q; --agent %s needs a new session", id, name, o.Agent)
 	}
 	return nil
@@ -141,6 +189,9 @@ func (o *personalOptions) resumeAgent(ctx context.Context) error {
 // same entry --read-only uses: the MCP gate, memory, add-dir narrowing and the
 // worker switch all follow from it. dirs are only inspected for the notice.
 func (o *personalOptions) applyAgent(ctx context.Context, stderr io.Writer, dirs []adddir.Dir) error {
+	// The built-in definitions live in $SUGA_HOME/agents like any user
+	// definition, so they are released before anything looks for one.
+	wiring.EnsureBuiltinAgents()
 	if err := o.resumeAgent(ctx); err != nil {
 		return err
 	}
@@ -178,5 +229,8 @@ func (o *personalOptions) applyAgent(ctx context.Context, stderr io.Writer, dirs
 	}
 	o.Model, o.Thinking, o.ReadOnly = eff.Model, eff.Thinking, eff.ReadOnly
 	o.agent = wiring.AgentOptions{Name: eff.Name, Source: eff.Source.String(), Tools: eff.Tools, Prompt: eff.Prompt}
+	if eff.Source.Kind == agentdef.SourceFile {
+		o.agent.Path = eff.Source.Path
+	}
 	return nil
 }

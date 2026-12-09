@@ -16,6 +16,9 @@ type AgentOptions struct {
 	// Name and Source identify the definition (Meta["agent"]); empty = no agent.
 	Name   string
 	Source string
+	// Path is the absolute file path of a definition given as a file
+	// (--agent ./x.md); empty for a named definition. Meta["path"] records it.
+	Path string
 	// Tools is the tool whitelist; nil = no restriction. The final tool set of
 	// the session, its sub-agents and workers is (usual set - tools.disabled)
 	// intersect Tools, so a definition can never add a tool.
@@ -36,7 +39,11 @@ func (a AgentOptions) Meta() map[string]any {
 	if a.Name == "" {
 		return nil
 	}
-	return map[string]any{"name": a.Name, "source": a.Source}
+	meta := map[string]any{"name": a.Name, "source": a.Source}
+	if a.Path != "" {
+		meta["path"] = a.Path
+	}
+	return meta
 }
 
 // KnownToolName reports whether name can be a tool of some session: a catalog

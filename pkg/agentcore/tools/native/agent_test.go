@@ -76,6 +76,18 @@ func TestAgentTool(t *testing.T) {
 		assert.StrContains(t, desc, "fork carries all of it")
 		assert.Eq(t, desc, withTasks.Schema().Description)
 	})
+	t.Run("the supervision hints for the report and the background run", func(t *testing.T) {
+		// The report hint is in the fixed part: it holds with or without tasks.
+		alone := NewAgentTool(&fakeAgents{}).Description()
+		assert.StrContains(t, alone, "When the report lacks evidence, read only the file:line it names.")
+		// The hand-off hint belongs to the background: true sentence, which only
+		// exists together with a task manager.
+		assert.StrNotContains(t, alone, "do not explore what it covers yourself")
+		withTasks := NewAgentTool(&fakeAgents{})
+		withTasks.SetTasks(newAgentTaskManager(t, tasks.Limits{}))
+		assert.StrContains(t, withTasks.Description(),
+			"Then do work that does not overlap it, or task wait for it: do not explore what it covers yourself.")
+	})
 	t.Run("the report and its numbers", func(t *testing.T) {
 		agents := &fakeAgents{rep: report}
 		res, err := run(NewAgentTool(agents), map[string]any{"description": "find Foo", "prompt": "where is Foo?"})

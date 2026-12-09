@@ -97,7 +97,8 @@ func TestAgentWorkerSchema(t *testing.T) {
 		_, para, found := strings.Cut(desc, "\n\n")
 		assert.Require(t, assert.True(t, found))
 		for _, hint := range []string{"one change with a clear boundary", "must not edit the same files", "git worktree",
-			"task send", "task approve", "task deny", "task wait"} {
+			"task send", "task approve", "task deny", "task wait",
+			"name the acceptance command", "`- $ <cmd> (exit N)`", "read only the files the list names"} {
 			assert.StrContains(t, para, hint)
 		}
 	})

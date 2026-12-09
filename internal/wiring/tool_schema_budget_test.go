@@ -137,4 +137,7 @@ func TestToolSchemaBudget(t *testing.T) {
 // workers are on (agent: type worker, cwd, the worker paragraph; task: send,
 // approve, deny). 2026-12-02: measured in with_tasks_and_worker, rounded up to
 // the next 50; the base caps above stay for the default (no worker) schemas.
-var toolSchemaBudgetWorker = map[string]int{"agent": 2800, "task": 1750}
+// 2026-12-09: agent 2800 -> 3150. The supervision hints (suga-q864 T4, design
+// 2026-12-09-supervisor-flow 方案 1, at most 400 characters) add 342 characters
+// to this variant (background, report and worker sentences); measured 3136.
+var toolSchemaBudgetWorker = map[string]int{"agent": 3150, "task": 1750}

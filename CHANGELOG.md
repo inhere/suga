@@ -8,10 +8,14 @@
 
 - 子 agent 可按名派发 agent 定义（issue `suga-fuqg` 第二期，设计 `docs/design/2026-12-08-subagent-definitions-design.md`）：会话里有可派发的定义时，`agent` 工具多一个可选参数 `agent`，模型可以写成 `agent{type: explore, agent: reviewer, prompt: …}`——定义的正文进入子 agent 的 `agent_prompt` 节，定义的 `model` 优先于 `agents.model`（调用参数 `model` 又优先于两者），白名单在类型上限与主会话定义白名单之后再收窄一层，因此派发只收窄、不放宽。`fork` 不能带 `agent`，`read_only: true` 的定义不能作为 `worker` 运行，名字未知或本次类型下交集为空都在起子会话之前以工具错误返回、主回合继续。chat 与 `run` 不带 `--agent` 也加载可派发定义（以 `--agent X` 启动的会话也能派发 `Y`），`--no-project-rules` 同时去掉项目定义；ACP 每个 prompt 重新加载。可派发定义随 `agent` 工具的 `agent` 参数出现在 schema 里（按名排序前 20 个，描述截到 120 字符），没有可派发定义时 `agent` 工具与 `suga inspect manifest --json` 与之前逐字相同；`suga agent ls` 多一列不可派发原因（`--json` 的 `dispatch_error`，空 = 可派发）；trace 的 `agent` 工具事件带 attr `agent`，报告页脚与 chat 状态行分别是 `<type> · <name>`、`<description> · <name>`。定义的 `thinking` 对子 agent 不生效。
 - provider 可分别名（issue `suga-jjxv`）：`providers.<id>.aliases`（如 `aliases: [cmdc, cc]`，也接受 `aliases: cmdc,cc`），之后一切模型引用都能写 `<别名>/<model>`（`--model`、`SUGA_MODEL`、`model`、`compact_model`、`fallback_models`、`models.*`、`agents.model`、chat 的 `:model`），解析与写正式 provider id 完全相同；`ModelSpec.Ref()`（trace、会话 Meta、页脚、`suga models`）仍是正式 id。别名与 provider id 同名、被两个 provider 共用、或含有 `/` 时启动报错并写明冲突双方；`aliases` 是受保护键。
+- 内置 agent 定义（issue `suga-q864`，设计 `docs/design/2026-12-09-supervisor-flow-design.md` 方案 2）：`architect`、`coder`、`reviewer`（只读）与新的 `supervisor`（调研、计划、派 worker、按改动清单核对；工具不收窄；正文写明项目规则与用户指定的流程优先，被派为子 agent 时不套用）嵌入二进制，会话启动（chat、`run`，带不带 `--agent`）、`suga agent ls`、ACP 加载定义与 `suga session compact` 时释放到 `$SUGA_HOME/agents/`，之后就是普通用户定义，**每个会话的派发列表因此多出这 4 个定义**。释放规则同内置 skill，按文件独立判断，依据 `$SUGA_HOME/agents/.suga-builtin.json`：不存在则写，未被改过且新版内容不同则替换，用户改过、用户自己的同名文件或记录损坏都不动；先写 `.<name>.<rand>.tmp` 再重命名，失败只记警告。`suga inspect manifest` 等只读诊断不释放。回滚 suga 后已释放的文件会留下，清理方法见 README。
+- `--agent` 接受定义文件路径（issue `suga-q864`，方案 2b）：值以 `.md` 结尾或含路径分隔符时按文件读取（相对路径按当前目录解析），校验与查找目录里的定义相同，启动行显示 `agent <name> (file <绝对路径>) model …`；会话 meta 多记 `path`，`--resume` 不带 `--agent` 时按该路径重新加载，文件被删报错，带 `--agent` 时须是同一路径（Windows 不区分大小写），名与路径混用报错。只影响 chat 与 `run`；文件定义不进派发列表，ACP 不变。
 
 ### 变更
 
-- agent 定义示例从 `config/agents/` 移到仓库的 `.suga/agents/`（在本仓库里即为可用的项目定义）。
+- `agent` 工具描述加入监督提示（issue `suga-q864`，设计 `docs/design/2026-12-09-supervisor-flow-design.md` 方案 1，所有会话生效）：派出后台子 agent 后做与它不重叠的事或 `task wait`，不自己探索它负责的范围；报告缺证据时只定点读它点名的 `file:line`；交给 worker 时写明验收命令，核对时看改动清单里该命令的退出码、只读清单列出的文件。带 worker 的 `agent` schema 增加 342 字符。这是独立的行为变更，可单独回滚（`pkg/agentcore/tools/native/agent.go`、`agent_worker.go`）；嵌入方（xhen 经 sugasdk）的工具表随之变化。
+- worker 改动清单的命令带退出码（issue `suga-q864`）：每行为 `- $ <cmd> (exit N)`，超时为 `(exit -1)`，取不到时为 `(exit ?)`；未真正运行的调用（被拒、参数错误）仍不列出。最多列 30 条：超出时非 0 的命令挤掉最晚的一条退出码为 0 的记录，全部非 0 时丢弃后来的命令；末行 `- ... and N more command(s)` 计入省略数。
+- agent 定义示例改为内置定义（issue `suga-q864`）：`architect`、`coder`、`reviewer` 从仓库 `.suga/agents/` 移到 `config/agents/` 并嵌入二进制，见“新增”中的内置定义。
 
 ### 修复
 
