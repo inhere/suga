@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 监督者流程实施计划
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.3 / 待人工计划批准（0.3 为第 2 轮两轴 PASS 后的未复核修订）
 
 ## 修订记录
 
@@ -9,6 +9,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-09 | Claude | 初稿，消费已批准设计 0.4 |
 | 0.2 | 2026-12-09 | Claude | 第 1 轮修订（standards BLOCKED、spec PASS）：<br>- 抽查授权写明次数、总量、超时与失败处理（PM-1）；<br>- 释放只在会话启动、`agent ls`、ACP 三个入口，manifest 等只读诊断不写盘，`TestManifestNoDefinitions` 不变（P-1、PM-7）；<br>- 受影响测试列全，T2 验证改为包级（P-2、PM-6）；<br>- T4 含 schema 基线（P-3）；<br>- 并行任务各用独立 worktree（PM-3）；<br>- 新接口签名、错误归属、路径归一化与比较规则、meta 字段（PM-4、P-5）；<br>- 启动行显示路径（PM-5）；<br>- 退出码记录有界（PM-8）；<br>- 临时文件非 `.md` 后缀（P-6）；<br>- 帮助文本与空列表提示（P-7）；<br>- 回滚写明残留文件的清理（PM-2）；<br>- 波次末加 `make smoke-go` |
+| 0.3 | 2026-12-09 | Claude | 第 2 轮两轴均 PASS 后的**未复核修订**（均为 user_visible: false）：<br>- 释放按 SUGA_HOME 路径幂等，不用进程级 once（R2-P-1、R2-PM-1）；<br>- T1 挤掉最晚的 0，全部非 0 时丢弃后来者并写明偏离（R2-P-2、R2-PM-4）；<br>- T4 保留旧基线、另存新基线（R2-P-3）；<br>- fail-closed 补测试隔离 SUGA_HOME（R2-PM-2）；<br>- T5 临时配置清理（R2-PM-3）；<br>- 运行目录与共用 helper（R2-PM-5） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -111,6 +112,7 @@
   - 受影响测试：`TestAgentList`、`TestAgentListDispatch`、`TestRunAgentDispatch`、`TestACPAgentDispatch`、`acp_agent_test.go`（期望 `{"coder"}` 处）、`TestExampleAgentDefinitions`、`test/ptye2e` 中依赖派发列表的场景。
 - fail-closed：
   - 暂存区出现非本任务文件时停，不提交。
+  - 测试不得写真实的 `~/.suga`：凡经过释放入口的测试都用 `t.Setenv("SUGA_HOME", t.TempDir())`；发现写入真实目录即停。
   - T5 触发授权中的任一上限即停。
 
 ## 波次与依赖
@@ -121,7 +123,7 @@
   - T4（suga，command-code/deepseek-v4.1-flash）。
 - 合并：我把 `feat/sv-exit`、`feat/sv-desc` 合入 `feat/supervisor`。
 - 波次 2：T3（sonnet，`sv`）。它与 T2 同改 `agent_flag.go`、README，所以在 T2 之后。
-- 波次末：
+- 波次末（运行目录 `.worktrees/sv`，合并之后）：
   - 容器：`go vet ./...`、`go test -race -count=1 ./...`、staticcheck、`make smoke-go`；
   - 主机 Windows：`go test -count=1 ./...`、`make smoke-go`。
 - 波次 3（我）：T5。
@@ -135,14 +137,15 @@
   - 签名 `func (c *workerChanges) record(call agentcore.ToolCall, res *agentcore.ToolResult)`；`changesRegistry.ExecuteTool` 照旧只在 `err == nil && res != nil && !res.IsError` 时调用。
   - shell 记录改为 `shellRun{cmd string; exit string}`：退出码取 `res.Metadata["exit_code"]`（int；缺失写 `?`）。
   - 存储有界，最多 `maxShellListed`（30）条：
-    - 满时新命令非 0，挤掉最早的一条 0；
-    - 全部都是非 0 时丢弃新命令。
+    - 满时新命令非 0，挤掉最晚的一条 0（保留的 0 是最早执行的，与设计“按执行顺序补足”一致）；
+    - 全部都是非 0 时丢弃新命令。这是对设计“保留全部非 0”的有意偏离：存储须有上界，省略数仍计入末行。
     - 被丢弃的计入省略数；`shellRuns` 照常计每次运行。
   - `Text()` 按执行顺序输出 `- $ <cmd> (exit N)`；末行 `- ... and N more command(s)`，N 为省略数。
 - 验证（运行目录 `.worktrees/sv1`）: `go test -count=1 -run 'TestWorkerChanges' ./internal/wiring/`。用例：
   - 0、非 0、-1；缺失 `exit_code`；
   - 35 条含 3 条非 0：3 条都在、顺序正确、`... and 5 more`；
-  - 35 条全非 0：前 30 条、`... and 5 more`。
+  - 35 条全非 0：前 30 条、`... and 5 more`；
+  - 先 30 条 0、后 2 条非 0：保留前 28 条 0 与 2 条非 0、`... and 2 more`。
   - 反向验证：`Text` 不输出退出码时用例失败。
 - 完成标准: 用例通过；`main` 上原有 `./internal/wiring/` 用例在波次末全量中通过。
 - 依赖: 无。
@@ -164,7 +167,8 @@
     - 写入用同目录临时文件 `.<name>.<rand>.tmp`（不以 `.md` 结尾）加重命名。
     - 释放判断写成不碰文件系统的纯函数，便于测试（GR108）。
     - 错误由调用方记 `slog.Warn`，归 `internal/wiring`。
-  - `func EnsureBuiltinAgents()`（`internal/wiring`）：解析 SUGA_HOME 后调用释放，进程内只执行一次（`sync.Once`），失败只告警。
+  - `func EnsureBuiltinAgents()`（`internal/wiring`）：解析 SUGA_HOME 后调用释放；按 SUGA_HOME 绝对路径记录本进程已释放过的目录（`sync.Map`），同一目录只释放一次，测试中切换 SUGA_HOME 时新目录照常释放；失败只告警。
+  - 共用 helper：从 `builtin_skills.go` 提出的函数保持原签名（`hashBytes(data []byte) string`、`readBuiltinMarker(dir string) (builtinMarker, bool)`），只移动、不改行为。
   - 调用点：
     - `applyAgent` 开头（覆盖 `chat`、`run` 的 `--agent` 与随后的 `loadDispatchable`）；
     - 不带 `--agent` 时会话装配派发列表之前；
@@ -217,14 +221,14 @@
 
 ### T4 工具描述三处措辞
 
-- 文件: `pkg/agentcore/tools/native/agent.go`、`agent_worker.go`、`agent_test.go`、`agent_worker_test.go`、`agent_def_test.go`、`testdata/agent_schema_baseline_76ac0236.json`。
+- 文件: `pkg/agentcore/tools/native/agent.go`、`agent_worker.go`、`agent_test.go`、`agent_worker_test.go`、`agent_def_test.go`、新增 `testdata/agent_schema_baseline_supervisor.json`。
 - 动作:
   - 按设计方案 1 改后台、报告、worker 三处英文措辞，新增文字合计 ≤400 字符。
   - 描述仍只依赖类型开关（固定前缀约束，`docs/research/2026-10-23-fixed-prefix-tools-report.md`）。
   - 测试断言新句子。
   - schema 基线：
-    - 用 `SUGA_GOLDEN_WRITE` 重写基线文件；
-    - 新增断言：新旧基线除各 `description` 外逐字相同，描述长度差 ≤400；
+    - 保留 `testdata/agent_schema_baseline_76ac0236.json` 不动，用 `SUGA_GOLDEN_WRITE` 另存新基线 `testdata/agent_schema_baseline_supervisor.json`，`agentGoldenFile` 指向新文件；
+    - 新增断言：新旧两个基线文件除各 `description` 外逐字相同，描述长度差 ≤400；
     - 测试注释写明本次有意改变描述。
 - 验证（运行目录 `.worktrees/sv4`）: `go test -count=1 -run 'TestAgentTool$|TestAgentWorkerSchema|TestAgentSchemaBaseline' ./pkg/agentcore/tools/native/`。反向验证：去掉后台一句的新措辞，断言失败。
 - 完成标准: 用例通过；`pkg/agentcore/layering_test.go` 在波次末全量中通过。
@@ -235,7 +239,7 @@
 
 - 文件: `CHANGELOG.md`（`## 未发布`）；抽查输出在 WP `tmp/suga-sv/`，不入库。
 - 动作:
-  - 主机在 `sv` worktree 构建二进制。在 `git archive f1676ff` 解出的临时目录里，用临时 SUGA_HOME（复制默认配置，结束即删）运行 `suga run --agent supervisor`，提示词用 `repo-fix-glob` 的问题描述，超时 20 分钟。
+  - 主机在 `sv` worktree 构建二进制。在 `git archive f1676ff` 解出的临时目录里，用临时 SUGA_HOME（复制默认配置的 `config.yaml` 与 `.env`，不打印、不入库；运行结束后由同一脚本删除整个临时目录，并在日志里确认已删除）运行 `suga run --agent supervisor`，提示词用 `repo-fix-glob` 的问题描述，超时 20 分钟。
   - 导出 trace，按设计通过标准判定：
     - 实施阶段派了至少一个 worker；
     - 最后一个 worker 结束后，父会话读调用的路径集合 ⊆ 改动清单文件集合。
