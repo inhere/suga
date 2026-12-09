@@ -135,6 +135,16 @@
       "needs_allow_write": false
     },
     {
+      "name": "session_message",
+      "category": "other",
+      "read_only": true,
+      "external": false,
+      "rereadable": false,
+      "agent_state": false,
+      "mcp": false,
+      "needs_allow_write": false
+    },
+    {
       "name": "session_search",
       "category": "search",
       "read_only": true,

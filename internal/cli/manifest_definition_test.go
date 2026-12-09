@@ -56,6 +56,11 @@ func manifestIsolatedWorkspace(t *testing.T, defs map[string]string) (root strin
 	// A host running suga as an agent (gofer jobs) sets the appended system
 	// prompt; it would land in the manifest's context section.
 	t.Setenv("SUGA_APPEND_SYSTEM_PROMPT", "")
+	// A gofer job (GOFER_JOB_ID) drops session_message from the tool table, and so
+	// does SUGA_SESSION_MESSAGE=off: clear both, or a baseline recorded through a
+	// gofer job misses the tool that CI registers (the windows golden did once).
+	t.Setenv("GOFER_JOB_ID", "")
+	t.Setenv("SUGA_SESSION_MESSAGE", "")
 	t.Chdir(workspace)
 	assert.NoErr(t, gkconfig.Set("workspace", workspace))
 	assert.NoErr(t, gkconfig.Set("model", "openai/gpt-4o"))
