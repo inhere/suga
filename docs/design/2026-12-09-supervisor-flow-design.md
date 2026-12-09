@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 监督者流程设计
 
-> 状态：Draft 0.3 / 待人工计划批准（0.3 为第 2 轮两轴 PASS 后的未复核修订）
+> 状态：Draft 0.4 / 已批准（用户 2026-12-09 原话：“批准监督者流程设计 0.4（Q1=A，supervisor 按内置 skill 机制释放，项目规则优先）；将仓库下的 .suga\agents 目录放到 config 目录里，通过里面的 embed.go 将 agents 目录嵌入bin, 安装时将几个内置的都释放；--agent 支持指定的md路径 eg path/to/myagent.md”）
 
 ## 修订记录
 
@@ -10,6 +10,7 @@
 | 0.1 | 2026-12-09 | Claude | 初稿 |
 | 0.2 | 2026-12-09 | Claude | 第 1 轮两轴均 BLOCKED 后修订：<br>- 内置定义来源改为 deferred，`supervisor` 改为仓库示例加用户目录安装，并写明定义会进入派发列表（S-1、S-2、M-2，SR1405.1）；<br>- 退出码改为从命令结果的 `exit_code` 取，工具报错单独列出，非 0 的命令不受列出上限截断（S-3、M-1）；<br>- 方案 1 写明受影响的测试、固定前缀约束与字符增量上限（S-4）；<br>- 监督者正文的软约束与核对规则：验收命令须原文出现在清单中且退出码为 0（S-5）；<br>- 验收量化并加反向验证（S-6）；<br>- 暴露度事实、受影响项目、停止条件与规则 ID（M-3、M-4、M-5）；<br>- 原 Q2 并入决策（M-6） |
 | 0.3 | 2026-12-09 | Claude | 第 2 轮两轴均 PASS 后的**未复核修订**：<br>- 超时属正常结果（以 `(exit -1)` 进清单），被拒、参数错误等未运行的调用不列出，仍只计入已有计数（R2-S-1）；<br>- 命令改为带退出码的记录，按执行顺序输出，超出上限时保留全部非 0 再按时间补足，“还有 N 条”计被省略的条数（R2-S-2）；<br>- 示例定义 description ≤120 字符，正文写明被派为子 agent 时不套用流程（R2-M-1 与建议）；<br>- 抽查标准补边界 |
+| 0.4 | 2026-12-09 | Claude | 按用户批准语句修订（未另行评审，Gate 已披露）：<br>- Q1=A；<br>- 内置定义按内置 skill 的释放机制交付：仓库 `.suga/agents/` 移到 `config/agents/`，经 `config/embed.go` 嵌入，启动时把全部内置定义释放到 `$SUGA_HOME/agents/`（原 Q2 撤销）；<br>- `supervisor` 正文写明项目规则与用户流程优先；<br>- `--agent` 接受 `.md` 文件路径 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -19,9 +20,11 @@
   - 实施阶段派 worker 按计划改；
   - 核对阶段只看改动清单里的关键改动和验证结果。
 - scope freeze：
-  - 只改提示面：`agent` 工具描述，加一份 agent 定义示例；
+  - `agent` 工具描述三处措辞；
+  - 内置定义：`config/agents/*.md` 嵌入二进制，启动时释放到 `$SUGA_HOME/agents/`（复用内置 skill 的释放机制）；
+  - `--agent` 接受 `.md` 文件路径；
   - worker 改动清单加命令退出码；
-  - 不改工具权限、审批、沙箱，不新增工具、配置项或定义来源。
+  - 不改工具权限、审批、沙箱，不新增工具、配置项或定义查找目录。
 - 暴露度：Full。
   - suga 远端为公开 GitHub 仓库，有 `release.yml` 发布流水线与 `v0.x` tag（最新 `v0.64.0`）。
   - 工具描述改动影响所有使用者，包括经 `pkg/sugasdk` 嵌入 suga 的 xhen。
@@ -40,9 +43,10 @@
 
 用户可见结果：
 
-1. 装上 `supervisor` 定义后，用 `suga chat --agent supervisor` / `suga run --agent supervisor` 启动的会话按“调研 → 计划 → 派 worker → 核对”工作。安装方式是把仓库示例复制到 `$SUGA_HOME/agents/`，文档给出命令。
+1. `suga chat --agent supervisor` / `suga run --agent supervisor` 开箱可用：内置定义（`architect`、`coder`、`reviewer`、`supervisor`）随二进制发布，启动时释放到 `$SUGA_HOME/agents/`。监督者会话按“调研 → 计划 → 派 worker → 核对”工作，项目规则与用户自己的流程优先。
 2. 不带 `--agent` 的普通会话，派后台子 agent 后不再自己探索同一范围；收到报告后以报告为准。
 3. worker 的改动清单带每条命令的退出码，父会话不重跑命令就能判断验证是否通过。
+4. `--agent path/to/myagent.md` 直接用一个定义文件启动，不必放进查找目录。
 
 ## 名词
 
@@ -58,14 +62,15 @@
 - suga：
   - `agent` 工具描述（`pkg/agentcore/tools/native/agent.go` `Description`、`agent_worker.go` `workerDescription`）；
   - worker 改动清单（`internal/wiring/worker_changes.go`）；
-  - 示例定义 `.suga/agents/supervisor.md`；
-  - README 的定义一节。
+  - 内置定义：`.suga/agents/{architect,coder,reviewer}.md` 移到 `config/agents/`，新增 `config/agents/supervisor.md`；`config/embed.go` 嵌入；启动时释放（`internal/wiring`，与 `builtin_skills.go` 同机制）；
+  - `--agent` 路径（`internal/cli/agent_flag.go`、`internal/agentdef`）；
+  - README（中英）的定义一节。
 - xhen：经 `pkg/sugasdk` 使用同一 `agent` 工具，描述随 suga 版本变化。xhen 不改代码，升级 suga 后行为相同。
 - 归属：都属于 suga 执行引擎的子 agent 能力（AGENTS.md 三项目分工）。分层不变：`pkg/agentcore` 不依赖 `internal/*`。
 
 非目标（deferred）：
 
-- 内置定义来源（随二进制发布的定义）。现在只有 `supervisor` 一个用例，不满足 SR1405.1 的两个复用用例，而且需要改 `agentdef.Load` 的读盘方式、来源标签、`--no-project-rules`、会话恢复与派发列表（S-2）。出现第二个内置定义的需要时再设计。
+- 运行时直接从二进制读定义的“内置来源”（S-2 所列改点）。内置定义改为释放成文件，加载、恢复、派发全部走现有的用户定义路径。
 - 定义的“不参与派发”开关。现有定义都会进入 `agent` 工具的派发列表，示例定义同样如此（见“已确认事实”）。
 - 运行时强制阶段（例如实施阶段收走父会话的读工具）。
 - 子 agent 预算（`suga-bzjn`）、价格配置（`suga-glut`）、复跑评测（用户 2026-12-09 决定暂停）。
@@ -82,12 +87,15 @@
   - 来源只有 `<workspace>/.suga/agents/*.md` 与 `$SUGA_HOME/agents/*.md`，`Load` 用 `os.ReadDir` 读盘（`internal/agentdef/load.go`）。
   - 头部字段只有 `name`、`description`、`model`、`thinking`、`tools`、`read_only`（`internal/agentdef/def.go`），只能收窄。
   - 能启动的定义都会进入 `agent` 工具的 `agent` 参数列表，可被派给子 agent（`internal/cli/agent_flag.go` `loadDispatchable`、README）；只读定义不能派给 worker（`internal/wiring/subagent_def.go`）。
-  - 仓库已有 `.suga/agents/{architect,coder,reviewer}.md` 示例。
+  - 仓库已有 `.suga/agents/{architect,coder,reviewer}.md` 示例，只在本仓库工作区可见；Go 代码与测试没有引用这个目录（README 有说明文字）。
+  - 会话在 meta 里记录定义名，`--resume` 时按名重新加载（`internal/cli/agent_flag.go` `resumeAgent`）。
+- 内置 skill 释放（`internal/wiring/builtin_skills.go` `releaseBuiltinSkills`）：每次建 skill 列表时把内嵌 skill 释放到 `$SUGA_HOME/skills/`，用标记文件 `.suga-builtin.json` 记录写入文件的哈希。规则：目标不存在则写入；有标记且文件未被改、内嵌内容变了（升级）则替换；用户改过或无标记则不动；失败只记警告。只读诊断命令不释放。
+- `config/embed.go` 已嵌入 onboarding 模板（`config.Files`）。
 - worker 改动清单：
   - `changesRegistry.ExecuteTool` 在工具返回后调用 `record`，且只在 `!res.IsError` 时记录（`worker_changes.go`）。
   - shell 非 0 退出不置 `IsError`，退出码在 `res.Metadata["exit_code"]`（`pkg/agentcore/tools/native/code_exec.go`）。所以失败的验证命令会进清单，但当前不带退出码。shell 超时也是正常结果（退出码 -1）；只有被拒、参数校验失败、取消等未运行的调用走报错，不进清单，被拒的计入已有的 `denied` 计数。
   - 命令最多列 30 条（`maxShellListed`），计数照常。
-- 规范：SR1403（最小路径）、SR1405 / SR1405.1（无证据不抽象，内置来源因此 deferred）、SR1410（最小充分）、SR1409（暴露度）、GR104（单文件 ≤1000 行）、GR108（装配只装配，退出码在 wiring 的记录器里处理，不进装配逻辑）、GR110（CLI 经真实分发测试）、SR2002（测试断言）、SR2004（CLI 结构参照，本设计不新增命令）。
+- 规范：SR1403（最小路径，内置定义复用 skill 释放机制）、SR1405 / SR1405.1、SR1410（最小充分）、SR1409（暴露度）、GR104（单文件 ≤1000 行）、GR108（装配只装配，退出码在 wiring 的记录器里处理，不进装配逻辑）、GR110（CLI 经真实分发测试）、SR2002（测试断言）、SR2004（CLI 结构参照，本设计不新增命令）。
 
 ## 总体方案
 
@@ -99,11 +107,19 @@
 - 报告：报告缺证据时，只定点读报告点名的 `file:line`。
 - worker：交给 worker 时写明验收命令；核对时看改动清单里该命令的退出码，只读清单列出的文件。
 
-**方案 2：`supervisor` 示例定义（按需安装）**
+**方案 2：内置定义（启动时释放）**
 
-- 新增 `.suga/agents/supervisor.md`，与现有三个示例同格式。工具不收窄（等于基线），`description` 不超过 120 字符（它会进每个会话的派发列表），正文写四个阶段与规则（见“关键流程”），并写明被派为子 agent 时不套用这套流程、只完成交给它的任务。
-- README 写安装命令：复制到 `$SUGA_HOME/agents/`，之后任何工作区都能 `--agent supervisor`。
-- 与其他定义一样，它会进入 `agent` 工具的派发列表。派给 worker 时，等于让子 agent 按监督者方式工作；这是现有机制的结果，本设计不改。
+- 仓库 `.suga/agents/{architect,coder,reviewer}.md` 移到 `config/agents/`，新增 `config/agents/supervisor.md`；`config/embed.go` 增加嵌入 `agents` 目录（新变量，不与 onboarding 的 `Files` 混用）。
+- 释放：与内置 skill 同一套规则，释放到 `$SUGA_HOME/agents/`，时机是加载定义列表时（启动、`agent ls`、ACP 加载定义）。定义是单个文件，标记文件放在 `$SUGA_HOME/agents/.suga-builtin.json`，按文件记录哈希；每个文件独立判断：不存在则写，未被改且内嵌内容变了则替换，用户改过或无记录（用户自己的同名文件）则不动。写入用临时文件加重命名。失败只记警告。实施时把 skill 释放中“按哈希判断是否可替换”的逻辑提成两者共用的函数，不复制一份。
+- 释放后它们就是普通的用户定义：加载、`agent ls`、会话恢复、派发列表都不改。本仓库工作区不再有项目定义（目录移走）。
+- 影响：每个会话的派发列表多出 4 个定义（此前只有在本仓库工作区才有 3 个）。每个 `description` 不超过 120 字符。
+- `supervisor`：工具不收窄（等于基线）；正文写四个阶段与规则（见“关键流程”），开头写明“项目规则（AGENTS.md 等）与用户指定的流程优先，本流程只补它们没有规定的部分”，并写明被派为子 agent 时不套用这套流程、只完成交给它的任务。
+
+**方案 2b：`--agent` 接受文件路径**
+
+- 值以 `.md` 结尾或含路径分隔符时按文件路径处理：相对路径按当前目录解析为绝对路径，读这一个文件，校验与查找目录里的定义相同（头部、工具名、模型）。来源记为 `file`，启动行与 `agent ls` 之外的显示写出路径。
+- 会话 meta 记录绝对路径；`--resume` 不带 `--agent` 时按该路径重新加载，文件被删时报错（与删掉的命名定义相同）；带 `--agent` 时须与记录一致（同名或同路径）。
+- 只影响 `chat`、`run` 的 `--agent`；ACP 的定义选择和派发列表不变（文件路径定义不进入派发列表）。
 
 **方案 3：worker 命令退出码**
 
@@ -130,9 +146,10 @@ flowchart LR
 
 - 工具描述：`pkg/agentcore/tools/native/agent.go`、`agent_worker.go`。
 - 退出码：`internal/wiring/worker_changes.go`（`record`、`Text`、`changesRegistry.ExecuteTool`）。
-- 示例定义：`.suga/agents/supervisor.md`。
-- 文档：README 定义一节。
-- 不新增包与命令；参照现有示例定义的格式。
+- 内置定义：`config/agents/*.md`、`config/embed.go`；释放在 `internal/wiring`（与 `builtin_skills.go` 同处，共用哈希判断）。
+- `--agent` 路径：`internal/cli/agent_flag.go` 解析，`internal/agentdef` 增加按文件加载。
+- 文档：README（中英）定义一节。
+- 不新增包与命令；参照内置 skill 释放（`internal/wiring/builtin_skills.go`、`skills/embed.go`）。
 
 ## 关键流程
 
@@ -169,24 +186,23 @@ flowchart LR
 - D2：工具描述只改后台派发、报告使用、worker 验收三处措辞，增量 ≤400 字符。
 - D3：评测暂停；验收用单元测试、反向验证与一次真实模型抽查，不做对比评测。
 - D4（原 Q2）：worker 改动清单带退出码（超时为 -1），未运行的调用照旧不列出。
-- D5：内置定义来源 deferred（SR1405.1）；`supervisor` 以仓库示例加用户目录安装交付。
+- D5：内置定义按内置 skill 的释放机制交付（用户 2026-12-09 批准）：嵌入 `config/agents/`，启动时释放到 `$SUGA_HOME/agents/`，用户改过的不覆盖。
+- D6：`--agent` 接受 `.md` 文件路径，会话按绝对路径恢复；文件路径定义不进入派发列表。
+- D7：Q1=A，工具描述修改作用于所有会话。
 
 ## 待确认事项
 
-- Q1：方案 1 的工具描述修改是否作用于所有会话？
-  - A（推荐）：是。评测里普通会话同样有重复探索；增量 ≤400 字符。
-  - B：只写进 `supervisor` 定义正文，普通会话不变，不触发前缀变化。
-- Q2：`supervisor` 怎么交付？
-  - A（推荐）：仓库示例加用户目录安装（D5）。
-  - B：现在就做内置定义来源，开箱可用。需改 `agentdef` 读盘方式、来源标签、`--no-project-rules`、会话恢复与派发列表，约 5 个以上文件。
+- 无。原 Q1 已定为 A（D7），原 Q2 由 D5 取代。
 
 ## 结论与人工计划 Gate
 
-- 待用户确认 Q1、Q2 并批准本设计后，写实施计划。
+- 已批准（见状态行），进入实施计划；计划需另行批准。
 - 验收（计划细化）：
   - 单元测试：
     - 三处描述措辞与字符增量；
     - 退出码：0、非 0、超时（-1）、被拒不列出、超过 30 条时非 0 全部保留且按执行顺序输出、`... and N more` 的计数。
+    - 内置定义释放：首次写入、升级替换、用户改过不动、用户同名文件不动、失败只告警；`agent ls` 列出 4 个内置定义（经真实命令分发，GR110）。
+    - `--agent <path>.md`：相对与绝对路径、校验失败报错、会话恢复按路径加载、文件删除后恢复报错、不进入派发列表。
   - 反向验证：去掉退出码读取，退出码用例失败。
   - `go test -race ./...`，主机 Windows `go test ./...`。
   - 主机真实模型抽查一次：用 `--agent supervisor` 做一个小的仓库改动任务，查 trace，通过标准：
