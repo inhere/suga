@@ -1,6 +1,7 @@
 package agentdef
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -94,5 +95,47 @@ func TestLoadAgent(t *testing.T) {
 	})
 	t.Run("no directories", func(t *testing.T) {
 		assert.Eq(t, 0, len(Load(Roots(t.TempDir(), t.TempDir())).Defs))
+	})
+}
+
+func TestIsPath(t *testing.T) {
+	for v, want := range map[string]bool{
+		"reviewer": false, "my-agent_1": false, "": false,
+		"reviewer.md": true, "./x": true, "a/b": true, `a\b`: true, "/abs/x.md": true, `C:\x\y.md`: true,
+	} {
+		t.Run(v, func(t *testing.T) { assert.Eq(t, want, IsPath(v)) })
+	}
+}
+
+func TestLoadFile(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, data string) string {
+		path := filepath.Join(dir, name)
+		assert.NoErr(t, os.WriteFile(path, []byte(data), 0o644))
+		return path
+	}
+	t.Run("absolute path", func(t *testing.T) {
+		path := write("scout.md", "---\nname: scout\nread_only: true\n---\nLook.\n")
+		def, err := LoadFile(path)
+		assert.NoErr(t, err)
+		assert.Eq(t, "scout", def.Name)
+		assert.True(t, def.IsReadOnly())
+		assert.Eq(t, Source{Kind: SourceFile, Path: path}, def.Source)
+		assert.Eq(t, "file "+path, def.Source.String())
+	})
+	t.Run("name must equal the file name", func(t *testing.T) {
+		path := write("other.md", "---\nname: scout\n---\n")
+		_, err := LoadFile(path)
+		assert.ErrMsgContains(t, err, "agent file "+path+": ")
+		assert.ErrMsgContains(t, err, "must equal the file name")
+	})
+	t.Run("relative path is refused", func(t *testing.T) {
+		_, err := LoadFile("scout.md")
+		assert.ErrMsgContains(t, err, "must be absolute")
+	})
+	t.Run("missing file", func(t *testing.T) {
+		path := filepath.Join(dir, "none.md")
+		_, err := LoadFile(path)
+		assert.ErrMsgContains(t, err, "agent file "+path+": ")
 	})
 }

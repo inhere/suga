@@ -24,6 +24,8 @@ import (
 const (
 	SourceProject = "project"
 	SourceUser    = "user"
+	// SourceFile is a definition given as a file path (--agent ./x.md).
+	SourceFile = "file"
 )
 
 // Source says where a definition came from. Path is as shown to the user:

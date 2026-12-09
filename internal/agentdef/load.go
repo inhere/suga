@@ -93,6 +93,33 @@ func Load(roots []Root) Listing {
 	return l
 }
 
+// IsPath reports whether an --agent value names a file rather than a definition
+// name: it ends with .md or contains a path separator. A legal name
+// ([a-z0-9_-]) never does.
+func IsPath(v string) bool {
+	return strings.HasSuffix(v, ".md") || strings.ContainsAny(v, `/\`)
+}
+
+// LoadFile reads one definition from an absolute file path. The header name
+// must equal the file name without .md (Parse). The caller normalizes a
+// relative path first; a relative one is refused here so the recorded source
+// never depends on the current directory.
+func LoadFile(path string) (Definition, error) {
+	if !filepath.IsAbs(path) {
+		return Definition{}, fmt.Errorf("agent file %s: the path must be absolute", path)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Definition{}, fmt.Errorf("agent file %s: %s", path, firstLine(err.Error()))
+	}
+	def, err := Parse(path, data)
+	if err != nil {
+		return Definition{}, fmt.Errorf("agent file %s: %s", path, err)
+	}
+	def.Source = Source{Kind: SourceFile, Path: path}
+	return def, nil
+}
+
 // Find returns the named definition. A file that failed to parse and would
 // have carried that name (same file stem) is reported with its own error, so
 // the user sees why the agent is missing instead of "not found".
