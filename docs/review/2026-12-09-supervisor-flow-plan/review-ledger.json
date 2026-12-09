@@ -1,0 +1,614 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "commit": "42c7edb78c13b5d058cf48c2c9eab8512b2c2f46",
+  "subject_path": "docs/plans/2026-12-09-supervisor-flow-plan.md",
+  "document_revision": "0.2"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1,
+  2
+ ],
+ "required_sections": [
+  "修订记录",
+  "目标与完成定义",
+  "范围、排除项与授权",
+  "输入与批准证据",
+  "Capability Discovery",
+  "前置检查与 fail-closed 条件",
+  "波次与依赖",
+  "任务",
+  "回滚与恢复",
+  "人工 Gate",
+  "可追溯性",
+  "完成 Gate 与剩余工作"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "4c29e2855180d176b53af0d4101f605f540194a4",
+    "subject_path": "docs/plans/2026-12-09-supervisor-flow-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-09-supervisor-flow-plan.md",
+    "docs/review/2026-12-09-supervisor-flow-plan/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-09-supervisor-flow-plan/standards-review.md",
+    "source_report_commit_oid": "4aa3dd586629967bc4390476e9921a63f84c31a5",
+    "source_report_blob_oid": "a03c32e46e6cc8bc3ca4f33d1093a6d1fb81fee1",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-09-supervisor-flow-plan.md",
+     "docs/review/2026-12-09-supervisor-flow-plan/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "目标与完成定义",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "范围、排除项与授权",
+     "to": "人工 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只做设计 0.4 范围",
+    "真实模型抽查有次数与总量上限",
+    "push 与发版另行授权"
+   ],
+   "findings": [
+    {
+     "finding_id": "PM-1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "抽查授权次数与上限不一致",
+     "impact": "[SAFETY_OR_FEASIBILITY] 抽查授权次数与上限不一致",
+     "recommendation": "按报告建议修订计划",
+     "core_acceptance": "范围、排除项与授权",
+     "necessary_causal_chain": [
+      "不修→真实模型运行超出授权"
+     ],
+     "minimal_owner": [
+      "写明次数、单次与合计上限、超时与失败处理"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "PM-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "按报告",
+     "impact": "按报告",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "PM-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "按报告",
+     "impact": "按报告",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PM-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "按报告",
+     "impact": "按报告",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PM-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "按报告",
+     "impact": "按报告",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "PM-6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "按报告",
+     "impact": "按报告",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PM-7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "按报告",
+     "impact": "按报告",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PM-8",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "按报告",
+     "impact": "按报告",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PM-9",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PM-10",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PM-11",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "PM-12",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "4c29e2855180d176b53af0d4101f605f540194a4",
+    "subject_path": "docs/plans/2026-12-09-supervisor-flow-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-09-supervisor-flow-plan.md",
+    "docs/review/2026-12-09-supervisor-flow-plan/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-09-supervisor-flow-plan/spec-review.md",
+    "source_report_commit_oid": "4aa3dd586629967bc4390476e9921a63f84c31a5",
+    "source_report_blob_oid": "f91d2d8681a15d6a6dadd7c92fe95d07a636f730",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-09-supervisor-flow-plan.md",
+     "docs/review/2026-12-09-supervisor-flow-plan/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "目标与完成定义",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "范围、排除项与授权",
+     "to": "人工 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只做设计 0.4 范围",
+    "真实模型抽查有次数与总量上限",
+    "push 与发版另行授权"
+   ],
+   "findings": [
+    {
+     "finding_id": "P-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "按报告",
+     "impact": "按报告",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "P-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "按报告",
+     "impact": "按报告",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "P-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "按报告",
+     "impact": "按报告",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "P-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "按报告",
+     "impact": "按报告",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "P-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "按报告",
+     "impact": "按报告",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "P-6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "按报告",
+     "impact": "按报告",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "P-7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "按报告",
+     "impact": "按报告",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "P-8",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "P-9",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "P-10",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "P-11",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "P-12",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "P-13",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "42c7edb78c13b5d058cf48c2c9eab8512b2c2f46",
+    "subject_path": "docs/plans/2026-12-09-supervisor-flow-plan.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r2",
+   "session_id": "reviewer-standards-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-09-supervisor-flow-plan.md",
+    "docs/review/2026-12-09-supervisor-flow-plan/standards-review-r2.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-09-supervisor-flow-plan/standards-review-r2.md",
+    "source_report_commit_oid": "e2441d396aed01eb39f4f0b6282e8e7b9375ef27",
+    "source_report_blob_oid": "8fafc72fff7501b95b5a714bfe1e78677969fd4b",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-09-supervisor-flow-plan.md",
+     "docs/review/2026-12-09-supervisor-flow-plan/standards-review-r2.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "目标与完成定义",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "范围、排除项与授权",
+     "to": "人工 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只做设计 0.4 范围",
+    "真实模型抽查有次数与总量上限",
+    "push 与发版另行授权"
+   ],
+   "findings": [
+    {
+     "finding_id": "R2-PM-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "释放进程级 once",
+     "impact": "释放进程级 once",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "R2-PM-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "测试隔离 SUGA_HOME",
+     "impact": "测试隔离 SUGA_HOME",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "R2-PM-3",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "R2-PM-4",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "R2-PM-5",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "commit": "42c7edb78c13b5d058cf48c2c9eab8512b2c2f46",
+    "subject_path": "docs/plans/2026-12-09-supervisor-flow-plan.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r2",
+   "session_id": "reviewer-spec-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-09-supervisor-flow-plan.md",
+    "docs/review/2026-12-09-supervisor-flow-plan/spec-review-r2.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-09-supervisor-flow-plan/spec-review-r2.md",
+    "source_report_commit_oid": "e2441d396aed01eb39f4f0b6282e8e7b9375ef27",
+    "source_report_blob_oid": "9cedfdead2cd3d5b8a7780d0bc9b6ac47938313e",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-09-supervisor-flow-plan.md",
+     "docs/review/2026-12-09-supervisor-flow-plan/spec-review-r2.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "目标与完成定义",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    },
+    {
+     "from": "范围、排除项与授权",
+     "to": "人工 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只做设计 0.4 范围",
+    "真实模型抽查有次数与总量上限",
+    "push 与发版另行授权"
+   ],
+   "findings": [
+    {
+     "finding_id": "R2-P-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "释放进程级 once",
+     "impact": "释放进程级 once",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "R2-P-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "挤掉最晚的 0",
+     "impact": "挤掉最晚的 0",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "R2-P-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "保留旧基线",
+     "impact": "保留旧基线",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    }
+   ],
+   "verdict": "PASS"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "目标与完成定义",
+   "to": "任务"
+  },
+  {
+   "from": "任务",
+   "to": "可追溯性"
+  },
+  {
+   "from": "范围、排除项与授权",
+   "to": "人工 Gate"
+  }
+ ],
+ "global_invariants": [
+  "只做设计 0.4 范围",
+  "真实模型抽查有次数与总量上限",
+  "push 与发版另行授权"
+ ],
+ "open_core_blockers": [],
+ "status": "PASS"
+}
