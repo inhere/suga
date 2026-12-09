@@ -207,10 +207,12 @@ func (t *AgentTool) Description() string {
 		"implementations, surveying a dependency) and you only need the conclusion; for one or two files, read them " +
 		"yourself. Give it a full prompt: what to find, where, and what the report should hold (findings with " +
 		"file:line). The sub-agent cannot write files, run commands or ask the user; " + starts + ". " +
-		"Its report is the result: do not repeat its searches to check it; read only what you then need to change."
+		"Its report is the result: do not repeat its searches to check it; read only what you then need to change. " +
+		"When the report lacks evidence, read only the file:line it names."
 	if t.tasks != nil {
 		desc += " With background: true it runs as a background task and returns a task id at once; you are told " +
-			"when it ends (task wait / task output read its report): start several to explore in parallel."
+			"when it ends (task wait / task output read its report): start several to explore in parallel. " +
+			"Then do work that does not overlap it, or task wait for it: do not explore what it covers yourself."
 	}
 	if t.worker {
 		desc += workerDescription

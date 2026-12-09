@@ -26,7 +26,9 @@ const maxFilesLabel = 50
 // for the model only, nothing here is enforced at run time.
 const workerDescription = "\n\nType worker is a sub-agent that can also write files and run shell commands, " +
 	"in the workspace root cwd (default: this session's), and returns a change list with its report. " +
-	"Hand each worker one change with a clear boundary. " +
+	"Hand each worker one change with a clear boundary, and name the acceptance command that proves it. " +
+	"When checking, read that command's exit code in the change list (`- $ <cmd> (exit N)`), " +
+	"and read only the files the list names. " +
 	"Workers running in parallel must not edit the same files: when they might overlap, run them one after another, " +
 	"or first create a git worktree with shell and give each worker its own through cwd, then merge the results yourself. " +
 	"A background worker's result reaches you with your next request; task send adds requirements while it runs. " +
