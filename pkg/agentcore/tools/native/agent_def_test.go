@@ -18,8 +18,15 @@ import (
 
 // agentGoldenFile holds the Schema (which includes the Description) of the agent
 // tool in four configurations, generated on baseline commit 76ac0236 (before
-// SetDefinitions existed) in a scratch checkout outside the repository.
-const agentGoldenFile = "testdata/agent_schema_baseline_76ac0236.json"
+// SetDefinitions existed) in a scratch checkout outside the repository. The
+// description text was changed on purpose afterwards (suga-q864 T4: supervision
+// hints), so the file was regenerated with SUGA_GOLDEN_WRITE into this new
+// baseline; agentGoldenPrevFile is the 76ac0236 one, kept for comparison.
+const agentGoldenFile = "testdata/agent_schema_baseline_supervisor.json"
+
+// agentGoldenPrevFile is the baseline before the supervisor wording (suga-q864
+// T4); its description text is what the length budget below is measured from.
+const agentGoldenPrevFile = "testdata/agent_schema_baseline_76ac0236.json"
 
 // agentGoldenVariants builds the configurations without ever calling
 // SetDefinitions: the baseline replay.
@@ -58,6 +65,82 @@ func TestAgentSchemaBaseline(t *testing.T) {
 	one, _ := json.Marshal(tool.Schema())
 	base, _ := json.Marshal(NewAgentTool(&fakeAgents{}).Schema())
 	assert.Eq(t, string(base), string(one))
+}
+
+// maxDescriptionGrowth is the budget the supervisor hints (suga-q864 T4) may add
+// to the agent tool description: the design allows 400 characters in total.
+const maxDescriptionGrowth = 400
+
+// stripDescriptionText removes every description text from a decoded schema
+// document and collects the strings it removed. Only keys "Description" (the
+// tool's own) and "description" (an argument's) that hold a string are removed:
+// the argument named "description" holds an object, so it stays.
+func stripDescriptionText(v any, texts map[string]bool) {
+	switch node := v.(type) {
+	case map[string]any:
+		for key, child := range node {
+			if s, ok := child.(string); ok && (key == "Description" || key == "description") {
+				texts[s] = true
+				delete(node, key)
+				continue
+			}
+			stripDescriptionText(child, texts)
+		}
+	case []any:
+		for _, child := range node {
+			stripDescriptionText(child, texts)
+		}
+	}
+}
+
+// goldenView is what a golden file says once the description texts are gone.
+type goldenView struct {
+	// stripped is the document without any description text.
+	stripped string
+	// chars is the total length of the distinct description texts of a variant.
+	chars map[string]int
+}
+
+// readGolden decodes a golden file, strips the description texts of every
+// variant (re-marshaling the rest) and sums the distinct texts of each variant
+// once: a variant lists its tool description and each argument description a
+// single time, so nothing is counted twice inside one variant.
+func readGolden(t *testing.T, file string) goldenView {
+	t.Helper()
+	data, err := os.ReadFile(filepath.FromSlash(file))
+	assert.NoErr(t, err)
+	var doc map[string]any
+	assert.NoErr(t, json.Unmarshal(data, &doc))
+	view := goldenView{chars: map[string]int{}}
+	for name, variant := range doc {
+		texts := map[string]bool{}
+		stripDescriptionText(variant, texts)
+		for s := range texts {
+			view.chars[name] += len(s)
+		}
+	}
+	out, err := json.MarshalIndent(doc, "", "  ")
+	assert.NoErr(t, err)
+	view.stripped = string(out)
+	return view
+}
+
+// TestAgentSchemaDescriptionGrowth: the supervisor wording (suga-q864 T4) changes
+// the description on purpose, so the new baseline differs from the old one in the
+// description texts only, and by at most maxDescriptionGrowth characters.
+func TestAgentSchemaDescriptionGrowth(t *testing.T) {
+	prev := readGolden(t, agentGoldenPrevFile)
+	cur := readGolden(t, agentGoldenFile)
+	assert.Eq(t, prev.stripped, cur.stripped)
+
+	// The same four variants exist before and after, and each one repeats the
+	// sentences the others have (plain, tasks, models, full); summing every
+	// variant would count the fixed sentences up to four times. "full" carries
+	// all of them (tasks and worker, hence every property), so its growth is the
+	// added text counted once.
+	grew := cur.chars["full"] - prev.chars["full"]
+	assert.True(t, grew <= maxDescriptionGrowth, fmt.Sprintf("description text grew by %d characters, limit %d", grew, maxDescriptionGrowth))
+	t.Logf("description text grew by %d characters (limit %d)", grew, maxDescriptionGrowth)
 }
 
 func agentProps(tool *AgentTool) map[string]any {
