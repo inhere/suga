@@ -126,6 +126,9 @@ type Result struct {
 	// binaries apart (confounded check); results.jsonl files written before it
 	// existed simply lack the field.
 	Commit string `json:"commit,omitempty"`
+	// SubagentMetrics is the parent/child split of the run (subagent_metrics.go);
+	// nil, and so absent from results.jsonl, without a readable parent trace.
+	*SubagentMetrics
 	// runFailed marks a run the runner could not finish (runTask returned an
 	// error or a turn failed). Unexported: not part of results.jsonl. The blind
 	// judge uses it to treat the candidate as "[无回答]"; r.Error cannot, as a
@@ -390,12 +393,15 @@ func runTask(o *options, bin, runID string, t *Task, round int, v *Variant) (Res
 	answers := make([]string, 0, len(t.Turns()))
 	turns := make([]TurnRun, 0, len(t.Turns()))
 	var runErr error
+	var split turnSplitter // which trace turn_ids each `suga run` produced
 	for i, prompt := range t.Turns() {
 		turnStart := time.Now()
 		stdout, err := runCmd(ctx, bin, sugaRunArgs(sid, prompt, model, t.Mode == "allow-write", splitArgs(o.sugaArgs)), ws, env)
 		answer := finalAnswer(stdout)
 		answers = append(answers, answer)
 		turns = append(turns, TurnRun{Turn: i + 1, Answer: answer, DurationMs: time.Since(turnStart).Milliseconds()})
+		// The turn_ids that are new in the trace after this run are this turn's.
+		split.after(i, readTrace(bin, sid, ws, env))
 		if err != nil {
 			runErr = err
 			break
@@ -413,6 +419,7 @@ func runTask(o *options, bin, runID string, t *Task, round int, v *Variant) (Res
 		// long-session report can show what a compaction costs.
 		comp.DurationMs = time.Since(compStart).Milliseconds()
 		turns[len(turns)-1].Compacted = &comp
+		split.after(i, readTrace(bin, sid, ws, env)) // the break's own events belong to this turn
 	}
 	r.DurationMs = time.Since(start).Milliseconds()
 	if runErr != nil {
@@ -441,6 +448,10 @@ func runTask(o *options, bin, runID string, t *Task, round int, v *Variant) (Res
 			r.FirstUncached = &v
 		}
 		r.ProviderFaultMs = providerFaultMs(tout)
+		// The final parent trace is reused; only the child sessions are read here.
+		r.SubagentMetrics = buildSubagentMetrics(tout, split.ids, func(csid string) ([]byte, error) {
+			return runCmd(context.Background(), bin, []string{"inspect", "trace", csid, "--json"}, ws, env)
+		}, r.InputTokens+r.CacheRead+r.CacheWrite)
 	}
 	// The cache buckets need the per-call order of the whole session, which the
 	// analyze view of the trace provides (the plain trace above is per event).

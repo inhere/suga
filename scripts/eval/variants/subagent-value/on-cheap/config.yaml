@@ -1,0 +1,3 @@
+# 子 agent 跑便宜模型：父模型不变，agents.model 指定子 agent 的模型。
+agents:
+  model: command-code/deepseek-v4.1-flash

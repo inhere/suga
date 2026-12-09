@@ -26,6 +26,10 @@ func writeCompare(out string, variants []*Variant, rs []Result, js *judgeSummary
 	if js != nil {
 		head, sep = head+" 盲评胜率 |", sep+"---|"
 	}
+	withSub := hasSubagentMetrics(rs) // sub-agent columns only when some row carries the fields
+	if withSub {
+		head, sep = head+subagentHead, sep+subagentSep
+	}
 	fmt.Fprintln(&b, head)
 	fmt.Fprintln(&b, sep)
 	for _, v := range variants {
@@ -41,6 +45,9 @@ func writeCompare(out string, variants []*Variant, rs []Result, js *judgeSummary
 			reuseCell(poolBuckets(sub), "steady"), a.Seconds, turn, compact, fault, webLabel(sub))
 		if js != nil {
 			row = strings.TrimSuffix(row, "\n") + " " + js.winCell(v.Name) + " |\n"
+		}
+		if withSub {
+			row = strings.TrimSuffix(row, "\n") + subagentCells(variantResults(rs, v.Name)) + "\n"
 		}
 		b.WriteString(row)
 	}

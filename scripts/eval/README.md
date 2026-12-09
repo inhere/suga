@@ -303,6 +303,45 @@ timing (turn + compaction + overhead = duration; provider faults are inside turn
   longsession-hard-naming-rules-r1  turn 612.4s  compaction 18.0s  fault 12.3s  overhead 0.4s  = 630.8s
 ```
 
+## 父/子会话分开的指标（结果字段）
+
+`--agent suga` 的每行结果在读得到父会话 trace 时多出下列字段（读不到、trace 无事件时整组缺省；旧的 results.jsonl 没有它们）。
+数据来自 `suga inspect trace <会话> --json`：父会话 trace 复用运行器已取的那份，每个 `agent` 工具事件的 `child_session_id`
+（去重后）再各取一次子会话 trace。**提示量**一律指 trace model 事件的 `input_tokens`（含缓存读写），与 stats 的
+`input + cache_read + cache_write` 同口径。
+
+- `parent_calls`、`parent_prompt_tokens`、`parent_uncached_tokens`、`parent_compact_tokens`：父会话全部 model 事件（含压缩与失败的调用）的次数、
+  提示量、未缓存部分；`parent_compact_tokens` 是其中 `purpose=compact` 的提示量。
+- 回合（任务 `prompts[i]` 的一次 `suga run`）：每次运行后重读父 trace，**新出现的 `turn_id`** 归入该回合（回合之间强制换段 `suga session compact`
+  产生的事件归入它跟着的那一回合）。`turn_context[i]` 是回合内最后一次 ok 的非压缩父调用的提示量（没有则为 `null`）；
+  `turn_parent_prompt[i]` 是回合内父 model 事件的提示量之和；`turn_has_compact[i]` 表示回合内有压缩调用。
+- `agent_calls`：父会话 `agent` 工具事件数；`child_prompt_tokens`、`child_calls`：各子会话 model 事件的提示量之和与次数（读不到的子会话 trace 计 0）。
+- `usage_gap`：stats 提示量减去（父 + 子）提示量。只是两个数据源的校验差，不参与结论；非 0 说明某一侧看不到的调用，绝对值超过运行总提示量 1% 的要在报告里标注。
+- 复查：`post_agent_reads` 数父会话在某次 `agent` 事件之后、**同一 `turn_id` 内**的读/搜调用（`file_read`、`file_grep`、`file_find`、`file_list`、
+  `file_symbols`、`file_refs`），其 `attrs.target` 与该次之前已派出的子会话的读/搜调用的 `attrs.target` 重叠（路径相同，或一方是另一方的目录前缀；统一 `/` 分隔，
+  `./` 与反斜杠先归一）。没有 `target` 的调用按工作区根计（与任何子会话读/搜重叠），同时计入 `post_agent_reads_rootless`；
+  子会话什么都没读时不算复查。后台派发（`agent` 工具 `background=true`）的 `agent` 事件只有 `task_id`、没有 `child_session_id`：子会话取它之后第一条
+  `kind=task`、`name==task_id`、`attrs.kind=="agent"` 的事件的 `child_session_id`（task 名每次 `suga run` 都从 `t1` 重排，所以按位置配对，到下一个同 `task_id`
+  的派发为止）。后台子会话的报告实际在任务结束时才到达，复查这里仍按派发位置起算，是近似。`parent_read_calls` 是父会话全部读/搜调用数（各 variant 可比）。
+
+有任一结果带这些字段时，`compare.md` 的 variant 总览在 WEB（与盲评胜率）列之后追加 7 列，各为“中位数 (最小-最大)”（只统计带字段的行，没有则 `-`）：
+后续回合父提示量（`turn_parent_prompt[1:]` 之和）、末回合上下文、总提示量（stats）、`cost_usd`、`agent_calls`、`post_agent_reads`、子会话占比%
+（子提示量 / (父 + 子)）。没有任何结果带这些字段时 `compare.md` 逐字不变（`TestCompareMdUnchangedWithoutSubagentFields` 守住）。
+
+### 子 agent 价值评测（suag-cwyp）
+
+设计 `docs/design/2026-12-08-subagent-value-eval-design.md`，计划 `docs/plans/2026-12-08-subagent-value-eval-plan.md`。
+
+- 任务（均为仓库模式、显式 `timeout: 25m`，提示词不提子 agent，后一轮追问前一轮答案；判分期望值的核实记录见各目录 `VERIFY.md`）：
+  - `multi-survey-fix-glob`（ref `f1676ff`，3 轮：调研 → 追问 → 用 `repo-fix-glob` 的问题修复，沿用其验收测试）
+  - `multi-survey-model-type`（ref `6f792b6`，3 轮：调研 → 追问 → 实现 `repo-feat-model-type` 的需求，沿用其验收测试）
+  - `multi-module-qa`（ref `v0.64.0`，5 轮只读问答，期望值只在 Go 代码里出现）
+  - 对照：`explore-callers`
+- variant 在 `variants/subagent-value/`：`off`（`agents.enabled: false`）、`on`（默认）、`on-cheap`（`command-code/deepseek-v4.1-flash`）、
+  `on-cheap-hy`（`command-code/hy4-flash`）、`on-hint`（`workspace/AGENTS.md` 鼓励派 explore，预跑中 `on` 平均派发不到 1 次时才用）。
+- 跑法：每个（任务, variant）单独一次 `--variant variants/subagent-value/<v> --repeat 3 --timeout 25m --out tmp/eval/value-full/<任务>/<v>`，
+  再用 `eval compare <.../off> <.../<v>>` 逐对比较；`TestValueEvalTasksLoad` 守住任务与 variant 可加载。
+
 ## variant 对比
 
 `--variant <dir>`（可重复，仅 suga）让你用同一批任务在多个配置/规则下对比：每个任务对每个 variant 各跑

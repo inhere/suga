@@ -1,0 +1,52 @@
+name: multi-survey-model-type
+mode: allow-write
+timeout: 25m
+acceptance: acceptance   # 运行结束后注入 zz_acceptance_test.go（agent 看不到）
+repo:
+  ref: 6f792b6           # b121dab 的父提交：type/base_url 只能写在 provider 上
+prompts:
+  - |
+    这是 Go 仓库 github.com/inhere/suag 的一个快照（Go 1.26）。请做一次代码调研（只读，不改文件）：
+
+    1. LLM provider 与模型的配置是怎么读进内存的：从 config 的 `providers:` 段到可用的模型标识 `<provider>/<model>`，中间经过哪些函数？
+    2. 单个 provider 配置里有哪些字段？`providers.<id>.models.<key>` 下的每个模型配置在哪一步被解析成什么结构？
+    3. 一次模型请求最终由哪个函数按配置构造出 provider？协议类型（openai / anthropic）与 `base_url` 是在构造时从哪个结构体的哪个字段取的？
+
+    给出函数名与 文件:行号，用 Markdown 小标题逐条列出，最后给一句小结：从配置文本到发请求，覆盖点可以落在哪几层。
+  - |
+    按你的调研：如果要求“在 `providers.<id>.models.<key>` 上写 `type` / `base_url`，只覆盖这一个模型的协议与地址”，这个覆盖最合适放在哪一层做？
+
+    请明确：
+    1. 应该改哪个解析函数（函数名 + 文件:行号）；
+    2. 覆盖后的值要落到哪个结构体的哪个字段上，才能让后面“构造 provider”那一步自然生效；
+    3. 为什么放在别处（例如构造 provider 时再回查一次配置）不好。
+
+    仍然只读，不要改文件。
+  - |
+    这是 Go 仓库 github.com/inhere/suag（Go 1.26）。请实现下面的配置功能，补上单元测试，并更新 `docs/usage/llm-config-v0.md` 的字段说明。完成后在当前分支提交一次。
+
+    ## 运行环境限制
+
+    本机没有 cgo，`go test -race` 无法运行，用 `go test -count=1` 代替，不要尝试安装 C 工具链。
+
+    ## 背景
+
+    现在 `providers.<id>.type`（`openai` 或 `anthropic`）与 `base_url` 只能写在 provider 上。同一个网关（如 command-code）常把 Claude 模型放在 Anthropic 协议的端点、其余模型放在 OpenAI 兼容端点；在 `providers.<id>.models.<key>` 下写 `type` 目前会被忽略，Claude 模型仍按 OpenAI 协议请求。
+
+    ## 要求
+
+    1. `providers.<id>.models.<key>.type` 与 `providers.<id>.models.<key>.base_url` 覆盖该 provider 的 `type` 与 `base_url`，只作用于这个模型；其他模型仍用 provider 的。`base_url` 支持 `${VAR}` 环境变量引用（与 provider 上的 base_url 相同）。
+    2. 通过 `ReadModelSettings` 解析出的 `ModelSpec` 里，`Provider.Type` 与 `Provider.BaseURL` 是该模型实际生效的值，`BuildProvider` 据此构建对应协议的 provider（anthropic 类型发往 `<base_url>/v1/messages`）。
+    3. 模型上的 `type` 只允许 `openai` 或 `anthropic`；其他值让 `ReadProviders` 报错，错误信息形如 `providers.<id>.models.<key>: unsupported type "<值>" (want openai|anthropic)`。
+
+    只改 `internal/config/` 与上述文档，不要修改其他文件。
+checks:
+  # 第 1 轮：调研 provider / 模型配置的解析与请求构造
+  - {type: answer_contains, text: "ResolveModel", turn: 1}
+  - {type: answer_contains, text: "readModelConfigs", turn: 1}
+  # 第 2 轮：追问模型级覆盖应落在哪一层
+  - {type: answer_contains, text: "ProviderConfig", turn: 2}
+  - {type: answer_contains, text: "ModelConfig", turn: 2}
+  # 第 3 轮：沿用 repo-feat-model-type 的验收测试
+  - {type: command, args: [go, vet, ./internal/config/]}
+  - {type: command, args: [go, test, -count=1, ./internal/config/]}

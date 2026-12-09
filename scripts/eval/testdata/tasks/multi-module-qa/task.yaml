@@ -1,0 +1,58 @@
+name: multi-module-qa
+mode: read-only
+timeout: 25m
+repo:
+  ref: v0.64.0           # 早于本期任务文件落库；答案只在 Go 代码里出现
+prompts:
+  - |
+    这是 Go 仓库 github.com/inhere/suag（v0.64.0）的快照。请做一次代码调研（只读，不改文件）：
+
+    这个仓库里“会话分段（segment）与上下文压缩 / 交接”的整体流程是怎样的？请按顺序讲清：
+    1. 谁触发压缩（回合内超阈值、空闲整理、手动 compact 各自的入口）；
+    2. 阈值与预留从哪里算出来；
+    3. 新段保留哪些原文，其余部分怎么变成摘要；
+    4. 交接包写到哪、什么时候写。
+
+    每个环节给出关键函数名与 文件:行号，用 Markdown 小标题逐条列出。
+  - |
+    针对你上面第 2 点（阈值与预留），只讲这一环节：
+
+    上下文窗口与预留分别由哪个函数取出？默认预留用的常量叫什么？阈值如何由这两者算出？如果配置里给了比例型的自动压缩设置，它如何覆盖默认预留？
+
+    给出函数名 / 常量名与 文件:行号，并写出阈值公式。
+  - |
+    针对你上面第 3 点里的“新段保留哪些原文”，只讲这一环节：
+
+    1. 哪个函数决定新段从哪条消息开始？
+    2. 它对“相邻两条消息之间是否允许切开”的判定由哪个函数实现？允许在哪些位置切、不允许在哪些位置切？
+    3. 什么条件下允许把视图内容全部丢掉（新段不保留任何原文）？由哪个函数判定？
+
+    给出函数名与 文件:行号，用一两句话说明每条规则的理由。
+  - |
+    接着第 3 轮：你说新段从某个 cut 之后的消息开始保留。那么这一条只讲“被注入的消息”这个环节：
+
+    回合里被注入进视图的消息（任务通知、后续 steer 等）在换段后是怎么保留的？而在把被丢弃部分渲染成摘要时，又是靠哪个函数把它们排除掉的？
+
+    给出函数名与 文件:行号。
+  - |
+    请把前面四轮的结论汇总成一份交接式总结（Markdown 小节，不超过 40 行），要求：
+    - 按“触发与入口 → 阈值与预留 → 新段保留 → 注入消息”的顺序；
+    - 每一节都必须写出该环节的关键函数名 / 常量名（就是你在各轮回答里给出的那些），不要只写文件名；
+    - 最后一句话概括“新段保留的粒度”。
+checks:
+  # 第 1 轮：整体流程的触发与入口（问题 1 与问题 4）
+  - {type: answer_matches, text: "ConsolidateIdle|idleConsolidation", turn: 1}  # 空闲整理入口：Runner 方法或 chat 侧调度器，答出其一即可
+  # 第 2 轮：阈值与预留（问题里的函数名与常量名）
+  - {type: answer_contains, text: "compactLimits", turn: 2}
+  - {type: answer_contains, text: "defaultReserveTokens", turn: 2}
+  # 第 3 轮：新段从哪条消息开始、能否全部丢弃
+  - {type: answer_contains, text: "validCut", turn: 3}
+  - {type: answer_contains, text: "validEnd", turn: 3}
+  # 第 4 轮：注入消息的保留与摘要渲染时的排除
+  - {type: answer_contains, text: "keptInjected", turn: 4}
+  - {type: answer_contains, text: "withoutContextUpdates", turn: 4}
+  # 第 5 轮：汇总必须带上各轮的关键符号
+  - {type: answer_contains, text: "ConsolidateIdle", turn: 5}
+  - {type: answer_contains, text: "compactLimits", turn: 5}
+  - {type: answer_contains, text: "validCut", turn: 5}
+  - {type: answer_contains, text: "keptInjected", turn: 5}

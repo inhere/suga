@@ -1,0 +1,2 @@
+# 默认开启子 agent：空映射，不叠加任何配置（agents.enabled 默认 true）。
+{}

@@ -161,14 +161,62 @@ func evalStub(t *testing.T) string {
 	assert.NoErr(t, os.WriteFile(filepath.Join(src, "main.go"), []byte(`package main
 
 import (
+	"bufio"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strconv"
+	"strings"
 	"time"
 )
 
 func main() {
+	// EVAL_STUB_DIR switches on the trace stand-in of the sub-agent metrics
+	// test: every "run" bumps a counter file of its session (--session-id), and
+	// "inspect trace <sid> --json" prints the JSONL of that session from the
+	// directory: <dir>/parent.jsonl for the eval's own session ("eval-..."),
+	// <dir>/<sid>.jsonl for any other (a child), where the parent's events carry
+	// turn_id t1, t2, ... and only those of the first n turns (n = runs so far)
+	// are printed, as the trace of a session that has run n times would be.
+	if dir := os.Getenv("EVAL_STUB_DIR"); dir != "" && len(os.Args) > 2 {
+		if os.Args[1] == "run" {
+			for i, a := range os.Args {
+				if a == "--session-id" && i+1 < len(os.Args) {
+					cf := filepath.Join(dir, "count-"+os.Args[i+1])
+					n := 0
+					if b, err := os.ReadFile(cf); err == nil {
+						n, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+					}
+					os.WriteFile(cf, []byte(strconv.Itoa(n+1)), 0o644)
+				}
+			}
+		}
+		if os.Args[1] == "inspect" && os.Args[2] == "trace" && len(os.Args) > 4 && os.Args[4] == "--json" {
+			sid, file, limit := os.Args[3], os.Args[3]+".jsonl", 1<<30
+			if strings.HasPrefix(sid, "eval-") {
+				file = "parent.jsonl"
+				b, _ := os.ReadFile(filepath.Join(dir, "count-"+sid))
+				limit, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+			}
+			f, err := os.Open(filepath.Join(dir, file))
+			if err != nil {
+				os.Exit(1)
+			}
+			re := regexp.MustCompile("\"turn_id\":\"t(\\d+)\"")
+			sc := bufio.NewScanner(f)
+			for sc.Scan() {
+				if m := re.FindStringSubmatch(sc.Text()); m != nil {
+					if n, _ := strconv.Atoi(m[1]); n > limit {
+						continue
+					}
+				}
+				fmt.Println(sc.Text())
+			}
+			return
+		}
+	}
 	if len(os.Args) > 2 && os.Args[1] == "run" {
 		fmt.Printf("{\"type\":\"result\",\"result\":\"run ok CASEVAR=%s\"}\n", os.Getenv("CASEVAR"))
 		return
@@ -319,6 +367,85 @@ func TestVariantEndToEnd(t *testing.T) {
 	assert.True(t, strings.Contains(cs, "fold-off"))
 	assert.True(t, strings.Contains(cs, "fold-on"))
 	assert.True(t, strings.Contains(cs, "vare2e"))
+
+	// Without any trace of its own the stub gives no sub-agent fields: the
+	// rows and compare.md above carry none of them.
+	assert.False(t, strings.Contains(string(fr), "parent_calls"), string(fr))
+	assert.False(t, strings.Contains(cs, "agent_calls"), cs)
+
+	t.Run("sub-agent metrics through run()", func(t *testing.T) {
+		tr := t.TempDir() // the stub's trace directory (EVAL_STUB_DIR)
+		ev := func(lines ...string) string { return strings.Join(lines, "\n") + "\n" }
+		assert.NoErr(t, os.WriteFile(filepath.Join(tr, "parent.jsonl"), []byte(ev(
+			mdl("t1", 1000, 600, "ok", ""),
+			bgAgent("t1", "t1"), // background dispatch: the session is on the task event
+			taskEv("t1", "sg_child1"),
+			tool("t1", "file_read", "pkg/a/x.go", ""), // overlaps the child's read
+			tool("t1", "file_grep", "", ""),           // no path: workspace root
+			tool("t1", "file_read", "docs/y.md", ""),  // untouched by the child
+			mdl("t1", 1500, 1000, "ok", ""),
+			mdl("t2", 2000, 0, "ok", ""),
+			mdl("t2", 300, 0, "ok", "compact"),
+			tool("t2", "file_read", "pkg/a/x.go", ""), // another turn: not a re-read
+			bgAgent("t2", "t1"),                       // the task name restarts at t1 in run 2
+			taskEv("t1", "sg_child2"),
+			tool("t2", "file_read", "docs/y.md", ""), // overlaps sg_child2's read
+			mdl("t2", 2500, 0, "ok", ""),
+		)), 0o644))
+		assert.NoErr(t, os.WriteFile(filepath.Join(tr, "sg_child1.jsonl"), []byte(ev(
+			mdl("c1", 700, 0, "ok", ""),
+			tool("c1", "file_read", "pkg/a", ""),
+			mdl("c1", 700, 0, "ok", ""),
+		)), 0o644))
+		assert.NoErr(t, os.WriteFile(filepath.Join(tr, "sg_child2.jsonl"), []byte(ev(
+			mdl("c2", 500, 0, "ok", ""),
+			tool("c2", "file_read", "docs", ""),
+		)), 0o644))
+
+		vdir := filepath.Join(t.TempDir(), "subv")
+		assert.NoErr(t, os.MkdirAll(vdir, 0o755))
+		assert.NoErr(t, os.WriteFile(filepath.Join(vdir, "env"), []byte("EVAL_STUB_DIR="+tr+"\n"), 0o644))
+		cfg := t.TempDir()
+		assert.NoErr(t, os.WriteFile(filepath.Join(cfg, "config.yaml"), []byte("model: fake/m1\n"), 0o644))
+		tdir := filepath.Join(t.TempDir(), "tasks", "twoturn")
+		assert.NoErr(t, os.MkdirAll(filepath.Join(tdir, "fixture"), 0o755))
+		assert.NoErr(t, os.WriteFile(filepath.Join(tdir, "fixture", "go.mod"), []byte("module evalfixture/twoturn\n"), 0o644))
+		assert.NoErr(t, os.WriteFile(filepath.Join(tdir, "task.yaml"), []byte("name: twoturn\nprompts: [one, two]\n"), 0o644))
+		out := filepath.Join(t.TempDir(), "out")
+
+		assert.NoErr(t, run([]string{"--bin", stub, "--config-from", cfg, "--tasks-dir", filepath.Dir(tdir),
+			"--task", "twoturn", "--variant", vdir, "--out", out}))
+
+		raw, err := os.ReadFile(filepath.Join(out, "results.jsonl"))
+		assert.NoErr(t, err)
+		var r Result
+		assert.NoErr(t, json.Unmarshal([]byte(strings.TrimSpace(string(raw))), &r))
+		m := r.SubagentMetrics
+		assert.NotNil(t, m, string(raw))
+		// The stub prints only the first n turns after the n-th run, so the
+		// split gives each turn its own events.
+		assert.Eq(t, 2, len(m.TurnContext))
+		assert.Eq(t, int64(1500), *m.TurnContext[0])
+		assert.Eq(t, int64(2500), *m.TurnContext[1])
+		assert.Eq(t, []int64{2500, 4800}, m.TurnParentPrompt)
+		assert.Eq(t, []bool{false, true}, m.TurnHasCompact)
+		assert.Eq(t, 5, m.ParentCalls)
+		assert.Eq(t, int64(7300), m.ParentPromptTokens)
+		assert.Eq(t, int64(300), m.ParentCompactTokens)
+		assert.Eq(t, 2, m.AgentCalls)
+		assert.Eq(t, 3, m.ChildCalls)
+		assert.Eq(t, int64(1900), m.ChildPromptTokens)
+		assert.Eq(t, 5, m.ParentReadCalls)
+		assert.Eq(t, 3, m.PostAgentReads)
+		assert.Eq(t, 1, m.PostAgentReadsRootless)
+		assert.Eq(t, int64(10-7300-1900), m.UsageGap) // the stub's stats report 10 prompt tokens
+		assert.True(t, strings.Contains(string(raw), `"parent_prompt_tokens":7300`), string(raw))
+
+		md, err := os.ReadFile(filepath.Join(out, "compare.md"))
+		assert.NoErr(t, err)
+		assert.True(t, strings.Contains(string(md), "| 后续回合父提示量 | 末回合上下文 | 总提示量 | cost_usd | agent_calls | post_agent_reads | 子会话占比% |"), string(md))
+		assert.True(t, strings.Contains(string(md), "| 4800 (4800-4800) | 2500 (2500-2500) | 10 (10-10) | 0.0000 (0.0000-0.0000) | 2 (2-2) | 3 (3-3) | 20.7 (20.7-20.7) |"), string(md))
+	})
 }
 
 // TestVariantNoVariantUnchanged: without --variant the output structure is
