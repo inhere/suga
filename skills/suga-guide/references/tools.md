@@ -296,6 +296,17 @@ suga session undo <session> [--turn <turn-id> | -n <count>] [--force] [--yes] [-
 - **工具**：只有 `file_read`、`file_list`、`file_grep`、`file_find`、`file_symbols`、`file_refs` 与 `file_write`、`file_edit`、`file_remove`、`shell_exec`；没有 `web_*`、`agent`、`task`、`memory`，也不能自己问人，需要别的就在报告里说明。
 - **审批**：每次写文件与执行命令都按主会话的策略判定，顺序同主链：规则 `deny`（直接拒绝，不会变成询问）→ 硬危险删除（拒绝）→ 外部来源检查 → 非硬危险删除 → 目录外 → 策略层。前台 worker 在 chat 里当场问人，问句以 `[worker: <描述>]` 开头并附这次调用的 diff；后台 worker 的请求写成通知唤醒主会话（通知列出它的全部未处理请求），由模型用 `task approve`（`request` 加任务 `id`，`auto` 下也强制问人）或 `task deny`（可带 `reason`）转交。逐层回答里“总是允许”与目录外批准作用于主会话的会话规则与附加目录（与主 agent 自己回答效果相同）；最多等 30 分钟，期间暂停 worker 自己的时间限制，被拒或超时算一次拒绝（每回合 3 次拒绝结束回合），kill 任务让在途请求作废。
 - **只有 chat 会问**：ACP 与 SDK 下，非硬危险删除与外部来源命中直接拒绝（同主 agent）；ACP 后台 worker 没有裁决模型，外部来源命中同样直接拒绝。gofer `permission_policy: off` 时 worker 的写入与命令也无人审批，与主 agent 相同。
-- **改动清单与计数**：每条结束路径（完成、失败、超时、kill、前台）都带改动清单与 `files_changed`、`shell_runs`、`steers_delivered`、`steers_returned`、`denied`、`approvals` 计数；后台运行还把写过的文件记在任务 label `files`（最多 50 条）与 `agent_type=worker`、`cwd`，`:diff` 据此列出后台 worker 的文件。
+- **改动清单与计数**：每条结束路径（完成、失败、超时、kill、前台）都带改动清单（写过的文件与写入次数；跑过的命令一行一条，`- $ <cmd> (exit N)`，超时为 `(exit -1)`、取不到为 `(exit ?)`，被拒等没运行的调用不列；最多 30 条，超出时优先保留非 0 的命令，末行 `- ... and N more command(s)`）与 `files_changed`、`shell_runs`、`steers_delivered`、`steers_returned`、`denied`、`approvals` 计数；后台运行还把写过的文件记在任务 label `files`（最多 50 条）与 `agent_type=worker`、`cwd`，`:diff` 据此列出后台 worker 的文件。
 - **`task send`**：`send`（`id` + `message`）把消息随本会话任意后台子 agent 的下一次请求送出，worker 看到的是 `[来自主 agent 的消息] …`；它还没开始时先缓冲（至多 8 条）随首个请求送达。返回：已排队（尚未开始）、已排队（下一步送达），或“已结束”“正在收尾”“队列满”“不能收消息”；未送达的消息列在任务结果里。
 - **写入账本**：会话派出过 worker 之后，主会话与各 worker 的四个文件工具记下每个路径的最后写入者与写后内容；别人写过而当前写入者之后没读过时，写入被拒绝并提示先读再写（内容已被删除时一律放行）。`shell_exec` 与外部进程的写入不在保护范围内。`:undo` 之后这些路径记为 `undo`，再写之前需重读。
+
+## agent 定义（`--agent`）
+
+一份定义是一个 `<name>.md`：yaml 头（`name` 须等于文件名，`description`、`model`、`thinking`、`tools` 白名单、`read_only`）加 Markdown 正文（作为提示词的 `agent_prompt` 节）。定义只能收窄，能力基准是不带 `--agent` 的同一条命令。
+
+- **查找**：`<工作区>/.suga/agents/*.md` 与 `$SUGA_HOME/agents/*.md`，同名时项目定义优先；`suga agent ls [--json]` 列出名字、来源、是否可派发与校验错误。
+- **内置定义**：`architect`、`coder`、`reviewer`（只读）、`supervisor`（调研 → 计划 → 派 worker → 按改动清单的退出码核对；工具不收窄；项目规则与用户指定的流程优先，被派为子 agent 时不套用）。会话启动（chat、`run`）、`suga agent ls`、ACP 加载定义与 `suga session compact` 时释放到 `$SUGA_HOME/agents/`，规则同内置 skill：依据 `$SUGA_HOME/agents/.suga-builtin.json` 按文件判断，没改过的随升级替换，用户改过或用户自己的同名文件不动。`suga inspect manifest` 不释放。要改内置定义的行为：直接改 `$SUGA_HOME/agents/` 里的文件（改过就不再被替换），或在工作区放同名项目定义。
+- **启动**：`suga chat --agent <name>`、`suga run --agent <name>`；也接受定义文件路径（以 `.md` 结尾或含 `/`、`\`），如 `--agent ./my/agent.md`，相对路径按当前目录解析。启动行 `agent <name> (<来源>) model …`，路径定义的来源是 `file <绝对路径>`。
+- **续接**：会话记下所用定义（路径定义记绝对路径）。`--resume` 不给 `--agent` 时按名或路径重新加载最新内容；定义（文件）已删除时报错；给不同的名字或路径被拒（Windows 路径不分大小写）。
+- **派发给子 agent**：会话里有可派发的定义时，`agent` 工具多一个参数 `agent`（如 `agent{type: explore, agent: reviewer, prompt: …}`），定义正文与白名单随之带给子 agent，只收窄。内置定义因此出现在每个会话的派发列表里；路径定义不进入派发列表。
+- **ACP**：`session/new` 的配置多一个 `agent` 选项（按名），只能在首个 prompt 前设置。路径定义只用于 chat 与 `run`。

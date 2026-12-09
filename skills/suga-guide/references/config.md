@@ -412,6 +412,7 @@ suga models --json
 | `trash/` | `file_remove` 的回收区（保留 7 天，`origin.json` 记录来源；进程启动时后台清过期条目，`.purge.lock` 保证同时只有一个进程在清；`suga data usage` 统计、`suga data gc [--trash]` 清理） |
 | `run/` | chat 进程登记与锁（`suga ps`、`suga send` 用；进程记录里的 `name` 是会话短名称 `<目录名>-xy`，如 `suga-k7`） |
 | `skills/` | 释放的内置 skill 与用户自己的 skill |
+| `agents/` | 释放的内置 agent 定义（`architect`、`coder`、`reviewer`、`supervisor`，`.suga-builtin.json` 记录释放时的哈希）与用户自己的定义 |
 | `transcripts/` | chat 会话记录（`transcripts: false` 关闭） |
 | `logs/suga-<YYYYMMDD>.log` | 进程日志（0600、追加）：文件名带日期，按 `log.max_size` 切分，切分文件按 `log.keep` 保留；默认只写文件，debug（`SUGA_DEBUG` 或 `log.level: debug`）时同时写 stderr，`log.file: off` 关闭 |
 | `AGENTS.md` | 用户级项目规则（每级规则文件之外额外读取） |
@@ -422,7 +423,7 @@ suga models --json
 
 ```text
 suga                      # 等价 suga chat（交互式对话）
-suga chat [--resume <id>|--session-id <id>] [--model <p/m>] [--thinking <level>] [--add-dir <目录>[:ro|:rw]]
+suga chat [--resume <id>|--session-id <id>] [--model <p/m>] [--thinking <level>] [--add-dir <目录>[:ro|:rw]] [--agent <名|路径.md>]
                           # 换目录续接时：有终端就问三选一（切到原目录 / 当前目录 / 取消）；
                           # 非终端默认失败，--allow-cwd-change 直接在当前目录继续
 suga run --prompt "..."   # 单轮；[--allow-write] [--read-only] [--model] [--thinking]
@@ -430,11 +431,12 @@ suga -p "..."             # 同上：不写子命令、选项里有 -p/--prompt 
                           # [--session-id <id>] [--resume <id>] [--from <id>]
                           # [--output-format text|stream-json] [--mcp-config <file>]
                           # [--append-system-prompt <text>] [--clear-append-system-prompt]
-                          # [--no-project-rules] [--injected] [--max-steps <N>]
+                          # [--no-project-rules] [--injected] [--max-steps <N>] [--agent <名|路径.md>]
                           # [--verify <命令>] [--verify-rounds <N, 1-5>] [--verify-timeout <10m>]
                           # [--add-dir <绝对目录>[:ro|:rw]]（可重复；也可用 SUGA_ADD_DIRS）
                           # [--allow-cwd-change]（会话原目录与当前目录不一致时在当前目录继续）
 suga acp                                      # 以 ACP stdio 服务（供 gofer 等客户端接入）
+suga agent ls [--json]                        # agent 定义：名字、来源、是否可派发、校验错误（会先释放内置定义）
 suga send --session <id|短名称|前缀> --text <文本>   # 给正在运行的 chat 送话（--wait 等真正开始）
 suga ps                                       # 正在运行的 chat 进程（第二列是短名称）
 suga session list [关键词] [-n 10] [--since 7d] [--cwd .] [--agents] [--origin <name>] [--json]

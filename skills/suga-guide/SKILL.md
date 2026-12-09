@@ -1,6 +1,6 @@
 ---
 name: suga-guide
-description: suga 的安装、配置与使用向导——首次配置（SUGA_HOME、config.yaml、.env 密钥、验证、常见报错）、完整配置项参考、编写或修改 suga 的四种规则文件（审批/输出整理/收工检查/语言，见 references/rules.md）、provider 与模型细节、常用任务（写权限与审批、记忆、MCP、hooks、子 agent、后台任务、skills）、接入 gofer。用户问 suga 怎么配/怎么用、要改 suga 的 config.yaml 或规则文件、排查启动报错时读它。
+description: suga 的安装、配置与使用向导——首次配置（SUGA_HOME、config.yaml、.env 密钥、验证、常见报错）、完整配置项参考、编写或修改 suga 的四种规则文件（审批/输出整理/收工检查/语言，见 references/rules.md）、provider 与模型细节、常用任务（写权限与审批、记忆、MCP、hooks、子 agent 与 agent 定义、后台任务、skills）、接入 gofer。用户问 suga 怎么配/怎么用、要改 suga 的 config.yaml 或规则文件、排查启动报错时读它。
 ---
 
 # suga 配置与使用向导
@@ -170,6 +170,12 @@ hooks:
 - 前台 `shell_exec` 默认运行超过 `tools.shell_background_after`（默认 `120s`）会转成后台任务，已产生的输出会随工具结果返回，并明确给出任务 id；任务完成后通过现有通知机制唤醒模型。设置为 `0` 可关闭，`tools.shell_timeout_max` 仍会终止超过硬上限的任务。
 - 资源限制（`tools.shell_limits`）：每次 `shell_exec` 与它整棵进程树默认受 `memory`（`4GiB`）与 `processes`（`256`）限制，可选 `cpu_time`；`0` 关闭单项、`off: true` 全关。超限时结果里会明确写出「超出 suga 的资源限制」，不是沙箱（详见 `references/tools.md`）。
 
+### agent 定义（`--agent`）
+
+- `suga chat|run --agent <name>` 用一份定义收窄会话（只减工具、加只读、换模型、追加提示词），也可写 `.md` 文件路径；`suga agent ls` 列出可用定义。
+- 内置 `architect`、`coder`、`reviewer`（只读）、`supervisor`（调研、计划、派 worker、核对改动清单），启动时释放到 `$SUGA_HOME/agents/`；改那里的文件或在 `<工作区>/.suga/agents/` 放同名定义即可覆盖。
+- 定义格式、查找顺序、续接与派发规则见 `references/tools.md` 的“agent 定义”。
+
 ### 修改 suga 的规则文件（审批/输出整理/收工检查/语言）
 
 - 四种规则文件（`approval-rules.yaml`、`output-rules.yaml`、`nudge-rules.yaml`、`lang-rules.yaml`）的完整字段表、三层顺序与替换语义、完整示例与核对命令都在 `references/rules.md`；被要求加/改规则时先读它，不要凭印象写字段。
@@ -199,7 +205,7 @@ hooks:
 - `references/providers.md`：provider 与模型细节：类型、兼容适配、地址拼接、`model_id`、上下文窗口、价格、思考档位、`prompt_cache`、模型引用解析、网关示例、从旧配置迁移。
 - `references/gofer.md`：接入 gofer：`agents.yaml` 配置、只读/可写、审批与拒绝语义（含 worker 的 `task approve` 与 `_meta.suga.worker`）、chat 送话、观测命令、升级迁移要点。
 - `references/chat.md`：chat 交互：`:` 本地命令（`:diff`、`:model`、`:add-dir`/`:dirs`、`:help`/`:usage`/`:tasks`）、输入历史与多行输入、插话（steering）与 Esc/Ctrl-C 语义、`!`/`!!` 本地命令、续接预览与崩溃恢复、`suga send` 投递。用户问 chat 里某个按键或命令怎么用时读。
-- `references/tools.md`：工具与权限：工具清单、写权限与审批、`--add-dir` 与越界授权、只读根（依赖/idev-std）、危险删除拦截、大输出外置与输出规则、后台/监听任务、后台 Stop hook、MCP、子 agent。用户问某个工具能做什么、为什么被拒、怎么放行时读。
+- `references/tools.md`：工具与权限：工具清单、写权限与审批、`--add-dir` 与越界授权、只读根（依赖/idev-std）、危险删除拦截、大输出外置与输出规则、后台/监听任务、后台 Stop hook、MCP、子 agent、agent 定义（`--agent`）。用户问某个工具能做什么、为什么被拒、怎么放行时读。
 - `references/rules.md`：suga 的四种规则文件（审批、输出整理、收工检查、语言）的完整参考：文件位置与分层、替换语义、逐字段表、每种一个完整示例、核对命令与受保护路径（先给用户看再写）。用户或你要加/改规则文件时读它。
 - `references/sessions.md`：会话、记忆与 skills：续接与交接、换目录续接、分段压缩、中断回合、历史折叠、空闲整理、提示词结构、记忆后端与污染确认、skills 扫描与加载。用户问会话/记忆/skill 行为时读。
 - `references/observability.md`：观测：`suga inspect trace`（各类行、`--analyze` 字段、`--transcript` 的纯文本轨迹与截断规则）、`suga session list`/`stats`/`export`/`gc`、stream-json 的 `usage`/`retry`/`wrap_up`、进程日志与 `SUGA_DEBUG`。排查一次运行、看用量成本时读。

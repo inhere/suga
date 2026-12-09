@@ -15,6 +15,7 @@
 
 - `agent` 工具描述加入监督提示（issue `suga-q864`，设计 `docs/design/2026-12-09-supervisor-flow-design.md` 方案 1，所有会话生效）：派出后台子 agent 后做与它不重叠的事或 `task wait`，不自己探索它负责的范围；报告缺证据时只定点读它点名的 `file:line`；交给 worker 时写明验收命令，核对时看改动清单里该命令的退出码、只读清单列出的文件。带 worker 的 `agent` schema 增加 342 字符。这是独立的行为变更，可单独回滚（`pkg/agentcore/tools/native/agent.go`、`agent_worker.go`）；嵌入方（xhen 经 sugasdk）的工具表随之变化。
 - worker 改动清单的命令带退出码（issue `suga-q864`）：每行为 `- $ <cmd> (exit N)`，超时为 `(exit -1)`，取不到时为 `(exit ?)`；未真正运行的调用（被拒、参数错误）仍不列出。最多列 30 条：超出时非 0 的命令挤掉最晚的一条退出码为 0 的记录，全部非 0 时丢弃后来的命令；末行 `- ... and N more command(s)` 计入省略数。
+- 内置 skill `suga-guide` 补上 agent 定义（`--agent`、`suga agent ls`、内置定义与释放、路径定义、续接与派发；`references/tools.md` 新增“agent 定义”一节，`config.md` 的目录布局与命令表同步），worker 改动清单的退出码格式写进 skill、README 与 gofer 接入文档。
 - agent 定义示例改为内置定义（issue `suga-q864`）：`architect`、`coder`、`reviewer` 从仓库 `.suga/agents/` 移到 `config/agents/` 并嵌入二进制，见“新增”中的内置定义。
 
 ### 修复

@@ -179,7 +179,7 @@ ACP 没有内置 undo 命令，但它的文件写操作照常创建快照；可�
 - **计时与上限**：等待审批最多 30 分钟，期间暂停 worker 自己的时间限制；`tasks.max_duration` 按真实时间计（等待也算）；worker 不接收作业截止（`run.deadline_env`），所以不会出现“剩余时间被暂停算错”的提示。被拒或超时的请求算一次拒绝（每回合 3 次拒绝结束回合），kill 任务让在途请求作废。
 - **`task send`**：给本会话任意后台子 agent 发消息（含只读子 agent），随它下一次请求送达，`[来自主 agent 的消息] …`；它还没开始时先缓冲（至多 8 条），未送达的消息列在结束结果里。`send`/`approve`/`deny` 只作用于本会话的任务。
 - **写入账本**：会话派出过 worker 之后，主会话与各 worker 的 `file_read`/`file_write`/`file_edit`/`file_remove` 记下每个路径的最后写入者；别人写过而当前写入者之后没读过时拒绝写入并提示先读。`shell_exec` 与外部进程的写入不在保护范围内；ACP 下账本按主会话分区、进程内单例（每个 prompt 的运行时不同，worker 能活过它）。
-- **改动清单与观测**：每条结束路径（完成、失败、超时、kill、前台）都带改动清单与 `files_changed`、`shell_runs`、`steers_delivered`、`steers_returned`、`denied`、`approvals` 计数；后台运行另外在任务上标 `agent_type=worker`、`cwd`，写过的文件记在 label `files`；审批请求与回答在子会话里记为事件（带 `parent_session_id`）。
+- **改动清单与观测**：每条结束路径（完成、失败、超时、kill、前台）都带改动清单（命令一行一条 `- $ <cmd> (exit N)`，超时 `(exit -1)`，取不到 `(exit ?)`；最多 30 条，超出时优先保留非 0）与 `files_changed`、`shell_runs`、`steers_delivered`、`steers_returned`、`denied`、`approvals` 计数；后台运行另外在任务上标 `agent_type=worker`、`cwd`，写过的文件记在 label `files`；审批请求与回答在子会话里记为事件（带 `parent_session_id`）。
 
 ### 输出治理
 
