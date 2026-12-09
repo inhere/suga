@@ -44,8 +44,6 @@ It is a good fit when you want a hackable Go agent for local coding work, durabl
 
 ## Quick start
 
-Details: [references/config.md](skills/suga-guide/references/config.md) (onboarding and configuration commands, Chinese). The detailed built-in guide remains in Chinese; the examples below use the public provider presets and environment variables.
-
 ```bash
 suga init                                         # create ~/.suga and keep existing files
 # Put the key for the provider you choose in ~/.suga/.env:
@@ -77,11 +75,9 @@ The presets `openai`, `deepseek` and `anthropic` already provide their official 
 - Stopping-too-early check (`agents.nudge`, default `on`) and stall judge (`agents.nudge_judge`) push the model back when a turn ends half done.
 - `suga decide` asks the judge models one single-choice question or score and prints one JSON line.
 
-Details: [docs/guide.md#quick-start](docs/guide.md#quick-start)
+Details: [docs/guide.md#quick-start](docs/guide.md#quick-start); onboarding and configuration commands: [references/config.md](skills/suga-guide/references/config.md) (Chinese).
 
 ## Chat
-
-Details: [references/chat.md](skills/suga-guide/references/chat.md) (Chinese)
 
 - Local `:` commands: `:session`, `:compact`, `:diff`, `:undo`, `:model`, `:tasks`, `:go`, `:nudge`, `:help`; each answers `-h`.
 - Answers render as terminal markdown (`chat.markdown`, `chat.theme`); a gray metrics line per turn goes off with `chat.status_metrics: false`.
@@ -90,11 +86,9 @@ Details: [references/chat.md](skills/suga-guide/references/chat.md) (Chinese)
 - `!cmd` runs in the local shell without the model; `!!cmd` also attaches the result to your next message.
 - Resume shows the last reply first; `:image <path>` or `Alt+V` attaches a picture to the next message.
 
-Details: [docs/guide.md#chat](docs/guide.md#chat)
+Details: [docs/guide.md#chat](docs/guide.md#chat); [references/chat.md](skills/suga-guide/references/chat.md) (Chinese)
 
 ## Configuration
-
-Details: [references/config.md](skills/suga-guide/references/config.md) (every key and default), [references/providers.md](skills/suga-guide/references/providers.md) (providers and models) (Chinese)
 
 - Only `$SUGA_HOME/config.yaml` and `$SUGA_HOME/.env` are read (default `~/.suga`), never the working directory's.
 - `suga init` is safe to repeat; `suga config get|set|unset|list|path` shows values and sources and keeps YAML comments.
@@ -103,11 +97,9 @@ Details: [references/config.md](skills/suga-guide/references/config.md) (every k
 - Protected settings (exec, relax, endpoints, judge) change only from a terminal outside suga; chat's banner lists changed keys.
 - `language` sets the UI text (`auto`, `zh`, `en`); [schema/config.schema.json](schema/config.schema.json) gives editors key completion.
 
-Details: [docs/guide.md#configuration](docs/guide.md#configuration)
+Details: [docs/guide.md#configuration](docs/guide.md#configuration); [references/config.md](skills/suga-guide/references/config.md) (every key and default), [references/providers.md](skills/suga-guide/references/providers.md) (providers and models) (Chinese)
 
 ## Tools and permissions
-
-Details: [references/tools.md](skills/suga-guide/references/tools.md) (Chinese)
 
 - Tools: file read/search/write, `web_fetch`/`web_search`, `shell_exec`, `task`, `agent`, `memory`, `skill` and session search.
 - Read-only by default: writes need `run --allow-write`, `tools.allow_write: true` in chat or ACP `default` mode; `--read-only` always wins.
@@ -116,11 +108,9 @@ Details: [references/tools.md](skills/suga-guide/references/tools.md) (Chinese)
 - Credential files such as `.env*` are never read; MCP calls are denied until allowed in `tools.auto_allow`.
 - `--add-dir <dir>[:ro|:rw]` adds directories; `shell_exec` with `background: true` runs as a background task.
 
-Details: [docs/guide.md#tools-and-permissions](docs/guide.md#tools-and-permissions)
+Details: [docs/guide.md#tools-and-permissions](docs/guide.md#tools-and-permissions); [references/tools.md](skills/suga-guide/references/tools.md) (Chinese)
 
 ## Sub-agents
-
-Details: [references/tools.md#子agent](skills/suga-guide/references/tools.md#子agent) (Chinese)
 
 - The `agent` tool hands a task to a sub-agent and brings back only its final report; types are `explore` (default), `research`, `fork` and `worker`.
 - `explore`, `research` and `fork` are read-only; `worker` may write and run commands but never gets more permission than the main session.
@@ -129,7 +119,7 @@ Details: [references/tools.md#子agent](skills/suga-guide/references/tools.md#�
 - Limits: `agents.max_steps` (30), `agents.max_tokens` (400000), `agents.timeout` (10m); `agents.model` picks another model.
 - Each call is a child session: `suga session list --agents` lists them, and their usage counts toward the parent.
 
-Details: [docs/guide.md#sub-agents](docs/guide.md#sub-agents)
+Details: [docs/guide.md#sub-agents](docs/guide.md#sub-agents); [references/tools.md#子agent](skills/suga-guide/references/tools.md#子agent) (Chinese)
 
 ## Agent definitions
 
@@ -137,20 +127,19 @@ Details: [docs/guide.md#sub-agents](docs/guide.md#sub-agents)
 - Found in `<workspace>/.suga/agents/` and `$SUGA_HOME/agents/`; a project one shadows a user one; `suga agent ls` lists them.
 - A definition only narrows: it can limit `tools`, set `read_only`, pick a configured `model` and append a prompt.
 - Built-in `architect`, `coder`, `reviewer` and `supervisor` are released into `$SUGA_HOME/agents/` as ordinary user definitions.
+- `--agent` also takes a definition file: `suga chat --agent ./my-agent.md`; `--resume` reloads it from the recorded path.
 - The `agent` tool can dispatch a definition to a sub-agent (`agent: reviewer`); the sub-agent only ever gets fewer tools.
 
 Details: [docs/guide.md#agent-definitions](docs/guide.md#agent-definitions)
 
 ## Skills
 
-Details: [references/sessions.md#skills](skills/suga-guide/references/sessions.md#skills) (Chinese)
-
 - Scanned in order: `<workspace>/.agents/skills`, `<workspace>/skills`, `~/.suga/skills`, `~/.agents/skills`; the first of a name wins.
 - The built-in `suga-guide` is unpacked on first run and refreshed on upgrade only while you have not changed its files.
 - Beyond `skills.list_max` only names are listed; load one by name or search with `skill(query=…)`; `skills.always_load` keeps a body in every prompt.
 - `suga inspect manifest` lists skipped `SKILL.md` files and same-name skills shadowed by an earlier root.
 
-Details: [docs/guide.md#skills](docs/guide.md#skills)
+Details: [docs/guide.md#skills](docs/guide.md#skills); [references/sessions.md#skills](skills/suga-guide/references/sessions.md#skills) (Chinese)
 
 ## Resident context
 
@@ -163,8 +152,6 @@ Details: [docs/guide.md#resident-context](docs/guide.md#resident-context)
 
 ## Memory
 
-Details: [references/sessions.md#记忆](skills/suga-guide/references/sessions.md#记忆) (Chinese)
-
 - The model writes cross-session memory with the `memory` tool: `user`, `feedback`, `project` and `reference` entries.
 - User memory lives in `$SUGA_HOME/memory/user`; the project backend (`MEMORY.md`, `.gofer/tracker` or `$SUGA_HOME/projects/<key>`) is auto-picked.
 - Every index line carries a one-sentence summary; `suga memory summaries --missing [--fill [--apply]]` fills missing ones.
@@ -172,11 +159,9 @@ Details: [references/sessions.md#记忆](skills/suga-guide/references/sessions.m
 - The index is frozen per segment: what this session writes shows up in the next segment.
 - After reading outside content, memory writes need confirmation (`memory.write_tainted`: `ask` default, `judge`, `deny`, `allow`).
 
-Details: [docs/guide.md#memory](docs/guide.md#memory)
+Details: [docs/guide.md#memory](docs/guide.md#memory); [references/sessions.md#记忆](skills/suga-guide/references/sessions.md#记忆) (Chinese)
 
 ## Sessions
-
-Details: [references/sessions.md](skills/suga-guide/references/sessions.md) (Chinese)
 
 - `--session-id` creates or reuses a session, `--resume` requires it to exist (exit code 4 otherwise), `run --from` carries over summary and plan.
 - Resuming from another directory asks first; without a terminal use `--allow-cwd-change`.
@@ -185,7 +170,7 @@ Details: [references/sessions.md](skills/suga-guide/references/sessions.md) (Chi
 - History folding (`context.fold_at`, off by default) and idle compaction (`context.idle_after`) keep the context small.
 - The system prompt holds only stable content; environment, rules, memory index and skills list go into each segment's context message.
 
-Details: [docs/guide.md#sessions](docs/guide.md#sessions)
+Details: [docs/guide.md#sessions](docs/guide.md#sessions); [references/sessions.md](skills/suga-guide/references/sessions.md) (Chinese)
 
 ## Embedding (pkg/sugasdk, experimental)
 
@@ -198,16 +183,12 @@ Details: [docs/guide.md#embedding-pkgsugasdk-experimental](docs/guide.md#embeddi
 
 ## Using with Gofer
 
-Details: [references/gofer.md](skills/suga-guide/references/gofer.md) (Chinese), [docs/usage/gofer-personal-agent.md](docs/usage/gofer-personal-agent.md)
-
 - Gofer launches `suga run` (CLI jobs) or `suga acp` (persistent sessions with per-call approval through `permission_policy`).
 - Agent configuration, read-only and writable runs, stream-json events and the denial contract are covered in the two documents above.
 
-Details: [docs/guide.md#using-with-gofer](docs/guide.md#using-with-gofer)
+Details: [docs/guide.md#using-with-gofer](docs/guide.md#using-with-gofer); [references/gofer.md](skills/suga-guide/references/gofer.md) (Chinese), [docs/usage/gofer-personal-agent.md](docs/usage/gofer-personal-agent.md)
 
 ## Observability
-
-Details: [references/observability.md](skills/suga-guide/references/observability.md) (Chinese)
 
 ```text
 suga inspect trace <session> [--turn <id>] [--json]   # timeline: model calls, tools, denials, plans
@@ -225,7 +206,7 @@ suga ps | suga inspect manifest                       # running chats / capabili
 - Diagnostic logs go to `$SUGA_HOME/logs/suga-<YYYYMMDD>.log`; `SUGA_DEBUG=1` forces debug and also writes to stderr.
 - Session subprocesses get `SUGA_SESSION_ID`, `SUGA_SESSION_NAME` and `SUGA_TURN_ID` in their environment.
 
-Details: [docs/guide.md#observability](docs/guide.md#observability)
+Details: [docs/guide.md#observability](docs/guide.md#observability); [references/observability.md](skills/suga-guide/references/observability.md) (Chinese)
 
 ## Development
 
@@ -236,11 +217,12 @@ go run ./scripts/eval --fake --bin tmp/smoke/suga   # task evals, see scripts/ev
 make build-all          # cross-compile to dist/
 ```
 
-- The eval has multi-turn tasks (`prompts` in `task.yaml`, one session) and reports `first_call_uncached` (FIRST column: uncached input of the first main model call); `--probe-prefix` runs three prefix-cache probes (same workspace, a different workspace, a control with a random nonce in the system prompt); `--agent omp` runs the same tasks on omp for comparison.
+- Evals: multi-turn tasks, `first_call_uncached` reporting, `--probe-prefix` cache probes and `--agent omp` comparisons; see [scripts/eval/README.md](scripts/eval/README.md).
 - `cmd/suga`: entry point; `internal/cli`: one file per command; `internal/wiring`: builds providers, tools, skills, the system prompt and the runner for CLI and ACP.
 - `internal/personal`: turns, segments, handoff and events (`internal/personal/store` is the SQLite store); `internal/chat`: terminal chat; `internal/acpserver`: the ACP server.
-- `pkg/agentcore`: the reusable layers below the app, independent of `internal/*` ([README](pkg/agentcore/README.md)): the kernel (model/tool loop, run state, transcript) plus `llm` (providers), `schedule` (in-process After/Every/Idle timers), `tools` (registry, approval, deferred tools), `tools/native` (built-in tools), `tools/mcp` (MCP client), `skills`, `memory` (store interface, governance, router; `memory/files` and `memory/execstore` backends), `redact` (secret and invisible-text cleaning) and `extproc` (exec protocol v1 and credential stripping for external commands).
-- Release notes are in [CHANGELOG.md](CHANGELOG.md); design notes and plans are in [docs/](docs/README.md). CI runs tests on Ubuntu and Windows with Go 1.26 and stable. The old control plane (team, cron, orchestrator) is kept at the `v0.1.0` tag.
+- `pkg/agentcore`: the reusable layers below the app (kernel loop, `llm`, `tools`, `skills`, `memory`, …), independent of `internal/*`; see its [README](pkg/agentcore/README.md).
+- Release notes: [CHANGELOG.md](CHANGELOG.md); designs and plans: [docs/](docs/README.md). CI tests Ubuntu and Windows with Go 1.26 and stable.
+- The old control plane (team, cron, orchestrator) is kept at the `v0.1.0` tag.
 
 ## License
 

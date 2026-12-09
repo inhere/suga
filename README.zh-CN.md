@@ -44,8 +44,6 @@ Suga 刻意选择本地优先和单个 Go 二进制：默认只读并在需要�
 
 ## 快速开始
 
-详细说明：[references/config.md](skills/suga-guide/references/config.md)（上手与配置命令）。完整的内置向导仍是中文；下面先用官方 provider preset 和环境变量完成最小配置。
-
 ```bash
 suga init                                         # 创建 ~/.suga，并保留已有文件
 # 在 ~/.suga/.env 填你选择的 provider 的密钥（不要写进 YAML）：
@@ -86,11 +84,9 @@ providers:
 - 一次性判定：`suga decide` 让判断模型选一个选项或打分，返回一行 JSON，不建会话。
 - 完整字段样例见 [config/config.yaml](config/config.yaml)；`suga inspect manifest` 显示完整的生效能力。
 
-详见：[docs/guide.zh-CN.md#快速开始](docs/guide.zh-CN.md#快速开始)
+详见：[docs/guide.zh-CN.md#快速开始](docs/guide.zh-CN.md#快速开始)；[references/config.md](skills/suga-guide/references/config.md)（上手与配置命令）
 
 ## Chat
-
-详细说明：[references/chat.md](skills/suga-guide/references/chat.md)
 
 - 本地命令：`:session`、`:compact`、`:diff`、`:model`、`:tasks`、`:go`、`:nudge`、`:bg`、`:help`、`:usage`；只认本地键盘输入。
 - 收工检查：`agents.nudge`（默认开）与 `agents.nudge_judge` 在回合半途停下时推回模型。
@@ -100,11 +96,9 @@ providers:
 - `!cmd` 直接在本地 shell 执行、不叫模型；`!!cmd` 把结果附在下一条消息里。
 - 续接时先显示上一次模型回复；`suga send --session <id> <文本>` 把文本送进运行中的 chat。
 
-详见：[docs/guide.zh-CN.md#chat](docs/guide.zh-CN.md#chat)
+详见：[docs/guide.zh-CN.md#chat](docs/guide.zh-CN.md#chat)；[references/chat.md](skills/suga-guide/references/chat.md)
 
 ## 配置
-
-详细说明：[references/config.md](skills/suga-guide/references/config.md)（全部键与默认值）、[references/providers.md](skills/suga-guide/references/providers.md)（provider 与模型）
 
 - 只读取 `$SUGA_HOME/config.yaml` 和 `$SUGA_HOME/.env`（默认 `~/.suga`），工作目录下的配置不会被读取。
 - `suga init` 可安全重复执行；`suga config get|set|unset|list|path` 显示生效值与来源并保留 YAML 注释。
@@ -113,11 +107,9 @@ providers:
 - `language` 控制界面文字（`auto`、`zh`、`en`）；`schema/config.schema.json` 让编辑器补全键名。
 - 自建网关可定义自定义 provider（`type`、`base_url`、`api_key`），写法见详细说明。
 
-详见：[docs/guide.zh-CN.md#配置](docs/guide.zh-CN.md#配置)
+详见：[docs/guide.zh-CN.md#配置](docs/guide.zh-CN.md#配置)；[references/config.md](skills/suga-guide/references/config.md)（全部键与默认值）、[references/providers.md](skills/suga-guide/references/providers.md)（provider 与模型）
 
 ## 工具与权限
-
-详细说明：[references/tools.md](skills/suga-guide/references/tools.md)
 
 - 工具：文件读写与检索、`web_fetch`/`web_search`、`shell_exec`、`task`、`agent`、`memory`、`skill` 与会话检索。
 - 默认只读：写工具需 `run --allow-write`、chat 的 `tools.allow_write: true` 或 ACP `default` 模式；`--read-only` 永远优先。
@@ -126,11 +118,9 @@ providers:
 - MCP 默认全部拒绝，需在 `tools.auto_allow` / `tools.read_only_allow` 放行。
 - `--add-dir <绝对目录>[:ro|:rw]` 追加授权目录；`shell_exec` 带 `background: true` 后台运行。
 
-详见：[docs/guide.zh-CN.md#工具与权限](docs/guide.zh-CN.md#工具与权限)
+详见：[docs/guide.zh-CN.md#工具与权限](docs/guide.zh-CN.md#工具与权限)；[references/tools.md](skills/suga-guide/references/tools.md)
 
 ## 子 agent
-
-详细说明：[references/tools.md#子agent](skills/suga-guide/references/tools.md#子agent)
 
 - `agent` 工具把独立任务交给子 agent，只带回最终报告；类型 `explore`（默认）、`research`、`fork`、`worker`。
 - `explore`、`research`、`fork` 只读；`worker` 可写文件、执行命令，但权限不超过主会话。
@@ -139,7 +129,7 @@ providers:
 - 上限 `agents.max_steps`（30）、`agents.max_tokens`（400000）、`agents.timeout`（10m）；`agents.model` 可换模型。
 - 每次调用是一个子会话：`suga session list --agents` 列出，用量计入父会话。
 
-详见：[docs/guide.zh-CN.md#子-agent](docs/guide.zh-CN.md#子-agent)
+详见：[docs/guide.zh-CN.md#子-agent](docs/guide.zh-CN.md#子-agent)；[references/tools.md#子agent](skills/suga-guide/references/tools.md#子agent)
 
 ## Agent 定义
 
@@ -147,24 +137,21 @@ providers:
 - 查找路径 `<工作区>/.suga/agents/*.md` 与 `$SUGA_HOME/agents/*.md`，同名时项目优先；`suga agent ls` 列出。
 - 定义只能收窄：限制 `tools`、加成 `read_only`、换已配置的 `model`、追加提示词。
 - 内置 `architect`、`coder`、`reviewer`、`supervisor` 会释放到 `$SUGA_HOME/agents/`，之后是普通用户定义。
+- `--agent` 也接受定义文件路径：`suga chat --agent ./my-agent.md`；`--resume` 按记录的路径重新加载。
 - `agent` 工具可用 `agent: reviewer` 把定义派发给子 agent；子 agent 的工具只会更少。
 
 详见：[docs/guide.zh-CN.md#agent-定义](docs/guide.zh-CN.md#agent-定义)
 
 ## Skills
 
-详细说明：[references/sessions.md#skills](skills/suga-guide/references/sessions.md#skills)
-
 - 按顺序扫描 `<工作区>/.agents/skills`、`<工作区>/skills`、`~/.suga/skills`、`~/.agents/skills`，同名先到者优先。
 - 内置 `suga-guide` 首次运行释放，升级时只刷新未被你改过的文件。
 - 数量超过 `skills.list_max` 时只列名字，模型按名加载或 `skill(query=…)` 检索。
 - `skills.always_load` 让正文常驻提示词。
 
-详见：[docs/guide.zh-CN.md#skills](docs/guide.zh-CN.md#skills)
+详见：[docs/guide.zh-CN.md#skills](docs/guide.zh-CN.md#skills)；[references/sessions.md#skills](skills/suga-guide/references/sessions.md#skills)
 
 ## 记忆
-
-详细说明：[references/sessions.md#记忆](skills/suga-guide/references/sessions.md#记忆)
 
 - 模型通过 `memory` 工具写入跨会话记忆：`user`、`feedback`、`project`、`reference` 四类。
 - 用户记忆在 `$SUGA_HOME/memory/user`；项目记忆自动选后端（仓库根 `MEMORY.md`、`.gofer/tracker` 或 `$SUGA_HOME/projects/<key>/memory`）。
@@ -172,11 +159,9 @@ providers:
 - 读过外部内容的会话写记忆需要确认（`memory.write_tainted`：`ask` 缺省、`judge`、`deny`、`allow`）。
 - files 后端的 `memory search` 用 FTS5 索引按相关度排序，条目可带 `applies_when` 条件。
 
-详见：[docs/guide.zh-CN.md#记忆](docs/guide.zh-CN.md#记忆)
+详见：[docs/guide.zh-CN.md#记忆](docs/guide.zh-CN.md#记忆)；[references/sessions.md#记忆](skills/suga-guide/references/sessions.md#记忆)
 
 ## 会话
-
-详细说明：[references/sessions.md](skills/suga-guide/references/sessions.md)
 
 - `--session-id` 创建或复用，`--resume` 要求已存在（不存在退出码 4），`run --from` 继承摘要与计划。
 - 换目录续接会先询问；非终端用 `--allow-cwd-change`。
@@ -185,20 +170,16 @@ providers:
 - 可选历史折叠（`context.fold_every`）；chat 空闲时后台整理（`context.idle_after`）。
 - 系统提示词只含稳定内容；环境、规则、记忆索引、skills 列表在每段的上下文消息里。
 
-详见：[docs/guide.zh-CN.md#会话](docs/guide.zh-CN.md#会话)
+详见：[docs/guide.zh-CN.md#会话](docs/guide.zh-CN.md#会话)；[references/sessions.md](skills/suga-guide/references/sessions.md)
 
 ## 配合 Gofer 使用
-
-详细说明：[references/gofer.md](skills/suga-guide/references/gofer.md)、[docs/usage/gofer-personal-agent.md](docs/usage/gofer-personal-agent.md)
 
 - Gofer 拉起 `suga run`（CLI 作业），或 `suga acp`（常驻会话，通过 `permission_policy` 逐次审批）。
 - agent 配置、只读与可写 run、stream-json 事件和拒绝语义见上面两份文档。
 
-详见：[docs/guide.zh-CN.md#配合-gofer-使用](docs/guide.zh-CN.md#配合-gofer-使用)
+详见：[docs/guide.zh-CN.md#配合-gofer-使用](docs/guide.zh-CN.md#配合-gofer-使用)；[references/gofer.md](skills/suga-guide/references/gofer.md)、[docs/usage/gofer-personal-agent.md](docs/usage/gofer-personal-agent.md)
 
 ## 观测
-
-详细说明：[references/observability.md](skills/suga-guide/references/observability.md)
 
 ```text
 suga inspect trace <session> [--turn <id>] [--json]            # 时间线：模型调用、工具、拒绝、计划
@@ -213,7 +194,7 @@ suga ps | suga inspect manifest                                # 运行中的 ch
 - `trace --web` 只读打开会话库，不创建、不迁移；自动刷新默认关闭。
 - 诊断日志写在 `$SUGA_HOME/logs/suga-<YYYYMMDD>.log`；`SUGA_DEBUG=1` 强制 debug 并同时写 stderr。
 
-详见：[docs/guide.zh-CN.md#观测](docs/guide.zh-CN.md#观测)
+详见：[docs/guide.zh-CN.md#观测](docs/guide.zh-CN.md#观测)；[references/observability.md](skills/suga-guide/references/observability.md)
 
 ## 开发
 
@@ -224,11 +205,12 @@ go run ./scripts/eval --fake --bin tmp/smoke/suga   # 任务评测，见 scripts
 make build-all          # 交叉编译到 dist/
 ```
 
-- 评测支持多轮任务（`task.yaml` 的 `prompts`，同一会话依次发送），并报告 `first_call_uncached`（表格 FIRST 列：首个主循环模型调用的未缓存输入）；`--probe-prefix` 跑三组前缀缓存探针（同工作区、跨工作区、系统提示词带随机 nonce 的对照组）；`--agent omp` 用 omp 跑同样的任务做对比。
+- 评测：多轮任务、`first_call_uncached` 指标、`--probe-prefix` 前缀缓存探测、`--agent omp` 对照，见 [scripts/eval/README.md](scripts/eval/README.md)。
 - `cmd/suga` 程序入口；`internal/cli` 每个命令一个文件；`internal/wiring` 组装 provider、工具、skills、提示词与 runner。
 - `internal/personal`（回合、分段、交接、事件；`store` 为 SQLite 存储）；`internal/chat` 终端对话；`internal/acpserver` ACP 服务。
-- `pkg/agentcore`：应用层之下可复用的各层，不依赖 `internal/*`（[README](pkg/agentcore/README.md)）：内核（模型/工具循环、run 状态、transcript），以及 `llm`（各 provider）、`schedule`（进程内 After/Every/Idle 定时）、`tools`（注册表、审批、延迟加载）、`tools/native`（内置工具）、`tools/mcp`（MCP 客户端）、`skills`、`memory`（存储接口、治理、路由；后端 `memory/files`、`memory/execstore`）、`redact`（密钥与隐形文本清理）和 `extproc`（外部命令的 exec 协议 v1 与凭据剥离）。
-- 版本变更见 [CHANGELOG.md](CHANGELOG.md)；设计与计划文档在 [docs/](docs/README.md)。CI 在 Ubuntu 和 Windows 上用 Go 1.26 和 stable 跑测试；旧的控制面（team、cron、orchestrator）保留在 `v0.1.0` 标签。
+- `pkg/agentcore`：应用层之下可复用的各层（内核循环、`llm`、`tools`、`skills`、`memory` 等），不依赖 `internal/*`，见其 [README](pkg/agentcore/README.md)。
+- 版本变更见 [CHANGELOG.md](CHANGELOG.md)；设计与计划在 [docs/](docs/README.md)。CI 在 Ubuntu、Windows 上用 Go 1.26 与 stable 测试。
+- 旧的控制面（team、cron、orchestrator）保留在 `v0.1.0` 标签。
 
 ## 许可证
 
