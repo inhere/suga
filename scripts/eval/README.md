@@ -20,6 +20,7 @@ go run ./scripts/eval --model opencode-go/deepseek-v4.1-flash --config-from ~/.s
 `--suga-args` / `--omp-args` / `--repeat`（见“附加参数、tool_counts 与重复运行”）、
 `--allow-web`（见“禁网”，默认关闭 web 工具）、
 `--variant <dir>`（可重复，见“variant 对比”，仅 suga）、
+`--driver run|acp`（见“ACP 驱动”）、
 `--judge` / `--judge-config-from`（见“盲评”）、
 `--probe-prefix` / `--probe-repeat` / `--probe-gap`（见“前缀缓存探针”）。
 终端输出汇总表；`<out>/results.jsonl` 每任务一行（成败、checks 明细、答案、调用/token/命中率/成本/工具调用数、
@@ -353,7 +354,6 @@ timing (turn + compaction + overhead = duration; provider faults are inside turn
   不允许覆盖，保住隔离），传给该任务的子进程。
 - `workspace/`：在任务工作区准备好（fixture/仓库快照之后、agent 运行之前）复制进每题工作区的文件，覆盖同名，
   如 `AGENTS.md`、`.agents/skills/...`。
-
 variant 的 `name` 默认取目录名；目录重复时（同名）启动即报错。有 `--variant` 时输出为 `<out>/<variant>/<task>[-r<i>]/`，
 session id 带 `<variant>-` 前缀，`results.jsonl` 每行多一个 `variant` 字段；结束时打印并写 `<out>/compare.md`：
 各 variant 的通过率、平均 CALLS、平均 prompt（未缓存+缓存读写）、平均未缓存输入、总 prompt、缓存命中率与平均耗时，
@@ -373,6 +373,22 @@ printf 'context:\n  fold_at: 0.5\n' > variants/fold-on/config.yaml
 go run ./scripts/eval --task fix-failing-test --model opencode-go/deepseek-v4.1-flash \
   --config-from ~/.suga --variant variants/fold-off --variant variants/fold-on --repeat 2
 ```
+
+### ACP 驱动（`--driver acp`）
+
+`--driver run`（默认，行为不变）每回合起一个 `suga run`。`--driver acp` 每个任务起一个 `suga acp` 进程（同一隔离环境与工作区），
+用 acp-go-sdk 客户端按 `initialize` → `session/new` → 配置选项 → 每回合一个 `session/prompt` 驱动同一会话；只用于 `--agent suga`，
+与 `--suga-args`（`suga run` 的参数）和 `compact_after` 不兼容。原因：`suga run` 没有可写的 worker 子 agent，监督者流程只能在 ACP
+或 chat 里完整运行；ACP 默认模式写入开启且 worker 可用。
+
+- 会话 id 用 `session/new` 返回的 id（覆盖预先生成的 `eval-…`），`suga inspect stats/trace <sid>` 与 run 驱动一样读取。
+- 任务 `mode` 不是 `allow-write` 时把会话 `mode` 设为 `read_only`（无写工具、无 worker）；`allow-write` 保持默认模式。
+- 每回合的答案是**最后一次工具调用之后**的 `agent_message_chunk` 文本（收到 `tool_call` / `tool_call_update` 就清空缓冲），
+  与 run 驱动的最终 `result` 同口径，中间叙述不计入。
+- 权限请求（含 worker 的写入审批）一律选 `allow_once`；文件读写、terminal、elicitation 请求返回错误。
+- `suga acp` 进程用任务的整体超时 ctx 启动：超时或被用量上限终止时杀掉整个进程树（Unix 进程组、Windows `taskkill /T /F`），
+  任务结束时先关 stdin 再兜底杀树；服务端 stderr 写到 `<任务输出>/acp.stderr.log`。
+- 模型：`--model` 经 `SUGA_MODEL` 传给 `suga acp`。
 
 ### 盲评（`--judge`）
 

@@ -44,6 +44,7 @@ type options struct {
 	commit                            string // git commit of this tree, recorded in every result row
 	judge                             bool   // blind-judge the variants' answers (judge.go)
 	judgeConfigFrom                   string // config source of the judge's SUGA_HOME
+	driver                            string // "run" (default: `suga run` per turn) or "acp" (acp.go)
 }
 
 // setFlags collects repeated key=value flags.
@@ -175,6 +176,7 @@ func run(args []string) error {
 	fs.IntVar(&o.repeat, "repeat", 1, "rounds per task (outputs go to <out>/<task>-r<i>/ when > 1)")
 	fs.BoolVar(&o.allowWeb, "allow-web", false, "keep the agent's web_fetch/web_search on (default: denied for suga and claude)")
 	fs.BoolVar(&o.judge, "judge", false, "blind-judge the variants' answers per (task, round) with `suga decide`; writes <out>/judge.jsonl (needs 2..8 --variant)")
+	fs.StringVar(&o.driver, "driver", "run", "how suga is driven: run (`suga run` per turn) or acp (one `suga acp` session per task; suga only)")
 	fs.StringVar(&o.judgeConfigFrom, "judge-config-from", "", "config source of the judge's SUGA_HOME (default: --config-from)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -184,6 +186,9 @@ func run(args []string) error {
 	}
 	if o.repeat < 1 {
 		return errors.New("--repeat must be >= 1")
+	}
+	if err := o.checkDriver(); err != nil {
+		return err
 	}
 	taskSet := false
 	fs.Visit(func(f *flag.Flag) { taskSet = taskSet || f.Name == "task" || f.Name == "tasks-dir" })
@@ -390,14 +395,45 @@ func runTask(o *options, bin, runID string, t *Task, round int, v *Variant) (Res
 	// checks that name it, and compact_after forces a segment break between two
 	// turns to measure what survives it.
 	start := time.Now()
+	// --driver acp: one `suga acp` process and session for all turns. Its session
+	// id replaces the pre-generated eval-... one, so `suga inspect ... <sid>`
+	// below read the session the server stored.
+	var acpSess *acpSession
+	runExtra := splitArgs(o.sugaArgs)
+	var runErr error
+	if o.driver == driverACP {
+		if len(t.CompactAfter) > 0 {
+			return r, errors.New("compact_after is not supported by --driver acp (the forced break is `suga session compact`)")
+		}
+		acpEnv := env
+		if model != "" { // `suga run --model` has no ACP counterpart: SUGA_MODEL is the same selection
+			acpEnv = append(append([]string{}, env...), "SUGA_MODEL="+model)
+		}
+		acpSess, runErr = startACP(ctx, bin, ws, acpEnv, filepath.Join(root, "acp.stderr.log"))
+		if runErr == nil {
+			defer acpSess.close() // idempotent; the normal close is right after the turns
+			sid = acpSess.sid
+			r.SessionID = sid
+			runErr = acpSess.configure(ctx, t.Mode == "allow-write", "")
+		}
+	}
 	answers := make([]string, 0, len(t.Turns()))
 	turns := make([]TurnRun, 0, len(t.Turns()))
-	var runErr error
 	var split turnSplitter // which trace turn_ids each `suga run` produced
 	for i, prompt := range t.Turns() {
+		if runErr != nil { // the ACP session could not be set up
+			break
+		}
 		turnStart := time.Now()
-		stdout, err := runCmd(ctx, bin, sugaRunArgs(sid, prompt, model, t.Mode == "allow-write", splitArgs(o.sugaArgs)), ws, env)
-		answer := finalAnswer(stdout)
+		var answer string
+		var err error
+		if acpSess != nil {
+			answer, err = acpSess.prompt(ctx, prompt)
+		} else {
+			var stdout []byte
+			stdout, err = runCmd(ctx, bin, sugaRunArgs(sid, prompt, model, t.Mode == "allow-write", runExtra), ws, env)
+			answer = finalAnswer(stdout)
+		}
 		answers = append(answers, answer)
 		turns = append(turns, TurnRun{Turn: i + 1, Answer: answer, DurationMs: time.Since(turnStart).Milliseconds()})
 		// The turn_ids that are new in the trace after this run are this turn's.
@@ -420,6 +456,9 @@ func runTask(o *options, bin, runID string, t *Task, round int, v *Variant) (Res
 		comp.DurationMs = time.Since(compStart).Milliseconds()
 		turns[len(turns)-1].Compacted = &comp
 		split.after(i, readTrace(bin, sid, ws, env)) // the break's own events belong to this turn
+	}
+	if acpSess != nil { // the server is gone before the stats and traces are read
+		acpSess.close()
 	}
 	r.DurationMs = time.Since(start).Milliseconds()
 	if runErr != nil {
