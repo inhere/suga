@@ -108,7 +108,7 @@ func runBodyScenario(t *testing.T, inlineBytes int64, n int) (*scriptProv, *Runn
 	prov, runner := bodyScenario(t, repo)
 	// A fixed session id keeps the two runs comparable byte for byte (the id itself
 	// is part of the summary input).
-	sid := "s1"
+	sid := "bodies-session-1"
 	for i := 0; i < n; i++ {
 		_, err := runner.Run(context.Background(), RunRequest{SessionID: sid, CreateIfMissing: true,
 			Prompt: fmt.Sprintf("question-%d %s", i, strings.Repeat("q", 600))})
@@ -161,13 +161,13 @@ func TestAssistantBodiesKeepTheInterruptedReplayIdentical(t *testing.T) {
 			return finalText("second answer " + strings.Repeat("b", 600))
 		}}
 		runner := compactRunner(t, repo, prov, bigToolRegistry(300, nil), nil)
-		bad, err := runner.Run(context.Background(), RunRequest{SessionID: "s1", CreateIfMissing: true,
+		bad, err := runner.Run(context.Background(), RunRequest{SessionID: "bodies-session-1", CreateIfMissing: true,
 			Prompt: "long job " + strings.Repeat("q", 600)})
 		assert.Eq(t, true, err != nil, "the first turn fails")
 		assert.Eq(t, RunFailed, bad.State)
 		assert.Eq(t, true, len(prov.sumReqs) >= 1, "the failed turn compacted mid-way")
 		mode = "after"
-		_, err = runner.Run(context.Background(), RunRequest{SessionID: "s1", Prompt: "continue"})
+		_, err = runner.Run(context.Background(), RunRequest{SessionID: "bodies-session-1", Prompt: "continue"})
 		assert.Require(t, assert.NoErr(t, err))
 		return prov, repo, bad.SessionID
 	}

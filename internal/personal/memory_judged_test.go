@@ -25,7 +25,7 @@ func newJudgedRunner(t *testing.T) (*Runner, context.Context, string, func() []m
 	ctx := context.Background()
 	repo := openObserveRepo(t)
 	runner := newMemoryRunner(t, repo, &rulesProvider{}, nil)
-	model, err := runner.NewSession(ctx, "judged", "t")
+	model, err := runner.NewSession(ctx, "judged-session", "t")
 	assert.Require(t, assert.NoErr(t, err))
 	turn := withObserveScope(ctx, model.ID, "turn-1")
 	attrs := func() []map[string]any {

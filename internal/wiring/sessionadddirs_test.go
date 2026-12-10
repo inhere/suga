@@ -86,7 +86,7 @@ func TestAddDirsSession(t *testing.T) {
 			"  - "+rw+": read-only")
 	})
 
-	model, err := rt.Runner.NewSession(ctx, "adddirs-1", "测试")
+	model, err := rt.Runner.NewSession(ctx, "adddirs-session-1", "测试")
 	assert.Require(t, assert.NoErr(t, err))
 
 	t.Run("ApplyAddDirs records the set in the session", func(t *testing.T) {

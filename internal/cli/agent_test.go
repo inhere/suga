@@ -238,52 +238,52 @@ func TestAgentResume(t *testing.T) {
 		return stderr, err
 	}
 
-	stderr, err := run("--agent", "plain", "--session-id", "ag-s1")
+	stderr, err := run("--agent", "plain", "--session-id", "agent-session-1")
 	assert.Require(t, assert.NoErr(t, err))
 	assert.StrContains(t, stderr, "agent plain (project .suga/agents/plain.md)")
-	meta, _ := agentSession(t, "ag-s1")
+	meta, _ := agentSession(t, "agent-session-1")
 	assert.Eq(t, "plain", meta["name"])
 	assert.Eq(t, "project .suga/agents/plain.md", meta["source"])
 
 	t.Run("a plain session without an agent", func(t *testing.T) {
-		_, err := run("--session-id", "ag-none")
+		_, err := run("--session-id", "agent-none-session")
 		assert.Require(t, assert.NoErr(t, err))
-		meta, _ := agentSession(t, "ag-none")
+		meta, _ := agentSession(t, "agent-none-session")
 		assert.Nil(t, meta)
-		_, err = run("--session-id", "ag-none", "--agent", "plain")
+		_, err = run("--session-id", "agent-none-session", "--agent", "plain")
 		assert.ErrMsgContains(t, err, "was created without an agent")
-		_, err = run("--resume", "ag-none", "--agent", "plain")
+		_, err = run("--resume", "agent-none-session", "--agent", "plain")
 		assert.ErrMsgContains(t, err, "was created without an agent")
 	})
 	t.Run("another name is refused", func(t *testing.T) {
-		_, err := run("--resume", "ag-s1", "--agent", "other")
+		_, err := run("--resume", "agent-session-1", "--agent", "other")
 		assert.ErrMsgContains(t, err, `belongs to agent "plain"`)
-		_, err = run("--session-id", "ag-s1", "--agent", "other")
+		_, err = run("--session-id", "agent-session-1", "--agent", "other")
 		assert.ErrMsgContains(t, err, `belongs to agent "plain"`)
 	})
 	t.Run("resume without --agent loads the latest definition", func(t *testing.T) {
 		writeAgentFile(t, ws, "plain", "---\nname: plain\n---\nBODY-V2\n")
 		for _, flag := range []string{"--resume", "--session-id"} {
-			stderr, err := run(flag, "ag-s1")
+			stderr, err := run(flag, "agent-session-1")
 			assert.Require(t, assert.NoErr(t, err))
 			assert.StrContains(t, stderr, "agent plain (project")
 		}
-		_, updates := agentSession(t, "ag-s1")
+		_, updates := agentSession(t, "agent-session-1")
 		assert.StrContains(t, updates, "BODY-V2")
 		// The same name given explicitly is fine.
-		_, err := run("--resume", "ag-s1", "--agent", "plain")
+		_, err := run("--resume", "agent-session-1", "--agent", "plain")
 		assert.NoErr(t, err)
 	})
 	t.Run("--from does not inherit the agent", func(t *testing.T) {
-		stderr, err := run("--from", "ag-s1", "--session-id", "ag-from")
+		stderr, err := run("--from", "agent-session-1", "--session-id", "agent-from-session")
 		assert.Require(t, assert.NoErr(t, err))
 		assert.StrNotContains(t, stderr, "agent plain")
-		meta, _ := agentSession(t, "ag-from")
+		meta, _ := agentSession(t, "agent-from-session")
 		assert.Nil(t, meta)
 	})
 	t.Run("a deleted definition is an error", func(t *testing.T) {
 		assert.NoErr(t, os.Remove(filepath.Join(ws, ".suga", "agents", "plain.md")))
-		_, err := run("--resume", "ag-s1")
+		_, err := run("--resume", "agent-session-1")
 		assert.ErrMsgContains(t, err, `agent "plain" not found`)
 	})
 }

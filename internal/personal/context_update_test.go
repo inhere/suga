@@ -175,7 +175,7 @@ func TestContextUpdateSupersededByMidTurnBreak(t *testing.T) {
 	// the update is neither replayed (it would contradict the newer snapshot
 	// that comes before it) nor applied.
 	t.Run("kept but superseded update", func(t *testing.T) {
-		sid := "superseded"
+		sid := "superseded-session"
 		_, err := runner.NewSession(ctx, sid, "t")
 		assert.NoErr(t, err)
 		rules.text = "RULE-C"

@@ -63,7 +63,7 @@ func TestRunApproveFlags(t *testing.T) {
 	})
 	t.Run("--approve ask and auto are recorded as given", func(t *testing.T) {
 		for _, tier := range []string{"ask", "auto"} {
-			stdout, _, err := runApproval(t, "--approve", tier, "--session-id", "approve-"+tier)
+			stdout, _, err := runApproval(t, "--approve", tier, "--session-id", "approve-tier-"+tier)
 			assert.NoErr(t, err)
 			assert.Eq(t, tier, firstJSONLine(t, stdout)["approval_mode"])
 		}
@@ -83,10 +83,10 @@ func TestRunApproveFlags(t *testing.T) {
 		assert.ErrMsgContains(t, err, "cannot be combined")
 	})
 	t.Run("--read-only wins over trust and says so", func(t *testing.T) {
-		_, stderr, err := runApproval(t, "--yolo", "--read-only", "--session-id", "approve-ro")
+		_, stderr, err := runApproval(t, "--yolo", "--read-only", "--session-id", "approve-ro-session")
 		assert.NoErr(t, err)
 		assert.StrContains(t, stderr, "--read-only takes priority over --approve trust")
-		_, _, err = runApproval(t, "--approve", "auto", "--read-only", "--session-id", "approve-ro2")
+		_, _, err = runApproval(t, "--approve", "auto", "--read-only", "--session-id", "approve-ro2-session")
 		assert.NoErr(t, err)
 	})
 }

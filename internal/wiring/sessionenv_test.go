@@ -51,7 +51,7 @@ func TestSessionEnvPairsInTurn(t *testing.T) {
 	assert.Require(t, assert.NoErr(t, err))
 	provider.Bind(runner)
 
-	named, err := runner.NewSession(context.Background(), "ws-k7z", "first")
+	named, err := runner.NewSession(context.Background(), "ws-k7z-session", "first")
 	assert.Require(t, assert.NoErr(t, err))
 	assert.Require(t, assert.NoErr(t, runner.SaveSessionShortName(context.Background(), named.ID, "ws-k7z")))
 	first, err := runner.Run(context.Background(), personal.RunRequest{SessionID: named.ID, Prompt: "go"})

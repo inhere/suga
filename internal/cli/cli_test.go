@@ -74,19 +74,19 @@ func TestPersonalCLIUsesIsolatedHomeAcrossRuns(t *testing.T) {
 	setTestProvider(t, server.URL)
 
 	var firstOut, firstErr bytes.Buffer
-	err := RunPersonalCLI(context.Background(), "run", []string{"--prompt", "hello", "--output-format", "stream-json", "--read-only", "--model", "openai/flag-model", "--session-id", "path-test"},
+	err := RunPersonalCLI(context.Background(), "run", []string{"--prompt", "hello", "--output-format", "stream-json", "--read-only", "--model", "openai/flag-model", "--session-id", "path-test-session"},
 		strings.NewReader(""), &firstOut, &firstErr)
 	assert.NoErr(t, err)
 	assert.Eq(t, true, strings.Contains(firstOut.String(), `"result":"reply-1"`))
 	assert.Eq(t, true, strings.Contains(firstOut.String(), `"usage":{"input_tokens":4,"output_tokens":2,"cache_read_tokens":0,"cache_write_tokens":0,"total_tokens":6,"cost_usd":0,"tool_calls":0}`))
 	var secondOut, secondErr bytes.Buffer
-	err = RunPersonalCLI(context.Background(), "run", []string{"--prompt", "follow up", "--output-format", "stream-json", "--read-only", "--resume", "path-test"},
+	err = RunPersonalCLI(context.Background(), "run", []string{"--prompt", "follow up", "--output-format", "stream-json", "--read-only", "--resume", "path-test-session"},
 		strings.NewReader(""), &secondOut, &secondErr)
 	assert.NoErr(t, err)
 	assert.Eq(t, true, strings.Contains(secondOut.String(), `"result":"reply-2"`))
 	assert.Eq(t, int32(2), requestCount.Load())
 	assert.Eq(t, []string{"flag-model", "environment-model"}, requestedModels)
-	transcript, err := os.ReadFile(filepath.Join(home, ".suga", "transcripts", "path-test.jsonl"))
+	transcript, err := os.ReadFile(filepath.Join(home, ".suga", "transcripts", "path-test-session.jsonl"))
 	assert.NoErr(t, err)
 	assert.Eq(t, true, strings.Contains(string(transcript), "hello"))
 	assert.Eq(t, true, strings.Contains(string(transcript), "reply-2"))
@@ -97,10 +97,10 @@ func TestPersonalCLIUsesIsolatedHomeAcrossRuns(t *testing.T) {
 	repo, err := store.Open(personalDB)
 	assert.NoErr(t, err)
 	defer repo.Close()
-	stored, err := repo.GetSession(context.Background(), "path-test")
+	stored, err := repo.GetSession(context.Background(), "path-test-session")
 	assert.NoErr(t, err)
 	assertOnlySessionsDB(t, filepath.Join(home, ".suga", "db"))
-	turns, err := repo.ListTurns(context.Background(), "path-test", store.TurnCompleted)
+	turns, err := repo.ListTurns(context.Background(), "path-test-session", store.TurnCompleted)
 	assert.NoErr(t, err)
 	assert.Eq(t, 2, len(turns))
 	assert.Eq(t, "environment-model", stored.Meta["model"])
@@ -157,8 +157,8 @@ func TestPersonalCLIInjectsRulesAndAppendPrompt(t *testing.T) {
 	t.Cleanup(server.Close)
 	setTestProvider(t, server.URL)
 	for _, args := range [][]string{
-		{"--prompt", "one", "--session-id", "flags", "--append-system-prompt", "flag prompt"},
-		{"--prompt", "two", "--session-id", "environment", "--no-project-rules"},
+		{"--prompt", "one", "--session-id", "flags-session", "--append-system-prompt", "flag prompt"},
+		{"--prompt", "two", "--session-id", "environment-session", "--no-project-rules"},
 	} {
 		var stdout, stderr bytes.Buffer
 		if err := RunPersonalCLI(context.Background(), "run", args, strings.NewReader(""), &stdout, &stderr); err != nil {
@@ -205,7 +205,7 @@ func TestExecutePersonalRunEmitsMachineReadableStream(t *testing.T) {
 	)))
 	var stdout, stderr bytes.Buffer
 	err := executePersonalRun(context.Background(), runner, personalOptions{
-		Prompt: "say done", SessionID: "gofer-001", OutputFormat: "stream-json",
+		Prompt: "say done", SessionID: "gofer-session-001", OutputFormat: "stream-json",
 	}, &stdout, &stderr)
 	if err != nil {
 		t.Fatal(err)
@@ -219,7 +219,7 @@ func TestExecutePersonalRunEmitsMachineReadableStream(t *testing.T) {
 		events = append(events, event)
 	}
 	assert.Eq(t, "session", events[0]["type"])
-	assert.Eq(t, "gofer-001", events[0]["id"])
+	assert.Eq(t, "gofer-session-001", events[0]["id"])
 	assert.Eq(t, "result", events[len(events)-1]["type"])
 	assert.Eq(t, "done", events[len(events)-1]["result"])
 	var deltas, results int
@@ -314,22 +314,22 @@ func TestPersonalFromHandoff(t *testing.T) {
 		assert.Eq(t, "", stdout.String())
 	})
 	// A manually written compaction lets the handoff reuse its summary offline.
-	src, err := runner.NewSession(ctx, "src-1", "src")
+	src, err := runner.NewSession(ctx, "source-session-1", "src")
 	assert.NoErr(t, err)
 	_, err = repo.AppendEntries(ctx, src.ID, store.NewEntry{Type: store.EntryCompaction, JSON: []byte(`{"summary":"OLD-SUMMARY","first_kept_seq":1}`)})
 	assert.NoErr(t, err)
 	t.Run("existing --session-id is rejected", func(t *testing.T) {
-		err := executePersonalRun(ctx, runner, personalOptions{Prompt: "go", FromID: "src-1", SessionID: "src-1", OutputFormat: "stream-json"}, &bytes.Buffer{}, &bytes.Buffer{})
+		err := executePersonalRun(ctx, runner, personalOptions{Prompt: "go", FromID: "source-session-1", SessionID: "source-session-1", OutputFormat: "stream-json"}, &bytes.Buffer{}, &bytes.Buffer{})
 		assert.Eq(t, true, err != nil && strings.Contains(err.Error(), "already exists"))
 	})
 	t.Run("new session id is reported and carries the handoff", func(t *testing.T) {
 		var stdout bytes.Buffer
-		err := executePersonalRun(ctx, runner, personalOptions{Prompt: "go", FromID: "src-1", SessionID: "child-1", OutputFormat: "stream-json"}, &stdout, &bytes.Buffer{})
+		err := executePersonalRun(ctx, runner, personalOptions{Prompt: "go", FromID: "source-session-1", SessionID: "child-session-1", OutputFormat: "stream-json"}, &stdout, &bytes.Buffer{})
 		assert.NoErr(t, err)
 		var first map[string]any
 		assert.NoErr(t, json.Unmarshal([]byte(strings.SplitN(stdout.String(), "\n", 2)[0]), &first))
-		assert.Eq(t, "child-1", first["id"])
-		e, err := repo.LatestEntry(ctx, "child-1", store.EntryHandoff)
+		assert.Eq(t, "child-session-1", first["id"])
+		e, err := repo.LatestEntry(ctx, "child-session-1", store.EntryHandoff)
 		assert.NoErr(t, err)
 		assert.Eq(t, true, e != nil && strings.Contains(string(e.JSON), "OLD-SUMMARY"))
 	})

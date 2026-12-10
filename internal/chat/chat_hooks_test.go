@@ -813,7 +813,7 @@ func TestHookEventTranscriptPathAndSource(t *testing.T) {
 		for range 2 {
 			hooks := newFakeHookClient()
 			var stdout, stderr strings.Builder
-			assert.Require(t, assert.NoErr(t, Run(context.Background(), runner, Options{SessionID: "sess-fixed"}, strings.NewReader(":quit\n"), &stdout, &stderr, hooks)))
+			assert.Require(t, assert.NoErr(t, Run(context.Background(), runner, Options{SessionID: "sess-fixed-session"}, strings.NewReader(":quit\n"), &stdout, &stderr, hooks)))
 			sources = append(sources, startOf(hooks.snapshot()).Source)
 		}
 		assert.Eq(t, []string{"startup", "resume"}, sources)

@@ -266,16 +266,16 @@ func TestOpenSessionNewID(t *testing.T) {
 	assert.Require(t, assert.NoErr(t, err))
 	defer engine.Close()
 
-	session, err := engine.OpenSession(ctx, "sdk-topic-1", SessionOptions{Workspace: t.TempDir(), Approver: allowAll{}})
+	session, err := engine.OpenSession(ctx, "sdk-topic-session-1", SessionOptions{Workspace: t.TempDir(), Approver: allowAll{}})
 	assert.Require(t, assert.NoErr(t, err))
 	defer session.Close()
-	assert.Eq(t, "sdk-topic-1", session.ID())
+	assert.Eq(t, "sdk-topic-session-1", session.ID())
 	_, err = session.Send(ctx, Prompt{Text: "hi"}, nil)
 	assert.Require(t, assert.NoErr(t, err))
 
 	// A second OpenSession with the same id continues it instead of failing.
-	again, err := engine.OpenSession(ctx, "sdk-topic-1", SessionOptions{Workspace: t.TempDir(), Approver: allowAll{}})
+	again, err := engine.OpenSession(ctx, "sdk-topic-session-1", SessionOptions{Workspace: t.TempDir(), Approver: allowAll{}})
 	assert.Require(t, assert.NoErr(t, err))
 	defer again.Close()
-	assert.Eq(t, "sdk-topic-1", again.ID())
+	assert.Eq(t, "sdk-topic-session-1", again.ID())
 }

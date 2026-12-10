@@ -22,17 +22,17 @@ func TestPersonalChatSetupSession(t *testing.T) {
 	t.Run("it is called with the opened session", func(t *testing.T) {
 		var got string
 		calls := 0
-		err := Run(ctx, runner, Options{SessionID: "adddir-chat-1", SetupSession: func(_ context.Context, sessionID string) error {
+		err := Run(ctx, runner, Options{SessionID: "adddir-chat-session-1", SetupSession: func(_ context.Context, sessionID string) error {
 			calls++
 			got = sessionID
 			return nil
 		}}, strings.NewReader(""), io.Discard, io.Discard, nil)
 		assert.NoErr(t, err)
 		assert.Eq(t, 1, calls)
-		assert.Eq(t, "adddir-chat-1", got)
+		assert.Eq(t, "adddir-chat-session-1", got)
 	})
 	t.Run("a failure stops the chat", func(t *testing.T) {
-		err := Run(ctx, runner, Options{SessionID: "adddir-chat-2", SetupSession: func(context.Context, string) error {
+		err := Run(ctx, runner, Options{SessionID: "adddir-chat-session-2", SetupSession: func(context.Context, string) error {
 			return errors.New("added directory refused")
 		}}, strings.NewReader("prompt\n"), io.Discard, io.Discard, nil)
 		assert.ErrMsgContains(t, err, "added directory refused")

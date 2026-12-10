@@ -77,7 +77,7 @@ func TestRunResolvesProviderAlias(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	err := RunPersonalCLI(context.Background(), "run", []string{
 		"--prompt", "hi", "--read-only", "--output-format", "stream-json",
-		"--model", "cmdc/main", "--session-id", "alias-test",
+		"--model", "cmdc/main", "--session-id", "alias-test-session",
 	}, strings.NewReader(""), &stdout, &stderr)
 	assert.Require(t, assert.NoErr(t, err))
 	assert.StrContains(t, stdout.String(), `"result":"alias-reply"`)
@@ -86,7 +86,7 @@ func TestRunResolvesProviderAlias(t *testing.T) {
 	repo, err := store.Open(filepath.Join(home, ".suga", "db", "sessions.db"))
 	assert.Require(t, assert.NoErr(t, err))
 	defer repo.Close()
-	stored, err := repo.GetSession(context.Background(), "alias-test")
+	stored, err := repo.GetSession(context.Background(), "alias-test-session")
 	assert.Require(t, assert.NoErr(t, err))
 	assert.Eq(t, "command-code", stored.Meta["provider"]) // the official id, never "cmdc"
 	assert.Eq(t, "main", stored.Meta["model"])

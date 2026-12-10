@@ -965,6 +965,29 @@ func validateSessionID(id string) error {
 	return nil
 }
 
+// Length bounds of a session id a caller chooses (--session-id, the SDK's
+// OpenSession, a handoff's new id). Generated ids (15 characters), gofer's
+// injected uuids (36) and xhen's topic-session ids (33) fit; a short id is
+// left to the session picker instead, and a long one to a title. Only new ids
+// are checked: sessions created earlier with any length still load.
+const (
+	minCustomSessionIDLen = 12
+	maxCustomSessionIDLen = 40
+)
+
+// validateNewSessionID checks an id a caller chose for a session it is about
+// to create: the characters of validateSessionID plus the length bounds.
+func validateNewSessionID(id string) error {
+	if err := validateSessionID(id); err != nil {
+		return err
+	}
+	if n := len(id); n < minCustomSessionIDLen || n > maxCustomSessionIDLen {
+		return fmt.Errorf("invalid session ID %q: a new session ID must be %d-%d characters (got %d)",
+			id, minCustomSessionIDLen, maxCustomSessionIDLen, n)
+	}
+	return nil
+}
+
 func emit(ctx context.Context, sink EmitFunc, event Event) error {
 	if sink == nil {
 		return nil

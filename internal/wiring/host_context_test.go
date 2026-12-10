@@ -53,9 +53,9 @@ func TestOpenHostContext(t *testing.T) {
 	t.Run("frozen into the first segment and measured", func(t *testing.T) {
 		resetConfig(t)
 		rt := open(t, func() (string, string) { return hostText, "h1" })
-		_, err := rt.Runner.NewSession(context.Background(), "host-ctx", "t")
+		_, err := rt.Runner.NewSession(context.Background(), "host-ctx-session", "t")
 		assert.Require(t, assert.NoErr(t, err))
-		start := segmentStartOf(t, rt, "host-ctx")
+		start := segmentStartOf(t, rt, "host-ctx-session")
 		assert.Eq(t, hostText, start.Context.HostContext)
 		assert.Eq(t, "h1", start.Context.HostContextHash)
 
@@ -66,9 +66,9 @@ func TestOpenHostContext(t *testing.T) {
 	t.Run("no host context keeps both empty", func(t *testing.T) {
 		resetConfig(t)
 		rt := open(t, nil)
-		_, err := rt.Runner.NewSession(context.Background(), "no-host-ctx", "t")
+		_, err := rt.Runner.NewSession(context.Background(), "no-host-ctx-session", "t")
 		assert.Require(t, assert.NoErr(t, err))
-		start := segmentStartOf(t, rt, "no-host-ctx")
+		start := segmentStartOf(t, rt, "no-host-ctx-session")
 		assert.Eq(t, "", start.Context.HostContext)
 		report := rt.Resident(context.Background())
 		assert.Eq(t, 0, report.Context.HostContext.Bytes)

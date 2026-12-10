@@ -123,23 +123,23 @@ func TestRunnerEarlyFailureKeepsSessionUsage(t *testing.T) {
 			return "", "h", nil
 		}})
 	assert.NoErr(t, err)
-	first, err := runner.Run(ctx, RunRequest{SessionID: "early-fail", CreateIfMissing: true, Prompt: "one"})
+	first, err := runner.Run(ctx, RunRequest{SessionID: "early-fail-session", CreateIfMissing: true, Prompt: "one"})
 	assert.NoErr(t, err)
 	assert.Eq(t, 20, first.SessionUsage.TotalTokens)
 
 	t.Run("rule source failure", func(t *testing.T) {
 		failRules = true
-		res, err := runner.Run(ctx, RunRequest{SessionID: "early-fail", Prompt: "two"})
+		res, err := runner.Run(ctx, RunRequest{SessionID: "early-fail-session", Prompt: "two"})
 		assert.True(t, errors.Is(err, ruleErr))
 		assert.Eq(t, first.SessionUsage, res.SessionUsage)
 	})
 
 	t.Run("session not ready", func(t *testing.T) {
-		model, err := repo.GetSession(ctx, "early-fail")
+		model, err := repo.GetSession(ctx, "early-fail-session")
 		assert.NoErr(t, err)
 		model.Status = store.SessionArchived
 		assert.NoErr(t, repo.UpdateSession(ctx, model))
-		res, err := runner.Run(ctx, RunRequest{SessionID: "early-fail", Prompt: "three"})
+		res, err := runner.Run(ctx, RunRequest{SessionID: "early-fail-session", Prompt: "three"})
 		assert.Err(t, err)
 		assert.Eq(t, first.SessionUsage, res.SessionUsage)
 	})

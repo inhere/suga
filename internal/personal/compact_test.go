@@ -568,7 +568,7 @@ func TestManualCompactAndPlanInSummary(t *testing.T) {
 	}}
 	runner := compactRunner(t, repo, prov, nil, func(c *Config) { c.ContextWindow, c.CompactReserveTokens = 100000, 1000 })
 	t.Run("empty session has nothing to compact", func(t *testing.T) {
-		model, err := runner.NewSession(context.Background(), "empty-one", "t")
+		model, err := runner.NewSession(context.Background(), "empty-one-session", "t")
 		assert.NoErr(t, err)
 		_, err = runner.Compact(context.Background(), model.ID)
 		assert.Eq(t, true, err != nil)

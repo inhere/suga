@@ -47,9 +47,9 @@ func TestHandoffGeneratesSummaryWithoutTouchingSource(t *testing.T) {
 	before, err := repo.GetSession(ctx, src)
 	assert.NoErr(t, err)
 
-	model, err := runner.Handoff(ctx, HandoffRequest{SourceID: src, NewID: "child-1"})
+	model, err := runner.Handoff(ctx, HandoffRequest{SourceID: src, NewID: "child-session-1"})
 	assert.NoErr(t, err)
-	assert.Eq(t, "child-1", model.ID)
+	assert.Eq(t, "child-session-1", model.ID)
 	assert.Eq(t, 1, len(prov.sumReqs))
 	assert.Eq(t, true, strings.Contains(prov.sumReqs[0].Messages[0].Content, "source work"))
 
@@ -63,7 +63,7 @@ func TestHandoffGeneratesSummaryWithoutTouchingSource(t *testing.T) {
 	})
 	t.Run("handoff entry and inherited tools", func(t *testing.T) {
 		// The new session's segment start record, then the handoff.
-		es, err := repo.ListEntries(ctx, "child-1", store.EntryFilter{})
+		es, err := repo.ListEntries(ctx, "child-session-1", store.EntryFilter{})
 		assert.NoErr(t, err)
 		assert.Eq(t, 2, len(es))
 		assert.Eq(t, store.EntryCompaction, es[0].Type)
@@ -79,12 +79,12 @@ func TestHandoffGeneratesSummaryWithoutTouchingSource(t *testing.T) {
 		assert.Eq(t, []string{"mcp_a", "mcp_b"}, loadedToolNames(model.Meta))
 	})
 	t.Run("summary call is a model event of the new session", func(t *testing.T) {
-		assert.Eq(t, 1, len(eventsOf(t, repo, "child-1", store.EventModel)))
+		assert.Eq(t, 1, len(eventsOf(t, repo, "child-session-1", store.EventModel)))
 		assert.Eq(t, 1, len(eventsOf(t, repo, src, store.EventModel)))
 	})
 
 	// First turn of the child sees summary + plan; the second still does.
-	_, err = runner.Run(ctx, RunRequest{SessionID: "child-1", Prompt: "continue"})
+	_, err = runner.Run(ctx, RunRequest{SessionID: "child-session-1", Prompt: "continue"})
 	assert.NoErr(t, err)
 	req := prov.reqs[len(prov.reqs)-1].Messages
 	assert.Eq(t, 2, len(req))
@@ -93,7 +93,7 @@ func TestHandoffGeneratesSummaryWithoutTouchingSource(t *testing.T) {
 	assert.Eq(t, true, strings.Contains(req[0].Content, "ship T08"))
 	assert.Eq(t, "continue", req[1].Content)
 
-	_, err = runner.Run(ctx, RunRequest{SessionID: "child-1", Prompt: "again"})
+	_, err = runner.Run(ctx, RunRequest{SessionID: "child-session-1", Prompt: "again"})
 	assert.NoErr(t, err)
 	req = prov.reqs[len(prov.reqs)-1].Messages
 	assert.Eq(t, true, strings.Contains(req[0].Content, "SUMMARY-main-1"))
@@ -101,11 +101,11 @@ func TestHandoffGeneratesSummaryWithoutTouchingSource(t *testing.T) {
 	assert.Eq(t, "again", req[len(req)-1].Content)
 
 	t.Run("compaction in the child folds the handoff in", func(t *testing.T) {
-		_, err := runner.Compact(ctx, "child-1")
+		_, err := runner.Compact(ctx, "child-session-1")
 		assert.NoErr(t, err)
 		last := prov.sumReqs[len(prov.sumReqs)-1].Messages[0].Content
 		assert.Eq(t, true, strings.Contains(last, "SUMMARY-main-1"))
-		_, err = runner.Run(ctx, RunRequest{SessionID: "child-1", Prompt: "after"})
+		_, err = runner.Run(ctx, RunRequest{SessionID: "child-session-1", Prompt: "after"})
 		assert.NoErr(t, err)
 		req := prov.reqs[len(prov.reqs)-1].Messages
 		assert.Eq(t, 2, len(req))
@@ -151,7 +151,7 @@ func TestHandoffReusesCompactionSummary(t *testing.T) {
 func TestHandoffSummaryIsSearchableAndReadable(t *testing.T) {
 	repo, runner, _, src := handoffSource(t)
 	ctx := context.Background()
-	model, err := runner.Handoff(ctx, HandoffRequest{SourceID: src, NewID: "child-find"})
+	model, err := runner.Handoff(ctx, HandoffRequest{SourceID: src, NewID: "child-find-session"})
 	assert.NoErr(t, err)
 	// The child session's entries: the segment start record, then the handoff.
 	assert.Eq(t, 2, entryCount(t, repo, model.ID))
@@ -165,7 +165,7 @@ func TestHandoffSummaryIsSearchableAndReadable(t *testing.T) {
 		})
 		assert.NoErr(t, err)
 		assert.Require(t, assert.Eq(t, 1, len(result.Hits)))
-		assert.Eq(t, "child-find/2", result.Hits[0].Ref) // the handoff entry of the new session
+		assert.Eq(t, "child-find-session/2", result.Hits[0].Ref) // the handoff entry of the new session
 		assert.Eq(t, store.EntryHandoff, result.Hits[0].Role)
 		assert.StrContains(t, result.Hits[0].Snippet, "SUMMARY-main-1")
 
@@ -180,9 +180,9 @@ func TestHandoffSummaryIsSearchableAndReadable(t *testing.T) {
 	})
 
 	t.Run("recall reads the summary text", func(t *testing.T) {
-		text, err := ledger.Fetch(ctx, "child-find/2", 0, 5)
+		text, err := ledger.Fetch(ctx, "child-find-session/2", 0, 5)
 		assert.NoErr(t, err)
-		assert.StrContains(t, text, "[child-find/2] handoff summary")
+		assert.StrContains(t, text, "[child-find-session/2] handoff summary")
 		assert.StrContains(t, text, "SUMMARY-main-1")
 		assert.StrContains(t, text, "1. source work")
 	})
@@ -200,11 +200,11 @@ func TestHandoffErrors(t *testing.T) {
 		assert.Eq(t, true, err != nil && strings.Contains(err.Error(), "already exists"))
 	})
 	t.Run("empty source", func(t *testing.T) {
-		empty, err := runner.NewSession(ctx, "empty-src", "t")
+		empty, err := runner.NewSession(ctx, "empty-source-session", "t")
 		assert.NoErr(t, err)
-		_, err = runner.Handoff(ctx, HandoffRequest{SourceID: empty.ID, NewID: "child-empty"})
+		_, err = runner.Handoff(ctx, HandoffRequest{SourceID: empty.ID, NewID: "child-empty-session"})
 		assert.Eq(t, true, err != nil)
-		_, err = repo.GetSession(ctx, "child-empty")
+		_, err = repo.GetSession(ctx, "child-empty-session")
 		assert.Eq(t, true, errorsIs(err, ErrSessionNotFound))
 	})
 }
@@ -217,19 +217,19 @@ func TestHandoffSummaryFailureReleasesID(t *testing.T) {
 	prov.mu.Lock()
 	prov.sumErr = errors.New("summary boom")
 	prov.mu.Unlock()
-	_, err := runner.Handoff(ctx, HandoffRequest{SourceID: src, NewID: "child-retry"})
+	_, err := runner.Handoff(ctx, HandoffRequest{SourceID: src, NewID: "child-retry-session"})
 	assert.Eq(t, true, err != nil && strings.Contains(err.Error(), "summary boom"))
-	_, err = repo.GetSession(ctx, "child-retry")
+	_, err = repo.GetSession(ctx, "child-retry-session")
 	assert.Eq(t, true, errorsIs(err, ErrSessionNotFound))
 
 	prov.mu.Lock()
 	prov.sumErr = nil
 	prov.mu.Unlock()
-	got, err := runner.Handoff(ctx, HandoffRequest{SourceID: src, NewID: "child-retry"})
+	got, err := runner.Handoff(ctx, HandoffRequest{SourceID: src, NewID: "child-retry-session"})
 	assert.NoErr(t, err)
-	assert.Eq(t, "child-retry", got.ID)
+	assert.Eq(t, "child-retry-session", got.ID)
 	assert.Eq(t, store.SessionOpen, got.Status)
-	assert.Eq(t, 2, entryCount(t, repo, "child-retry")) // segment start + handoff
+	assert.Eq(t, 2, entryCount(t, repo, "child-retry-session")) // segment start + handoff
 }
 
 func errorsIs(err, target error) bool { return errors.Is(err, target) }

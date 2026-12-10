@@ -281,11 +281,11 @@ func TestRunnerCreatesCallerSuppliedSessionID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := runner.Run(ctx, RunRequest{SessionID: "gofer-001", CreateIfMissing: true, Prompt: "Remember code amber"})
+	result, err := runner.Run(ctx, RunRequest{SessionID: "gofer-session-001", CreateIfMissing: true, Prompt: "Remember code amber"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	assert.Eq(t, "gofer-001", result.SessionID)
+	assert.Eq(t, "gofer-session-001", result.SessionID)
 	assert.Eq(t, RunCompleted, result.State)
 }
 

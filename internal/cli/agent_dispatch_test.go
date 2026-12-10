@@ -184,7 +184,7 @@ func TestRunAgentDispatch(t *testing.T) {
 	writeUserAgentFile(t, "helper", "---\nname: helper\ndescription: user helper\n---\nHelp.\n")
 
 	t.Run("no --agent offers every definition", func(t *testing.T) {
-		_, _, err := runAddDirs(t, "--session-id", "dsp-none")
+		_, _, err := runAddDirs(t, "--session-id", "dispatch-none-session")
 		assert.NoErr(t, err)
 		got := provider.last()
 		assert.Eq(t, []any{"architect", "coder", "helper", "plain", "reviewer", "supervisor"}, got.agentEnum())
@@ -192,7 +192,7 @@ func TestRunAgentDispatch(t *testing.T) {
 		assert.StrContains(t, got.agentDescription(), "reviewer: review only")
 	})
 	t.Run("--agent X still dispatches the others", func(t *testing.T) {
-		_, stderr, err := runAddDirs(t, "--session-id", "dsp-plain", "--agent", "plain")
+		_, stderr, err := runAddDirs(t, "--session-id", "dispatch-plain-session", "--agent", "plain")
 		assert.Require(t, assert.NoErr(t, err))
 		assert.StrContains(t, stderr, "agent plain (project .suga/agents/plain.md)")
 		// The main session is narrowed by plain, the dispatch list is not: plain
@@ -207,13 +207,13 @@ func TestRunAgentDispatch(t *testing.T) {
 		assert.Eq(t, []any{"architect", "coder", "helper", "supervisor"}, provider.last().agentEnum())
 	})
 	t.Run("--resume loads the latest files", func(t *testing.T) {
-		_, _, err := runAddDirs(t, "--session-id", "dsp-resume")
+		_, _, err := runAddDirs(t, "--session-id", "dispatch-resume-session")
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, []any{"architect", "coder", "helper", "plain", "reviewer", "supervisor"}, provider.last().agentEnum())
 		// The files change between the two runs (design Q3=A: the latest content).
 		assert.NoErr(t, os.Remove(filepath.Join(ws, ".suga", "agents", "reviewer.md")))
 		writeAgentFile(t, ws, "later", "---\nname: later\ndescription: added later\n---\nLater.\n")
-		_, _, err = runAddDirs(t, "--resume", "dsp-resume")
+		_, _, err = runAddDirs(t, "--resume", "dispatch-resume-session")
 		assert.NoErr(t, err)
 		assert.Eq(t, []any{"architect", "coder", "helper", "later", "plain", "reviewer", "supervisor"}, provider.last().agentEnum())
 	})

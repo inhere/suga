@@ -204,7 +204,7 @@ func TestSubAgentModelFollowsSwitch(t *testing.T) {
 	rt, err := Open(context.Background(), Options{Workspace: workspace, RuleCWD: workspace})
 	assert.Require(t, assert.NoErr(t, err))
 	t.Cleanup(func() { _ = rt.Close() })
-	session, err := rt.Runner.NewSession(context.Background(), "qrfe", "test")
+	session, err := rt.Runner.NewSession(context.Background(), "qrfe-session-test", "test")
 	assert.Require(t, assert.NoErr(t, err))
 
 	s := &subAgents{workspace: workspace, ruleCWD: workspace, fork: &forkHost{},

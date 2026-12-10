@@ -67,7 +67,8 @@ func (r *Runner) Handoff(ctx context.Context, req HandoffRequest) (Session, erro
 	if newID == "" {
 		newID = NewSessionID()
 	}
-	if err := validateSessionID(newID); err != nil {
+	// Checked before the handoff summary is built: a rejected id costs no model call.
+	if err := validateNewSessionID(newID); err != nil {
 		return Session{}, err
 	}
 	if _, err := r.cfg.Repository.GetSession(ctx, newID); err == nil {

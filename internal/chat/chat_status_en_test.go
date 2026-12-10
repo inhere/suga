@@ -42,7 +42,7 @@ func TestChatENBannerAndSessionLine(t *testing.T) {
 	})
 	assert.Require(t, assert.NoErr(t, err))
 	ctx := context.Background()
-	model, err := runner.NewSession(ctx, "sess-en", "New chat")
+	model, err := runner.NewSession(ctx, "sess-en-session", "New chat")
 	assert.Require(t, assert.NoErr(t, err))
 	assert.NoErr(t, runner.SaveSessionShortName(ctx, model.ID, "ws-k7"))
 

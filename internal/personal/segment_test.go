@@ -72,7 +72,7 @@ func TestNewSessionWritesStartRecord(t *testing.T) {
 	runner := newMemoryRunner(t, repo, &scriptProv{name: "main"}, src)
 	runner.cfg.AppendSystemPrompt = "APPEND-TEXT"
 	ctx := context.Background()
-	model, err := runner.NewSession(ctx, "seg-new", "t")
+	model, err := runner.NewSession(ctx, "seg-new-session", "t")
 	assert.NoErr(t, err)
 
 	es := segmentEntries(t, repo, model.ID)
@@ -246,7 +246,7 @@ func TestSegmentLegacySessions(t *testing.T) {
 	})
 
 	t.Run("old binary record after a start record", func(t *testing.T) {
-		model, err := runner.NewSession(ctx, "mixed-1", "t")
+		model, err := runner.NewSession(ctx, "mixed-session-1", "t")
 		assert.NoErr(t, err)
 		view, err := runner.loadHistory(ctx, model.ID)
 		assert.NoErr(t, err)
@@ -275,7 +275,7 @@ func TestHandoffSurvivesSegmentBreaks(t *testing.T) {
 	assert.NoErr(t, err)
 	_, err = repo.AppendEntries(ctx, src.SessionID, store.NewEntry{Type: store.EntryPlan, JSON: json.RawMessage(handoffPlan)})
 	assert.NoErr(t, err)
-	child, err := runner.Handoff(ctx, HandoffRequest{SourceID: src.SessionID, NewID: "child-seg"})
+	child, err := runner.Handoff(ctx, HandoffRequest{SourceID: src.SessionID, NewID: "child-seg-session"})
 	assert.NoErr(t, err)
 
 	for i := 1; i <= 2; i++ {

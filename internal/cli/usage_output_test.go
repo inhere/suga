@@ -247,7 +247,7 @@ func TestAppendSystemPromptCanBeClearedFromCLI(t *testing.T) {
 	// run returns the segment context and the context updates the model saw.
 	run := func(extra ...string) (segment string, updates []string) {
 		t.Helper()
-		args := append([]string{"--prompt", "hi", "--read-only", "--session-id", "clear-cli"}, extra...)
+		args := append([]string{"--prompt", "hi", "--read-only", "--session-id", "clear-cli-session"}, extra...)
 		assert.NoErr(t, RunPersonalCLI(context.Background(), "run", args, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}))
 		mu.Lock()
 		defer mu.Unlock()

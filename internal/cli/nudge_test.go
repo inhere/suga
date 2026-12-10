@@ -170,7 +170,7 @@ func TestRunNudgeEndToEnd(t *testing.T) {
 
 		var out, diag bytes.Buffer
 		err := RunPersonalCLI(context.Background(), "run", []string{
-			"--prompt", "do it", "--output-format", "stream-json", "--session-id", "nudge-e2e",
+			"--prompt", "do it", "--output-format", "stream-json", "--session-id", "nudge-e2e-session",
 		}, strings.NewReader(""), &out, &diag)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, 2, *calls)
@@ -188,7 +188,7 @@ func TestRunNudgeEndToEnd(t *testing.T) {
 		assert.StrContains(t, nudges[0]["evidence"].(string), "结尾说")
 		assert.Eq(t, "result", lastStreamLine(t, out.Bytes())["type"])
 
-		events := nudgeEvents(t, "nudge-e2e")
+		events := nudgeEvents(t, "nudge-e2e-session")
 		assert.Require(t, assert.Len(t, events, 1))
 		assert.Eq(t, personal.NudgeRulePromiseZh, events[0].Attrs["rule"])
 		assert.Eq(t, personal.NudgeKindPromise, events[0].Attrs["kind"])
@@ -201,7 +201,7 @@ func TestRunNudgeEndToEnd(t *testing.T) {
 
 		var out, diag bytes.Buffer
 		err := RunPersonalCLI(context.Background(), "run", []string{
-			"--prompt", "do it", "--output-format", "stream-json", "--session-id", "nudge-limit",
+			"--prompt", "do it", "--output-format", "stream-json", "--session-id", "nudge-limit-session",
 		}, strings.NewReader(""), &out, &diag)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, maxNudgePromisePushes+1, *calls)
@@ -237,7 +237,7 @@ func TestRunNudgeEndToEnd(t *testing.T) {
 
 		var out, diag bytes.Buffer
 		err := RunPersonalCLI(context.Background(), "run", []string{
-			"--prompt", "write the file", "--allow-write", "--output-format", "stream-json", "--session-id", "nudge-n1",
+			"--prompt", "write the file", "--allow-write", "--output-format", "stream-json", "--session-id", "nudge-n1-session",
 		}, strings.NewReader(""), &out, &diag)
 		assert.Require(t, assert.NoErr(t, err))
 		// The first turn's write and answer, then the pushed turn's answer.
@@ -310,7 +310,7 @@ func TestRunNudgeEndToEnd(t *testing.T) {
 
 		var out, diag bytes.Buffer
 		err := RunPersonalCLI(context.Background(), "run", []string{
-			"--prompt", "plan it", "--output-format", "stream-json", "--session-id", "nudge-plan",
+			"--prompt", "plan it", "--output-format", "stream-json", "--session-id", "nudge-plan-session",
 		}, strings.NewReader(""), &out, &diag)
 		assert.Require(t, assert.NoErr(t, err))
 		var nudges []map[string]any
@@ -332,11 +332,11 @@ func TestRunNudgeEndToEnd(t *testing.T) {
 
 		var out, diag bytes.Buffer
 		err := RunPersonalCLI(context.Background(), "run", []string{
-			"--prompt", "do it", "--output-format", "stream-json", "--session-id", "nudge-off",
+			"--prompt", "do it", "--output-format", "stream-json", "--session-id", "nudge-off-session",
 		}, strings.NewReader(""), &out, &diag)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, 1, *calls)
-		assert.Len(t, nudgeEvents(t, "nudge-off"), 0)
+		assert.Len(t, nudgeEvents(t, "nudge-off-session"), 0)
 	})
 }
 

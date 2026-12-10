@@ -100,7 +100,7 @@ func TestRunClearCtxStartsTheTurnOnAnEmptySegment(t *testing.T) {
 
 	var out, diag bytes.Buffer
 	err := RunPersonalCLI(context.Background(), "run",
-		[]string{"--prompt", "remember the plan", "--session-id", "gofer-clear", "--output-format", "stream-json", "--read-only", "--append-system-prompt", "saved append prompt"},
+		[]string{"--prompt", "remember the plan", "--session-id", "gofer-clear-session", "--output-format", "stream-json", "--read-only", "--append-system-prompt", "saved append prompt"},
 		strings.NewReader(""), &out, &diag)
 	assert.NoErr(t, err)
 	// The resident parts of the first turn: what the clear has to keep.
@@ -111,7 +111,7 @@ func TestRunClearCtxStartsTheTurnOnAnEmptySegment(t *testing.T) {
 	out.Reset()
 	diag.Reset()
 	err = RunPersonalCLI(context.Background(), "run",
-		[]string{"--prompt", "what is next", "--session-id", "gofer-clear", "--clear-ctx", "--output-format", "stream-json", "--read-only"},
+		[]string{"--prompt", "what is next", "--session-id", "gofer-clear-session", "--clear-ctx", "--output-format", "stream-json", "--read-only"},
 		strings.NewReader(""), &out, &diag)
 	assert.NoErr(t, err)
 	assert.Eq(t, true, strings.Contains(out.String(), `"result":"reply-2"`))
@@ -137,14 +137,14 @@ func TestRunClearCtxStartsTheTurnOnAnEmptySegment(t *testing.T) {
 	sessions, err := repo.ListSessions(ctx)
 	assert.NoErr(t, err)
 	assert.Eq(t, 1, len(sessions))
-	assert.Eq(t, "gofer-clear", sessions[0].ID)
+	assert.Eq(t, "gofer-clear-session", sessions[0].ID)
 	assert.Eq(t, "remember the plan", sessions[0].Title)
 	// The old messages are out of the context but still searchable.
-	hits, err := repo.SearchEntries(ctx, store.EntrySearch{SessionIDs: []string{"gofer-clear"}, Query: "remember"})
+	hits, err := repo.SearchEntries(ctx, store.EntrySearch{SessionIDs: []string{"gofer-clear-session"}, Query: "remember"})
 	assert.NoErr(t, err)
 	assert.Eq(t, true, len(hits) > 0)
 	// The trace carries the clear with what it took out of the context.
-	events, err := repo.ListEvents(ctx, store.EventFilter{SessionID: "gofer-clear", Kinds: []string{store.EventContextCleared}})
+	events, err := repo.ListEvents(ctx, store.EventFilter{SessionID: "gofer-clear-session", Kinds: []string{store.EventContextCleared}})
 	assert.NoErr(t, err)
 	assert.Eq(t, 1, len(events))
 	assert.Eq(t, 2, attrIntOf(events[0].Attrs["dropped_messages"]))
@@ -160,7 +160,7 @@ func TestRunClearCtxCreatesAMissingSession(t *testing.T) {
 
 	var out, diag bytes.Buffer
 	err := RunPersonalCLI(context.Background(), "run",
-		[]string{"--prompt", "first ever", "--session-id", "fresh-clear", "--clear-ctx", "--output-format", "stream-json", "--read-only"},
+		[]string{"--prompt", "first ever", "--session-id", "fresh-clear-session", "--clear-ctx", "--output-format", "stream-json", "--read-only"},
 		strings.NewReader(""), &out, &diag)
 	assert.NoErr(t, err)
 	assert.Eq(t, true, strings.Contains(out.String(), `"result":"reply-1"`))
@@ -170,7 +170,7 @@ func TestRunClearCtxCreatesAMissingSession(t *testing.T) {
 	repo, err := store.Open(dbPath)
 	assert.NoErr(t, err)
 	defer repo.Close()
-	events, err := repo.ListEvents(context.Background(), store.EventFilter{SessionID: "fresh-clear", Kinds: []string{store.EventContextCleared}})
+	events, err := repo.ListEvents(context.Background(), store.EventFilter{SessionID: "fresh-clear-session", Kinds: []string{store.EventContextCleared}})
 	assert.NoErr(t, err)
 	assert.Eq(t, 0, len(events))
 }
@@ -207,7 +207,7 @@ func TestRunStreamJSONReportsContextOccupancy(t *testing.T) {
 
 	var out, diag bytes.Buffer
 	err := RunPersonalCLI(context.Background(), "run",
-		[]string{"--prompt", "say done", "--session-id", "ctx-turn", "--output-format", "stream-json", "--read-only"},
+		[]string{"--prompt", "say done", "--session-id", "ctx-turn-session", "--output-format", "stream-json", "--read-only"},
 		strings.NewReader(""), &out, &diag)
 	assert.NoErr(t, err)
 

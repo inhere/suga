@@ -39,7 +39,7 @@ func TestChatENExitSummary(t *testing.T) {
 	})
 	assert.Require(t, assert.NoErr(t, err))
 	ctx := context.Background()
-	model, err := runner.NewSession(ctx, "sess-en-exit", "New chat")
+	model, err := runner.NewSession(ctx, "sess-en-exit-session", "New chat")
 	assert.Require(t, assert.NoErr(t, err))
 	assert.NoErr(t, runner.SaveSessionShortName(ctx, model.ID, "ws-k7"))
 

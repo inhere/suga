@@ -55,7 +55,7 @@ func TestRunOutputSchemaEndToEnd(t *testing.T) {
 
 		var out, diag bytes.Buffer
 		err := RunPersonalCLI(context.Background(), "run", []string{
-			"--prompt", "summarise", "--output-format", "stream-json", "--session-id", "schema-pass",
+			"--prompt", "summarise", "--output-format", "stream-json", "--session-id", "schema-pass-session",
 			"--output-schema", schema,
 		}, strings.NewReader(""), &out, &diag)
 		assert.Require(t, assert.NoErr(t, err))
@@ -68,7 +68,7 @@ func TestRunOutputSchemaEndToEnd(t *testing.T) {
 		assert.Eq(t, "fenced", field["source"])
 		assert.Eq(t, `{"status":"ok"}`, mustJSON(t, field["value"]))
 
-		events := schemaEvents(t, "schema-pass")
+		events := schemaEvents(t, "schema-pass-session")
 		assert.Require(t, assert.Len(t, events, 1))
 		assert.Eq(t, personal.ContractActionOK, events[0].Attrs["action"])
 	})
@@ -85,7 +85,7 @@ func TestRunOutputSchemaEndToEnd(t *testing.T) {
 
 		var out, diag bytes.Buffer
 		err := RunPersonalCLI(context.Background(), "run", []string{
-			"--prompt", "summarise", "--output-format", "stream-json", "--session-id", "schema-fix",
+			"--prompt", "summarise", "--output-format", "stream-json", "--session-id", "schema-fix-session",
 			"--output-schema", schema,
 		}, strings.NewReader(""), &out, &diag)
 		assert.Require(t, assert.NoErr(t, err))
@@ -97,7 +97,7 @@ func TestRunOutputSchemaEndToEnd(t *testing.T) {
 		// The result line still carries the answer text.
 		assert.Eq(t, `{"status":"ok"}`, lastStreamLine(t, out.Bytes())["result"])
 
-		events := schemaEvents(t, "schema-fix")
+		events := schemaEvents(t, "schema-fix-session")
 		assert.Require(t, assert.Len(t, events, 2))
 		assert.Eq(t, personal.ContractActionCorrected, events[0].Attrs["action"])
 		assert.Eq(t, personal.ContractActionOK, events[1].Attrs["action"])
@@ -110,7 +110,7 @@ func TestRunOutputSchemaEndToEnd(t *testing.T) {
 
 		var out, diag bytes.Buffer
 		err := RunPersonalCLI(context.Background(), "run", []string{
-			"--prompt", "summarise", "--output-format", "stream-json", "--session-id", "schema-fail",
+			"--prompt", "summarise", "--output-format", "stream-json", "--session-id", "schema-fail-session",
 			"--output-schema", schema,
 		}, strings.NewReader(""), &out, &diag)
 		assert.Require(t, assert.Err(t, err))
@@ -133,7 +133,7 @@ func TestRunOutputSchemaEndToEnd(t *testing.T) {
 
 		var out, diag bytes.Buffer
 		err := RunPersonalCLI(context.Background(), "run", []string{
-			"--prompt", "summarise", "--session-id", "schema-text", "--output-schema", schema,
+			"--prompt", "summarise", "--session-id", "schema-text-session", "--output-schema", schema,
 		}, strings.NewReader(""), &out, &diag)
 		assert.Require(t, assert.Err(t, err))
 		assert.Eq(t, 6, ExitCode(err))
@@ -150,7 +150,7 @@ func TestRunOutputSchemaEndToEnd(t *testing.T) {
 
 		var out, diag bytes.Buffer
 		err := RunPersonalCLI(context.Background(), "run", []string{
-			"--prompt", "summarise", "--session-id", "schema-bad", "--output-schema", `{"type":`,
+			"--prompt", "summarise", "--session-id", "schema-bad-session", "--output-schema", `{"type":`,
 		}, strings.NewReader(""), &out, &diag)
 		assert.Require(t, assert.Err(t, err))
 		assert.Eq(t, 2, ExitCode(err))
@@ -182,7 +182,7 @@ func TestRunOutputSchemaEndToEnd(t *testing.T) {
 
 		var out, diag bytes.Buffer
 		err := RunPersonalCLI(context.Background(), "run", []string{
-			"--prompt", "summarise", "--output-format", "stream-json", "--session-id", "schema-file",
+			"--prompt", "summarise", "--output-format", "stream-json", "--session-id", "schema-file-session",
 			"--output-schema", path,
 		}, strings.NewReader(""), &out, &diag)
 		assert.Require(t, assert.NoErr(t, err))
@@ -221,7 +221,7 @@ func TestRunOutputSchemaEndToEnd(t *testing.T) {
 
 		var out, diag bytes.Buffer
 		err := RunPersonalCLI(context.Background(), "run", []string{
-			"--prompt", "summarise", "--output-format", "stream-json", "--session-id", "schema-none",
+			"--prompt", "summarise", "--output-format", "stream-json", "--session-id", "schema-none-session",
 		}, strings.NewReader(""), &out, &diag)
 		assert.Require(t, assert.NoErr(t, err))
 		line := lastStreamLine(t, out.Bytes())

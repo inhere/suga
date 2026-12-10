@@ -216,13 +216,13 @@ func TestHandoffPackageAfterRewind(t *testing.T) {
 	assert.NoErr(t, err)
 
 	t.Run("handoff", func(t *testing.T) {
-		_, err := runner.Handoff(ctx, HandoffRequest{SourceID: src, NewID: "child-r"})
+		_, err := runner.Handoff(ctx, HandoffRequest{SourceID: src, NewID: "child-rewind"})
 		assert.NoErr(t, err)
 		in := prov.sumReqs[len(prov.sumReqs)-1].Messages[0].Content
 		assert.Eq(t, true, strings.Contains(in, "source work"))
 		assert.Eq(t, false, strings.Contains(in, "second work"))
 		assert.Eq(t, false, strings.Contains(in, "rewound step"))
-		kids, err := repo.ListEntries(ctx, "child-r", store.EntryFilter{Types: []string{store.EntryHandoff}})
+		kids, err := repo.ListEntries(ctx, "child-rewind", store.EntryFilter{Types: []string{store.EntryHandoff}})
 		assert.NoErr(t, err)
 		assert.Eq(t, 1, len(kids))
 		var rec handoffRecord

@@ -179,7 +179,8 @@ Details: [references/sessions.md#记忆](skills/suga-guide/references/sessions.m
 
 ## Sessions
 
-- `--session-id` creates or reuses a session, `--resume` requires it to exist (exit code 4 otherwise), `run --from` carries over summary and plan.
+- `--session-id` creates (12-40 characters) or reuses a session; `--resume` requires it to exist (exit code 4 otherwise).
+- `run --from` carries over summary and plan.
 - Resuming from another directory asks first; without a terminal use `--allow-cwd-change`.
 - Near the context window or on `:compact` a new segment starts with a handoff summary; old segments stay reachable via `session_search` / `recall`.
 - An interrupted turn is replayed up to its last complete tool call, with a short recap.

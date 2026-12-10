@@ -269,7 +269,7 @@ func TestRunVerifyEndToEnd(t *testing.T) {
 		var out, diag bytes.Buffer
 		err := RunPersonalCLI(context.Background(), "run", []string{
 			"--prompt", "write the file", "--allow-write", "--output-format", "stream-json",
-			"--session-id", "verify-e2e", "--verify", "cat fixed.txt",
+			"--session-id", "verify-e2e-session", "--verify", "cat fixed.txt",
 		}, strings.NewReader(""), &out, &diag)
 		assert.Require(t, assert.NoErr(t, err))
 
@@ -292,7 +292,7 @@ func TestRunVerifyEndToEnd(t *testing.T) {
 		assert.Require(t, assert.True(t, ok))
 		assert.Eq(t, true, verify["passed"])
 		assert.Eq(t, float64(2), verify["rounds"])
-		assert.Len(t, verifyEvents(t, "verify-e2e"), 2)
+		assert.Len(t, verifyEvents(t, "verify-e2e-session"), 2)
 	})
 	t.Run("a check that never passes ends the run with exit code 5", func(t *testing.T) {
 		verifyRunDir(t)

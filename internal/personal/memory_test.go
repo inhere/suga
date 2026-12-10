@@ -66,7 +66,7 @@ func TestMemorySnapshotFrozenPerSession(t *testing.T) {
 	runner := newMemoryRunner(t, repo, prov, src)
 
 	t.Run("new session's segment context has the index after the rules", func(t *testing.T) {
-		model, err := runner.NewSession(ctx, "mem-a", "t")
+		model, err := runner.NewSession(ctx, "mem-session-a", "t")
 		assert.Require(t, assert.NoErr(t, err))
 		_, err = runner.Run(ctx, RunRequest{SessionID: model.ID, Prompt: "one"})
 		assert.Require(t, assert.NoErr(t, err))
@@ -79,19 +79,19 @@ func TestMemorySnapshotFrozenPerSession(t *testing.T) {
 	})
 	t.Run("writes in the same session do not change the prompt", func(t *testing.T) {
 		src.set(memoryLine("second-title"), nil)
-		_, err := runner.Run(ctx, RunRequest{SessionID: "mem-a", Prompt: "two"})
+		_, err := runner.Run(ctx, RunRequest{SessionID: "mem-session-a", Prompt: "two"})
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, segmentText(prov.requests[0]), segmentText(prov.requests[1]))
 		assert.Eq(t, 0, countUpdates(prov.requests[1].Messages))
 		assert.Eq(t, 1, src.count())
 	})
 	t.Run("turn_context carries the snapshot hash", func(t *testing.T) {
-		stored, err := repo.GetSession(ctx, "mem-a")
+		stored, err := repo.GetSession(ctx, "mem-session-a")
 		assert.Require(t, assert.NoErr(t, err))
 		hash := metaString(stored.Meta, metaMemoryIndexHash)
 		sum := sha256.Sum256([]byte(metaString(stored.Meta, metaMemoryIndexContent)))
 		assert.Eq(t, hex.EncodeToString(sum[:]), hash)
-		events := eventsOf(t, repo, "mem-a", store.EventTurnContext)
+		events := eventsOf(t, repo, "mem-session-a", store.EventTurnContext)
 		assert.Eq(t, 2, len(events))
 		for _, ev := range events {
 			assert.NotEmpty(t, hash)
@@ -101,7 +101,7 @@ func TestMemorySnapshotFrozenPerSession(t *testing.T) {
 	t.Run("a new session takes a new snapshot", func(t *testing.T) {
 		res, err := runner.Run(ctx, RunRequest{Prompt: "three"})
 		assert.Require(t, assert.NoErr(t, err))
-		assert.NotEq(t, "mem-a", res.SessionID)
+		assert.NotEq(t, "mem-session-a", res.SessionID)
 		assert.StrContains(t, segmentText(prov.requests[2]), "second-title")
 	})
 	t.Run("empty memory still explains the tool", func(t *testing.T) {
@@ -228,13 +228,13 @@ func TestMemoryHostHelpers(t *testing.T) {
 	ctx := context.Background()
 	repo := openObserveRepo(t)
 	runner := newMemoryRunner(t, repo, &rulesProvider{}, nil)
-	model, err := runner.NewSession(ctx, "mem-h", "t")
+	model, err := runner.NewSession(ctx, "mem-session-h", "t")
 	assert.Require(t, assert.NoErr(t, err))
 	turn := withObserveScope(ctx, model.ID, "turn-1")
 
 	t.Run("provenance and session from ctx", func(t *testing.T) {
-		assert.Eq(t, memory.Provenance{SessionID: "mem-h", TurnID: "turn-1", Source: "tool"}, MemoryProvenance(turn))
-		assert.Eq(t, "mem-h", SessionIDFromContext(turn))
+		assert.Eq(t, memory.Provenance{SessionID: "mem-session-h", TurnID: "turn-1", Source: "tool"}, MemoryProvenance(turn))
+		assert.Eq(t, "mem-session-h", SessionIDFromContext(turn))
 		assert.Eq(t, "", SessionIDFromContext(ctx))
 	})
 	t.Run("taint reads the session meta", func(t *testing.T) {

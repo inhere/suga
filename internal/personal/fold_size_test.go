@@ -61,7 +61,7 @@ func foldBuildSetup(t *testing.T, cfg Config) (*contextBuilder, *Runner, *store.
 	}
 	r, err := New(cfg)
 	assert.Require(t, assert.NoErr(t, err))
-	sess, err := r.NewSession(context.Background(), "fold-size", "t")
+	sess, err := r.NewSession(context.Background(), "fold-size-session", "t")
 	assert.Require(t, assert.NoErr(t, err))
 	b := r.newContextBuilder(sess.ID, "turn-1", historyView{}, nil, nil, "")
 	return b, r, repo, sess.ID

@@ -170,7 +170,7 @@ func TestRunImageReachesTheRequest(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	err = executePersonalRun(context.Background(), runner, personalOptions{
-		Prompt: "describe the pictures", SessionID: "img-run",
+		Prompt: "describe the pictures", SessionID: "img-run-session",
 		OutputFormat: "stream-json", Images: parts,
 	}, &stdout, &stderr)
 	assert.NoErr(t, err)
@@ -204,7 +204,7 @@ func TestRunImageReachesTheRequest(t *testing.T) {
 	assert.Eq(t, true, len(user.Images[0].Data) > 0)
 	assert.Eq(t, true, len(user.Images[1].Data) > 0)
 	assert.Eq(t, false, bytes.Equal(user.Images[0].Data, user.Images[1].Data), "both pictures reached the request")
-	entries, err := os.ReadDir(store.SessionImagesDir(sessionsDir, "img-run"))
+	entries, err := os.ReadDir(store.SessionImagesDir(sessionsDir, "img-run-session"))
 	assert.NoErr(t, err)
 	assert.Eq(t, 2, len(entries))
 }
@@ -309,7 +309,7 @@ func TestRunImageThroughCLI(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	err := RunPersonalCLI(context.Background(), "run", []string{
-		"--prompt", "describe", "--session-id", "img-cli", "--output-format", "stream-json",
+		"--prompt", "describe", "--session-id", "img-cli-session", "--output-format", "stream-json",
 		"--image", "first.png", "--image", "second.png",
 	}, strings.NewReader(""), &stdout, &stderr)
 	assert.NoErr(t, err)
@@ -328,7 +328,7 @@ func TestRunImageThroughCLI(t *testing.T) {
 	// Both files were stored below the session's images directory.
 	home, err := os.UserHomeDir()
 	assert.Require(t, assert.NoErr(t, err))
-	stored, err := os.ReadDir(store.SessionImagesDir(filepath.Join(home, ".suga", "sessions"), "img-cli"))
+	stored, err := os.ReadDir(store.SessionImagesDir(filepath.Join(home, ".suga", "sessions"), "img-cli-session"))
 	assert.NoErr(t, err)
 	assert.Eq(t, 2, len(stored))
 	assert.Eq(t, true, first != second)

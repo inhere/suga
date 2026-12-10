@@ -135,7 +135,7 @@ func startIdleChat(t *testing.T, prov *idleTestProvider, minRatio float64, tune 
 	t.Helper()
 	runner, repo := newCLITestRunner(t, prov)
 	h := &idleHarness{t: t, clock: &idleFakeClock{now: time.Unix(100, 0)}, repo: repo, out: &syncOutput{},
-		done: make(chan error, 1), sid: "sess-idle"}
+		done: make(chan error, 1), sid: "sess-idle-session"}
 	reader, writer := io.Pipe()
 	h.in = writer
 	opts := Options{SessionID: h.sid, IdleAfter: idleTestAfter, IdleMinRatio: minRatio,
@@ -315,10 +315,10 @@ func TestChatIdleConsolidation(t *testing.T) {
 
 	t.Run("off when idle_after is 0", func(t *testing.T) {
 		runner, repo := newCLITestRunner(t, newIdleTestProvider(100000))
-		err := Run(context.Background(), runner, Options{SessionID: "sess-off"}, strings.NewReader("hello\n:quit\n"),
+		err := Run(context.Background(), runner, Options{SessionID: "sess-off-session"}, strings.NewReader("hello\n:quit\n"),
 			io.Discard, io.Discard, nil)
 		assert.NoErr(t, err)
-		evs, err := repo.ListEvents(context.Background(), store.EventFilter{SessionID: "sess-off", Kinds: []string{store.EventSchedule}})
+		evs, err := repo.ListEvents(context.Background(), store.EventFilter{SessionID: "sess-off-session", Kinds: []string{store.EventSchedule}})
 		assert.NoErr(t, err)
 		assert.Eq(t, 0, len(evs))
 	})

@@ -98,7 +98,7 @@ func TestAdoptSessionCwd(t *testing.T) {
 	runner, err := New(Config{Repository: repo, Provider: mock.NewProvider(mock.Final("ok")), Workspace: "/first/dir"})
 	assert.NoErr(t, err)
 	ctx := context.Background()
-	sess, err := runner.NewSession(ctx, "cwd-1", "cwd")
+	sess, err := runner.NewSession(ctx, "cwd-session-1", "cwd")
 	assert.NoErr(t, err)
 
 	cwd, err := runner.SessionCwd(ctx, sess.ID)

@@ -79,11 +79,11 @@ func TestCompactCommandContinuesTheTurnsPrefix(t *testing.T) {
 	// The turn runs in write mode, so its tool table holds the write tools and
 	// the background-task tool.
 	var stdout, stderr bytes.Buffer
-	assert.NoErr(t, RunPersonalCLI(ctx, "run", []string{"--prompt", "remember the plan", "--session-id", "reuse-cli",
+	assert.NoErr(t, RunPersonalCLI(ctx, "run", []string{"--prompt", "remember the plan", "--session-id", "reuse-cli-session",
 		"--allow-write", "--output-format", "stream-json"}, strings.NewReader(""), &stdout, &stderr))
 	stdout.Reset()
 	stderr.Reset()
-	assert.NoErr(t, newCLI(ctx, strings.NewReader(""), &stdout, &stderr).RunWithArgs([]string{"session", "compact", "reuse-cli", "--json"}))
+	assert.NoErr(t, newCLI(ctx, strings.NewReader(""), &stdout, &stderr).RunWithArgs([]string{"session", "compact", "reuse-cli-session", "--json"}))
 
 	mu.Lock()
 	got := append([]modelRequest(nil), requests...)

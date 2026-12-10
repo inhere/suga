@@ -180,15 +180,15 @@ func TestResumeCwdChangeEndToEnd(t *testing.T) {
 	wsA, wsB := t.TempDir(), t.TempDir()
 	ctx := context.Background()
 	t.Chdir(wsA)
-	assert.NoErr(t, RunPersonalCLI(ctx, "run", []string{"--prompt", "hi", "--session-id", "cwd-e2e", "--read-only"},
+	assert.NoErr(t, RunPersonalCLI(ctx, "run", []string{"--prompt", "hi", "--session-id", "cwd-e2e-session", "--read-only"},
 		strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}))
 	assert.Eq(t, int32(1), requests.Load())
-	assert.Eq(t, true, personal.SameDir(wsA, storedCwd(t, "cwd-e2e")))
+	assert.Eq(t, true, personal.SameDir(wsA, storedCwd(t, "cwd-e2e-session")))
 
 	t.Chdir(wsB)
 	t.Run("run --resume refuses and starts no turn", func(t *testing.T) {
 		var stderr bytes.Buffer
-		err := RunPersonalCLI(ctx, "run", []string{"--prompt", "again", "--resume", "cwd-e2e", "--read-only"},
+		err := RunPersonalCLI(ctx, "run", []string{"--prompt", "again", "--resume", "cwd-e2e-session", "--read-only"},
 			strings.NewReader(""), &bytes.Buffer{}, &stderr)
 		assert.Require(t, assert.Err(t, err))
 		assert.Eq(t, 1, ExitCode(err))
@@ -196,13 +196,13 @@ func TestResumeCwdChangeEndToEnd(t *testing.T) {
 		assert.Eq(t, true, strings.Contains(msg, wsA) && strings.Contains(msg, wsB))
 		assert.Eq(t, true, strings.Contains(msg, "--allow-cwd-change"))
 		assert.Eq(t, int32(1), requests.Load()) // the model was not asked
-		assert.Eq(t, true, personal.SameDir(wsA, storedCwd(t, "cwd-e2e")))
-		assert.Eq(t, 0, len(sessionEvents(t, "cwd-e2e")))
+		assert.Eq(t, true, personal.SameDir(wsA, storedCwd(t, "cwd-e2e-session")))
+		assert.Eq(t, 0, len(sessionEvents(t, "cwd-e2e-session")))
 	})
 
 	t.Run("chat without a terminal refuses as well", func(t *testing.T) {
 		var stderr bytes.Buffer
-		err := RunPersonalCLI(ctx, "chat", []string{"--resume", "cwd-e2e"},
+		err := RunPersonalCLI(ctx, "chat", []string{"--resume", "cwd-e2e-session"},
 			strings.NewReader(":quit\n"), &bytes.Buffer{}, &stderr)
 		assert.Require(t, assert.Err(t, err))
 		assert.Eq(t, 1, ExitCode(err))
@@ -212,14 +212,14 @@ func TestResumeCwdChangeEndToEnd(t *testing.T) {
 
 	t.Run("--allow-cwd-change continues here and moves the session", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		err := RunPersonalCLI(ctx, "run", []string{"--prompt", "here", "--resume", "cwd-e2e", "--read-only", "--allow-cwd-change"},
+		err := RunPersonalCLI(ctx, "run", []string{"--prompt", "here", "--resume", "cwd-e2e-session", "--read-only", "--allow-cwd-change"},
 			strings.NewReader(""), &stdout, &stderr)
 		assert.NoErr(t, err)
 		assert.Eq(t, int32(2), requests.Load())
 		assert.Eq(t, true, strings.Contains(stdout.String(), "ok"))
-		assert.Eq(t, true, personal.SameDir(wsB, storedCwd(t, "cwd-e2e")))
+		assert.Eq(t, true, personal.SameDir(wsB, storedCwd(t, "cwd-e2e-session")))
 
-		events := sessionEvents(t, "cwd-e2e")
+		events := sessionEvents(t, "cwd-e2e-session")
 		assert.Require(t, assert.Eq(t, 1, len(events)))
 		assert.Eq(t, "session_cwd_changed", events[0].Name)
 		assert.Eq(t, true, personal.SameDir(wsA, fmt.Sprint(events[0].Attrs["from"])))
@@ -228,7 +228,7 @@ func TestResumeCwdChangeEndToEnd(t *testing.T) {
 
 	t.Run("the moved directory is the one a later resume is compared with", func(t *testing.T) {
 		t.Chdir(wsA)
-		err := RunPersonalCLI(ctx, "run", []string{"--prompt", "back", "--resume", "cwd-e2e", "--read-only"},
+		err := RunPersonalCLI(ctx, "run", []string{"--prompt", "back", "--resume", "cwd-e2e-session", "--read-only"},
 			strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{})
 		assert.Require(t, assert.Err(t, err))
 		assert.Eq(t, true, strings.Contains(err.Error(), wsA) && strings.Contains(err.Error(), wsB))

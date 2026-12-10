@@ -115,11 +115,14 @@ func (r *Runner) NewSession(ctx context.Context, id, title string) (Session, err
 // never listed as a session of its own, not even after a crash). Without an id
 // one is generated per attempt: a generated id already taken (a primary-key
 // conflict) is replaced by a fresh one, at most maxIDAttempts times; an id the
-// caller supplied is never retried.
+// caller supplied is never retried and must pass validateNewSessionID.
 func (r *Runner) NewSessionWithMeta(ctx context.Context, id, title string, extra map[string]any) (Session, error) {
 	attempts := maxIDAttempts
 	if id != "" {
 		attempts = 1
+		if err := validateNewSessionID(id); err != nil {
+			return Session{}, err
+		}
 	}
 	var lastErr error
 	for attempt := 0; attempt < attempts; attempt++ {

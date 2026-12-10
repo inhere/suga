@@ -65,29 +65,29 @@ func TestCompactCommandStartsNewSegment(t *testing.T) {
 	ctx := context.Background()
 
 	var stdout, stderr bytes.Buffer
-	assert.NoErr(t, RunPersonalCLI(ctx, "run", []string{"--prompt", "remember the plan", "--session-id", "compact-cli", "--output-format", "stream-json"},
+	assert.NoErr(t, RunPersonalCLI(ctx, "run", []string{"--prompt", "remember the plan", "--session-id", "compact-cli-session", "--output-format", "stream-json"},
 		strings.NewReader(""), &stdout, &stderr))
 	assert.StrContains(t, stdout.String(), `"result":"reply-1"`)
 
 	stdout.Reset()
 	stderr.Reset()
-	assert.NoErr(t, newCLI(ctx, strings.NewReader(""), &stdout, &stderr).RunWithArgs([]string{"session", "compact", "compact-cli", "--json"}))
+	assert.NoErr(t, newCLI(ctx, strings.NewReader(""), &stdout, &stderr).RunWithArgs([]string{"session", "compact", "compact-cli-session", "--json"}))
 	var rep compactReport
 	assert.NoErr(t, json.Unmarshal(bytes.TrimSpace(stdout.Bytes()), &rep))
-	assert.Eq(t, "compact-cli", rep.SessionID)
+	assert.Eq(t, "compact-cli-session", rep.SessionID)
 	assert.Eq(t, true, rep.TokensBefore > 0)
 	assert.StrContains(t, summaryRequested, "remember the plan")
 
 	// The next turn starts from the new segment: its context holds the summary.
 	var nextOut, nextErr bytes.Buffer
-	assert.NoErr(t, RunPersonalCLI(ctx, "run", []string{"--prompt", "next", "--resume", "compact-cli", "--output-format", "stream-json"},
+	assert.NoErr(t, RunPersonalCLI(ctx, "run", []string{"--prompt", "next", "--resume", "compact-cli-session", "--output-format", "stream-json"},
 		strings.NewReader(""), &nextOut, &nextErr))
 	assert.StrContains(t, nextRequest, "SUMMARY-of-segment")
 
 	t.Run("text report", func(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
-		assert.NoErr(t, newCLI(ctx, strings.NewReader(""), &stdout, &stderr).RunWithArgs([]string{"session", "compact", "compact-cli"}))
+		assert.NoErr(t, newCLI(ctx, strings.NewReader(""), &stdout, &stderr).RunWithArgs([]string{"session", "compact", "compact-cli-session"}))
 		assert.StrContains(t, stdout.String(), "Compacted context: ~")
 	})
 	t.Run("unknown session", func(t *testing.T) {
