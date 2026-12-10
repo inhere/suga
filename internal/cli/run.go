@@ -150,6 +150,17 @@ func runPersonalWithOptions(ctx context.Context, mode string, opts personalOptio
 	if opts.ReadOnly && opts.approval() == tools.ApprovalModeTrust {
 		fmt.Fprintln(stderr, "notice: --read-only takes priority over --approve trust: write tools stay disabled")
 	}
+	// --resume with a search word instead of a session id opens the session
+	// picker (interactive chat only); the chosen id replaces opts.ResumeID before
+	// anything below reads it (suga-vy40).
+	opts, err = applyResumePick(ctx, mode, opts, stdin, stdout, stderr, defaultResumePicker)
+	if errors.Is(err, errResumePickCancelled) {
+		fmt.Fprintln(stderr, cliText(cliTranslator(), "cli.resume.cancelled"))
+		return nil
+	}
+	if err != nil {
+		return err
+	}
 	// A resumed chat follows the session's selected model unless --model was
 	// explicitly supplied. Read it before assembling the provider runtime.
 	if mode == "chat" && opts.Model == "" && opts.FromID == "" {
