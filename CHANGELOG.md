@@ -15,6 +15,10 @@
 - 依赖 `gookit/cliui` 升到 v0.5.6（v0.5.6 修复 Windows 上终端宽度读成 0、标签超长时选择列表每次重绘都叠在下面的问题）。v0.5.5：其 readline 后端改为同步、不预读地读按键，交互组件返回后不再占着终端输入；`-r` 会话选择因此直接用 cliui 的后端，删掉 suga 自己的按键读取。
 - 新建会话时自己指定的会话 ID 须为 12–40 个字符（`--session-id`、`run --from` 的新会话、SDK 的 `OpenSession`），字符规则不变（字母、数字、`.`、`_`、`-`）。之前建的任意长度会话照常续接；生成的 ID（15 个字符）、gofer 注入的 uuid（36）与 xhen 的主题会话 ID（33）都在范围内。
 
+### 修复
+
+- `suga config get` / `config list` 读 `providers.<id>.prompt_cache_retention`，以及 provider 与模型两级的 `vision`、`stream_required`、`thinking_style` 时报 “unknown provider configuration key”：这几项已注册可写，但读取分支缺失；运行时读取本就正常，只影响查看。
+
 ## [0.65.0] - 2026-12-09
 
 子 agent 可按名派发 agent 定义；内置 `architect`、`coder`、`reviewer`、`supervisor` 四个定义随二进制发布并释放到 `$SUGA_HOME/agents/`，`--agent` 也接受定义文件路径；`agent` 工具描述加入监督提示，worker 改动清单带退出码；provider 可设别名；README 精简为要点，细节集中在内置 skill `suga-guide`；修复会话记录读不出时被当成离线、按 Enter 后多出空行。

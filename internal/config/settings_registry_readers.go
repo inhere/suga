@@ -544,6 +544,12 @@ func effectiveProviderValue(key string) (any, bool, error) {
 			return MaxOutputTokensFor(spec), true, nil
 		case "thinking":
 			return spec.ThinkingLevel(), true, nil
+		case "thinking_style":
+			return ThinkingStyleFor(spec), true, nil
+		case "stream_required":
+			return StreamRequiredFor(spec), true, nil
+		case "vision":
+			return VisionFor(spec), true, nil
 		case "price":
 			return model.Price, true, nil
 		case "price.input":
@@ -595,8 +601,16 @@ func effectiveProviderValue(key string) (any, bool, error) {
 		return provider.MaxOutputTokens, true, nil
 	case "thinking":
 		return provider.Thinking, true, nil
+	case "thinking_style":
+		return provider.ThinkingStyle, true, nil
+	case "stream_required":
+		return provider.StreamRequired, true, nil
+	case "vision":
+		return provider.Vision, true, nil
 	case "prompt_cache":
 		return provider.PromptCache, true, nil
+	case "prompt_cache_retention":
+		return provider.PromptCacheRetention, true, nil
 	case "compat":
 		return provider.Compat, true, nil
 	case "aliases":

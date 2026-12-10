@@ -258,3 +258,42 @@ func TestIsSecretKey(t *testing.T) {
 		})
 	}
 }
+
+// TestEveryProviderKeyHasAReader walks every registered providers.<id>.* key
+// and reads it against a config that defines the provider and model: a key
+// added to the registry without its branch in effectiveProviderValue fails
+// here instead of surfacing as "unknown provider configuration key" in
+// `config get` / `config list` (prompt_cache_retention, vision, stream_required
+// and thinking_style were missing before).
+func TestEveryProviderKeyHasAReader(t *testing.T) {
+	loadYAML(t, "model: gateway/m1\nproviders:\n  gateway:\n    type: openai-responses\n    prompt_cache_retention: 24h\n    vision: false\n    stream_required: true\n    thinking_style: budget\n    models:\n      m1:\n        vision: true\n")
+	var patterns []string
+	for _, table := range []map[string]ConfigKey{providerKeyDescriptors, providerModelKeyDescriptors, providerModelNestedDescriptors, providerNestedDescriptors} {
+		for _, descriptor := range table {
+			patterns = append(patterns, descriptor.Pattern)
+		}
+	}
+	assert.Gt(t, len(patterns), 30)
+	for _, pattern := range patterns {
+		key := strings.NewReplacer("<id>", "gateway", "<name>", "m1").Replace(pattern)
+		t.Run(key, func(t *testing.T) {
+			_, err := ReadConfigValue(key)
+			assert.NoErr(t, err)
+		})
+	}
+	t.Run("values come from the provider and the model", func(t *testing.T) {
+		for key, want := range map[string]any{
+			"providers.gateway.prompt_cache_retention":    "24h",
+			"providers.gateway.vision":                    false,
+			"providers.gateway.stream_required":           true,
+			"providers.gateway.thinking_style":            "budget",
+			"providers.gateway.models.m1.vision":          true,
+			"providers.gateway.models.m1.stream_required": true,
+			"providers.gateway.models.m1.thinking_style":  "budget",
+		} {
+			value, err := ReadConfigValue(key)
+			assert.NoErr(t, err, key)
+			assert.Eq(t, want, value.Value, key)
+		}
+	})
+}
