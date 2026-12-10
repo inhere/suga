@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 监督者流程对比评测 实施计划
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：0.3 / 已批准（0.2 由用户 2026-12-10 批准；0.3 按用户同日决定改子 agent 模型）
 
 ## 修订记录
 
@@ -9,6 +9,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-10 | Claude | 初稿 |
 | 0.2 | 2026-12-10 | Claude | 一轮合并评审 PASS（无 CORE_BLOCKING）后按 4 条纠正与 4 条建议修订：<br>- 答案只取最后一次工具调用之后的文本（F1）；<br>- 写明本次只隔离定义正文、两组都有 worker、只读任务的含义，不与上次报告跨表比较（F2）；<br>- 被上限停止的运行算未通过，运行顺序按轮次交错（F3）；<br>- 用量按任务分别估算，总上限改为 70M（F4）；<br>- 超时、派发核对、判据措辞、预算口径与完整命令（F5–F8）。 |
+| 0.3 | 2026-12-10 | Claude | 用户决定（预跑两次因主模型服务过载超时后）：“主模型用它，子agent用便宜模型来”。两组都加 `agents.model: command-code/deepseek-v4.1-flash`（上次 `on-cheap` 的子模型），主模型仍为 `openai-codex/gpt-6.2-sol`；比较的变量仍只是是否以 `supervisor` 定义运行。预跑 1、2 的结果（主/子同模型）不计入。 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -25,7 +26,7 @@
 ## 范围、排除项与授权
 
 - 范围：`scripts/eval`（ACP 驱动、评测组的 agent 定义、累计上限）、`scripts/eval/variants/supervisor-eval/` 两个评测组、主机上的预跑与完整评测、报告。
-- 排除项：不改 suga 的产品代码（`internal/`、`pkg/`）；不改任务定义与判分；不补 `off`、便宜子模型组与对照任务 `explore-callers`；不配置模型价格（`suga-glut`）；不改 `supervisor` 定义正文。评测中发现的产品问题只开 issue。
+- 排除项：不改 suga 的产品代码（`internal/`、`pkg/`）；不改任务定义与判分；不补 `off`、`on-cheap-hy` 等其他子模型组与对照任务 `explore-callers`；不配置模型价格（`suga-glut`）；不改 `supervisor` 定义正文。评测中发现的产品问题只开 issue。
 - 暴露度：本机工具档。`scripts/eval` 是开发评测工具，不随二进制发布、不被安装；出错可 revert；不迁移持久数据；不处理新的 Secret（沿用 `--config-from` 读主机配置，不复制 `.env`）；唯一的出机器动作是向模型服务发请求，受本计划的用量上限约束；不改安全边界。
 - 授权（批准本计划同时授权）：在主机上按 T4、T5 运行评测，模型请求总用量上限 **70M token**（含预跑），单次运行上限 **6M**。按上次各任务 `on` 组中位数（qa 2.89M、fix-glob 1.12M、model-type 2.90M）估算，`on` 组 9 次约 21M；`supervisor` 若为其 1.5 倍约 31M，加预跑约 55M，留约 15M 余量。超出任一上限时运行器自动停止，我停下汇报，不自行续跑。
 - `host_or_non_offline_action=REQUIRED`
@@ -94,7 +95,7 @@
 ### T2 评测组指定 agent 定义
 
 - 文件: `scripts/eval/variant.go`、`scripts/eval/variant_test.go`、`scripts/eval/variants/supervisor-eval/on/config.yaml`、`scripts/eval/variants/supervisor-eval/supervisor/{config.yaml,agent}`。
-- 动作: 评测组目录可放一个 `agent` 文件（一行定义名）。ACP 驱动用它选定义；run 驱动传 `--agent <名>`。新建两个组：`on`（空配置，同上次 `on`）与 `supervisor`（空配置 + `agent` 文件写 `supervisor`）。
+- 动作: 评测组目录可放一个 `agent` 文件（一行定义名）。ACP 驱动用它选定义；run 驱动传 `--agent <名>`。新建两个组：`on`（只设 `agents.model` 为便宜子模型，0.3）与 `supervisor`（同样的 `agents.model` + `agent` 文件写 `supervisor`）。
 - 验证: `go test -count=1 -run Variant ./scripts/eval/`（读取、空行与非法名报错）；T1 的 fake 测试加一例：带 `agent` 的组在会话 config 选项里 agent 为该名。
 - 完成标准: 两个组目录存在；带 `agent` 的组在 ACP 会话里生效。
 - 依赖: T1。
