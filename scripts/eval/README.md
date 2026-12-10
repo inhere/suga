@@ -20,7 +20,7 @@ go run ./scripts/eval --model opencode-go/deepseek-v4.1-flash --config-from ~/.s
 `--suga-args` / `--omp-args` / `--repeat`（见“附加参数、tool_counts 与重复运行”）、
 `--allow-web`（见“禁网”，默认关闭 web 工具）、
 `--variant <dir>`（可重复，见“variant 对比”，仅 suga）、
-`--driver run|acp`（见“ACP 驱动”）、
+`--driver run|acp`（见“ACP 驱动”）、`--budget-tokens` / `--run-budget-tokens` / `--order interleave`（见“用量上限与交错顺序”）、
 `--judge` / `--judge-config-from`（见“盲评”）、
 `--probe-prefix` / `--probe-repeat` / `--probe-gap`（见“前缀缓存探针”）。
 终端输出汇总表；`<out>/results.jsonl` 每任务一行（成败、checks 明细、答案、调用/token/命中率/成本/工具调用数、
@@ -395,6 +395,17 @@ go run ./scripts/eval --task fix-failing-test --model opencode-go/deepseek-v4.1-
 - `suga acp` 进程用任务的整体超时 ctx 启动：超时或被用量上限终止时杀掉整个进程树（Unix 进程组、Windows `taskkill /T /F`），
   任务结束时先关 stdin 再兜底杀树；服务端 stderr 写到 `<任务输出>/acp.stderr.log`。
 - 模型：`--model` 经 `SUGA_MODEL` 传给 `suga acp`。
+
+### 用量上限与交错顺序（`suga-vsim`）
+
+- `--run-budget-tokens N`：单次运行上限；`--budget-tokens N`：本次调用所有运行累计上限（0 = 不限）。用量 = 父会话与全部子会话的提示量
+  （未缓存 + 缓存读写）加输出（比报告里的“总提示量”多算输出），运行中每 30 秒读一次 `suga inspect stats --session <sid> --json`
+  （含子会话）。
+- 超出单次上限：终止该次运行，结果行 `budget_stopped: true`、`error` 写明上限，该次不算通过，用量按停止时计。
+- 超出累计上限：终止当前运行，不再开始后续运行；写完结果与汇总后退出码非 0，最后一行打印 `budget: used N tokens (total limit …)`。
+  只设了上限且未超出时，最后一行同样打印累计用量，退出码不变。
+- `--order interleave`：运行顺序改为 轮次 → 任务 → variant（默认是 任务 → variant → 轮次），被累计上限中途停止时各 variant 的轮次仍对称；
+  `results.jsonl` 按执行顺序写，汇总表与 `compare.md` 仍按任务/variant 分组。
 
 ### 盲评（`--judge`）
 

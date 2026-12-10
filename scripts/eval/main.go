@@ -45,6 +45,13 @@ type options struct {
 	judge                             bool   // blind-judge the variants' answers (judge.go)
 	judgeConfigFrom                   string // config source of the judge's SUGA_HOME
 	driver                            string // "run" (default: `suga run` per turn) or "acp" (acp.go)
+	order                             string // run order: "" (task, variant, round) or "interleave" (round, task, variant)
+	budgetTokens, runBudgetTokens     int64  // token limits over all runs / one run (budget.go); 0 = none
+	// Budget plumbing; the zero values mean the real ones. Tests inject a usage
+	// reader and a short poll interval.
+	ledger     *budgetLedger
+	readUsage  usageReader
+	budgetPoll time.Duration
 }
 
 // setFlags collects repeated key=value flags.
@@ -122,6 +129,9 @@ type Result struct {
 	Web string `json:"web"`
 	// Variant names the --variant dir this run belongs to ("" = no --variant).
 	Variant string `json:"variant,omitempty"`
+	// BudgetStopped marks a run ended by --run-budget-tokens / --budget-tokens
+	// (budget.go); such a run is not passed and its Error says which limit.
+	BudgetStopped bool `json:"budget_stopped,omitempty"`
 	// Commit is the git commit of the eval tree the run started from (empty when
 	// git is unavailable). compare reads it to tell two runs of different suga
 	// binaries apart (confounded check); results.jsonl files written before it
@@ -177,6 +187,9 @@ func run(args []string) error {
 	fs.BoolVar(&o.allowWeb, "allow-web", false, "keep the agent's web_fetch/web_search on (default: denied for suga and claude)")
 	fs.BoolVar(&o.judge, "judge", false, "blind-judge the variants' answers per (task, round) with `suga decide`; writes <out>/judge.jsonl (needs 2..8 --variant)")
 	fs.StringVar(&o.driver, "driver", "run", "how suga is driven: run (`suga run` per turn) or acp (one `suga acp` session per task; suga only)")
+	fs.StringVar(&o.order, "order", "", "run order: default task -> variant -> round; interleave = round -> task -> variant (a budget stop then leaves the variants symmetric)")
+	fs.Int64Var(&o.budgetTokens, "budget-tokens", 0, "stop when all runs together used this many tokens (prompt incl. cache + output, children included); 0 = no limit")
+	fs.Int64Var(&o.runBudgetTokens, "run-budget-tokens", 0, "end a run that used more than this many tokens; 0 = no limit")
 	fs.StringVar(&o.judgeConfigFrom, "judge-config-from", "", "config source of the judge's SUGA_HOME (default: --config-from)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -188,6 +201,9 @@ func run(args []string) error {
 		return errors.New("--repeat must be >= 1")
 	}
 	if err := o.checkDriver(); err != nil {
+		return err
+	}
+	if err := o.checkBudget(); err != nil {
 		return err
 	}
 	taskSet := false
@@ -285,20 +301,23 @@ func runTaskSet(o *options, bin, runID string, tasks []*Task, variants []*Varian
 	enc := json.NewEncoder(jf)
 
 	var results []Result
-	for _, t := range tasks {
-		for _, v := range variantSet(variants) {
-			for round := 1; round <= o.repeat; round++ {
-				r, err := runTask(o, bin, runID, t, round, v)
-				if err != nil { // runner-side failure of this task: record and go on
-					r.Error = err.Error()
-					r.runFailed = true
-				}
-				results = append(results, r)
-				if err := enc.Encode(r); err != nil {
-					return err
-				}
-			}
+	o.ledger = newBudgetLedger(o.budgetTokens, o.runBudgetTokens)
+	for _, slot := range planRuns(tasks, variants, o.repeat, o.order) {
+		if o.ledger.exhausted() { // the total budget is used up: no further run starts
+			break
 		}
+		r, err := runTask(o, bin, runID, slot.task, slot.round, slot.variant)
+		if err != nil { // runner-side failure of this task: record and go on
+			r.Error = err.Error()
+			r.runFailed = true
+		}
+		results = append(results, r)
+		if err := enc.Encode(r); err != nil {
+			return err
+		}
+	}
+	if o.order == orderInterleave { // the tables group the rounds of a task and variant
+		sortSerial(results, tasks, variants)
 	}
 	printTable(os.Stdout, results, o.repeat > 1)
 	printCacheBuckets(os.Stdout, results)
@@ -320,6 +339,13 @@ func runTaskSet(o *options, bin, runID string, tasks []*Task, variants []*Varian
 		}
 	}
 	fmt.Printf("\nresults: %s\n", filepath.Join(o.out, "results.jsonl"))
+	if o.ledger.enabled() { // last line: what the invocation used against its limits
+		line := fmt.Sprintf("budget: used %d tokens (total limit %d, per-run limit %d)", o.ledger.used(), o.budgetTokens, o.runBudgetTokens)
+		fmt.Println(line)
+		if o.ledger.exhausted() && o.budgetTokens > 0 {
+			return errors.New(line + "; total budget exhausted, remaining runs skipped")
+		}
+	}
 	return nil
 }
 
@@ -379,6 +405,11 @@ func runTask(o *options, bin, runID string, t *Task, round int, v *Variant) (Res
 	before := snapshotWorkspace(ws)
 
 	env := withVariantEnv(isolatedEnv(home), v)
+	// The ACP driver and the budget watcher both end the run by cancelling ctx
+	// (killing the `suga acp` tree or the running `suga run`); the cause tells a
+	// budget stop from a timeout.
+	ctx, stopRun := context.WithCancelCause(ctx)
+	defer stopRun(nil)
 	// Without --model the run uses the model the temp config resolves to; record
 	// that instead of the empty flag (suga-h5vn), so results.jsonl and the table
 	// name the model the run actually talked to.
@@ -420,6 +451,15 @@ func runTask(o *options, bin, runID string, t *Task, round int, v *Variant) (Res
 			runErr = acpSess.configure(ctx, t.Mode == "allow-write", variantAgent(v))
 		}
 	}
+	readUsage := o.readUsage
+	if readUsage == nil {
+		readUsage = binUsageReader(bin, ws, env)
+	}
+	poll := o.budgetPoll
+	if poll <= 0 {
+		poll = defaultBudgetPoll
+	}
+	stopWatch := watchBudget(ctx, poll, o.ledger, readUsage, sid, stopRun)
 	answers := make([]string, 0, len(t.Turns()))
 	turns := make([]TurnRun, 0, len(t.Turns()))
 	var split turnSplitter // which trace turn_ids each `suga run` produced
@@ -464,7 +504,15 @@ func runTask(o *options, bin, runID string, t *Task, round int, v *Variant) (Res
 		acpSess.close()
 	}
 	r.DurationMs = time.Since(start).Milliseconds()
+	lastUsage := stopWatch()
 	if runErr != nil {
+		// A run the budget ended reports the limit, not the "context canceled"
+		// its killed child leaves behind.
+		var bs *budgetStop
+		if errors.As(context.Cause(ctx), &bs) {
+			runErr = bs
+			r.BudgetStopped = true
+		}
 		r.Error = runErr.Error()
 		r.runFailed = true
 	}
@@ -484,6 +532,8 @@ func runTask(o *options, bin, runID string, t *Task, round int, v *Variant) (Res
 	} else {
 		parseStats(sout, &r)
 	}
+	// Book the run's usage: the final stats, or the last poll when stats failed.
+	o.ledger.add(max(resultUsage(&r), lastUsage))
 	if tout, err := runCmd(context.Background(), bin, []string{"inspect", "trace", sid, "--json"}, ws, env); err == nil {
 		if c, ok := firstMainCall(tout); ok {
 			v := c.uncached()
