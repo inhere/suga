@@ -599,6 +599,9 @@ func TestVariantAgentFile(t *testing.T) {
 		sup, err := loadVariant(filepath.Join("variants", "supervisor-eval", "supervisor"))
 		assert.NoErr(t, err)
 		assert.Eq(t, "supervisor", sup.Agent)
-		assert.Eq(t, 0, len(sup.Config))
+		// Both groups run their sub-agents on the same cheap model (plan 0.3), so
+		// the only difference between them is the agent definition.
+		assert.Eq(t, on.Config, sup.Config)
+		assert.Eq(t, map[string]any{"model": "command-code/deepseek-v4.1-flash"}, sup.Config["agents"])
 	})
 }
