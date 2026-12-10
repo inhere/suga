@@ -8,6 +8,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/gookit/cliui/interact/backend/readline"
 	"github.com/gookit/cliui/interact/ui"
 	"golang.org/x/term"
 
@@ -107,7 +108,8 @@ func sessionExists(ctx context.Context, id string) (bool, error) {
 }
 
 // chooseSessionRow is the real chooser: a filterable cliui select on the
-// raw-terminal backend of resume_pick_backend.go. Esc and Ctrl-C cancel.
+// raw-terminal readline backend of cliui (it reads keys synchronously and leaves
+// nothing pending, so chat gets every key typed after the pick). Esc and Ctrl-C cancel.
 func chooseSessionRow(ctx context.Context, prompt string, rows []sessionRow, stdin io.Reader, stdout io.Writer) (string, error) {
 	now := time.Now()
 	items := make([]ui.Item, len(rows))
@@ -117,7 +119,7 @@ func chooseSessionRow(ctx context.Context, prompt string, rows []sessionRow, std
 	sel := ui.NewSelect(prompt, items)
 	sel.Filterable = true
 	sel.PageSize = 10
-	res, err := sel.RunWithIO(ctx, syncReadBackend{}, stdin, stdout)
+	res, err := sel.RunWithIO(ctx, readline.NewStrict(), stdin, stdout)
 	if errors.Is(err, ui.ErrAborted) {
 		return "", errResumePickCancelled
 	}
