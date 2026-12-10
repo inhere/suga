@@ -8,7 +8,7 @@
 ```bash
 go build -o tmp/smoke/suga ./cmd/suga
 
-# 假模型：只验证管线，任务成败不作数（需要 python3 与 scripts/ptysmoke/fakellm.py）
+# 假模型：只验证管线，任务成败不作数（进程内假模型 scripts/eval/fakellm.go，无需 python）
 go run ./scripts/eval --fake --bin tmp/smoke/suga
 
 # 真实模型（主机）：只读读取该目录的 config.yaml 与 .env
@@ -39,8 +39,8 @@ go run ./scripts/eval --model opencode-go/deepseek-v4.1-flash --config-from ~/.s
 ```yaml
 name: fix-failing-test
 mode: allow-write        # read-only（默认，suga run 默认模式）| allow-write（加 --allow-write）
-fake_mode: edit          # 可选，fakellm 的 tool|text|edit，默认 text
-fake_reply: "..."        # 可选，--fake 时假模型固定的回答（fakellm --reply），让假模型跑法结果确定
+fake_mode: edit          # 可选，假模型 text|tool|edit，默认 text（tool=先一次 shell_exec、edit=先一次 file_grep，再给 fake_reply）
+fake_reply: "..."        # 可选，--fake 时假模型固定的回答（默认「完成」），让假模型跑法结果确定
 prompt: ...              # 单轮；多轮改用 prompts（二选一）
 prompts:                 # 多轮：同一会话按顺序发送；answer_contains 判定最后一轮的回答
   - 第一轮 ...

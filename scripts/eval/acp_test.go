@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -20,124 +19,11 @@ import (
 	"github.com/gookit/goutil/x/assert"
 )
 
-// acpFakeModel is a minimal OpenAI-compatible chat/completions server for the
-// ACP driver tests (the Python fakellm of the old runner is retired and the Go
-// one lives behind the ptye2e build tag). Answers are scripted by the last user
-// message: "narrate" first answers with narration text plus a shell_exec call
-// and, once the tool result is in, with "after tool"; "slow" never answers in
-// time; anything else answers "ans:<its first word>". Every request is logged.
-type acpFakeModel struct {
-	mu   sync.Mutex
-	reqs []acpFakeReq
-}
-
-type acpFakeReq struct {
-	User     string   // text of the last user message
-	LastRole string   // role of the last message (tool = a tool result is in)
-	Tools    []string // names of the offered tools
-	All      string   // the text of every message (the definition prompt is among them)
-}
-
-func (f *acpFakeModel) log() []acpFakeReq {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return append([]acpFakeReq(nil), f.reqs...)
-}
-
-// messageText reads the text of a chat message content: a string or a list of parts.
-func messageText(raw json.RawMessage) string {
-	var s string
-	if json.Unmarshal(raw, &s) == nil {
-		return s
-	}
-	var parts []struct {
-		Text string `json:"text"`
-	}
-	if json.Unmarshal(raw, &parts) == nil {
-		var b strings.Builder
-		for _, p := range parts {
-			b.WriteString(p.Text)
-		}
-		return b.String()
-	}
-	return ""
-}
-
-func (f *acpFakeModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Stream   bool `json:"stream"`
-		Messages []struct {
-			Role    string          `json:"role"`
-			Content json.RawMessage `json:"content"`
-		} `json:"messages"`
-		Tools []struct {
-			Function struct {
-				Name string `json:"name"`
-			} `json:"function"`
-		} `json:"tools"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Messages) == 0 {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	req := acpFakeReq{LastRole: body.Messages[len(body.Messages)-1].Role}
-	for _, m := range body.Messages {
-		switch m.Role {
-		case "user":
-			req.User = messageText(m.Content)
-		}
-		req.All += messageText(m.Content) + "\n"
-	}
-	for _, t := range body.Tools {
-		req.Tools = append(req.Tools, t.Function.Name)
-	}
-	f.mu.Lock()
-	f.reqs = append(f.reqs, req)
-	f.mu.Unlock()
-
-	var deltas []map[string]any
-	switch {
-	case strings.Contains(req.User, "slow"):
-		select {
-		case <-time.After(time.Minute):
-		case <-r.Context().Done():
-			return
-		}
-	case strings.Contains(req.User, "narrate") && req.LastRole != "tool":
-		deltas = append(deltas, map[string]any{"content": "narration before tool"},
-			map[string]any{"tool_calls": []any{map[string]any{"index": 0, "id": "call_1",
-				"function": map[string]any{"name": "shell_exec", "arguments": `{"command":"echo hi"}`}}}})
-	case strings.Contains(req.User, "narrate"):
-		deltas = append(deltas, map[string]any{"content": "after tool"})
-	default:
-		first, _, _ := strings.Cut(strings.TrimSpace(req.User), " ")
-		deltas = append(deltas, map[string]any{"content": "ans:" + first})
-	}
-	usage := map[string]any{"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12}
-	if !body.Stream { // non-streaming calls (summaries) get one JSON body
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"id": "fake", "object": "chat.completion", "usage": usage,
-			"choices": []any{map[string]any{"index": 0, "finish_reason": "stop", "message": map[string]any{"role": "assistant", "content": "ok"}}}})
-		return
-	}
-	w.Header().Set("Content-Type", "text/event-stream")
-	send := func(chunk any) {
-		data, _ := json.Marshal(chunk)
-		fmt.Fprintf(w, "data: %s\n\n", data)
-		w.(http.Flusher).Flush()
-	}
-	for _, d := range deltas {
-		send(map[string]any{"choices": []any{map[string]any{"delta": d}}})
-	}
-	send(map[string]any{"choices": []any{}, "usage": usage})
-	fmt.Fprint(w, "data: [DONE]\n\n")
-}
-
 // acpEnv is a runnable evaluation: the real suga binary (built once), a fake
 // model, a config source pointing at it, tasks and variant dirs.
 type acpEnv struct {
 	bin, tasks, cfg, out string
-	model                *acpFakeModel
+	model                *fakeModel
 	base                 string
 }
 
@@ -177,7 +63,7 @@ func buildSuga(t *testing.T) string {
 func newACPEnv(t *testing.T) *acpEnv {
 	t.Helper()
 	bin := buildSuga(t)
-	fake := &acpFakeModel{}
+	fake := &fakeModel{}
 	srv := httptest.NewServer(fake)
 	t.Cleanup(srv.Close)
 	base := t.TempDir()

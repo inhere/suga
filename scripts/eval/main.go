@@ -14,7 +14,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -166,7 +165,7 @@ func run(args []string) error {
 	fs.StringVar(&o.bin, "bin", filepath.Join("tmp", "smoke", "suga"), "suga executable (.exe is added on Windows)")
 	fs.StringVar(&o.task, "task", "*", "glob of task names")
 	fs.StringVar(&o.model, "model", "", "model passed to `suga run --model`")
-	fs.BoolVar(&o.fake, "fake", false, "use scripts/ptysmoke/fakellm.py (pipeline check only)")
+	fs.BoolVar(&o.fake, "fake", false, "use the in-process fake model (pipeline check only)")
 	fs.StringVar(&o.configFrom, "config-from", "", "directory whose config.yaml and .env are copied (read-only) into the temp SUGA_HOME")
 	fs.StringVar(&o.out, "out", "", "output directory (default tmp/eval/<run-id>)")
 	fs.DurationVar(&o.timeout, "timeout", 10*time.Minute, "per-task timeout (a task's own timeout field overrides it)")
@@ -813,44 +812,6 @@ func setConfigKey(cfg map[string]any, kv string) error {
 	}
 	node[parts[len(parts)-1]] = v
 	return nil
-}
-
-// startFake launches fakellm.py on a free port and returns a stop func.
-// reply overrides the fake model's answer text when it is not empty.
-func startFake(ctx context.Context, mode, reply string) (func(), int, error) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return nil, 0, err
-	}
-	port := l.Addr().(*net.TCPAddr).Port
-	l.Close()
-	script := filepath.Join("scripts", "ptysmoke", "fakellm.py")
-	var lastErr error
-	for _, py := range []string{"python3", "python"} {
-		fakeArgs := []string{"-I", script, "--port", fmt.Sprint(port), "--mode", mode, "--delay", "0.05"}
-		if reply != "" {
-			fakeArgs = append(fakeArgs, "--reply", reply)
-		}
-		cmd := exec.CommandContext(ctx, py, fakeArgs...)
-		stdout, err := cmd.StdoutPipe()
-		if err != nil {
-			return nil, 0, err
-		}
-		if err := cmd.Start(); err != nil {
-			lastErr = err
-			continue
-		}
-		line, _ := bufio.NewReader(stdout).ReadString('\n')
-		if !strings.Contains(line, "listening") {
-			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
-			lastErr = fmt.Errorf("%s: fake model did not start: %q", py, line)
-			continue
-		}
-		go io.Copy(io.Discard, stdout) //nolint:errcheck // keep the pipe drained
-		return func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }, port, nil
-	}
-	return nil, 0, lastErr
 }
 
 func copyDir(src, dst string) error {
