@@ -180,6 +180,7 @@ Details: [references/sessions.md#记忆](skills/suga-guide/references/sessions.m
 ## Sessions
 
 - `--session-id` creates (12-40 characters) or reuses a session; `--resume` requires it to exist (exit code 4 otherwise).
+- In an interactive chat, `--resume <word>` that is no session id opens a searchable session picker (`suga -r auto`).
 - `run --from` carries over summary and plan.
 - Resuming from another directory asks first; without a terminal use `--allow-cwd-change`.
 - Near the context window or on `:compact` a new segment starts with a handoff summary; old segments stay reachable via `session_search` / `recall`.

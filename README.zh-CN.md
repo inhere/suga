@@ -169,6 +169,7 @@ providers:
 ## 会话
 
 - `--session-id` 创建（12–40 个字符）或复用，`--resume` 要求已存在（不存在退出码 4），`run --from` 继承摘要与计划。
+- 交互式 chat 里 `--resume <词>` 不是会话 ID 时打开可搜索的会话选择器（`suga -r auto`）。
 - 换目录续接会先询问；非终端用 `--allow-cwd-change`。
 - 上下文接近窗口或 `:compact` 时开启新段并带交接摘要；旧段可用 `session_search` / `recall` 取回。
 - 中断的回合回放到最后一个完整的工具调用，并附小结。
