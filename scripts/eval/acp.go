@@ -24,10 +24,13 @@ import (
 // the running turn and approves every permission request once.
 type acpClient struct {
 	mu sync.Mutex
-	// answer is the agent text since the last tool call of the turn. A tool call
-	// or tool update clears it, so only the text after the last tool call is the
-	// answer: the same as the final "result" of `suga run`; narration between
-	// tool calls must not reach the judge (it would make checks too lenient).
+	// answer is the agent text since the last tool call of the turn. A new tool
+	// call clears it, so only the text after the last tool call is the answer:
+	// the same as the final "result" of `suga run`; narration between tool calls
+	// must not reach the judge (it would make checks too lenient). A tool update
+	// does not clear it: a call's own updates arrive before the model's next
+	// text, and a late one (a background task or worker ending after the final
+	// reply) would otherwise wipe the answer.
 	answer strings.Builder
 }
 
@@ -54,7 +57,7 @@ func (c *acpClient) SessionUpdate(_ context.Context, n acp.SessionNotification) 
 		if t := u.AgentMessageChunk.Content.Text; t != nil {
 			c.answer.WriteString(t.Text)
 		}
-	case u.ToolCall != nil, u.ToolCallUpdate != nil:
+	case u.ToolCall != nil:
 		c.answer.Reset()
 	}
 	return nil

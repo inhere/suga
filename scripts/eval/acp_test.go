@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	acp "github.com/coder/acp-go-sdk"
 	"github.com/gookit/goutil/x/assert"
 )
 
@@ -358,4 +360,32 @@ func processesWithEnv(t *testing.T, kv string) int {
 		}
 	}
 	return n
+}
+
+// TestACPClientAnswer pins the answer rule of a turn: a new tool call clears
+// the narration before it, and a late tool update (a background task or worker
+// ending after the final reply) keeps the final reply.
+func TestACPClientAnswer(t *testing.T) {
+	chunk := func(text string) acp.SessionNotification {
+		return acp.SessionNotification{Update: acp.SessionUpdate{AgentMessageChunk: &acp.SessionUpdateAgentMessageChunk{
+			Content: acp.ContentBlock{Text: &acp.ContentBlockText{Text: text}}}}}
+	}
+	call := acp.SessionNotification{Update: acp.SessionUpdate{ToolCall: &acp.SessionUpdateToolCall{}}}
+	update := acp.SessionNotification{Update: acp.SessionUpdate{ToolCallUpdate: &acp.SessionToolCallUpdate{}}}
+	ctx := context.Background()
+
+	t.Run("narration before a tool call is dropped", func(t *testing.T) {
+		c := &acpClient{}
+		for _, n := range []acp.SessionNotification{chunk("let me look"), call, update, chunk("final reply")} {
+			assert.NoErr(t, c.SessionUpdate(ctx, n))
+		}
+		assert.Eq(t, "final reply", c.text())
+	})
+	t.Run("a late tool update keeps the final reply", func(t *testing.T) {
+		c := &acpClient{}
+		for _, n := range []acp.SessionNotification{call, chunk("final reply"), update} {
+			assert.NoErr(t, c.SessionUpdate(ctx, n))
+		}
+		assert.Eq(t, "final reply", c.text())
+	})
 }
