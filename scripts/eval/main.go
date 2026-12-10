@@ -400,6 +400,9 @@ func runTask(o *options, bin, runID string, t *Task, round int, v *Variant) (Res
 	// below read the session the server stored.
 	var acpSess *acpSession
 	runExtra := splitArgs(o.sugaArgs)
+	if v != nil && v.Agent != "" { // run driver: the variant's definition goes on the command line
+		runExtra = append(runExtra, "--agent", v.Agent)
+	}
 	var runErr error
 	if o.driver == driverACP {
 		if len(t.CompactAfter) > 0 {
@@ -414,7 +417,7 @@ func runTask(o *options, bin, runID string, t *Task, round int, v *Variant) (Res
 			defer acpSess.close() // idempotent; the normal close is right after the turns
 			sid = acpSess.sid
 			r.SessionID = sid
-			runErr = acpSess.configure(ctx, t.Mode == "allow-write", "")
+			runErr = acpSess.configure(ctx, t.Mode == "allow-write", variantAgent(v))
 		}
 	}
 	answers := make([]string, 0, len(t.Turns()))

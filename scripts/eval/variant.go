@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/goccy/go-yaml"
@@ -24,6 +25,10 @@ type Variant struct {
 	Env map[string]string
 	// WorkDir is the variant's workspace/ directory ("" when absent).
 	WorkDir string
+	// Agent is the agent definition the variant's sessions run as: the single
+	// line of the dir's `agent` file ("" when absent). The ACP driver selects it
+	// with the session's agent config option, the run driver passes --agent.
+	Agent string
 }
 
 // rejectEnvKeys are the variables the eval's isolation depends on; a variant
@@ -84,6 +89,14 @@ func loadVariant(dir string) (*Variant, error) {
 	} else if !os.IsNotExist(err) {
 		return nil, fmt.Errorf("--variant %s env: %w", dir, err)
 	}
+	if raw, err := os.ReadFile(filepath.Join(abs, "agent")); err == nil {
+		v.Agent, err = parseAgentFile(dir, raw)
+		if err != nil {
+			return nil, err
+		}
+	} else if !os.IsNotExist(err) {
+		return nil, fmt.Errorf("--variant %s agent: %w", dir, err)
+	}
 	if fi, err := os.Stat(filepath.Join(abs, "workspace")); err == nil && fi.IsDir() {
 		v.WorkDir = filepath.Join(abs, "workspace")
 	} else if err != nil && !os.IsNotExist(err) {
@@ -91,6 +104,36 @@ func loadVariant(dir string) (*Variant, error) {
 	}
 	return v, nil
 }
+
+// parseAgentFile reads the definition name of a variant's `agent` file: exactly
+// one non-blank line (blank lines and #-comments are skipped) that is a valid
+// agent definition name. An empty file, a second name or a name suga would
+// reject fails the load, so a typo cannot silently run the default session.
+func parseAgentFile(dir string, raw []byte) (string, error) {
+	name := ""
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if name != "" {
+			return "", fmt.Errorf("--variant %s agent: want one definition name, got more than one line", dir)
+		}
+		name = line
+	}
+	if name == "" {
+		return "", fmt.Errorf("--variant %s agent: no definition name", dir)
+	}
+	// Same rule as internal/agentdef.ValidName (lowercase letters, digits, _ and -, 1..32).
+	if !validAgentName(name) {
+		return "", fmt.Errorf("--variant %s agent: invalid definition name %q", dir, name)
+	}
+	return name, nil
+}
+
+var agentNamePattern = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
+
+func validAgentName(name string) bool { return agentNamePattern.MatchString(name) }
 
 // parseEnvFile parses KEY=VALUE lines (blank lines and #-comments skipped).
 func parseEnvFile(dir string, raw []byte) (map[string]string, error) {
@@ -198,4 +241,12 @@ func applyVariantWorkspace(ws string, v *Variant) error {
 		return nil
 	}
 	return copyDir(v.WorkDir, ws)
+}
+
+// variantAgent is the agent definition of v ("" = none).
+func variantAgent(v *Variant) string {
+	if v == nil {
+		return ""
+	}
+	return v.Agent
 }

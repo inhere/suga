@@ -346,7 +346,7 @@ timing (turn + compaction + overhead = duration; provider faults are inside turn
 ## variant 对比
 
 `--variant <dir>`（可重复，仅 suga）让你用同一批任务在多个配置/规则下对比：每个任务对每个 variant 各跑
-`--repeat` 轮。variant 目录可以包含三样东西，都不必同时出现：
+`--repeat` 轮。variant 目录可以包含下面几样东西，都不必同时出现：
 
 - `config.yaml`：**叠加**到临时 SUGA_HOME 的配置上（先从 `--config-from` 或 fake provider 写入基础配置、再应用 `--suga-set`
   最后按 YAML 键深度合并该文件——map 递归合并，其它值直接覆盖，variant 优先级最高）。
@@ -354,6 +354,12 @@ timing (turn + compaction + overhead = duration; provider faults are inside turn
   不允许覆盖，保住隔离），传给该任务的子进程。
 - `workspace/`：在任务工作区准备好（fixture/仓库快照之后、agent 运行之前）复制进每题工作区的文件，覆盖同名，
   如 `AGENTS.md`、`.agents/skills/...`。
+- `agent`：一行 agent 定义名（如 `supervisor`；空行与 `#` 注释忽略，名字须符合定义名规则：小写字母、数字、`_`、`-`，1–32 位，
+  空文件、多于一个名字或非法名字都在加载时报错）。`--driver acp` 在第一个 prompt 前用会话的 `agent` 配置选项选定该定义；
+  `--driver run` 给 `suga run` 加 `--agent <名>`。内置的 `supervisor` 定义随二进制释放进隔离的 SUGA_HOME。
+  `variants/supervisor-eval/{on,supervisor}` 是监督者流程对比用的两组（`on` 无定义，`supervisor` 的 `agent` 文件写 `supervisor`，
+  配置都为空）。
+
 variant 的 `name` 默认取目录名；目录重复时（同名）启动即报错。有 `--variant` 时输出为 `<out>/<variant>/<task>[-r<i>]/`，
 session id 带 `<variant>-` 前缀，`results.jsonl` 每行多一个 `variant` 字段；结束时打印并写 `<out>/compare.md`：
 各 variant 的通过率、平均 CALLS、平均 prompt（未缓存+缓存读写）、平均未缓存输入、总 prompt、缓存命中率与平均耗时，

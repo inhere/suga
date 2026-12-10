@@ -218,6 +218,10 @@ func main() {
 		}
 	}
 	if len(os.Args) > 2 && os.Args[1] == "run" {
+		// EVAL_STUB_RUN_SLEEP_MS makes a run last, so the budget watcher can end it.
+		if ms, _ := strconv.Atoi(os.Getenv("EVAL_STUB_RUN_SLEEP_MS")); ms > 0 {
+			time.Sleep(time.Duration(ms) * time.Millisecond)
+		}
 		fmt.Printf("{\"type\":\"result\",\"result\":\"run ok CASEVAR=%s\"}\n", os.Getenv("CASEVAR"))
 		return
 	}
@@ -538,4 +542,63 @@ func TestWriteCompareJudgeColumn(t *testing.T) {
 	assert.True(t, strings.Contains(got, "| off | 1 / 3 |"), got) // v2
 	assert.True(t, strings.Contains(got, "评审 api 分布：decision 2 · chat 1 · null 1"), got)
 	assert.True(t, strings.Contains(got, "## 逐任务对比"))
+}
+
+// TestVariantAgentFile covers the `agent` file of a variant dir: one
+// definition name, blank lines and #-comments skipped, anything else rejected.
+func TestVariantAgentFile(t *testing.T) {
+	load := func(t *testing.T, content *string) (*Variant, error) {
+		t.Helper()
+		dir := t.TempDir()
+		if content != nil {
+			assert.NoErr(t, os.WriteFile(filepath.Join(dir, "agent"), []byte(*content), 0o644))
+		}
+		return loadVariant(dir)
+	}
+	str := func(s string) *string { return &s }
+
+	t.Run("no agent file", func(t *testing.T) {
+		v, err := load(t, nil)
+		assert.NoErr(t, err)
+		assert.Eq(t, "", v.Agent)
+		assert.Eq(t, "", variantAgent(v))
+		assert.Eq(t, "", variantAgent(nil))
+	})
+	t.Run("one name", func(t *testing.T) {
+		v, err := load(t, str("supervisor\n"))
+		assert.NoErr(t, err)
+		assert.Eq(t, "supervisor", v.Agent)
+	})
+	t.Run("blank lines, comments and CRLF", func(t *testing.T) {
+		v, err := load(t, str("# the definition\r\n\r\n  supervisor  \r\n\n"))
+		assert.NoErr(t, err)
+		assert.Eq(t, "supervisor", v.Agent)
+	})
+	t.Run("empty file is an error", func(t *testing.T) {
+		_, err := load(t, str("\n  \n# only a comment\n"))
+		assert.Err(t, err)
+		assert.StrContains(t, err.Error(), "no definition name")
+	})
+	t.Run("two names are an error", func(t *testing.T) {
+		_, err := load(t, str("supervisor\nexplore\n"))
+		assert.Err(t, err)
+		assert.StrContains(t, err.Error(), "more than one")
+	})
+	t.Run("invalid names are an error", func(t *testing.T) {
+		for _, bad := range []string{"Supervisor", "super visor", "../x", strings.Repeat("a", 33), "a.md"} {
+			_, err := load(t, str(bad+"\n"))
+			assert.Err(t, err, bad)
+			assert.StrContains(t, err.Error(), "invalid definition name")
+		}
+	})
+	t.Run("shipped supervisor-eval groups", func(t *testing.T) {
+		on, err := loadVariant(filepath.Join("variants", "supervisor-eval", "on"))
+		assert.NoErr(t, err)
+		assert.Eq(t, "on", on.Name)
+		assert.Eq(t, "", on.Agent)
+		sup, err := loadVariant(filepath.Join("variants", "supervisor-eval", "supervisor"))
+		assert.NoErr(t, err)
+		assert.Eq(t, "supervisor", sup.Agent)
+		assert.Eq(t, 0, len(sup.Config))
+	})
 }

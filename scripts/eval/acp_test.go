@@ -286,6 +286,29 @@ func TestACPDriver(t *testing.T) {
 		assert.True(t, rs[0].ToolCalls > 0, "the shell_exec ran (permission allowed once)")
 	})
 
+	t.Run("variant agent definition is selected", func(t *testing.T) {
+		e := newACPEnv(t)
+		e.addTask(t, "acp-agent", "prompt: hello there\nchecks:\n  - {type: answer_contains, text: \"ans:hello\"}\n")
+		plain := e.addVariant(t, "on", "")
+		sup := e.addVariant(t, "supervisor", "supervisor")
+		assert.NoErr(t, e.run(t, "--variant", plain, "--variant", sup))
+		rs := readResults(t, e.out)
+		assert.Eq(t, 2, len(rs))
+		var withDef, without int
+		for _, req := range e.model.log() {
+			if !strings.Contains(req.User, "hello") {
+				continue
+			}
+			if strings.Contains(req.All, "Work in four phases") {
+				withDef++
+			} else {
+				without++
+			}
+		}
+		assert.True(t, withDef > 0, "the supervisor definition reaches the model")
+		assert.True(t, without > 0, "the variant without an agent file runs the default")
+	})
+
 	t.Run("timeout ends the server process tree", func(t *testing.T) {
 		if runtime.GOOS != "linux" {
 			t.Skip("process scan through /proc")
