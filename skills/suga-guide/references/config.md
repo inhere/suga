@@ -344,7 +344,7 @@ suga config list             # one line per key: `key = value  (source)`, in a s
 suga config path             # home/config/.env/source
 ```
 
-- `list` starts with `# config file: <path>` (plus `# env file: <path>` when a `.env` exists) and prints one line per key; the source (`config`, `default`, `env:NAME`; `config:<path>` for a value from another file) is at the end. Problems are marked with a `! ` prefix (colored on a terminal unless `NO_COLOR` is set) and counted in a final `# problems: N` line; the exit code stays 0. A problem is a key in the file that suga does not know (free-form maps such as `headers`, `chat.colors` or `price` are not flagged), a value that fails to read or validate (the error replaces the value; the same error is printed once), or a legacy section such as `llm:`. `get` output is unchanged.
+- `list` starts with `# config file: <path>` (plus `# env file: <path>` when a `.env` exists) and prints one line per key; the source (`config`, `default`, `env:NAME`; `config:<path>` for a value from another file) is at the end. Problems are marked with a `! ` prefix (colored on a terminal unless `NO_COLOR` is set) and counted by cause in a final `# problems: N` line (with `(M keys affected)` when one cause flags several keys); the exit code stays 0. A problem is a key in the file that suga does not know (free-form maps such as `headers`, `chat.colors` or `price` are not flagged), a value that fails to read or validate (the error replaces the value; the same error is printed once), or a legacy section such as `llm:`. `get` output is unchanged.
 
 ```
 # config file: /home/me/.suga/config.yaml
