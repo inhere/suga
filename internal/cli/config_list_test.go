@@ -65,6 +65,8 @@ func TestConfigListCompact(t *testing.T) {
 		assert.StrContains(t, out, "! agents.enabled = error:")
 		assert.StrContains(t, out, "soon")
 		assert.StrContains(t, out, "! agents.timeout = same error as agents.enabled")
+		// One bad value is one problem, however many keys share its reader.
+		assert.Eq(t, 1, len(regexp.MustCompile(`(?m)^# problems: 1 \(\d+ keys affected\)$`).FindAllString(out, -1)))
 		assert.StrContains(t, out, "  transcripts = true  (default)")
 	})
 

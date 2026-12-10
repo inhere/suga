@@ -26,6 +26,9 @@ type configListLine struct {
 	key     string
 	text    string // the text after "key = " (value and source) or the note
 	problem bool
+	// repeat marks a row that points back to an error already printed: it is
+	// flagged but not counted as another problem.
+	repeat bool
 }
 
 func runConfigList(in io.Reader, out io.Writer, c *capp.Cmd) error {
@@ -68,12 +71,15 @@ func runConfigList(in io.Reader, out io.Writer, c *capp.Cmd) error {
 	}
 	sort.Strings(sorted)
 
-	problems := 0
+	// problems counts distinct causes; affected counts every flagged row (a
+	// shared failure flags many keys but is one problem to fix).
+	problems, affected := 0, 0
 	// A shared failure (one bad value or a legacy section) makes every key of
 	// the same reader fail with the same text: print it once, then point back.
 	seen := make(map[string]string)
 	if legacyErr != nil {
 		problems++
+		affected++
 		seen[legacyErr.Error()] = "legacy"
 		line := configListLine{key: "legacy", text: legacyErr.Error(), problem: true}
 		if err := writeConfigListLine(out, paint, line); err != nil {
@@ -83,7 +89,10 @@ func runConfigList(in io.Reader, out io.Writer, c *capp.Cmd) error {
 	for _, key := range sorted {
 		line := configListEntry(tr, key, configPath, seen)
 		if line.problem {
-			problems++
+			affected++
+			if !line.repeat {
+				problems++
+			}
 		}
 		if err := writeConfigListLine(out, paint, line); err != nil {
 			return err
@@ -96,6 +105,7 @@ func runConfigList(in io.Reader, out io.Writer, c *capp.Cmd) error {
 			continue
 		}
 		problems++
+		affected++
 		line := configListLine{key: key, text: cliText(tr, "cli.config.list.unknown_key"), problem: true}
 		if err := writeConfigListLine(out, paint, line); err != nil {
 			return err
@@ -103,6 +113,9 @@ func runConfigList(in io.Reader, out io.Writer, c *capp.Cmd) error {
 	}
 	if problems > 0 {
 		summary := "# " + cliText(tr, "cli.config.list.problems", map[string]any{"count": problems})
+		if affected > problems {
+			summary = "# " + cliText(tr, "cli.config.list.problems_affected", map[string]any{"count": problems, "affected": affected})
+		}
 		if _, err := fmt.Fprintln(out, paint(color.Yellow, summary)); err != nil {
 			return err
 		}
@@ -117,7 +130,7 @@ func configListEntry(tr i18n.Translator, key, configPath string, seen map[string
 	if err != nil {
 		text := oneLine(strings.TrimPrefix(err.Error(), "validate "+key+": "))
 		if first, dup := seen[text]; dup {
-			return configListLine{key: key, text: cliText(tr, "cli.config.list.same_error", map[string]any{"key": first}), problem: true}
+			return configListLine{key: key, text: cliText(tr, "cli.config.list.same_error", map[string]any{"key": first}), problem: true, repeat: true}
 		}
 		seen[text] = key
 		return configListLine{key: key, text: cliText(tr, "cli.config.list.read_error", map[string]any{"error": text}), problem: true}
