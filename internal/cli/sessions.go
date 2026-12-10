@@ -92,17 +92,33 @@ type sessionRow struct {
 	Origin string `json:"origin,omitempty"`
 }
 
-func runSessions(ctx context.Context, out, errOut io.Writer, opts sessionsOptions, now time.Time) error {
+// sessionListing is the filtered, newest-first result of listSessionRows plus
+// what the printers need to explain it.
+type sessionListing struct {
+	rows []sessionRow
+	// total counts the matches before opts.limit cut the list.
+	total int
+	// here is the normalized current directory (set in the default scope).
+	here         string
+	sameDirScope bool
+	// otherDirs counts the sessions the default scope hides.
+	otherDirs int
+}
+
+// listSessionRows builds the rows `suga session list` shows: scope, origin,
+// time, keyword and exclusion filters applied, newest first, cut to opts.limit.
+// The resume picker reuses it so both agree on what a keyword matches.
+func listSessionRows(ctx context.Context, opts sessionsOptions, now time.Time) (sessionListing, error) {
 	var from, to time.Time
 	var err error
 	if opts.since != "" {
 		if from, err = parseWhen(opts.since, now); err != nil {
-			return fmt.Errorf("--since: %w", err)
+			return sessionListing{}, fmt.Errorf("--since: %w", err)
 		}
 	}
 	if opts.until != "" {
 		if to, err = parseWhen(opts.until, now); err != nil {
-			return fmt.Errorf("--until: %w", err)
+			return sessionListing{}, fmt.Errorf("--until: %w", err)
 		}
 	}
 	// Default scope (no --cwd, no --all): the current directory and only it.
@@ -112,23 +128,23 @@ func runSessions(ctx context.Context, out, errOut io.Writer, opts sessionsOption
 	cwd = opts.cwd
 	if cwd == "." {
 		if cwd, err = os.Getwd(); err != nil {
-			return err
+			return sessionListing{}, err
 		}
 	}
 	if sameDirScope {
 		if here, err = os.Getwd(); err != nil {
-			return err
+			return sessionListing{}, err
 		}
 		here = personal.NormalizeDir(here)
 	}
 	repo, err := openCoreStore()
 	if err != nil {
-		return err
+		return sessionListing{}, err
 	}
 	defer repo.Close()
 	all, err := repo.ListSessions(ctx)
 	if err != nil {
-		return err
+		return sessionListing{}, err
 	}
 	// Keywords match the session's own fields, or its conversation (the
 	// ledger index; the first snippet is shown). A leading ! excludes a term.
@@ -138,7 +154,7 @@ func runSessions(ctx context.Context, out, errOut io.Writer, opts sessionsOption
 	if len(includeTerms) > 0 {
 		hits, err := repo.SearchEntries(ctx, store.EntrySearch{Query: includeQuery, Limit: 100, IncludeAgents: opts.agents})
 		if err != nil {
-			return err
+			return sessionListing{}, err
 		}
 		for _, h := range hits {
 			if _, seen := snippets[h.SessionID]; !seen {
@@ -150,7 +166,7 @@ func runSessions(ctx context.Context, out, errOut io.Writer, opts sessionsOption
 	for _, term := range excludeTerms {
 		hits, err := repo.SearchEntries(ctx, store.EntrySearch{Query: term, Limit: 100, IncludeAgents: opts.agents})
 		if err != nil {
-			return err
+			return sessionListing{}, err
 		}
 		for _, h := range hits {
 			excluded[h.SessionID] = true
@@ -242,6 +258,15 @@ func runSessions(ctx context.Context, out, errOut io.Writer, opts sessionsOption
 	if opts.limit > 0 && len(rows) > opts.limit {
 		rows = rows[:opts.limit]
 	}
+	return sessionListing{rows: rows, total: total, here: here, sameDirScope: sameDirScope, otherDirs: otherDirs}, nil
+}
+
+func runSessions(ctx context.Context, out, errOut io.Writer, opts sessionsOptions, now time.Time) error {
+	listing, err := listSessionRows(ctx, opts, now)
+	if err != nil {
+		return err
+	}
+	rows, total, here, sameDirScope, otherDirs := listing.rows, listing.total, listing.here, listing.sameDirScope, listing.otherDirs
 	if opts.asJSON {
 		if rows == nil {
 			rows = []sessionRow{}
