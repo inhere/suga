@@ -130,6 +130,19 @@ func TestRunChild(t *testing.T) {
 		assert.Eq(t, StopMaxTokens, res.Stop)
 		assert.Eq(t, "so far: Bar calls Foo", res.Report)
 	})
+	t.Run("a child that never answers stops one call past max_steps", func(t *testing.T) {
+		withParentMeter(t)
+		runner, prov := child(t, func(c *Config) { c.MaxSteps = 3 }, func(n int, _ *agentcore.GenerateRequest) (*agentcore.GenerateResult, error) {
+			res, err := toolUsing("c"+strings.Repeat("x", n), 100, 10)
+			res.Content = "partial so far"
+			return res, err
+		})
+		res, err := RunChild(ctx, runner, req)
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, StopMaxSteps, res.Stop)
+		assert.Eq(t, "partial so far", res.Report)
+		assert.True(t, len(prov.reqs) <= 4) // the cap plus the wrap-up call, never unbounded
+	})
 	t.Run("a text-less wrap-up it ignores reports the runtime notice", func(t *testing.T) {
 		withParentMeter(t)
 		// The same reply every time: tool calls, never any text.
