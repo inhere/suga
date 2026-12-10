@@ -58,13 +58,13 @@ func rulesDocBlocks(t *testing.T) map[string][]string {
 // rulesDocKind maps a rules.md section heading to the block's rule kind.
 func rulesDocKind(heading string) string {
 	switch {
-	case strings.Contains(heading, "审批"):
+	case strings.Contains(heading, "Approval rules"):
 		return "approval"
-	case strings.Contains(heading, "输出整理"):
+	case strings.Contains(heading, "Output rules"):
 		return "output"
-	case strings.Contains(heading, "收工检查"):
+	case strings.Contains(heading, "Completion-check rules"):
 		return "nudge"
-	case strings.Contains(heading, "语言规则"):
+	case strings.Contains(heading, "Language rules"):
 		return "lang"
 	default:
 		return ""

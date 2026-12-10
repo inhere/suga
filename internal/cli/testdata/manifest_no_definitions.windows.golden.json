@@ -258,8 +258,8 @@
       "limit_bytes": 8192
     },
     "skills": {
-      "bytes": 294,
-      "tokens": 82,
+      "bytes": 295,
+      "tokens": 73,
       "limit_bytes": 8192
     },
     "append_prompt": {
