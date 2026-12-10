@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gookit/cliui/interact/backend"
 	"github.com/gookit/goutil/x/assert"
 
 	"github.com/inhere/suga/internal/personal"
@@ -129,4 +130,27 @@ func TestSessionPickLabel(t *testing.T) {
 	r := sessionRow{ID: "s1", Title: "fix  the\nbug", Cwd: "/a/b/c", Pin: "keep"}
 	now := r.UpdatedAt.Add(3 * 60 * 60 * 1e9)
 	assert.Eq(t, "[keep] fix the bug · 3h ago · …/b/c", sessionPickLabel(r, now))
+}
+
+func TestDecodeKeySequence(t *testing.T) {
+	cases := []struct {
+		name, params string
+		final        byte
+		want         backend.Key
+	}{
+		{"up", "", 'A', backend.KeyUp},
+		{"down (SS3 and CSI alike)", "", 'B', backend.KeyDown},
+		{"shift tab", "", 'Z', backend.KeyShiftTab},
+		{"page down", "6", '~', backend.KeyPageDown},
+		{"delete", "3", '~', backend.KeyDelete},
+		{"unknown is ignored, not Esc", "99", '~', backend.KeyUnknown},
+		{"modified arrow is ignored", "1;5", 'X', backend.KeyUnknown},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ev := decodeKeySequence(c.params, c.final)
+			assert.Eq(t, backend.EventKey, ev.Type)
+			assert.Eq(t, c.want, ev.Key)
+		})
+	}
 }
