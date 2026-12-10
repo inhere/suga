@@ -10,6 +10,7 @@
 
 ### 变更
 
+- `suga config list` 改为紧凑输出：首行 `# config file: <路径>`，每个配置项一行 `key = value  (来源)`（来源为 `config` / `default` / `env:NAME`）；配置文件里 suga 不认识的键、读取失败的值、旧版 `llm:` 段用 `! ` 前缀标出（终端里着色，`NO_COLOR` 关闭），末行 `# problems: N`，单个值出错不再中断整个列表，退出码仍为 0；`config get` 输出不变（`suga-h0rs`）。
 - 内置 skill `suga-guide`（`SKILL.md` 与 `references/*.md`）全文改为英文（issue `suga-ijdu`）：skill 是给 AI 读的；程序实际输出的中文（如 `[收工检查]`）保持原文，README 的链接锚点与 `(Chinese)` 标注同步；升级时按释放标记的文件哈希替换未改过的旧文件。
 - 依赖 `gookit/cliui` 升到 v0.5.6（v0.5.6 修复 Windows 上终端宽度读成 0、标签超长时选择列表每次重绘都叠在下面的问题）。v0.5.5：其 readline 后端改为同步、不预读地读按键，交互组件返回后不再占着终端输入；`-r` 会话选择因此直接用 cliui 的后端，删掉 suga 自己的按键读取。
 - 新建会话时自己指定的会话 ID 须为 12–40 个字符（`--session-id`、`run --from` 的新会话、SDK 的 `OpenSession`），字符规则不变（字母、数字、`.`、`_`、`-`）。之前建的任意长度会话照常续接；生成的 ID（15 个字符）、gofer 注入的 uuid（36）与 xhen 的主题会话 ID（33）都在范围内。

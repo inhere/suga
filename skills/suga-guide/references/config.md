@@ -340,8 +340,19 @@ The config commands only maintain the YAML config source and do not modify envir
 suga config get <key>       # effective value and source; sensitive values masked
 suga config set <key> <value>
 suga config unset <key>
-suga config list             # keys, values and sources in a stable order
+suga config list             # one line per key: `key = value  (source)`, in a stable order
 suga config path             # home/config/.env/source
+```
+
+- `list` starts with `# config file: <path>` (plus `# env file: <path>` when a `.env` exists) and prints one line per key; the source (`config`, `default`, `env:NAME`; `config:<path>` for a value from another file) is at the end. Problems are marked with a `! ` prefix (colored on a terminal unless `NO_COLOR` is set) and counted in a final `# problems: N` line; the exit code stays 0. A problem is a key in the file that suga does not know (free-form maps such as `headers`, `chat.colors` or `price` are not flagged), a value that fails to read or validate (the error replaces the value; the same error is printed once), or a legacy section such as `llm:`. `get` output is unchanged.
+
+```
+# config file: /home/me/.suga/config.yaml
+  agents.timeout = 10m0s  (default)
+  model = openai/env  (env:SUGA_MODEL)
+  providers.openai.api_key = <set>  (config)
+! bogus_key = unknown key (not read by suga)
+# problems: 1
 ```
 
 - `get` honors the existing precedence of defaults, config file and environment variables; when `SUGA_MODEL` overrides `model` the source `env:SUGA_MODEL` is shown.

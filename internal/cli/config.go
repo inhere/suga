@@ -6,11 +6,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	goccyyaml "github.com/goccy/go-yaml"
-	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/cflag/capp"
 	appconfig "github.com/inhere/suga/internal/config"
 )
@@ -126,23 +124,6 @@ func runConfigUnset(in io.Reader, out io.Writer, c *capp.Cmd) error {
 	return err
 }
 
-func runConfigList(in io.Reader, out io.Writer, c *capp.Cmd) error {
-	if len(c.RemainArgs()) != 0 {
-		return configInputError("usage: suga config list")
-	}
-	keys := configListKeys()
-	for _, key := range keys {
-		value, err := appconfig.ReadConfigValue(key)
-		if err != nil {
-			return fmt.Errorf("read %s: %w", key, err)
-		}
-		if err := writeConfigValue(out, value); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func runConfigPath(in io.Reader, out io.Writer, c *capp.Cmd) error {
 	if len(c.RemainArgs()) != 0 {
 		return configInputError("usage: suga config path")
@@ -240,50 +221,22 @@ func editConfig(path, key string, value any, unset bool) (appconfig.ConfigWriteR
 	return result, nil
 }
 
-func configListKeys() []string {
-	keys := make(map[string]struct{})
-	for _, descriptor := range appconfig.KnownConfigKeys() {
-		keys[descriptor.Pattern] = struct{}{}
-	}
-	collectConfigKeys(gkconfig.Data(), nil, keys)
-	out := make([]string, 0, len(keys))
-	for key := range keys {
-		out = append(out, key)
-	}
-	sort.Strings(out)
-	return out
-}
-
-// collectConfigKeys adds only registered leaves. It also visits mapping nodes,
-// allowing dynamic provider/model fields while ignoring arbitrary YAML keys.
-func collectConfigKeys(value any, prefix []string, keys map[string]struct{}) {
-	if len(prefix) > 0 {
-		key := strings.Join(prefix, ".")
-		if _, err := appconfig.MatchConfigKey(key); err == nil {
-			keys[key] = struct{}{}
-		}
-	}
-	mapping, ok := value.(map[string]any)
-	if !ok {
-		return
-	}
-	for key, child := range mapping {
-		collectConfigKeys(child, append(prefix, key), keys)
-	}
-}
-
 func writeConfigValue(out io.Writer, value appconfig.ResolvedConfigValue) error {
-	formatted := formatConfigValue(value.Value)
-	// hooks.commands is a list of mappings: the default value formatting would
-	// print the Go representation, so the config command renders it as the
-	// single-line flow YAML that `config set` accepts again.
-	if value.Key == "hooks.commands" {
-		formatted = formatHookEntries(value.Value)
-	}
-	if _, err := fmt.Fprintf(out, "%s = %s\nsource = %s\n", value.Key, formatted, formatConfigSource(value)); err != nil {
+	if _, err := fmt.Fprintf(out, "%s = %s\nsource = %s\n", value.Key, formatResolvedValue(value), formatConfigSource(value)); err != nil {
 		return err
 	}
 	return nil
+}
+
+// formatResolvedValue renders one resolved value for get/set/list.
+// hooks.commands is a list of mappings: the default value formatting would
+// print the Go representation, so the config command renders it as the
+// single-line flow YAML that `config set` accepts again.
+func formatResolvedValue(value appconfig.ResolvedConfigValue) string {
+	if value.Key == "hooks.commands" {
+		return formatHookEntries(value.Value)
+	}
+	return formatConfigValue(value.Value)
 }
 
 func formatConfigSource(value appconfig.ResolvedConfigValue) string {
