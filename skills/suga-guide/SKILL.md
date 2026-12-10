@@ -1,29 +1,29 @@
 ---
 name: suga-guide
-description: suga 的安装、配置与使用向导——首次配置（SUGA_HOME、config.yaml、.env 密钥、验证、常见报错）、完整配置项参考、编写或修改 suga 的四种规则文件（审批/输出整理/收工检查/语言，见 references/rules.md）、provider 与模型细节、常用任务（写权限与审批、记忆、MCP、hooks、子 agent 与 agent 定义、后台任务、skills）、接入 gofer。用户问 suga 怎么配/怎么用、要改 suga 的 config.yaml 或规则文件、排查启动报错时读它。
+description: Guide to installing, configuring and using suga — first-time setup (SUGA_HOME, config.yaml, .env secrets, verification, common errors), the full configuration reference, writing or changing suga's four rule files (approval / output / nudge / language, see references/rules.md), provider and model details, common tasks (write permission and approval, memory, MCP, hooks, sub-agents and agent definitions, background tasks, skills), and connecting to gofer. Read it when the user asks how to configure or use suga, wants to change suga's config.yaml or a rule file, or is troubleshooting a startup error.
 ---
 
-# suga 配置与使用向导
+# suga configuration and usage guide
 
-给模型看的操作向导：用户问 suga 怎么安装、怎么配置、怎么接入 gofer，或要改 suga 的 `config.yaml`、排查配置与启动报错时，按本文件做。
+An operating guide for the model: when the user asks how to install suga, how to configure it, how to connect it to gofer, or wants to change suga's `config.yaml` or troubleshoot configuration and startup errors, follow this file.
 
-## 铁律（先读）
+## Ground rules (read first)
 
-- suga **只读** `$SUGA_HOME/config.yaml` 和 `$SUGA_HOME/.env`，`SUGA_HOME` 默认 `~/.suga`。工作目录里的 `config.yaml` / `.env` 属于用户的项目，suga 从不读取——要改配置就改 `$SUGA_HOME` 下的那两个文件，不要在项目目录里放一份。
-- 密钥只写在 `$SUGA_HOME/.env`（或进程环境变量）里，配置文件用 `${VAR}` 引用。**不要把密钥值读出来贴进对话**：不要 `file_read` `.env` 后回显内容，也不要让用户把密钥发给你；只说变量名。密钥由用户自己填时，让他在自己终端里填（例如 `file_write` 写出变量名+占位符，或告诉他用编辑器补上）。
-- 改配置前先确认真实情况，别凭印象：`suga inspect manifest`（生效的模型、思考档位、工具、skills、记忆后端与选择原因、输出上限）、`suga run --help`、`suga inspect manifest --json`。要写或改规则文件时，先读 `references/rules.md` 并用 `suga inspect rules <kind> --builtin` 对照内置模板。本文件里的键名与命令都与当前代码一致；仍拿不准时读 `references/config.md`。
-- 写配置**只增改需要的那几个键**，不要整份重写：用户可能有本文件没列出的配置与注释。
-- 值写错时 suga 是启动失败（不是悄悄用默认值），所以让用户看到真实报错，别猜一个值蒙过去。
+- suga **only reads** `$SUGA_HOME/config.yaml` and `$SUGA_HOME/.env`; `SUGA_HOME` defaults to `~/.suga`. A `config.yaml` / `.env` in the working directory belongs to the user's project and suga never reads it — to change the configuration, edit those two files under `$SUGA_HOME`; do not put a copy in the project directory.
+- Secrets live only in `$SUGA_HOME/.env` (or the process environment); the config file references them with `${VAR}`. **Never read a secret value out and paste it into the conversation**: do not `file_read` `.env` and echo its content, and do not ask the user to send you a secret; mention the variable name only. When the user fills in a secret themselves, have them do it in their own terminal (for example `file_write` the variable name plus a placeholder, or tell them to add it with an editor).
+- Before changing the configuration, confirm the real situation instead of going by impression: `suga inspect manifest` (the effective model, thinking level, tools, skills, memory backend and why it was chosen, output limits), `suga run --help`, `suga inspect manifest --json`. When writing or changing a rule file, first read `references/rules.md` and compare with the built-in template using `suga inspect rules <kind> --builtin`. The key names and commands in this file match the current code; when still unsure, read `references/config.md`.
+- When writing configuration, **add or change only the keys that are needed**; do not rewrite the whole file: the user may have settings and comments this file does not list.
+- A wrongly written value makes suga fail at startup (it does not quietly fall back to a default), so let the user see the real error; do not guess a value to get past it.
 
-## 首次配置向导（按顺序做）
+## First-time setup wizard (do it in order)
 
-### 1. 确定 `SUGA_HOME` 并初始化
+### 1. Decide `SUGA_HOME` and initialize
 
-- 默认 `~/.suga`。要换位置，先在启动 suga 的环境里设 `SUGA_HOME`；配置、会话库、记忆、释放的 skills 全跟着走。
-- 运行 `suga init`。它会按需创建 home、带注释的 `config.yaml` 和只含说明注释的 `.env`；已有文件永不覆盖。`suga init --force` 只备份并替换 home 的 `config.yaml`，`.env` 在任何情况下都不改。
-- `version`、`--version` 和帮助命令是纯查询，不会创建 home 或文件。首次运行 `chat`、`run`、`acp`、`config`、`models` 等需配置的命令也会执行同一初始化门控。
+- The default is `~/.suga`. To use another location, first set `SUGA_HOME` in the environment that starts suga; the configuration, session database, memory and released skills all follow it.
+- Run `suga init`. It creates, as needed, the home, a commented `config.yaml` and an `.env` that contains only explanatory comments; existing files are never overwritten. `suga init --force` only backs up and replaces the home's `config.yaml`; `.env` is never changed under any circumstances.
+- `version`, `--version` and help commands are pure queries and do not create the home or any file. The first run of a command that needs configuration, such as `chat`, `run`, `acp`, `config` or `models`, also goes through the same initialization gate.
 
-### 2. 检查路径并编辑配置
+### 2. Check the paths and edit the configuration
 
 ```bash
 suga config path
@@ -31,103 +31,103 @@ suga config get model
 suga models
 ```
 
-- 在 `$SUGA_HOME/.env` 中自己填写 provider 密钥和私有地址；自动生成的文件只有注释，suga 不会替你写入任何值。配置里的 `${VAR}` 引用 `.env` 或进程环境。
-- `language` 控制面向用户的界面文字，取值为 `auto`、`zh`、`en`，默认 `auto`。中文系统默认中文，其他系统默认英文；常见别名会被规范化（如 `en_US` → `en`、`中文` → `zh`）。`SUGA_LANGUAGE` 优先于配置，修改后重启生效；用 `suga inspect manifest` 查看实际语言与来源。当前界面文字支持中英文，部分给模型看的提示仍是中文，后续阶段再处理。
-- `suga config set <key> <value>`、`unset <key>` 修改已支持的非密钥键；`get`/`list` 显示生效值、来源并遮罩敏感值，`path` 显示 home、配置、`.env` 和当前来源。
-- `SUGA_CONFIG` 指向外部配置时，`config` 命令写该文件，`init --force` 拒绝覆盖它；缺失的显式文件不会被另建 home 配置。Windows 路径按当前 shell 的原生分隔符显示。
-- 需要手工配置时，参考仓库的 [最小上手模板](../../config/onboarding.yaml) 和 [完整字段样例](../../config/config.yaml)，不要把密钥提交到版本库。
+- Fill in the provider secrets and private addresses yourself in `$SUGA_HOME/.env`; the generated file contains only comments, and suga never writes any value for you. A `${VAR}` in the configuration refers to `.env` or the process environment.
+- `language` controls the user-facing interface text; the values are `auto`, `zh`, `en`, default `auto`. Chinese systems default to Chinese and other systems default to English; common aliases are normalized (for example `en_US` → `en`, `中文` → `zh`). `SUGA_LANGUAGE` takes precedence over the configuration, and a change takes effect after a restart; use `suga inspect manifest` to see the actual language and its source. The interface text currently supports Chinese and English; some prompts meant for the model are still in Chinese and will be handled in a later phase.
+- `suga config set <key> <value>` and `unset <key>` change the supported non-secret keys; `get`/`list` show the effective value and its source and mask sensitive values, and `path` shows the home, the configuration, `.env` and the current source.
+- When `SUGA_CONFIG` points at an external configuration, the `config` commands write that file and `init --force` refuses to overwrite it; a missing explicit file is not replaced by a newly created home configuration. Windows paths are shown with the native separator of the current shell.
+- When you need to configure by hand, refer to the repository's [minimal onboarding template](../../config/onboarding.yaml) and [full field sample](../../config/config.yaml), and do not commit secrets to version control.
 
-### 3. 写 `$SUGA_HOME/config.yaml`（无二进制时的手工备选）
+### 3. Write `$SUGA_HOME/config.yaml` (manual fallback when there is no binary)
 
-如果无法运行 `suga init`，可以手工创建最小配置：
+If `suga init` cannot be run, create a minimal configuration by hand:
 
 ```yaml
 model: deepseek/deepseek-chat
 ```
 
-完整字段和 provider 选项见 `references/config.md` 与 `references/providers.md`；正常情况下优先让 `suga init` 生成模板，避免复制过时的完整样例。
+For the full fields and provider options see `references/config.md` and `references/providers.md`; normally prefer having `suga init` generate the template, to avoid copying an outdated full sample.
 
-### 4. 密钥写进 `$SUGA_HOME/.env`
+### 4. Put secrets in `$SUGA_HOME/.env`
 
 ```dotenv
-BAILIAN_API_KEY=<密钥>
+BAILIAN_API_KEY=<secret>
 BAILIAN_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
 ```
 
-- `config.yaml` 里的 `${VAR}` 从进程环境或 `$SUGA_HOME/.env`（只读这两个地方）展开。
-- 参看「铁律」：不在对话里回显密钥值；可以让用户自己粘进文件。
-- 也可以不用 `.env`，改为在启动 suga 的进程环境里设这些变量（Gofer server 场景常用）。
+- A `${VAR}` in `config.yaml` is expanded from the process environment or `$SUGA_HOME/.env` (only these two places are read).
+- See the "Ground rules": do not echo secret values in the conversation; the user can paste them into the file themselves.
+- You can also skip `.env` and set these variables in the environment of the process that starts suga (common in the Gofer server scenario).
 
-### 5. 验证
+### 5. Verify
 
 ```bash
-suga run --prompt "只回答 ok 两个字"                   # 单轮，只读
-suga inspect manifest                            # 生效的模型、工具、skills、记忆后端
+suga run --prompt "Answer with just the two letters ok"   # single turn, read-only
+suga inspect manifest                            # effective model, tools, skills, memory backend
 ```
 
-第一条能正常回话即配置完成。想确认发出去的模型 id、思考档位，用 `suga inspect manifest`（主模型一行显示实际发送的 id）。
+If the first command replies normally, the configuration is done. To confirm the model id and thinking level that are sent out, use `suga inspect manifest` (the main model line shows the id actually sent).
 
-脚本里反复用同一个会话做短对话时，加 `--session-id <id> --clear-ctx`：本轮在该会话上新开一个空分段（不带历史与交接包，清空计划与已加载的延迟工具，规则、append prompt、模型不变，旧消息仍可检索）；stream-json 的 `turn_end`/`result` 带 `context.est_tokens`/`window`/`ratio`，可据此判断上下文有多满。
+To reuse the same session for repeated short conversations in a script, add `--session-id <id> --clear-ctx`: this turn opens a new empty segment on that session (no history and no handoff package; the plan and the loaded deferred tools are cleared; rules, append prompt and model are unchanged; old messages remain searchable). The `turn_end`/`result` events of stream-json carry `context.est_tokens`/`window`/`ratio`, from which you can tell how full the context is.
 
-### 6. 常见报错怎么处理
+### 6. How to handle common errors
 
-| 报错 / 现象 | 原因与处理 |
+| Error / symptom | Cause and fix |
 |---|---|
-| `model is not configured; set \`model: <provider>/<model>\`` | `model` 没写、为空，或被空串 `SUGA_MODEL` 覆盖。补上 `model: <provider>/<model>`。 |
-| `SUGA_PROVIDER is no longer supported` | 旧配置残留：删掉 `SUGA_PROVIDER`，改用 `SUGA_MODEL=<provider>/<model>` 或 `model:`。 |
-| 启动报 `llm` 相关错误 | 旧的 `llm:` 段已移除，存在就启动失败；改成 `model:` + `providers:`（对照 `references/providers.md` 的「从旧配置迁移」）。 |
-| provider 未定义 / 模型报 unknown provider | `model` 的前缀写错，或 `providers:` 下没有这个 id（注意缩进、大小写）。 |
-| 401 / 403 / `invalid api key` | `.env` 里没有该变量、变量名与 `${VAR}` 不一致，或密钥确实无效。检查变量名拼写，再看密钥类别是否与该 provider 匹配。 |
-| 404 / `model not found` | `base_url` 多写或漏写版本段（`/v1`、`/chat/completions`）；模型 id 与上游不一致时用 `providers.<id>.models.<model>.model_id` 指定请求里发的 id。 |
-| 连接超时 / 连不上 | `base_url` 不可达或需要代理。注意 `tools.web_fetch.proxy` 只管 `web_fetch`，不影响模型请求。 |
-| 上下文被过早分段，或模型报 token 超限 | 上下文窗口判断不对：写 `providers.<id>.models.<model>.context_window`（或 `providers.<id>.context_window`）。 |
-| `tools.allow_write must be a boolean` / `tools.approval must be "ask" or "auto"` / `context.fold_keep must be ...` | 值类型不对，suga 选择启动失败而不是猜。按报错里的键名改正。 |
-| chat 里写文件/执行命令被拒 | chat 需要 `tools.allow_write: true`；`run` 需要 `--allow-write`；ACP 需要会话 mode 为 `default`；`--read-only` 永远优先。 |
+| `model is not configured; set \`model: <provider>/<model>\`` | `model` is missing, empty, or overridden by an empty `SUGA_MODEL`. Add `model: <provider>/<model>`. |
+| `SUGA_PROVIDER is no longer supported` | Leftover from an old configuration: delete `SUGA_PROVIDER` and use `SUGA_MODEL=<provider>/<model>` or `model:` instead. |
+| Startup reports an `llm`-related error | The old `llm:` section has been removed and its presence makes startup fail; change it to `model:` + `providers:` (compare "Migrating from the old configuration" in `references/providers.md`). |
+| Provider not defined / the model reports unknown provider | The prefix of `model` is wrong, or there is no such id under `providers:` (mind indentation and case). |
+| 401 / 403 / `invalid api key` | The variable is not in `.env`, the variable name does not match the `${VAR}`, or the secret really is invalid. Check the spelling of the variable name, then check whether the kind of secret matches that provider. |
+| 404 / `model not found` | `base_url` has an extra or missing version segment (`/v1`, `/chat/completions`); when the model id differs from the upstream, use `providers.<id>.models.<model>.model_id` to specify the id sent in the request. |
+| Connection timeout / cannot connect | `base_url` is unreachable or needs a proxy. Note that `tools.web_fetch.proxy` only governs `web_fetch` and does not affect model requests. |
+| The context is segmented too early, or the model reports a token overrun | The context window is misjudged: write `providers.<id>.models.<model>.context_window` (or `providers.<id>.context_window`). |
+| `tools.allow_write must be a boolean` / `tools.approval must be "ask" or "auto"` / `context.fold_keep must be ...` | The value type is wrong; suga chooses to fail at startup rather than guess. Fix the key named in the error. |
+| Writing a file / running a command in chat is refused | chat needs `tools.allow_write: true`; `run` needs `--allow-write`; ACP needs the session mode to be `default`; `--read-only` always takes precedence. |
 
-## 常用任务怎么做
+## How to do common tasks
 
-### 切换模型与思考档位
+### Switch the model and thinking level
 
-- 临时：`suga run --model <provider>/<model> --prompt ...`；不经过配置文件的默认：`SUGA_MODEL=<provider>/<model>`。
-- 永久：改 `model:`。便宜模型生成摘要：`compact_model:`；主模型失败时依次尝试：`fallback_models:`。
-- 思考档位 `off|minimal|low|medium|high|xhigh|max|auto`：命令行 `--thinking`（只作用于主模型）> `providers.<id>.models.<model>.thinking` > `providers.<id>.thinking`；都不设或 `auto` 时不发送参数，用 provider 默认。`openai` 类型发 `reasoning_effort`，`anthropic` 类型走 extended thinking。细节见 `references/providers.md`。
-- 交互式 `suga chat` 中，输入 `:model` 查看当前 provider/model、thinking、上下文窗口、`max_output_tokens` 与全部已配置模型；输入 `:model <provider>/<model>` 从下一回合切换主模型，模型键支持 Tab 补全。切换保留 `fallback_models`，写入会话元数据并记录 `model_switch` trace；`--resume` 会沿用该模型，除非命令行显式传入 `--model`。只认本地键盘输入。
+- Temporarily: `suga run --model <provider>/<model> --prompt ...`; a default that bypasses the configuration file: `SUGA_MODEL=<provider>/<model>`.
+- Permanently: change `model:`. A cheap model to generate summaries: `compact_model:`; models tried in order when the main model fails: `fallback_models:`.
+- Thinking level `off|minimal|low|medium|high|xhigh|max|auto`: command-line `--thinking` (applies only to the main model) > `providers.<id>.models.<model>.thinking` > `providers.<id>.thinking`; when none is set or the value is `auto`, no parameter is sent and the provider default is used. The `openai` type sends `reasoning_effort`, and the `anthropic` type uses extended thinking. See `references/providers.md` for details.
+- In interactive `suga chat`, type `:model` to see the current provider/model, thinking, context window, `max_output_tokens` and all configured models; type `:model <provider>/<model>` to switch the main model from the next turn, and model keys support Tab completion. The switch keeps `fallback_models`, is written to the session metadata and recorded as a `model_switch` trace; `--resume` keeps that model unless `--model` is passed explicitly on the command line. Only local keyboard input is accepted.
 
-### 开写权限与审批
+### Enable write permission and approval
 
-- **chat**：`tools.allow_write: true` 启用写文件与命令工具（默认 false）。默认 `tools.approval: ask`，每个写/shell 调用前在终端显示完整命令/路径并询问（`y` 允许一次、`a` 本次进程不再问、其他拒绝）；`auto` 不询问。
-- **run**：必须显式 `--allow-write`（不读 `tools.allow_write`，适合任务型 job）；没有逐次确认。
-- **ACP**：由会话 mode 决定（`read_only` / `default`），确认走客户端的 `session/request_permission`（gofer 侧是 `permission_policy`）。
-- `--read-only` 永远优先。想收紧：给用户建议只读模式，而不是关掉审批。
-- 危险递归删除（`rm -r`、`Remove-Item -Recurse` 等指向 `/`、`~`、盘根或工作区及其父目录）在任何模式下都会被拦下，chat 只有手敲 `yes` 才执行。
+- **chat**: `tools.allow_write: true` enables the file-write and command tools (default false). The default `tools.approval: ask` shows the full command/path in the terminal and asks before every write/shell call (`y` allows once, `a` stops asking for this process, anything else denies); `auto` does not ask.
+- **run**: `--allow-write` must be given explicitly (it does not read `tools.allow_write`, which suits task-style jobs); there is no per-call confirmation.
+- **ACP**: decided by the session mode (`read_only` / `default`); confirmation goes through the client's `session/request_permission` (on the gofer side it is `permission_policy`).
+- `--read-only` always takes precedence. To tighten things: suggest the read-only mode to the user rather than turning approval off.
+- Dangerous recursive deletes (`rm -r`, `Remove-Item -Recurse` and the like pointing at `/`, `~`, a drive root, or the workspace and its parent directories) are blocked in every mode, and chat runs one only if you type `yes` by hand.
 
-### 检查点与回滚
+### Checkpoints and rollback
 
-- 默认情况下，`file_write`、`file_edit`、`file_remove` 在写入前把原内容保存到 `$SUGA_HOME/sessions/<session-id>/snapshots/`。快照不进入模型上下文、transcript 或 export；`shell_exec` 的改动不在回滚范围内，`file_remove` 的 7 天回收区语义不变。
-- chat 提示符使用 `:checkpoints` 查看清单，使用 `:undo`、`:undo N` 回滚最近的文件改动，`force` 只覆盖内容冲突；默认会确认，可用 `chat.undo_confirm: false` 关闭。只认本地键盘输入，投递消息不会触发这些命令。
-- CLI 使用 `suga session undo <session> --list [--json]`，或 `suga session undo <session> [--turn <id>|-n <count>] [--force] [--yes] [--json]`。session 支持唯一前缀；非终端破坏性调用必须 `--yes`。该命令不需要 provider，可在没有模型配置时列出或回滚。
-- 默认上限为单次 16 MiB、会话 256 MiB、全局 1 GiB，保留 20 个已完成回合或 7 天。`on_error: deny` 在快照不可靠时拒绝文件 I/O；`continue` 会继续但标为不可恢复。`shell_exec`、cwd/可写附加目录变更、冲突与 `--force` 的安全边界见 README 的回滚章节。
-- 回滚后下一次显式回合会收到 `suga.undo` 事实通知；用 `suga inspect trace <session> --json` 检查 undo 事件和写工具事件的 `attrs.snapshot`。没有 redo，也没有 ACP 内置 undo 命令，但 ACP/run 的文件写操作照常快照。
+- By default, `file_write`, `file_edit` and `file_remove` save the original content to `$SUGA_HOME/sessions/<session-id>/snapshots/` before writing. Snapshots do not enter the model context, the transcript or the export; changes made by `shell_exec` are outside the rollback scope, and the semantics of the 7-day recycle area of `file_remove` are unchanged.
+- At the chat prompt, use `:checkpoints` to see the list and `:undo` or `:undo N` to roll back the latest file changes; `force` overrides only content conflicts. It asks for confirmation by default, which `chat.undo_confirm: false` turns off. Only local keyboard input is accepted; a delivered message does not trigger these commands.
+- From the CLI, use `suga session undo <session> --list [--json]`, or `suga session undo <session> [--turn <id>|-n <count>] [--force] [--yes] [--json]`. The session accepts a unique prefix; a destructive call without a terminal must pass `--yes`. The command does not need a provider, so it can list or roll back even when no model is configured.
+- The default limits are 16 MiB per snapshot, 256 MiB per session and 1 GiB globally, keeping 20 completed turns or 7 days. `on_error: deny` refuses file I/O when snapshots are unreliable; `continue` proceeds but marks the change as unrecoverable. The safety boundaries for `shell_exec`, cwd / writable additional-directory changes, conflicts and `--force` are in the rollback chapter of the README.
+- After a rollback, the next explicit turn receives a `suga.undo` fact notice; use `suga inspect trace <session> --json` to check the undo events and `attrs.snapshot` on the write-tool events. There is no redo and no built-in ACP undo command, but file writes in ACP/run are still snapshotted as usual.
 
-### chat 输入历史与快捷键
+### chat input history and shortcuts
 
-- chat 默认把本地键入（包括 `!` 命令）写入 `$SUGA_HOME/history.jsonl`，每行含时间、工作区和脱敏后的文本；`chat.history: false` 可关闭，`chat.history_size` 默认 1000。投递消息不会写入。
-- `Up`/`Down` 浏览历史，默认只翻当前项目的条目（`chat.history_scope`，`project|all`，默认 `project`；项目即所在 git 仓库根；`all` 时当前项目优先、翻完再翻其他项目）；`Ctrl+R` 反查在与翻动相同的历史范围里进行，Enter 采用、Ctrl+G/Esc 取消。行首 `:` 命令以及 `:add-dir` / `:rm-dir` 后的目录支持 Tab 补全。
+- By default chat writes local input (including `!` commands) to `$SUGA_HOME/history.jsonl`, each line holding the time, the workspace and the redacted text; `chat.history: false` turns it off, and `chat.history_size` defaults to 1000. Delivered messages are not written.
+- `Up`/`Down` browse the history, by default only the entries of the current project (`chat.history_scope`, `project|all`, default `project`; the project is the git repository root it is in; with `all` the current project comes first and the other projects follow once it is exhausted); `Ctrl+R` reverse search works over the same history scope as the browsing, Enter accepts and Ctrl+G/Esc cancels. Tab completion works for a `:` command at the start of the line and for the directory after `:add-dir` / `:rm-dir`.
 
-### chat 里直接执行本地命令（`!` / `!!`）
+### Run a local command directly in chat (`!` / `!!`)
 
-- 在提示符处输入 `!<命令>`：chat 直接在本地 shell 里执行（与模型的 `shell_exec` 同一个 shell、工作目录与环境），输出实时打印在终端，不调用模型、不开始回合、不进会话上下文；非零退出码、超时（`tools.shell_timeout_max`）或被你终止会各提示一行。
-- `!!<命令>`：同样执行，并把“命令 + 退出码 + 输出（按工具输出那套规则精简、截断）”附在下一条消息之前发给模型；多个 `!!` 按顺序累积，chat 退出时未发送的丢弃。
-- 执行中 `Ctrl-C` / `Esc` 只终止该命令（连同进程树），chat 留在提示符；回合进行中在 `↳ ` 输入行输入的 `!…` 不执行，该行退回输入行。
-- 只认本地键盘：`suga send`/gofer 投递、`--steer`、Stop hook 回复里以 `!` 开头的文本一律按普通消息。由本人键入，因此不走审批、不做危险命令拦截，`--read-only` 会话同样可用（该模式只限制模型的工具）。每次执行在 trace 里记一条 `local_command`。
+- Type `!<command>` at the prompt: chat runs it directly in the local shell (the same shell, working directory and environment as the model's `shell_exec`), the output is printed live in the terminal, the model is not called, no turn starts, and nothing enters the session context; a non-zero exit code, a timeout (`tools.shell_timeout_max`) or you terminating it each gets one notice line.
+- `!!<command>`: runs the same way, and attaches "command + exit code + output (condensed and truncated by the tool-output rules)" before the next message sent to the model; several `!!` accumulate in order, and any not yet sent are discarded when chat exits.
+- While it runs, `Ctrl-C` / `Esc` terminates only that command (with its process tree) and chat stays at the prompt; a `!…` typed on the `↳ ` input line during a turn is not run, and that line goes back to the input line.
+- Only local keyboard input counts: text starting with `!` in `suga send`/gofer deliveries, `--steer` and Stop hook replies is always treated as an ordinary message. Because it is typed by the user, it bypasses approval and the dangerous-command block, and it also works in a `--read-only` session (that mode restricts only the model's tools). Each run is recorded as a `local_command` in the trace.
 
-### 长期记忆（memory）
+### Long-term memory (memory)
 
-- 范围与后端：`memory.user.backend`（`files` / `exec`）、`memory.project.backend`（`files` / `gofer` / `exec`）。`exec` 必须同时配 `memory.<scope>.command`（可选 `.args`、`.timeout_sec`）。
-- 不设 `memory.project.backend` 时的自动选择顺序：仓库根有 `MEMORY.md` → `files`（仓库模式，条目在 `.suga/memory/`）；否则仓库根有 `.gofer/tracker` → `gofer`；否则 `$SUGA_HOME/projects/<key>/memory` 的 `files`。`suga inspect manifest` 显示选了哪个与原因。
-- 写入开关：`memory.write: off` 让 memory 工具只读；`memory.write_tainted: ask|judge|deny|allow` 决定读过外部内容（网页、MCP、会话检索等）的会话写记忆时如何处理：`judge` 只在 chat（非 `trust` 档）里先让判断模型判断新增记忆，有把握就直接写入、否则询问；改写、删除、逐字照抄外部内容以及 ACP / `run` 下与 `ask` 相同，需要先配 `models.decision`。放宽前先跟用户说明影响。
+- Scopes and backends: `memory.user.backend` (`files` / `exec`), `memory.project.backend` (`files` / `gofer` / `exec`). `exec` must be configured together with `memory.<scope>.command` (optionally `.args`, `.timeout_sec`).
+- The automatic selection order when `memory.project.backend` is not set: a `MEMORY.md` at the repository root → `files` (repository mode, entries in `.suga/memory/`); otherwise a `.gofer/tracker` at the repository root → `gofer`; otherwise `files` under `$SUGA_HOME/projects/<key>/memory`. `suga inspect manifest` shows which was chosen and why.
+- Write switches: `memory.write: off` makes the memory tool read-only; `memory.write_tainted: ask|judge|deny|allow` decides how a session that has read external content (web pages, MCP, session search and so on) is handled when it writes memory: `judge` applies only in chat (not at the `trust` level) and first has the judge model assess the new memory, writing it directly when it is confident and asking otherwise; rewriting, deleting, copying external content verbatim, and ACP / `run` are the same as `ask`, and `models.decision` must be configured first. Explain the impact to the user before relaxing it.
 
-### MCP 服务
+### MCP servers
 
 ```yaml
 mcp:
@@ -140,74 +140,74 @@ mcp:
   # call_timeout_sec: 120
 ```
 
-- 一次性的 Claude 风格配置：`suga run --mcp-config <file.json>`（文件形如 `{"mcpServers":{"gofer":{"command":"gofer","args":["mcp"]}}}`）。
-- 放行名单：`tools.auto_allow`（普通运行）、`tools.read_only_allow`（`--read-only` 时只认它，条目必须写成 `server/toolglob`）。**两个都为空时所有 MCP 调用都被拒绝**，这是最常见的“MCP 工具不生效”原因。
-- MCP 子进程会继承启动环境，但 `*_API_KEY` / `*_AUTH_TOKEN` 及 suga 自己读的 LLM 密钥变量被剔除；需要时在各 server 的 `env` 里显式给。
-- 工具很多时 `tools.deferred`（默认 `auto`）延迟加载 schema，模型用 `tool_search` 取回。
+- One-off Claude-style configuration: `suga run --mcp-config <file.json>` (the file looks like `{"mcpServers":{"gofer":{"command":"gofer","args":["mcp"]}}}`).
+- Allow lists: `tools.auto_allow` (normal runs) and `tools.read_only_allow` (the only one honored with `--read-only`; entries must be written as `server/toolglob`). **When both are empty, every MCP call is refused**, which is the most common reason for "the MCP tool has no effect".
+- MCP child processes inherit the startup environment, but `*_API_KEY` / `*_AUTH_TOKEN` and the LLM secret variables suga itself reads are stripped; give them explicitly in each server's `env` when needed.
+- With many tools, `tools.deferred` (default `auto`) defers loading the schemas, and the model fetches them back with `tool_search`.
 
-### hooks（仅 chat）
+### hooks (chat only)
 
-- 不设 `hooks.command` 就不启用 hooks；`SUGA_HOOKS=off` 整体关闭（Gofer job 环境里就是这么设的）。
+- Without `hooks.command`, hooks are not enabled; `SUGA_HOOKS=off` turns them all off (this is how the Gofer job environment sets it).
 
 ```yaml
 hooks:
   command: [gofer, hook, generic, --agent, suga]
   timeout_ms: 3000
-  # stop_args: [--wait, "7140"]     # 只追加到 Stop；必须与 stop_wait_sec 同时配
+  # stop_args: [--wait, "7140"]     # appended to Stop only; must be configured together with stop_wait_sec
   # stop_wait_sec: 7140
-  # stop_background: true           # Stop 作为后台任务跑，不被打字打断
+  # stop_background: true           # Stop runs as a background task and is not interrupted by typing
   # post_tool_use: {tools: ["*shell*", "*exec*"], name: shell}
-  # pre_tool_use: {tools: [shell_exec, file_edit]}   # 执行前发 PreToolUse，可拒绝或改写参数
+  # pre_tool_use: {tools: [shell_exec, file_edit]}   # send PreToolUse before execution; it may deny or rewrite the arguments
 ```
 
-- 事件在 stdin 上一行一个 JSON；`hooks.post_tool_use.tools` 不配则不发送 PostToolUse，`hooks.pre_tool_use.tools` 不配则不发送 PreToolUse。
-- PreToolUse 的三条硬规则：hook 改写参数后重走审批（审批看到的是新参数）；hook 超时、失败、回答不可解析或宿主 hook panic 一律按拒绝执行（fail closed，理由进 trace）；hook 的 allow 不绕过审批模式（read_only、规则 deny、受保护路径照旧）。详见 `references/tools.md`。
+- Events are one JSON per line on stdin; PostToolUse is not sent unless `hooks.post_tool_use.tools` is configured, and PreToolUse is not sent unless `hooks.pre_tool_use.tools` is configured.
+- Three hard rules for PreToolUse: after a hook rewrites the arguments, approval runs again (approval sees the new arguments); a hook timeout, failure, unparsable answer or host hook panic is always executed as a denial (fail closed, the reason goes into the trace); a hook's allow does not bypass the approval mode (read_only, rule deny and protected paths apply as before). See `references/tools.md` for details.
 
-### 子 agent 与后台任务
+### Sub-agents and background tasks
 
-- 子 agent（`agent` 工具）：`agents.enabled: false` 不注册；`agents.model` 让子 agent 跑更便宜的模型（写法同 `model`，裸 id 用主模型 provider）；上限 `agents.max_steps`(30)、`agents.max_tokens`(400000)、`agents.timeout`(10m)。`explore`、`research`、`fork` 只读；写模式下另有 `type: worker`（可写子 agent：能写文件、执行命令，用 `cwd` 指定工作区根，受保护的 `agents.worker`（默认 true）控制，chat / ACP `default` / SDK `AllowWrite` 才有，`run` 没有）。子 agent 都不能再派子 agent。
-- 后台任务：`shell_exec` 传 `background: true`（写模式）或 `agent` 传 `background: true`（任何模式）；`tasks.max_running`(4)、`tasks.max_duration`(2h)、`tasks.max_output_bytes`(64MiB)、`tasks.wake_on_exit`(true，chat 里任务结束会唤醒空闲提示符)。
-- 前台 `shell_exec` 默认运行超过 `tools.shell_background_after`（默认 `120s`）会转成后台任务，已产生的输出会随工具结果返回，并明确给出任务 id；任务完成后通过现有通知机制唤醒模型。设置为 `0` 可关闭，`tools.shell_timeout_max` 仍会终止超过硬上限的任务。
-- 资源限制（`tools.shell_limits`）：每次 `shell_exec` 与它整棵进程树默认受 `memory`（`4GiB`）与 `processes`（`256`）限制，可选 `cpu_time`；`0` 关闭单项、`off: true` 全关。超限时结果里会明确写出「超出 suga 的资源限制」，不是沙箱（详见 `references/tools.md`）。
+- Sub-agents (the `agent` tool): `agents.enabled: false` does not register it; `agents.model` lets sub-agents run a cheaper model (written like `model`; a bare id uses the main model's provider); limits `agents.max_steps`(30), `agents.max_tokens`(400000), `agents.timeout`(10m). `explore`, `research` and `fork` are read-only; in write mode there is also `type: worker` (a writable sub-agent: it can write files and run commands, uses `cwd` to specify the workspace root, is controlled by the protected `agents.worker` (default true), and exists only in chat / ACP `default` / SDK `AllowWrite`, not in `run`). No sub-agent can dispatch another sub-agent.
+- Background tasks: pass `background: true` to `shell_exec` (write mode) or to `agent` (any mode); `tasks.max_running`(4), `tasks.max_duration`(2h), `tasks.max_output_bytes`(64MiB), `tasks.wake_on_exit`(true; in chat a task finishing wakes an idle prompt).
+- A foreground `shell_exec` that runs longer than `tools.shell_background_after` (default `120s`) is by default turned into a background task; the output produced so far is returned with the tool result, with the task id stated explicitly; when the task completes, the model is woken through the existing notification mechanism. Set `0` to turn it off; `tools.shell_timeout_max` still terminates a task that exceeds the hard limit.
+- Resource limits (`tools.shell_limits`): each `shell_exec` and its whole process tree is by default limited by `memory` (`4GiB`) and `processes` (`256`), optionally `cpu_time`; `0` turns off a single item and `off: true` turns them all off. When a limit is exceeded the result states 「超出 suga 的资源限制」 (the program's Chinese text, "exceeded suga's resource limit") explicitly; this is not a sandbox (see `references/tools.md`).
 
-### agent 定义（`--agent`）
+### Agent definitions (`--agent`)
 
-- `suga chat|run --agent <name>` 用一份定义收窄会话（只减工具、加只读、换模型、追加提示词），也可写 `.md` 文件路径；`suga agent ls` 列出可用定义。
-- 内置 `architect`、`coder`、`reviewer`（只读）、`supervisor`（调研、计划、派 worker、核对改动清单），启动时释放到 `$SUGA_HOME/agents/`；改那里的文件或在 `<工作区>/.suga/agents/` 放同名定义即可覆盖。
-- 定义格式、查找顺序、续接与派发规则见 `references/tools.md` 的“agent 定义”。
+- `suga chat|run --agent <name>` narrows a session with a definition (only removes tools, adds read-only, changes the model, appends a prompt); it may also be the path of a `.md` file; `suga agent ls` lists the available definitions.
+- Built-in `architect`, `coder`, `reviewer` (read-only) and `supervisor` (research, plan, dispatch workers, check the change list) are released to `$SUGA_HOME/agents/` at startup; edit the files there, or put a definition of the same name in `<workspace>/.suga/agents/`, to override them.
+- The definition format, lookup order, and the continuation and dispatch rules are in the "Agent definitions" section of `references/tools.md`.
 
-### 修改 suga 的规则文件（审批/输出整理/收工检查/语言）
+### Change suga's rule files (approval / output / nudge / language)
 
-- 四种规则文件（`approval-rules.yaml`、`output-rules.yaml`、`nudge-rules.yaml`、`lang-rules.yaml`）的完整字段表、三层顺序与替换语义、完整示例与核对命令都在 `references/rules.md`；被要求加/改规则时先读它，不要凭印象写字段。
-- 模板：`suga inspect rules <kind> --builtin` 打印内置规则原文（照着改最接近的内置条目）；改完用 `suga inspect rules <kind>` 核对生效与来源层（坏文件会出现在 skipped，务必确认为空）。
-- 受保护路径：`$SUGA_HOME` 与 `<workspace>/.suga/` 的写入在 chat/ACP 会先询问、在 run/子 agent 被拒（有意行为）——先把规则内容给用户看，用户同意后再写。
+- The full field tables, the three-layer order and replacement semantics, complete examples and verification commands for the four rule files (`approval-rules.yaml`, `output-rules.yaml`, `nudge-rules.yaml`, `lang-rules.yaml`) are in `references/rules.md`; when asked to add or change a rule, read it first and do not write fields from impression.
+- Template: `suga inspect rules <kind> --builtin` prints the built-in rules verbatim (edit the closest built-in entry); after changing, verify the effect and the source layer with `suga inspect rules <kind>` (a broken file appears under skipped; make sure that is empty).
+- Protected paths: writes to `$SUGA_HOME` and `<workspace>/.suga/` are asked about first in chat/ACP and refused in run / sub-agents (intentional) — show the rule content to the user first and write only after the user agrees.
 
-### skills 与规则文件
+### Skills and rule files
 
-- 加载顺序：`<工作区>/.agents/skills`、`<工作区>/skills` > `$SUGA_HOME/skills` > `~/.agents/skills`，同名先到者胜。
-- `$SUGA_HOME/skills/suga-guide` 就是本 skill：suga 首次运行时释放。目录里的 `.suga-builtin.json` 记录 suga 写了哪些文件及其哈希——用户改过其中任何文件后，升级不再覆盖该目录；没有这个标记的同名目录（用户自己的 skill）永远不动。
-- 自己写一个 skill：目录 + `SKILL.md`，frontmatter 至少 `name`、`description`（描述会截断到 160 字节列进提示词，写清“什么时候用它”），正文写给模型看的步骤。
-- `skills.list_max`(15) 是带描述列出的数量上限，超过后只列工作区 skills（带描述），其余只列名字；`skills.always_load: [名字]` 或 frontmatter `metadata: {always_load: true}` 让正文每次进提示词（每个上限 8000 字节）。
-- 项目规则文件：`rules.file`（默认 `AGENTS.md`，可改 `CLAUDE.md`），每级目录一个，从 Git 根读到 cwd，外加 `$SUGA_HOME/AGENTS.md`；`--no-project-rules` 可跳过（调试用）。
+- Load order: `<workspace>/.agents/skills`, `<workspace>/skills` > `$SUGA_HOME/skills` > `~/.agents/skills`; for the same name the first one wins.
+- `$SUGA_HOME/skills/suga-guide` is this skill: suga releases it on first run. The `.suga-builtin.json` in the directory records which files suga wrote and their hashes — once the user has changed any of those files, an upgrade no longer overwrites the directory; a directory of the same name without this marker (the user's own skill) is never touched.
+- To write a skill yourself: a directory + `SKILL.md`, with frontmatter of at least `name` and `description` (the description is truncated to 160 bytes and listed in the prompt, so state clearly "when to use it"), and a body that is steps written for the model.
+- `skills.list_max`(15) is the upper limit on how many are listed with descriptions; beyond it only the workspace skills are listed (with descriptions) and the rest by name only; `skills.always_load: [name]` or frontmatter `metadata: {always_load: true}` puts the body into the prompt every time (each up to 8000 bytes).
+- Project rule files: `rules.file` (default `AGENTS.md`, may be changed to `CLAUDE.md`), one per directory level, read from the Git root down to the cwd, plus `$SUGA_HOME/AGENTS.md`; `--no-project-rules` skips them (for debugging).
 
-### 接入 gofer
+### Connect to gofer
 
-- 在 Gofer 的 `agents` 下加 `suga`（cli-agent，跑一次性 job）与 `suga-acp`（acp-agent，常驻会话 + 逐次审批）；两种 agent 都用启动它的用户的 `$SUGA_HOME` 配置与密钥。
-- 只读 job 需要在 suga 配置里补 `tools.read_only_allow`，否则 MCP 工具全被拒；job 环境里设 `SUGA_HOOKS=off`。
-- worker（可写子 agent）只在 ACP `default` mode 下出现：权限请求的标题仍是工具名，来源在 `_meta.suga.worker`；后台 worker 的请求要主 agent 用 `task approve` 转交，`permission_policy: off` 时无人审批（与主 agent 相同）。
-- 完整的 `agents.yaml` 示例、送话、观测与升级迁移见 `references/gofer.md`。
+- Under Gofer's `agents`, add `suga` (cli-agent, runs one-off jobs) and `suga-acp` (acp-agent, resident session + per-call approval); both kinds of agent use the `$SUGA_HOME` configuration and secrets of the user who starts them.
+- A read-only job needs `tools.read_only_allow` added to the suga configuration, otherwise all MCP tools are refused; set `SUGA_HOOKS=off` in the job environment.
+- A worker (writable sub-agent) appears only in ACP `default` mode: the title of the permission request is still the tool name, and the source is in `_meta.suga.worker`; a background worker's request must be forwarded by the main agent with `task approve`, and with `permission_policy: off` nobody approves (same as the main agent).
+- A full `agents.yaml` example, message delivery, observation and upgrade migration are in `references/gofer.md`.
 
-## 参考文档（按需读一个）
+## Reference documents (read one as needed)
 
-用 skill 工具读本 skill 目录里的文件：`skill(name="suga-guide", file="references/config.md")`。
+Use the skill tool to read a file in this skill's directory: `skill(name="suga-guide", file="references/config.md")`.
 
-- `references/config.md`：完整配置项参考（全部键、默认值、取值、作用范围）、环境变量、目录布局、命令与常用 flag。
-- `references/providers.md`：provider 与模型细节：类型、兼容适配、地址拼接、`model_id`、上下文窗口、价格、思考档位、`prompt_cache`、模型引用解析、网关示例、从旧配置迁移。
-- `references/gofer.md`：接入 gofer：`agents.yaml` 配置、只读/可写、审批与拒绝语义（含 worker 的 `task approve` 与 `_meta.suga.worker`）、chat 送话、观测命令、升级迁移要点。
-- `references/chat.md`：chat 交互：`:` 本地命令（`:diff`、`:model`、`:add-dir`/`:dirs`、`:help`/`:usage`/`:tasks`）、输入历史与多行输入、插话（steering）与 Esc/Ctrl-C 语义、`!`/`!!` 本地命令、续接预览与崩溃恢复、`suga send` 投递。用户问 chat 里某个按键或命令怎么用时读。
-- `references/tools.md`：工具与权限：工具清单、写权限与审批、`--add-dir` 与越界授权、只读根（依赖/idev-std）、危险删除拦截、大输出外置与输出规则、后台/监听任务、后台 Stop hook、MCP、子 agent、agent 定义（`--agent`）。用户问某个工具能做什么、为什么被拒、怎么放行时读。
-- `references/rules.md`：suga 的四种规则文件（审批、输出整理、收工检查、语言）的完整参考：文件位置与分层、替换语义、逐字段表、每种一个完整示例、核对命令与受保护路径（先给用户看再写）。用户或你要加/改规则文件时读它。
-- `references/sessions.md`：会话、记忆与 skills：续接与交接、换目录续接、分段压缩、中断回合、历史折叠、空闲整理、提示词结构、记忆后端与污染确认、skills 扫描与加载。用户问会话/记忆/skill 行为时读。
-- `references/observability.md`：观测：`suga inspect trace`（各类行、`--analyze` 字段、`--transcript` 的纯文本轨迹与截断规则）、`suga session list`/`stats`/`export`/`gc`、stream-json 的 `usage`/`retry`/`wrap_up`、进程日志与 `SUGA_DEBUG`。排查一次运行、看用量成本时读。
+- `references/config.md`: the full configuration reference (all keys, defaults, values, scope), environment variables, directory layout, commands and common flags.
+- `references/providers.md`: provider and model details: types, compatibility adapters, address joining, `model_id`, context window, price, thinking levels, `prompt_cache`, model reference resolution, gateway examples, migrating from the old configuration.
+- `references/gofer.md`: connecting to gofer: `agents.yaml` configuration, read-only / writable, approval and denial semantics (including the worker's `task approve` and `_meta.suga.worker`), chat message delivery, observation commands, upgrade migration points.
+- `references/chat.md`: chat interaction: `:` local commands (`:diff`, `:model`, `:add-dir`/`:dirs`, `:help`/`:usage`/`:tasks`), input history and multi-line input, steering and Esc/Ctrl-C semantics, `!`/`!!` local commands, resume preview and crash recovery, `suga send` delivery. Read it when the user asks how a key or command in chat works.
+- `references/tools.md`: tools and permissions: the tool list, write permission and approval, `--add-dir` and out-of-bounds authorization, read-only roots (dependencies / idev-std), dangerous-delete blocking, large-output spilling and output rules, background / watch tasks, the background Stop hook, MCP, sub-agents, agent definitions (`--agent`). Read it when the user asks what a tool can do, why something was refused, or how to allow it.
+- `references/rules.md`: the complete reference for suga's four rule files (approval, output, nudge, language): file locations and layering, replacement semantics, per-field tables, one complete example of each, verification commands and protected paths (show the user first, then write). Read it when you or the user need to add or change a rule file.
+- `references/sessions.md`: sessions, memory and skills: resume and handoff, resuming from another directory, segment compaction, interrupted turns, history folding, idle housekeeping, prompt structure, memory backends and taint confirmation, skill scanning and loading. Read it when the user asks about session / memory / skill behavior.
+- `references/observability.md`: observability: `suga inspect trace` (the kinds of lines, the `--analyze` fields, the plain-text trace and truncation rules of `--transcript`), `suga session list`/`stats`/`export`/`gc`, stream-json `usage`/`retry`/`wrap_up`, process logs and `SUGA_DEBUG`. Read it when investigating a run or looking at usage and cost.
 
-只有在需要某个具体键的默认值或取值范围、或要回答“能不能配 X”时再读 `references/config.md`；回答“怎么装、怎么改、报错怎么办”通常上面的向导就够了。
+Read `references/config.md` only when you need the default or value range of a specific key, or to answer "can X be configured"; for "how to install, how to change, what to do about an error", the wizard above is usually enough.

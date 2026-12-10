@@ -13,7 +13,7 @@ One persistent conversation engine serves a terminal CLI (`chat`, one-shot `run`
 
 [Gofer](https://github.com/inhere/gofer) can launch either one and adds jobs, workers, logs and interactive approval on top.
 
-> Full documentation: the built-in skill [suga-guide](skills/suga-guide/SKILL.md) (`references/`, in Chinese).
+> Full documentation: the built-in skill [suga-guide](skills/suga-guide/SKILL.md) (`references/`).
 >
 > Suga unpacks it to `~/.suga/skills/suga-guide/` on first run, so you can ask chat how to configure suga.
 
@@ -89,7 +89,7 @@ suga chat                                         # start an interactive chat in
 - Stopping-too-early check (`agents.nudge`, default `on`) and stall judge (`agents.nudge_judge`) push the model back when a turn ends half done.
 - `suga decide` asks the judge models one single-choice question or score and prints one JSON line.
 
-Details: [references/config.md](skills/suga-guide/references/config.md) (onboarding and configuration commands, Chinese)
+Details: [references/config.md](skills/suga-guide/references/config.md) (onboarding and configuration commands)
 
 ## Chat
 
@@ -100,7 +100,7 @@ Details: [references/config.md](skills/suga-guide/references/config.md) (onboard
 - `!cmd` runs in the local shell without the model; `!!cmd` also attaches the result to your next message.
 - Resume shows the last reply first; `:image <path>` or `Alt+V` attaches a picture to the next message.
 
-Details: [references/chat.md](skills/suga-guide/references/chat.md) (Chinese)
+Details: [references/chat.md](skills/suga-guide/references/chat.md)
 
 ## Configuration
 
@@ -111,7 +111,7 @@ Details: [references/chat.md](skills/suga-guide/references/chat.md) (Chinese)
 - Protected settings (exec, relax, endpoints, judge) change only from a terminal outside suga; chat's banner lists changed keys.
 - `language` sets the UI text (`auto`, `zh`, `en`); [schema/config.schema.json](schema/config.schema.json) gives editors key completion.
 
-Details: [references/config.md](skills/suga-guide/references/config.md) (every key and default), [references/providers.md](skills/suga-guide/references/providers.md) (providers and models) (Chinese)
+Details: [references/config.md](skills/suga-guide/references/config.md) (every key and default), [references/providers.md](skills/suga-guide/references/providers.md) (providers and models)
 
 ## Tools and permissions
 
@@ -123,7 +123,7 @@ Details: [references/config.md](skills/suga-guide/references/config.md) (every k
 - Credential files such as `.env*` are never read; MCP calls are denied until allowed in `tools.auto_allow`.
 - `--add-dir <dir>[:ro|:rw]` adds directories; `shell_exec` with `background: true` runs as a background task.
 
-Details: [references/tools.md](skills/suga-guide/references/tools.md) (Chinese)
+Details: [references/tools.md](skills/suga-guide/references/tools.md)
 
 ## Sub-agents
 
@@ -134,7 +134,7 @@ Details: [references/tools.md](skills/suga-guide/references/tools.md) (Chinese)
 - Limits: `agents.max_steps` (30), `agents.max_tokens` (400000), `agents.timeout` (10m); `agents.model` picks another model.
 - Each call is a child session: `suga session list --agents` lists them, and their usage counts toward the parent.
 
-Details: [references/tools.md#子-agent](skills/suga-guide/references/tools.md#子-agent) (Chinese)
+Details: [references/tools.md#sub-agents](skills/suga-guide/references/tools.md#sub-agents)
 
 ## Agent definitions
 
@@ -145,7 +145,7 @@ Details: [references/tools.md#子-agent](skills/suga-guide/references/tools.md#�
 - `--agent` also takes a definition file: `suga chat --agent ./my-agent.md`; `--resume` reloads it from the recorded path.
 - The `agent` tool can dispatch a definition to a sub-agent (`agent: reviewer`); the sub-agent only ever gets fewer tools.
 
-Details: [references/tools.md#agent-定义--agent](skills/suga-guide/references/tools.md#agent-定义--agent) (Chinese)
+Details: [references/tools.md#agent-definitions---agent](skills/suga-guide/references/tools.md#agent-definitions---agent)
 
 ## Skills
 
@@ -155,7 +155,7 @@ Details: [references/tools.md#agent-定义--agent](skills/suga-guide/references/
 - `skills.always_load` keeps a skill body in every prompt.
 - `suga inspect manifest` lists skipped `SKILL.md` files and same-name skills shadowed by an earlier root.
 
-Details: [references/sessions.md#skills](skills/suga-guide/references/sessions.md#skills) (Chinese)
+Details: [references/sessions.md#skills](skills/suga-guide/references/sessions.md#skills)
 
 ## Resident context
 
@@ -164,7 +164,7 @@ Details: [references/sessions.md#skills](skills/suga-guide/references/sessions.m
 - Rules are hard-capped at 64KB per file and 128KB in total.
 - Keep resident text scarce: short rules in `AGENTS.md`, triggered content as a skill, deterministic steps as a script or hook.
 
-Details: [references/sessions.md#系统提示词与段上下文](skills/suga-guide/references/sessions.md#系统提示词与段上下文) (Chinese)
+Details: [references/sessions.md#system-prompt-and-segment-context](skills/suga-guide/references/sessions.md#system-prompt-and-segment-context)
 
 ## Memory
 
@@ -175,7 +175,7 @@ Details: [references/sessions.md#系统提示词与段上下文](skills/suga-gui
 - The index is frozen per segment: what this session writes shows up in the next segment.
 - After reading outside content, memory writes need confirmation (`memory.write_tainted`: `ask` default, `judge`, `deny`, `allow`).
 
-Details: [references/sessions.md#记忆](skills/suga-guide/references/sessions.md#记忆) (Chinese)
+Details: [references/sessions.md#memory](skills/suga-guide/references/sessions.md#memory)
 
 ## Sessions
 
@@ -188,7 +188,7 @@ Details: [references/sessions.md#记忆](skills/suga-guide/references/sessions.m
 - History folding (`context.fold_at`, off by default) and idle compaction (`context.idle_after`) keep the context small.
 - The system prompt holds only stable content; environment, rules, memory index and skills list go into each segment's context message.
 
-Details: [references/sessions.md](skills/suga-guide/references/sessions.md) (Chinese)
+Details: [references/sessions.md](skills/suga-guide/references/sessions.md)
 
 ## Embedding (pkg/sugasdk, experimental)
 
@@ -204,7 +204,7 @@ Details: [pkg/sugasdk/doc.go](pkg/sugasdk/doc.go) (package documentation)
 - Gofer launches `suga run` (CLI jobs) or `suga acp` (persistent sessions with per-call approval through `permission_policy`).
 - Agent configuration, read-only and writable runs, stream-json events and the denial contract are covered in the two documents above.
 
-Details: [references/gofer.md](skills/suga-guide/references/gofer.md) (Chinese), [docs/usage/gofer-personal-agent.md](docs/usage/gofer-personal-agent.md)
+Details: [references/gofer.md](skills/suga-guide/references/gofer.md), [docs/usage/gofer-personal-agent.md](docs/usage/gofer-personal-agent.md)
 
 ## Observability
 
@@ -224,7 +224,7 @@ suga ps | suga inspect manifest                       # running chats / capabili
 - Diagnostic logs go to `$SUGA_HOME/logs/suga-<YYYYMMDD>.log`; `SUGA_DEBUG=1` forces debug and also writes to stderr.
 - Session subprocesses get `SUGA_SESSION_ID`, `SUGA_SESSION_NAME` and `SUGA_TURN_ID` in their environment.
 
-Details: [references/observability.md](skills/suga-guide/references/observability.md) (Chinese)
+Details: [references/observability.md](skills/suga-guide/references/observability.md)
 
 ## Development
 

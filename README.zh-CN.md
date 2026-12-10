@@ -134,7 +134,7 @@ providers:
 - 上限 `agents.max_steps`（30）、`agents.max_tokens`（400000）、`agents.timeout`（10m）；`agents.model` 可换模型。
 - 每次调用是一个子会话：`suga session list --agents` 列出，用量计入父会话。
 
-详见：[references/tools.md#子-agent](skills/suga-guide/references/tools.md#子-agent)
+详见：[references/tools.md#sub-agents](skills/suga-guide/references/tools.md#sub-agents)
 
 ## Agent 定义
 
@@ -145,7 +145,7 @@ providers:
 - `--agent` 也接受定义文件路径：`suga chat --agent ./my-agent.md`；`--resume` 按记录的路径重新加载。
 - `agent` 工具可用 `agent: reviewer` 把定义派发给子 agent；子 agent 的工具只会更少。
 
-详见：[references/tools.md#agent-定义--agent](skills/suga-guide/references/tools.md#agent-定义--agent)
+详见：[references/tools.md#agent-definitions---agent](skills/suga-guide/references/tools.md#agent-definitions---agent)
 
 ## Skills
 
@@ -164,7 +164,7 @@ providers:
 - 读过外部内容的会话写记忆需要确认（`memory.write_tainted`：`ask` 缺省、`judge`、`deny`、`allow`）。
 - files 后端的 `memory search` 用 FTS5 索引按相关度排序，条目可带 `applies_when` 条件。
 
-详见：[references/sessions.md#记忆](skills/suga-guide/references/sessions.md#记忆)
+详见：[references/sessions.md#memory](skills/suga-guide/references/sessions.md#memory)
 
 ## 会话
 

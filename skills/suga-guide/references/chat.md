@@ -1,168 +1,168 @@
-# chat 交互参考
+# Chat interaction reference
 
-`suga chat`（或直接 `suga`）的本地命令、按键、插话（steering）、`!` 本地命令、模型切换、续接预览与投递。相关配置键（`chat.*`）的默认值见 `references/config.md`。
+Local commands, keys, steering, `!` local commands, model switching, resume preview and delivery of `suga chat` (or plain `suga`). Defaults of the related config keys (`chat.*`) are in `references/config.md`.
 
-## 步数上限（`max_steps`）
+## Step limit (`max_steps`)
 
-- 一轮最多用 `max_steps` 步（默认 240，按轮计，不是整个会话），到顶时模型被要求直接基于已获得的信息作答。
-- `run --max-steps N`（N 至少 1）为本次调用覆盖该设置；环境变量 `SUGA_MAX_STEPS` 在两者之间生效。
-- 子 agent 用它们自己的 `agents.max_steps`。
+- A turn uses at most `max_steps` steps (default 240, counted per turn, not for the whole session); at the cap the model is told to answer directly from the information it already has.
+- `run --max-steps N` (N at least 1) overrides the setting for that invocation; the environment variable `SUGA_MAX_STEPS` sits between the two.
+- Sub-agents use their own `agents.max_steps`.
 
-## 本地命令（行首 `:`）
+## Local commands (`:` at the start of a line)
 
-| 命令 | 作用 |
+| Command | Effect |
 |---|---|
-| `:session` | 显示会话 ID |
-| `:compact` | 开启新段（见 `references/sessions.md` 的“分段”） |
-| `:quit` / `:exit` | 退出 |
-| `:diff` / `:diff N` | 查看最近一次 / 第 N 次完整文件改动；worker 的写入按来源显示（前台 `[worker: <描述>]` 加 diff，后台在结束时只列文件）；`chat.diff: false` 关闭预览，`chat.diff_lines` 调整预览行数 |
-| `:code` / `:code N` | 展开上一条回答里被折叠的代码块 / 第 N 个代码块（按出现顺序，`chat.code_max_lines` 控制折叠） |
-| `:add-dir <绝对目录>[:ro\|:rw]` | 为本会话追加授权目录 |
-| `:dirs` | 列出工作区与全部附加目录（权限，以及来源：启动参数、环境变量、会话中追加、越界授权、早先会话沿用） |
-| `:rm-dir <路径>` | 撤销其中一个附加目录 |
-| `:image` | 列出待发送的图片（见下“附图”） |
-| `:image <路径>` | 把图片附到**下一条**用户消息（可多次、顺序保留） |
-| `:image clear` | 清空待发送的图片 |
-| `:queue` | 列出排队的消息（回合中按 `Tab` 排队） |
-| `:queue -d <N>` | 删除第 N 条排队的消息（序号同 `:queue` 的列表） |
-| `:queue clear` | 清空排队队列 |
-| `:checkpoints [N]` | 列出写操作快照；`N` 只看最近 N 个回合。worker 的检查点按 `w:<标签>` 合并进来（时间排序），末尾提示 `:undo w:<标签>` |
-| `:undo [N] [force]` | 回滚最近 N 个有文件改动的回合；`force` 同时覆盖快照后被改过的文件。`w:<标签>` 撤销一个 worker 的全部写入（`w:<标签>.<回合>` 只撤销它的一小段）；有 worker 在运行时拒绝撤销主回合 |
-| `:model` / `:model <provider>/<model>` | 查看 / 切换主模型（见下） |
-| `:help` / `:help <命令>` | 列出本地命令和按键 / 只看某个命令的用法 |
-| `:usage` | 显示本进程与会话的 token、缓存和成本累计 |
-| `:skills [--only-names] [-n N]` | 列出本会话已加载的 skills（名字、一句说明、来源项目/内置/用户，按名排序）；`--only-names` 只列名字，`-n N` 最多 N 条并提示还有几条 |
-| `:context [--files]` | 列出当前上下文的构成与估算 token（系统提示、工具 schema 含按需加载/已加载数量、规则/记忆索引/skills 等常驻段、交接包、历史消息），口径与 `context` trace 事件一致；`--files` 只列出上下文已加载的文件（file_read 读过的文件与规则文件，最近使用在前） |
-| `:tasks [-a\|-k <ID>]` | 后台任务：默认列出运行中 + 最近 10 条已结束；等待审批的 worker 另带 `· 等待审批（N）`；`-a` 全部，`-k <ID>` 终止（可多个），`-h` 用法 |
-| `:bg <任务>` | 派一个只读分身（见 `references/tools.md` 的“分身”一节）：带本对话全部上下文在后台运行，只回交结论，主对话继续可用。不能写文件、执行命令或上网；配置了 host hook、上下文接近上限、后台任务已满或 agents 未启用时拒绝启动并说明原因 |
-| `:go [文字]` | 开一条推回链，最多 10 次（见下“收工提示”）：不带文字推证据或未完成的计划步骤，带文字则你的话是请求。只能在提示符处用，回合进行中退回输入行 |
-| `:nudge [auto\|hint\|off]` | 显示或切换本会话的收工检查模式（回合进行中就地生效） |
+| `:session` | Show the session ID |
+| `:compact` | Start a new segment (see "Segments" in `references/sessions.md`) |
+| `:quit` / `:exit` | Quit |
+| `:diff` / `:diff N` | Show the full file changes of the latest / the N-th change; worker writes are shown by origin (foreground: `[worker: <description>]` plus the diff; background: only the files are listed when it finishes); `chat.diff: false` turns the preview off, `chat.diff_lines` sets the preview line count |
+| `:code` / `:code N` | Expand the folded code block of the previous answer / the N-th code block (in order of appearance; `chat.code_max_lines` controls folding) |
+| `:add-dir <absolute dir>[:ro\|:rw]` | Add an authorized directory for this session |
+| `:dirs` | List the workspace and all additional directories (permission, and origin: startup flag, environment variable, added during the session, out-of-bounds grant, inherited from an earlier session) |
+| `:rm-dir <path>` | Revoke one of the additional directories |
+| `:image` | List the images waiting to be sent (see "Attaching images" below) |
+| `:image <path>` | Attach an image to the **next** user message (repeatable, order kept) |
+| `:image clear` | Clear the images waiting to be sent |
+| `:queue` | List the queued messages (queue with `Tab` during a turn) |
+| `:queue -d <N>` | Delete the N-th queued message (numbering as in the `:queue` list) |
+| `:queue clear` | Clear the queue |
+| `:checkpoints [N]` | List the write snapshots; `N` shows only the latest N turns. Worker checkpoints are merged in as `w:<label>` (time-ordered), with a closing hint `:undo w:<label>` |
+| `:undo [N] [force]` | Roll back the latest N turns that changed files; `force` also overwrites files changed after the snapshot. `w:<label>` undoes all writes of one worker (`w:<label>.<turn>` undoes only a small part of it); while a worker is running, undoing the main turn is refused |
+| `:model` / `:model <provider>/<model>` | Show / switch the main model (see below) |
+| `:help` / `:help <command>` | List local commands and keys / show the usage of one command only |
+| `:usage` | Show the token, cache and cost totals of this process and the session |
+| `:skills [--only-names] [-n N]` | List the skills loaded in this session (name, one-line description, origin project/built-in/user, sorted by name); `--only-names` lists names only, `-n N` shows at most N entries and says how many more there are |
+| `:context [--files]` | List what the current context consists of and its estimated tokens (system prompt, tool schemas including the number of deferred/loaded tools, resident sections such as rules/memory index/skills, handoff package, history messages), on the same basis as the `context` trace event; `--files` lists only the files the context has loaded (files read by file_read and rule files, most recently used first) |
+| `:tasks [-a\|-k <ID>]` | Background tasks: by default the running ones plus the 10 most recently finished; a worker waiting for approval carries an extra `· 等待审批（N）` (waiting for approval); `-a` all, `-k <ID>` kill (several allowed), `-h` usage |
+| `:bg <task>` | Dispatch a read-only fork (see the "Fork" section of `references/tools.md`): it runs in the background with the full context of this conversation and only hands back a conclusion, while the main conversation stays usable. It cannot write files, run commands or go online; it refuses to start, and says why, when a host hook is configured, the context is near its limit, the background tasks are full or agents are not enabled |
+| `:go [text]` | Start a push-back chain, at most 10 pushes (see "Finish-up hints" below): without text it pushes the evidence or the unfinished plan steps, with text your words are the request. Only usable at the prompt; during a turn it goes back to the input line |
+| `:nudge [auto\|hint\|off]` | Show or switch the finish-up check mode of this session (takes effect on the spot during a turn) |
 
-- 任何命令都支持 `-h` / `--help` 看用法（参数说明与 1–2 个示例），例如 `:queue -h`、`:tasks -h`；`:help <命令>` 打印同一段文本。命令不接受的参数不会被忽略，而是打印该命令的用法。
-- 以单个 `:单词`（`:` 后只跟小写字母/数字/连字符）开头且不是已知命令的输入按「输错命令」处理：打印「未知命令 :sessio，是否想用 :session？」（按编辑距离最多 3 个相近命令），不再作为消息发给模型；`:）`、`: 文本`、`:中文`、`::1` 这类以冒号开头的正常文本照常发送。
-- 用法文本只有一份来源：`internal/chat/chat_usage.go` 的命令表（`:help`、`-h` 与 Tab 补全共用）。
+- Every command supports `-h` / `--help` for its usage (argument description and 1–2 examples), e.g. `:queue -h`, `:tasks -h`; `:help <command>` prints the same text. An argument a command does not accept is not ignored; the command's usage is printed instead.
+- Input that starts with a single `:word` (only lowercase letters/digits/hyphens after the `:`) and is not a known command is treated as a "mistyped command": it prints "未知命令 :sessio，是否想用 :session？" (unknown command :sessio, did you mean :session?; up to 3 similar commands by edit distance) and is no longer sent to the model; normal text that starts with a colon, such as `:）`, `: text`, `:中文` or `::1`, is sent as usual.
+- The usage text has a single source: the command table in `internal/chat/chat_usage.go` (shared by `:help`, `-h` and Tab completion).
 
-- 目录改动写入会话，因此本会话后续回合与续接都生效。
-- 这些命令只在本地键盘输入时生效：`suga send` 或 job runner 投递的文本一律是普通消息，投递的 `:add-dir`（或 `:quit`）不会作用于会话。
-- 回合进行中输入 `:` 命令不会插话：`:nudge`、`:queue` 就地生效，其余（`:rewind`、`:fork`、`:bg`、`:go`、`:quit`、`:session` 等）那行退回输入行，等本轮结束后在下一个提示符执行；按 `Tab` 也不会把命令排进队列（只有 `:)` 这类非命令文字照常是消息）。
+- Directory changes are written into the session, so they apply to later turns of this session and to resumes.
+- These commands only take effect from local keyboard input: text delivered by `suga send` or a job runner is always an ordinary message, and a delivered `:add-dir` (or `:quit`) has no effect on the session.
+- A `:` command typed during a turn does not steer: `:nudge` and `:queue` take effect on the spot, the others (`:rewind`, `:fork`, `:bg`, `:go`, `:quit`, `:session`, etc.) go back to the input line and run at the next prompt after the turn ends; `Tab` does not queue a command either (only non-command text such as `:)` is a message as usual).
 
-## 切换模型（`:model`）
+## Switching the model (`:model`)
 
-- `:model` 查看当前 provider/model、思考级别、上下文窗口与 `max_output_tokens`，以及配置中 `providers.<id>.models` 的模型键。
-- `:model <provider>/<model>` 从下一回合切换主模型，Tab 可补全模型名。
-- 切换保留 `fallback_models`，写入会话元数据并在 trace 记录 `model_switch`；`:model` 只认本地键盘输入。
-- 续接会话时沿用该选择，除非显式传 `--model`。
+- `:model` shows the current provider/model, thinking level, context window and `max_output_tokens`, plus the model keys of `providers.<id>.models` in the config.
+- `:model <provider>/<model>` switches the main model from the next turn; Tab completes model names.
+- The switch keeps `fallback_models`, is written to the session metadata and recorded as `model_switch` in the trace; `:model` only accepts local keyboard input.
+- A resumed session keeps that choice unless `--model` is passed explicitly.
 
-## 附图（`:image` 与 Alt+V）
+## Attaching images (`:image` and Alt+V)
 
-- `:image <路径>` 把图片附到**下一条**消息：路径规则同文件工具（工作区、只读依赖根、附加目录），按 `view_image` 同一套校验与缩放（PNG/JPEG/GIF/WebP，长边缩到 `images.max_side`）；可多次附，顺序保留。
-- `Alt+V` 直读系统剪贴板图片：有图与 `:image` 同流程附队（输入行上方显示 `[已附图 N：宽×高 格式]`），没图提示“剪贴板里没有图片”，模型不看图就拒绝。
-- 当前模型不支持看图（`vision` 未开启）时两条路都拒绝并提示用 `:model` 切换；已发图会落盘到 `sessions/<id>/images/`（数据库只存引用），历史里早于 fold 边界的旧图会换成文字说明，需要时让模型 `file_read <Ref>` 读图（`file_read` 读图，`view_image` 仅作隐藏别名保留一个版本）。
-- 命令行一次性附图：`suga run --image <路径>`（可重复、顺序保留）走同一套校验与缩放，相对路径按 run 的工作目录解析；模型不看图或图片读不了就在回合开始前报错退出（提示用 `--model` 或配置 `vision`）。`suga send` 仍只投递文本。
+- `:image <path>` attaches an image to the **next** message: path rules are those of the file tools (workspace, read-only dependency roots, additional directories), with the same validation and scaling as `view_image` (PNG/JPEG/GIF/WebP, long side scaled to `images.max_side`); can be repeated, order kept.
+- `Alt+V` reads the system clipboard image directly: with an image it is attached through the same flow as `:image` (a `[已附图 N：宽×高 格式]` note — "image N attached: width×height type" — is shown above the input line); without an image it says "剪贴板里没有图片" (no image on the clipboard); if the model cannot see images it is refused.
+- When the current model cannot see images (`vision` not enabled) both ways are refused with a hint to switch using `:model`; sent images are saved to `sessions/<id>/images/` (the database only stores a reference), and old images before the fold boundary in the history are replaced by a text description; when needed, have the model `file_read <Ref>` to read the image (`file_read` reads images; `view_image` is kept only as a hidden alias for one version).
+- One-shot attachment from the command line: `suga run --image <path>` (repeatable, order kept) goes through the same validation and scaling, relative paths are resolved against the run's working directory; if the model cannot see images or the image cannot be read it errors out before the turn starts (hint: use `--model` or configure `vision`). `suga send` still delivers text only.
 
-## 输入历史与补全
+## Input history and completion
 
-- 支持 Up/Down 历史、Ctrl+R 增量反查（Enter 采用、Ctrl+G/Esc 取消），以及行首 `:` 命令和 `:add-dir`/`:rm-dir` 目录的 Tab 补全。
-- `!` 本地命令也会记录到同一历史文件；投递消息不会记录。
-- 历史文件：`chat.history`、`chat.history_size`（默认开启、最多 1000 条，上限对整个文件计），保存在 `$SUGA_HOME/history.jsonl`；只记录键盘输入并先脱敏。上下翻动默认只取当前会话的条目（`chat.history_scope: session`，`--resume` 回到旧会话能翻到它以前的输入），Ctrl-R 搜索整个项目（项目即所在 git 仓库的根，无 git 时是启动目录；子目录启动算同一项目），没有会话字段的旧记录只出现在 Ctrl-R 里；`chat.history_scope: project` 让上下翻动与 Ctrl-R 都取整个项目（旧默认）；`all` 当前项目优先，翻完再继续翻其他项目。
+- Up/Down history, Ctrl+R incremental reverse search (Enter accepts, Ctrl+G/Esc cancels), and Tab completion of the `:` commands at line start and of the `:add-dir`/`:rm-dir` directories are supported.
+- `!` local commands are also recorded in the same history file; delivered messages are not recorded.
+- History file: `chat.history`, `chat.history_size` (on by default, at most 1000 entries, the cap counts for the whole file), stored in `$SUGA_HOME/history.jsonl`; only keyboard input is recorded, and it is redacted first. Up/Down by default only walks the entries of the current session (`chat.history_scope: session`; `--resume` back into an old session reaches the inputs it had before), Ctrl-R searches the whole project (the project is the root of the enclosing git repository, or the startup directory when there is no git; starting from a subdirectory counts as the same project), and old records without a session field only appear in Ctrl-R; `chat.history_scope: project` makes both Up/Down and Ctrl-R take the whole project (the old default); `all` puts the current project first and keeps walking into other projects after that.
 
-## 多行输入
+## Multi-line input
 
-- Windows Terminal（1.25 及以上）下 chat 进入行编辑前请求 win32-input-mode（`ESC[?9001h`，配置 `chat.win32_input_mode: auto|on|off`，`auto` 只在 `WT_SESSION` 存在时开启）：此后终端把每个按键作为记录送达，`Ctrl+Enter`、`Shift+Enter`、`Alt+Enter` 都在输入里插入换行，不依赖 `settings.json`；退出行编辑、Ctrl-C、退出 chat 与 `!` 本地命令前后都恢复（`ESC[?9001l`）。终端不认识该序列时按键仍按原字节解析，行为与下面相同。
-- 其它情况（非 Windows Terminal、旧版终端、`chat.win32_input_mode: off`）：Windows 上 `Ctrl+J` 在输入里插入换行（Windows Terminal 1.24 把 `Ctrl+Enter` 也发成裸 LF，用 `tmp/keyprobe` 实测确认）；Unix 等终端上用 `Alt+Enter`（ESC+Enter），因为那里裸 LF 就是 Enter。
-- 哪个键能到程序由终端决定：Windows Terminal 把 `Alt+Enter` 留给全屏（要用就在 `settings.json` 里重绑或 `unbound`），`Shift+Enter` 通常与 Enter 同码——在 Windows Terminal 里加一行 `{"keys":"shift+enter","command":{"action":"sendInput","input":"\u001b\r"}}` 也能用。
-- `Enter` 把整段作为一条消息提交。
-- 输入里含换行时，`Up`/`Down` 在行内移动光标（保持行内文本列、目标行较短则落在行尾）；在第一行再按 `Up`（或最后一行再按 `Down`）照常切历史，`Down` 回来时整段输入恢复。
+- Under Windows Terminal (1.25 and later) chat requests win32-input-mode before entering line editing (`ESC[?9001h`, config `chat.win32_input_mode: auto|on|off`, `auto` only turns it on when `WT_SESSION` exists): from then on the terminal delivers every key as a record, `Ctrl+Enter`, `Shift+Enter` and `Alt+Enter` all insert a newline in the input, independent of `settings.json`; it is restored (`ESC[?9001l`) when leaving line editing, on Ctrl-C, on leaving chat and around `!` local commands. If the terminal does not know the sequence the keys are still parsed from their original bytes and the behavior is the same as below.
+- Otherwise (not Windows Terminal, older terminals, `chat.win32_input_mode: off`): on Windows `Ctrl+J` inserts a newline in the input (Windows Terminal 1.24 also sends `Ctrl+Enter` as a bare LF, confirmed by measuring with `tmp/keyprobe`); on Unix-like terminals use `Alt+Enter` (ESC+Enter), because a bare LF is Enter there.
+- Which key reaches the program is decided by the terminal: Windows Terminal keeps `Alt+Enter` for full screen (to use it, rebind or `unbound` it in `settings.json`), `Shift+Enter` usually has the same code as Enter — adding the line `{"keys":"shift+enter","command":{"action":"sendInput","input":"\u001b\r"}}` in Windows Terminal makes it work too.
+- `Enter` submits the whole input as one message.
+- When the input contains newlines, `Up`/`Down` move the cursor within the lines (keeping the column; if the target line is shorter the cursor lands at its end); pressing `Up` again on the first line (or `Down` on the last line) switches history as usual, and coming back with `Down` restores the whole input.
 
-## 提示符处的 Ctrl-C / Ctrl-D
+## Ctrl-C / Ctrl-D at the prompt
 
-- 输入行上有文字时 Ctrl+C 只清空这一行（不提示、也不计数）；多行输入整段擦掉、光标回到空行起点。
-- 行空时按一次要求再按一次确认，3 秒内再按一次才退出。
-- Ctrl+D 直接退出。
-- 退出时会显示 token 用量和续接本会话的命令。
+- With text on the input line, Ctrl+C only clears that line (no hint, no counting); multi-line input is erased as a whole and the cursor goes back to the start of an empty line.
+- On an empty line, one press asks for a second press to confirm; only a second press within 3 seconds quits.
+- Ctrl+D quits directly.
+- On exit the token usage and the command to resume this session are shown.
 
-## 回合中插话与中止（`chat.steering`，默认开）
+## Steering and aborting during a turn (`chat.steering`, on by default)
 
-- 模型干活时输入行仍然可用：提示符变成 `↳ `，回车把这句插进**正在运行**的当前回合，模型在下一次请求前看到它（通常紧跟在你刚看到的那次工具调用结果之后），本轮不中断；若模型已经答完，这句成为下一回合。
-- 按 `Esc`（或输入行为空时的一次 `Ctrl-C`）只中止本轮——chat 继续运行、留在提示符，本轮没能送达的插话回到输入行等你回车；3 秒内连按两次 `Ctrl-C` 才退出 chat。
-- 输入行上有文字时 `Ctrl-C` 只清空该行（参考 Claude Code）：既不中止本轮，也不计入两次退出的计数；行空时两个含义都不变。
-- `Esc`（回合中中止本轮）与审批提问处（取消问题）、本地命令执行中（终止命令）的 `Ctrl-C` 都不变。
-- 按键以字节到达，因此不依赖控制台自己的 Ctrl-C 事件（ConPTY：Zed、Windows Terminal）——以前那条路上回合中按 `Ctrl-C` 没有反应（suga-nrf2）。
-- 回合结束的常驻指标行（`chat.status_metrics`，默认开）：彩色终端里状态行下多一行灰色 `cache 82% · ctx 41% · 折叠余量 37% · 后台 2`——本回合 cache 命中率（缓存读 / 输入 token）、上一次请求占上下文窗口的比例、距离触发折叠（段阈值）还剩的比例、运行中的后台任务数。数据全来自本回合已有的用量与任务表，不额外调用模型；没有数据的项不显示，全无数据整行不出现；非终端或 `NO_COLOR` 时输出与以前逐字相同。
-- 撤回插话：输入行为空时按 `Up` 把还在等待送达的插话取回来：输出区那几条改为“（已撤回）”，文本按原顺序一行一条回到输入行（光标在末尾），改完再回车重新插话；回合结束的状态行只计已送达的插话。已被某次请求带走的撤不回，`suga send --steer` 来的也不动（它的发送方还在等结果）。
-- 回合中按 `Tab` 把输入行**排到本轮结束后**（不插进当前回合，与 `suga send` 不带 `--steer` 的排队语义一致）：输入行上方显示 `[排队] <内容>（本轮结束后发送）`，本轮结束后它作为下一条用户消息自动发送，并显示“（已发送）”；可以连续排多条，按顺序一轮一条。`:queue` 列出排队的消息，`:queue clear` 清空。回合中 `Ctrl-C` 中止本轮时排队的消息保留，照常在回合结束后发送。
-- `chat.steering: false` 时回合中保持旧行为：输入回到 cooked 模式，`Ctrl-C` 是 SIGINT，中断即直接退出整个 chat。
+- While the model works the input line stays usable: the prompt becomes `↳ `, and Enter inserts the sentence into the **running** current turn; the model sees it before its next request (usually right after the tool call result you just saw), and the turn is not interrupted; if the model has already finished its answer, the sentence becomes the next turn.
+- `Esc` (or a single `Ctrl-C` when the input line is empty) only aborts this turn — chat keeps running and stays at the prompt, steering that could not be delivered in this turn goes back to the input line for you to press Enter; only two `Ctrl-C` within 3 seconds quit chat.
+- With text on the input line `Ctrl-C` only clears that line (as in Claude Code): it neither aborts the turn nor counts towards the two-press quit; on an empty line both meanings are unchanged.
+- `Esc` (abort the turn during a turn), `Ctrl-C` at an approval question (cancel the question) and `Ctrl-C` while a local command runs (terminate the command) are all unchanged.
+- Keys arrive as bytes, so this does not depend on the console's own Ctrl-C event (ConPTY: Zed, Windows Terminal) — on that path `Ctrl-C` during a turn used to do nothing (suga-nrf2).
+- Resident metrics line at the end of a turn (`chat.status_metrics`, on by default): on a color terminal an extra gray line appears under the status line, `cache 82% · ctx 41% · 折叠余量 37% · 后台 2` (the "折叠余量" and "后台" labels mean fold headroom and background) — this turn's cache hit rate (cache read / input tokens), the share of the context window used by the last request, the share still left before the fold is triggered (the segment threshold), and the number of running background tasks. All data comes from the usage and task table of this turn, with no extra model call; items without data are not shown and the whole line is absent when there is no data at all; on a non-terminal or with `NO_COLOR` the output is byte-for-byte the same as before.
+- Withdrawing steering: with an empty input line, press `Up` to take back the steering still waiting for delivery: those lines in the output area change to "（已撤回）" (withdrawn), and the text goes back to the input line in its original order, one line per message (cursor at the end); edit and press Enter to steer again; the status line at the end of the turn only counts delivered steering. Steering already taken by a request cannot be withdrawn, and neither can steering from `suga send --steer` (its sender is still waiting for the result).
+- During a turn `Tab` **queues the input line until after this turn** (it is not inserted into the current turn, the same queueing semantics as `suga send` without `--steer`): above the input line `[排队] <content>（本轮结束后发送）` (queued, sent after this turn) is shown, after the turn it is sent automatically as the next user message and "（已发送）" (sent) is shown; several can be queued in a row, one per turn in order. `:queue` lists the queued messages, `:queue clear` clears them. When `Ctrl-C` aborts the turn the queued messages are kept and sent after the turn as usual.
+- With `chat.steering: false` the old behavior stays during a turn: input goes back to cooked mode, `Ctrl-C` is SIGINT, and interrupting simply exits the whole chat.
 
-## `!` 本地命令
+## `!` local commands
 
-- `!git status`：直接走本地 shell 执行（与模型的 `shell_exec` 同一个 shell、工作目录与环境，不询问）并实时显示输出，完全不叫模型。
-- `!!<命令>`：同样执行，并把结果（命令、退出码、输出；输出按工具结果那套规则精简并截断）附在下一条消息的上下文里给模型。多个 `!!` 按顺序累积；chat 退出时未发送的丢弃。
-- 非零退出码、超时（`tools.shell_timeout_max`）和被你终止会在单独一行上提示。
-- 执行中按 Ctrl-C 或 Esc 只终止该命令（连同进程树），chat 留在提示符。
-- 在运行中回合的 `↳ ` 输入行里输入 `!` 命令不会执行，那行退回输入行。
-- `--read-only` 会话同样可以执行：该模式只限制模型的工具，不限制你自己的 shell。
-- 每次执行在 trace 里记一条 `local_command`。
+- `!git status`: runs directly through the local shell (the same shell, working directory and environment as the model's `shell_exec`, no question asked) and shows the output live, without calling the model at all.
+- `!!<command>`: runs the same way and attaches the result (command, exit code, output; the output is slimmed and truncated by the tool-result rules) to the context of the next message for the model. Several `!!` accumulate in order; unsent ones are discarded when chat exits.
+- A non-zero exit code, a timeout (`tools.shell_timeout_max`) and being terminated by you are noted on a separate line.
+- Ctrl-C or Esc during execution only terminates that command (with its process tree), chat stays at the prompt.
+- A `!` command typed on the `↳ ` input line of a running turn is not executed; that line goes back to the input line.
+- A `--read-only` session can run them too: that mode only restricts the model's tools, not your own shell.
+- Every execution records a `local_command` in the trace.
 
-## 续接预览与崩溃恢复
+## Resume preview and crash recovery
 
-- 续接已有会话（`--resume <id>`，或 `--session-id <id>` 指向已存在的会话）时，第一个提示符之前先显示该会话最后一次有正文的模型回复：淡色“上一次回复：”作区分，过长只显示末尾 40 行并给出 `suga inspect trace` 命令；上一回合被中断或失败时加一句“上一回合未正常结束”。只看不写，不调用模型、不产生会话条目。
-- 进程被强杀（kill -9、崩溃）后会话会停在 `running`；续接后的第一个提示符输入时先把它恢复为 `open`（显示“上一回合异常中断，已恢复会话”，被中断的回合记为 `cancelled`）再正常开始新回合。有活进程在跑该会话时行为不变，仍然拒绝。
-- 换目录续接的检查见 `references/sessions.md`。
+- When resuming an existing session (`--resume <id>`, or `--session-id <id>` pointing at an existing session), before the first prompt the last model reply with body text of that session is shown: a dim "上一次回复：" (last reply:) tells it apart; if too long only the last 40 lines are shown together with a `suga inspect trace` command; when the last turn was interrupted or failed a sentence "上一回合未正常结束" (the last turn did not end normally) is added. Display only: no model call, no session entry.
+- After a process is force-killed (kill -9, crash) the session stays in `running`; at the first prompt input after resuming it is first restored to `open` (shows "上一回合异常中断，已恢复会话" — the last turn was interrupted abnormally, session restored — and the interrupted turn is recorded as `cancelled`) and then a new turn starts normally. Behavior is unchanged when a live process is running that session: it is still refused.
+- For the checks when resuming from another directory see `references/sessions.md`.
 
-## 投递（`suga send`）
+## Delivery (`suga send`)
 
-- `suga send --session <s> <文本>`（或 `--text <文本>`，二选一）把文本送进正在运行的 chat。
-- `<s>` 可用会话 ID、ID 前缀或短名称：每个 chat 注册时取一个 `<工作目录名>-<两位随机后缀>` 的名字（目录名转小写、只留 `[a-z0-9-]`，如 `suga-k7`），横幅与 `suga ps` 都显示它；名字存在会话元数据里，续接沿用（被另一个活进程占用时临时换一个并在终端说明）。
-- 匹配优先级：完整 ID > 短名称 > ID 前缀；匹配到多个进程时退出码 2。
-- `--steer` 把文本插进**正在进行的**回合（默认开着 `chat.steering`）：模型在下一次请求前看到它，与在 `↳ ` 提示符处键入的一句话走同一条路。会话空闲、`chat.steering: false` 或回合正在结束时，文本按普通投递等下一回合，客户端打印“未插入当前回合，已排队”；正在进行回合的插话收件箱满（8 条）时返回 `queue_full`。
-- `--wait` 在插话送达模型或作为自己的回合开始运行时返回 0；插话被退回（它所在回合被取消/失败，或 chat 先退出）时退出码 3。
-- 两个参数都不给时：文本等自己的回合。
-- `--id <消息 ID>` 给消息起名，`--wait-processed` 等它的终态（不传 ID 时自动生成并打印，形如 `id: <ID>`）：同一接收方进程内重复 ID 不再入队（“至多处理一次”），回执写 `状态：processed`（回合完成）、`状态：held`（失败的回合把手里的消息转给用户下一回合，不会自动重试）或 `状态：failed`（回合失败/取消，退出码 3；接收方退出时丢弃也是退出码 3）。不带这两个参数时输出与退出码与之前逐字节一致。
-- 接收方空闲时，排队中的消息（至多 10 条）合并成**一个**回合：每条照旧带自己的来源标签，回合按其中最大的跳数计，附图一起带上。投递回合失败时，还没取走的消息转入 `sessionHeld`，等用户下一次输入时一起处理（终端提示“已排队”）。
-- `session_message` 的 `action=status`（参数 `to` + `id`）可以事后查一条消息的状态（`queued`/`steered`/`processed`/`failed`/`held`/`discarded`）；接收方重启或换进程后返回“未知”。
-- 任何模式下投递的文本都只是普通消息，永远不会被当成命令（`:add-dir`、`:quit`、`!cmd` …）。
+- `suga send --session <s> <text>` (or `--text <text>`, one of the two) delivers text into a running chat.
+- `<s>` can be a session ID, an ID prefix or a short name: every chat takes a name of the form `<working directory name>-<two random characters>` when it registers (directory name lowercased, only `[a-z0-9-]` kept, e.g. `suga-k7`); the banner and `suga ps` both show it; the name is stored in the session metadata and kept on resume (if another live process holds it, a temporary one is used and explained in the terminal).
+- Match priority: full ID > short name > ID prefix; when several processes match the exit code is 2.
+- `--steer` inserts the text into the **ongoing** turn (with `chat.steering` on by default): the model sees it before its next request, the same path as a sentence typed at the `↳ ` prompt. When the session is idle, `chat.steering: false` or the turn is ending, the text waits for the next turn as an ordinary delivery and the client prints "未插入当前回合，已排队" (not inserted into the current turn, queued); when the steering inbox of the ongoing turn is full (8 entries) `queue_full` is returned.
+- `--wait` returns 0 when the steering is delivered to the model or starts running as its own turn; when the steering is returned (its turn was cancelled/failed, or chat exited first) the exit code is 3.
+- With neither of the two arguments: the text waits for its own turn.
+- `--id <message ID>` names the message and `--wait-processed` waits for its final state (without an ID one is generated and printed, in the form `id: <ID>`): a repeated ID is not enqueued again within the same receiver process ("at most once"), and the receipt writes `状态：processed` (state: processed; the turn completed), `状态：held` (state: held; a failed turn hands the messages it held over to the user's next turn, with no automatic retry) or `状态：failed` (state: failed; the turn failed/was cancelled, exit code 3; being dropped when the receiver exits is also exit code 3). Without these two arguments the output and exit code are byte-for-byte the same as before.
+- When the receiver is idle, queued messages (at most 10) are merged into **one** turn: each one still carries its own origin label, the turn counts by the largest hop count among them, and attached images come along. When the delivery turn fails, messages not yet taken go to `sessionHeld` and are handled together at the user's next input (the terminal says "已排队" — queued).
+- The `action=status` of `session_message` (parameters `to` + `id`) can look up the state of a message afterwards (`queued`/`steered`/`processed`/`failed`/`held`/`discarded`); after the receiver restarted or changed process it returns "未知" (unknown).
+- Text delivered in any mode is only an ordinary message and is never taken as a command (`:add-dir`, `:quit`, `!cmd` …).
 
-## 子 agent 进度（`chat.agent_progress`）
+## Sub-agent progress (`chat.agent_progress`)
 
-- 默认 `summary`：不逐条打印子 agent 的工具调用；等待状态行按 description 显示运行中的数量与各自调用次数，子 agent 结束时在结果旁显示调用总数与耗时。多个并行子 agent 按名字分别计数。后台分身（`type: fork` / `:bg`）也是 `agent` 类任务，照这个计数与摘要显示；它结束时的通知带报告（不超过 4000 字符时全文，超过只带前 12 行）。
-- `full` 保留逐条的 `  · <工具> <参数摘要>` 行（参数同样是按工具定制的摘要，未登记的工具仍是 JSON）；`off` 隐藏逐条进度和汇总，但 agent 工具本身的调用行与结果行不变。
-- 前台子 agent 的汇总跟随 agent 工具结果；`background: true` 的子 agent 在后台任务完成通知之前显示汇总。终端状态行沿用已有 spinner/steering 行，过长内容会按终端宽度截断。
-## worker（可写子 agent）在 chat 里
+- Default `summary`: the tool calls of sub-agents are not printed one by one; the waiting status line shows the number of running ones and their call counts by description, and when a sub-agent finishes the total call count and duration are shown next to the result. Several parallel sub-agents are counted separately by name. Background forks (`type: fork` / `:bg`) are also `agent` tasks and are shown with the same counting and summary; their notification at the end carries the report (in full up to 4000 characters, beyond that only the first 12 lines).
+- `full` keeps the per-call `  · <tool> <argument summary>` lines (the arguments are again a per-tool summary, unregistered tools still show JSON); `off` hides the per-call progress and the summary, but the call line and the result line of the agent tool itself are unchanged.
+- The summary of a foreground sub-agent follows the agent tool result; for a `background: true` sub-agent the summary is shown before the background-task completion notification. The terminal status line reuses the existing spinner/steering line, and over-long content is cut to the terminal width.
+## Worker (writable sub-agent) in chat
 
-worker 是 `agent` 的 `type: worker`（见 `references/tools.md` 的“worker”），chat 是唯一会就它的调用问人的入口。
+A worker is `type: worker` of `agent` (see "worker" in `references/tools.md`), and chat is the only entry that asks a person about its calls.
 
-- **问句**：前台 worker 的写/执行调用在 chat 里当场问，问句前加来源标签 `[worker: <描述>]`，下面附这次调用会造成的 diff；选项与主 agent 自己的问句相同（`y`、`a`/`d`、“本会话允许这段文字”、危险命令的 `yes`、目录外的 `[r]/[w]/[n]`）。
-- **后台 worker**：请求先通知主 agent（`worker 子 agent 有待批准的请求，它在等回答：`，逐条列出请求 id、层与工具），主 agent 用 `task approve` / `task deny` 转交；作答后同样在 chat 里问，提示里的任务是 worker 的任务。
-- **`:checkpoints`**：worker 的检查点按 `w:<标签>` 与主会话的检查点合并、按时间排序，末尾一行提示可撤销的标签（`撤销某个 worker 的写入：w:w1 (:undo w:<标签>)`）。
-- **`:undo w:<标签>[.<回合>]`**：只恢复这个 worker 写过的文件，主会话自己的改动不动；标签是它子会话 ID（去掉 `sg_`）的前 6 位，重名时带 `-2`、`-3` 后缀，`.<回合>` 取它的第几个回合。worker 还在跑时撤销它被拒绝（先等结束或 `:tasks -k`），有 worker 在跑时 `:undo` 主回合也被拒绝；`:rewind` 照旧被运行中的后台任务拦住，执行后列出回退点之后仍存在的 worker 检查点并提示 `:undo w:<标签>`。
-- **`:tasks`**：等待审批的 worker 行带 `· 等待审批（N）`，可以随时 `-k` 终止（在途请求随之作废）。
-- **`:diff`**：前台 worker 的写入按来源 `[worker: <描述>]` 显示 diff；后台 worker 在结束时按任务 label `files` 只列出写过的文件。
+- **Question**: a write/execute call of a foreground worker is asked in chat on the spot, with the origin label `[worker: <description>]` before the question and the diff this call would cause below it; the options are the same as for the main agent's own question (`y`, `a`/`d`, "allow this text for this session", `yes` for dangerous commands, `[r]/[w]/[n]` for outside directories).
+- **Background worker**: the request first notifies the main agent (`worker 子 agent 有待批准的请求，它在等回答：` — "worker sub-agent has requests awaiting approval, it is waiting for an answer:", listing request id, layer and tool one by one), and the main agent hands it over with `task approve` / `task deny`; after it is answered, the question is again asked in chat, and the task in the prompt is the worker's task.
+- **`:checkpoints`**: worker checkpoints are merged with the main session's checkpoints as `w:<label>` and sorted by time, with a final line hinting at the labels that can be undone (`撤销某个 worker 的写入：w:w1 (:undo w:<标签>)` — "undo the writes of a worker: ...").
+- **`:undo w:<label>[.<turn>]`**: only restores the files this worker wrote, the main session's own changes stay untouched; the label is the first 6 characters of its child session ID (with `sg_` removed), with a `-2`, `-3` suffix on collisions, and `.<turn>` takes its n-th turn. Undoing a worker that is still running is refused (wait for it to finish or `:tasks -k` first), and `:undo` of the main turn is also refused while a worker is running; `:rewind` is still blocked by running background tasks as before, and after it runs the worker checkpoints that still exist after the rewind point are listed together with a hint `:undo w:<label>`.
+- **`:tasks`**: a worker row waiting for approval carries `· 等待审批（N）` (waiting for approval), and it can be terminated with `-k` at any time (in-flight requests are voided with it).
+- **`:diff`**: writes of a foreground worker are shown as a diff by origin `[worker: <description>]`; a background worker, when it finishes, only lists the files it wrote according to the task label `files`.
 
-## 启动提示与工具调用行
+## Startup hint and tool call lines
 
-- 启动提示只列每轮常用的命令（`:session`、`:compact`、`:diff`、`:quit`/`:exit`、`:help` 与换行键）；`:add-dir`/`:dirs`/`:rm-dir`、`:checkpoints`、`:undo` 照样可用、照样补全，完整列表看 `:help`。
-- 工具调用的第一行按工具显示内容而不是参数 JSON：`file_read` 显示路径（多个用 `, ` 分隔，带 offset/limit 时附 `:起-止`），`shell_exec` 显示命令本身（多行只显首行并加 `…`，有 timeout/background/every/watch_paths 时附简短说明），`file_write` 路径加字节/行数，`file_edit` 路径加处数，`file_remove`/`view_image` 路径，`file_list` 目录与 depth，`file_find` 的 pattern 加目录，`file_grep` 的 `"pattern"` 加目录/glob，`file_symbols`/`file_refs` 的符号（带路径），`web_fetch` 的 URL，`web_search`/`tool_search`/`session_search` 的查询词，`recall` 的 ref，`skill` 的技能名，`memory` 的动作加标题，`agent` 的子 agent 类型加任务（background 时注明），`session_message` 的 `list` 或 `→ <对方> "<文本首行>"`。
-- 工作区内的路径显示为相对路径（工作区外、只读依赖根下的保持原样）；没有登记摘要的工具（如 `update_plan`、MCP 工具）、参数无法解析或摘要为空时仍显示原来的参数 JSON。
-- 摘要与 JSON 用同一宽度截断（`callArgsLimit`），敏感值同样经 `redact` 处理；子 agent 的进度行（`chat.agent_progress: full`）用同一套摘要。只是显示：`run`、stream-json、ACP、trace 与转录里仍是完整的参数 JSON。
+- The startup hint lists only the commands used every turn (`:session`, `:compact`, `:diff`, `:quit`/`:exit`, `:help` and the newline key); `:add-dir`/`:dirs`/`:rm-dir`, `:checkpoints`, `:undo` work and complete as before, see `:help` for the full list.
+- The first line of a tool call shows content per tool instead of the argument JSON: `file_read` shows the path (several separated by `, `, with `:from-to` appended when offset/limit are present), `shell_exec` shows the command itself (multi-line shows only the first line with `…` added, with a short note when timeout/background/every/watch_paths are present), `file_write` path plus bytes/lines, `file_edit` path plus the number of edits, `file_remove`/`view_image` the path, `file_list` directory and depth, `file_find` pattern plus directory, `file_grep` the `"pattern"` plus directory/glob, `file_symbols`/`file_refs` the symbol (with path), `web_fetch` the URL, `web_search`/`tool_search`/`session_search` the query, `recall` the ref, `skill` the skill name, `memory` the action plus title, `agent` the sub-agent type plus the task (noting background), `session_message` `list` or `→ <peer> "<first line of text>"`.
+- Paths inside the workspace are shown relative (those outside the workspace and under read-only dependency roots stay as they are); tools without a registered summary (such as `update_plan` and MCP tools), arguments that cannot be parsed, or an empty summary still show the original argument JSON.
+- The summary and the JSON are truncated at the same width (`callArgsLimit`), and sensitive values go through `redact` too; the progress lines of sub-agents (`chat.agent_progress: full`) use the same summaries. Display only: `run`, stream-json, ACP, trace and transcript still carry the full argument JSON.
 
-## 收工提示（`agents.nudge`）
+## Finish-up hints (`agents.nudge`)
 
-- 回合正常结束后，suga 按两条规则看这个回合留下的证据：N1 改了文件但之后没跑过 `shell_exec`，或会话计划还有未完成项；N2 答复末尾在说“接下来我去…/让我先跑…/I'll check…”却没有工具调用（以问句结尾不算）。
-- chat 默认**只提示**：命中时在答复下面显示一行灰色提示（`⚠ 最后修改 a.py 之后没有运行测试/构建等检查命令；结尾说接下来我去跑测试 · :go 让模型继续`，每条证据清洗控制序列并截到 120 字符），同一提示写进 trace 的 `nudge` 事件（`action=hinted`），要不要继续由你决定。
-- `:go`：让模型继续。不带文字时，上一回合有证据就把证据（与 `run` 推回逐字相同的 `[收工检查]`）作为一回合推给模型，否则把计划里未完成的步骤推给它，两者都没有就显示“没有可继续的内容”；带文字（如 `:go 批准实施`、`:go 继续`）时你的话原样作为请求，计划未完成的步骤与上一回合证据作为单独的 `[suga 附]` 消息随附，不进时间线与“最近的用户请求”。证据在新回合开始与 `:compact`/`:rewind`/`:undo` 后失效；回合进行中输入 `:go` 会退回输入行。
-- **`:go` 推回链**：`:go`（带不带文字都一样）开一条链，每个链上回合结束后自动判断再推或停，最多推 10 次（不带文字的 `:go` 本身算第 1 次）。推回内容依次取：规则证据（不受 auto 的分桶上限限制）、本链计划的未完成步骤、`stall` 判定的 `continue`；`:nudge off` 下只用计划步骤。每次自动推回显示一行浅蓝色的 `↻ :go 自动推回（第 N/M 次）：<证据>`（N 只数链自己推的；不带文字的 `:go` 占了 10 次里的第 1 次，此时 M 为 9）。停止原因（显示 `⏹ :go 已停止：<原因>（自动推回 N 次）`，trace 记一条 `nudge` 事件 `name=go`、`action=go_stopped`，`reason` 与 `pushes`）：`cancelled`（Esc 等取消；退出 chat 时不显示）、`failed`、`cut`（截断/收尾/yield/空答复）、`user`（插话、Tab 排队、回合中 `:nudge` 改了模式）、`pending`（有投递或会唤醒 chat 的任务通知待处理）、`denied`（有工具调用被拒绝）、`asks`（答复以问句结尾或等待输入）、`plan_done`（本链计划全部完成；开链时就已完成且没动过的旧计划不算）、`limit`、`no_progress`（连续 2 个回合没有进展：有本链计划时看完成步数或步骤列表，没有计划时看有无成功的工具调用）、`judge_done`/`judge_wait`/`judge_error`、`done`（没有可继续的内容）。链停下后 auto 不再推，直到你下一次键盘输入。
-- `:nudge [auto|hint|off]`：不带参数显示当前模式与来源（配置/本会话）。`hint` 只提示（默认）；`auto` 在**你在键盘上开的回合链**上像 `run` 一样自动推回（上限同 `run`：promise 2 次，`unverified_write` 与 `plan_open` 合计 1 次；答复以问句结尾、有插话或 Tab 排队、投递/Stop 回复/session 消息开的回合都不推；推回前打断 Stop hook 的等待并把回复并入推回回合；推回回合可 Ctrl-C，取消或失败后不再推）；`off` 不检查、不写 trace。回合进行中的 `:nudge` 就地生效。`agents.nudge off` 优先于一切，此时 `:nudge auto` 不生效。起始模式由 `agents.nudge_chat`（`hint`/`auto`，默认 `hint`）决定。
-- `run` 会注入一回合把模型推回（N2 最多 2 次、N1 最多 1 次，`--verify` 时跳过 N1），`agents.nudge off` 全部关闭；chat 的推回只在 `:go`（一条推回链）或 `:nudge auto` 时发生。
-- **中途停下判定**（`agents.nudge_judge`，默认 `on`）：`:nudge auto` 下，规则没有可推的证据、回合有成功的工具调用、答复不以问句结尾、你没有排队或插话时，回答显示完后会让小模型判断模型是不是只说了句下一步就停了（转圈“判断是否中途停下…”）。只有判 `continue` 才推回（kind `stall`，与 N2 共用 2 次上限）；超时（20 秒）、出错、`done`/`wait` 都不推回。`chat.steering` 开着时 Esc 或单次 Ctrl-C 取消判定、不退出 chat；判定期间 Tab 排队、插话或 `:nudge` 改了模式，会放弃推回并只显示提示行（证据留给 `:go`）。`chat.steering` 关闭时判定期间读不到按键，单次 Ctrl-C 是 SIGINT，会退出 chat。提示模式与 ACP 不判定。判定模型的思考档位可用受保护的 `models.judge_thinking` 覆盖（外部来源裁决同样适用）。会向判定模型（`models.judge`，否则 `models.compact`，否则主模型）发送脱敏后的请求、答复末尾约 600 字与工具摘要。
-- `:go` 不带文字、没有证据也没有未完成的计划时：本会话已有回合就发通用的“[继续] 请接着上一回合没做完的工作继续；已经做完时说明结果后结束。”（trace 规则 `go-continue`，计入 N2 的 2 次上限）；新会话还没有回合时仍显示“没有可继续的内容”。
+- After a turn ends normally, suga looks at the evidence the turn left according to two rules: N1 files were changed but `shell_exec` was not run afterwards, or the session plan still has unfinished items; N2 the answer ends by saying "next I will go ... / let me first run ... / I'll check…" without a tool call (ending with a question does not count).
+- chat **only hints** by default: on a hit a gray hint line is shown under the answer (`⚠ 最后修改 a.py 之后没有运行测试/构建等检查命令；结尾说接下来我去跑测试 · :go 让模型继续` — "after the last change to a.py no test/build check command was run; the ending says next I will go run the tests · :go lets the model continue"; every piece of evidence is stripped of control sequences and cut to 120 characters), and the same hint is written to the `nudge` event of the trace (`action=hinted`); whether to continue is up to you.
+- `:go`: lets the model continue. Without text, if the last turn has evidence, the evidence (the `[收工检查]` — "[finish-up check]" — that is byte-for-byte the same as a `run` push-back) is pushed to the model as one turn, otherwise the unfinished steps of the plan are pushed; if neither exists it shows "没有可继续的内容" (nothing to continue); with text (such as `:go 批准实施` "go ahead and implement", `:go 继续` "continue") your words are the request as they are, and the unfinished plan steps and the evidence of the last turn are attached as a separate `[suga 附]` message ("[suga note]"), not entering the timeline or the "most recent user request". Evidence expires at the start of a new turn and after `:compact`/`:rewind`/`:undo`; typing `:go` during a turn goes back to the input line.
+- **The `:go` push-back chain**: `:go` (with or without text alike) opens a chain; after each turn in the chain ends it automatically decides to push again or stop, at most 10 pushes (a `:go` without text counts as the 1st). The push-back content is taken in this order: rule evidence (not limited by the bucket cap of auto), the unfinished steps of this chain's plan, the `continue` of the `stall` judgment; under `:nudge off` only plan steps are used. Every automatic push shows a light-blue line `↻ :go 自动推回（第 N/M 次）：<evidence>` (":go automatic push-back (N/M): ..."; N counts only the chain's own pushes; a `:go` without text takes the 1st of the 10, in which case M is 9). Stop reasons (shown as `⏹ :go 已停止：<reason>（自动推回 N 次）` — ":go stopped: <reason> (N automatic pushes)" — and the trace records a `nudge` event with `name=go`, `action=go_stopped`, `reason` and `pushes`): `cancelled` (Esc etc.; not shown when chat exits), `failed`, `cut` (truncated/wrap-up/yield/empty answer), `user` (steering, Tab queueing, `:nudge` changing the mode during the turn), `pending` (a delivery or a task notification that wakes chat is pending), `denied` (a tool call was refused), `asks` (the answer ends with a question or waits for input), `plan_done` (all of this chain's plan is complete; an old plan that was already complete when the chain opened and was not touched does not count), `limit`, `no_progress` (2 consecutive turns without progress: with a chain plan the completed step count or step list is looked at, without a plan whether there was a successful tool call), `judge_done`/`judge_wait`/`judge_error`, `done` (nothing to continue). After the chain stops auto does not push again until your next keyboard input.
+- `:nudge [auto|hint|off]`: without an argument it shows the current mode and its source (config/this session). `hint` only hints (default); `auto` pushes back automatically on **the turn chain you opened from the keyboard** like `run` does (same caps as `run`: promise 2 times, `unverified_write` and `plan_open` 1 time together; no push when the answer ends with a question, when there is steering or Tab queueing, or for turns opened by deliveries/Stop replies/session messages; before pushing it interrupts the wait of the Stop hook and merges the reply into the push-back turn; a push-back turn can be Ctrl-C'd, and after cancellation or failure there is no further push); `off` does no check and writes no trace. `:nudge` during a turn takes effect on the spot. `agents.nudge off` takes precedence over everything, and then `:nudge auto` has no effect. The starting mode is decided by `agents.nudge_chat` (`hint`/`auto`, default `hint`).
+- `run` injects one turn to push the model back (N2 at most 2 times, N1 at most 1 time, N1 skipped with `--verify`), `agents.nudge off` turns all of it off; chat push-back only happens with `:go` (a push-back chain) or `:nudge auto`.
+- **Stopped-midway judgment** (`agents.nudge_judge`, default `on`): under `:nudge auto`, when the rules have no evidence to push, the turn has a successful tool call, the answer does not end with a question and you have nothing queued or steered, after the answer is displayed a small model is asked to judge whether the model just stated a next step and stopped (spinner "判断是否中途停下…" — judging whether it stopped midway…). Only a `continue` verdict pushes back (kind `stall`, sharing the cap of 2 with N2); a timeout (20 seconds), an error, `done`/`wait` do not push back. With `chat.steering` on, Esc or a single Ctrl-C cancels the judgment without leaving chat; if during the judgment Tab queueing, steering or `:nudge` changes the mode, the push-back is abandoned and only the hint line is shown (the evidence is left for `:go`). With `chat.steering` off keys cannot be read during the judgment, and a single Ctrl-C is SIGINT and quits chat. Hint mode and ACP do not judge. The thinking level of the judge model can be overridden with the protected `models.judge_thinking` (the external-origin verdict uses it too). The judge model (`models.judge`, else `models.compact`, else the main model) is sent the redacted request, about the last 600 characters of the answer and the tool summary.
+- `:go` without text, with no evidence and no unfinished plan: if the session already has turns it sends the generic "[继续] 请接着上一回合没做完的工作继续；已经做完时说明结果后结束。" ("[continue] please carry on with the work left unfinished in the last turn; if it is done, state the result and finish."; trace rule `go-continue`, counted against the cap of 2 of N2); a new session without turns yet still shows "没有可继续的内容".
 
-## 通知与终端显示
+## Notifications and terminal display
 
-长回合结束或审批等待时的通知（`chat.notify`、`chat.notify_after`）、markdown 渲染、spinner、输入高亮与终端标题等显示开关见 `references/config.md` 的 `chat.*` 一节。
+For the notification at the end of a long turn or while waiting for approval (`chat.notify`, `chat.notify_after`), markdown rendering, the spinner, input highlighting, the terminal title and other display switches see the `chat.*` section of `references/config.md`.
 
-## 代码块与表格
+## Code blocks and tables
 
-- chat 的 Markdown 配色跟随 `chat.theme`（`references/config.md` 有完整说明）：dark 用默认调色板（标题粗体青 `1;36`、行内代码亮黄 `93`），light 是浅色终端背景用的一套（标题粗体蓝 `1;34`、行内代码品红 `35`、代码关键字蓝 `34`，引用与代码围栏的浅灰 `90` 改用普通前景色）。
-- 代码块按围栏语言着色（`chat.code_highlight`，默认开）：注译、字符串、数字、关键字四类用 16 色 ANSI，其余保持终端本色；支持 go/python/javascript・typescript/shell/json/yaml/sql/rust/java/c・cpp 及其常见别名。流式下逐行着色，块注译跨行延续，行内字符串与行注译不跨行；未知语言、非终端或 `NO_COLOR` 不着色。
-- 一个代码块超过 `chat.code_max_lines`（默认 40，`0` 不折叠）行后不再输出，结束时提示 `… 还有 N 行（:code 查看全部）`；`:code` 展开最近一个被折叠的块，`:code N` 展开上一条回答的第 N 个块。
-- GFM 表格（表头行 + `|---|` 分隔行）按显示宽度对齐（中文算 2 列），表头加粗、分隔线用 `─`；比终端宽的表格原样输出，不截断。
+- The Markdown colors of chat follow `chat.theme` (`references/config.md` has the full description): dark uses the default palette (headings bold cyan `1;36`, inline code bright yellow `93`), light is a set for light terminal backgrounds (headings bold blue `1;34`, inline code magenta `35`, code keywords blue `34`, and the light gray `90` of quotes and code fences changes to the normal foreground color).
+- Code blocks are colored by fence language (`chat.code_highlight`, on by default): comments, strings, numbers and keywords in four classes with 16-color ANSI, everything else keeps the terminal's own color; go/python/javascript・typescript/shell/json/yaml/sql/rust/java/c・cpp and their common aliases are supported. While streaming it colors line by line, a block comment continues across lines, inline strings and line comments do not cross lines; an unknown language, a non-terminal or `NO_COLOR` gets no coloring.
+- After a code block exceeds `chat.code_max_lines` (default 40, `0` means no folding) lines it prints no more, and at the end hints `… 还有 N 行（:code 查看全部）` ("... N more lines (:code shows all)"); `:code` expands the most recent folded block, `:code N` expands the N-th block of the previous answer.
+- GFM tables (header row + `|---|` separator row) are aligned by display width (a Chinese character counts as 2 columns), the header is bold and the separator uses `─`; a table wider than the terminal is output as is, without truncation.
