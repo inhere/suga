@@ -8,11 +8,11 @@ require (
 	github.com/goccy/go-yaml v1.19.2
 	github.com/gookit/cliui v0.5.6
 	github.com/gookit/color v1.6.3
-	github.com/gookit/config/v2 v2.2.10
+	github.com/gookit/config/v2 v2.2.11
 	github.com/gookit/gopty v0.1.2
 	github.com/gookit/goutil v0.10.0
 	github.com/gookit/i18n v1.3.0
-	github.com/gookit/ini/v2 v2.3.3
+	github.com/gookit/ini/v2 v2.3.5
 	github.com/gookit/rotatefile v0.3.3
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	golang.org/x/image v0.48.0
