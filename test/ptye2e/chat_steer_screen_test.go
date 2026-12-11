@@ -34,7 +34,7 @@ const (
 	steerStatusReply = "STEER_OK\n第二行\n第三行"
 	// The status line includes output tokens while a tool runs; the animation character
 	// advances every frame, so only the rest of the frame is matched here.
-	steerTurnStatus = `[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] (?:思考中|执行 [a-z_]+)… \d+s · \d+ tokens`
+	steerTurnStatus = `[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] (?:思考中|执行 [a-z_]+)… \d+s(?: · \d+ tokens)?`
 )
 
 // steerLongReply is the screen scenario's answer as the fake model builds it, so

@@ -41,10 +41,11 @@ type StatusSetter interface{ SetStatus(s string) }
 var SpinnerChars = []rune("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
 
 // Spinner shows one self-updating line while chat waits for the model
-// ("⠋ 思考中… 3s · 0 tokens", dimmed on a colored terminal), or what the turn does
-// right now while a tool runs ("⠋ 执行 shell_exec… 3s · 0 tokens"). The elapsed
-// time switches to minute/hour formatting for long waits; the output token count is
-// a live estimate from streamed text until provider usage becomes available.
+// ("⠋ 思考中… 3s · 120 tokens", dimmed on a colored terminal; no count before the
+// first token), or what the turn does right now while a tool runs ("⠋ 执行
+// shell_exec… 3s"). The elapsed time switches to minute/hour formatting for long
+// waits; the output token count is a live estimate from streamed text until
+// provider usage becomes available.
 //
 // Where the line goes depends on the input line: a terminal chat keeps one on
 // screen for the whole turn (chat.steering), so the frames go to the row above it
@@ -312,7 +313,12 @@ func (s *Spinner) line() string {
 	if elapsed < 0 {
 		elapsed = 0
 	}
-	text := fmt.Sprintf("%s %s %s · %d tokens", s.frame(nil), s.label, formatSpinnerElapsed(elapsed), s.outputTokens)
+	text := fmt.Sprintf("%s %s %s", s.frame(nil), s.label, formatSpinnerElapsed(elapsed))
+	if s.outputTokens > 0 {
+		// The count appears once the model writes; a tool run (SetLabel resets
+		// it) and the wait before the first token show no "· 0 tokens".
+		text += fmt.Sprintf(" · %d tokens", s.outputTokens)
+	}
 	if s.paint != nil {
 		text = s.paint(text)
 	}
