@@ -32,6 +32,7 @@ SUGA_LANGUAGE=zh suga inspect manifest
 |---|---|---|
 | `model` | none (required, or use SUGA_MODEL/--model) | Main model, `<provider>/<model>` |
 | `compact_model` | unset (uses the model of the current turn) | Model that produces segment summaries (auto compaction, `:compact`); referenced the same way as `model`, a bare id uses the main model's provider; `models.compact` is a synonym, and when both keys are set `models.compact` wins |
+| `models.compact` | unset | Synonym of `compact_model`; when both keys are set `models.compact` wins |
 | `models.idle` | unset (uses the compact model) | Model dedicated to idle consolidation (the background compaction triggered by `context.idle_after`); referenced the same way as `compact_model`, falls back to the compact model when not configured |
 | `models.judge` | unset (compact model, then main model) | Model of the external-origin judge (`tools.origin_judge.*`) and the fallback when `models.decision` gives no answer; referenced as `<provider>/<model>` like `compact_model`. A protected key |
 | `models.decision` | unset | Decision model (`type: systemone` provider) asked first in three places: the mid-stop judge (`agents.nudge_judge`), the external-origin judge (`tools.origin_judge.*`), and chat's memory additions from a tainted session (`memory.write_tainted: judge`). On error, short timeout or an unrecognizable answer each falls back to its chat judge; unset uses the chat judges only. A protected key |
@@ -48,12 +49,25 @@ SUGA_LANGUAGE=zh suga inspect manifest
 | `providers.<id>.prompt_cache` | `false` | `anthropic` type only: adds `cache_control` breakpoints (system becomes a block array); some gateways do not accept it |
 | `providers.<id>.prompt_cache_retention` | unset (API default, a few minutes) | `openai-responses` type only: `in_memory` / `24h`, how long the upstream keeps the prompt cache; a session idle longer than the default TTL needs `24h` to reuse the cache across turns (see the Codex example in `references/providers.md`) |
 | `providers.<id>.context_window` | inferred from the model name | Default context window of all models of this provider |
+| `providers.<id>.max_output_tokens` | unset (`anthropic` type: 32000; `openai` and `openai-responses` send no limit field) | Output token limit of this provider's models; a model-level value overrides it, and `--max-output-tokens` / `SUGA_MAX_OUTPUT_TOKENS` override both (see `references/providers.md`) |
+| `providers.<id>.thinking_style` | unset (guessed from the model name) | Shape of the extended-thinking request of the `anthropic` type: `budget` (`thinking: {type: enabled, budget_tokens}`), `adaptive` (`thinking: {type: adaptive}` plus `output_config.effort`) or `none` (never send thinking parameters); a model-level value overrides it |
+| `providers.<id>.stream_required` | `false` | `true` sends every request of this provider's models with `stream=true`, summaries included, for gateways that answer only streamed requests; a model-level value overrides it |
+| `providers.<id>.vision` | unset (inferred from the model id) | Whether this provider's models accept images; set `false` for a gateway that rejects image parts. A model-level value overrides it |
 | `providers.<id>.thinking` | unset (not sent) | Thinking level (provider-level default). A protected key: used by the judge models when they have no level of their own, changeable only with `suga config set` from a terminal outside suga |
 | `providers.<id>.models.<model>.context_window` | inferred from the model name | Context window of this model (precedence: model level > provider level > name inference) |
+| `providers.<id>.models.<model>.max_output_tokens` | inherited from the provider | Output token limit of this model; overrides the provider level |
 | `providers.<id>.models.<model>.model_id` | unset (the key name is sent) | Model id actually sent in the request, so a short name can refer to a long id |
-| `providers.<id>.models.<model>.type`, `base_url` | inherited from the provider | This model's own protocol and address (a Claude model on the same gateway can use the Anthropic endpoint on its own) |
+| `providers.<id>.models.<model>.type` | inherited from the provider | This model's own protocol (a Claude model on the same gateway can use the Anthropic endpoint on its own). A protected key |
+| `providers.<id>.models.<model>.base_url` | inherited from the provider | This model's own address. A protected key |
 | `providers.<id>.models.<model>.price` | unset | `{input, output, cache_read, cache_write}`, USD per million tokens; `suga inspect stats` uses it to compute cost when the provider does not return one |
+| `providers.<id>.models.<model>.price.input` | unset | USD per million input tokens |
+| `providers.<id>.models.<model>.price.output` | unset | USD per million output tokens |
+| `providers.<id>.models.<model>.price.cache_read` | unset | USD per million cache-read tokens |
+| `providers.<id>.models.<model>.price.cache_write` | unset | USD per million cache-write tokens |
 | `providers.<id>.models.<model>.thinking` | unset | Thinking level of this model. A protected key (same as above) |
+| `providers.<id>.models.<model>.thinking_style` | inherited from the provider | Thinking request shape of this model: `budget` / `adaptive` / `none` (see `providers.<id>.thinking_style`) |
+| `providers.<id>.models.<model>.stream_required` | inherited from the provider | `true` / `false`; an explicit `false` overrides a provider-level `true` |
+| `providers.<id>.models.<model>.vision` | inherited from the provider, else inferred from the model id | Whether this model accepts images; an explicit `false` overrides the provider level |
 
 Thinking level values: `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `auto`. Precedence: `--thinking` (applies to the main model only) > model level > provider level; unset or `auto` is not sent. For details and gateway examples see `references/providers.md`.
 
@@ -66,6 +80,11 @@ Thinking level values: `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`
 | `retry.max_delay` | `60s` | Upper bound of the backoff wait (a server `Retry-After` is limited by it too) |
 | `retry.reset_after` | `10m` | After this long without failures the wait level returns to `base_delay` |
 | `retry.max_elapsed` | `3m` | **Upper bound of the total time of all retries** of one request: once reached, no more retries and the request fails directly (with `fallback_models` configured it is handed to the next model); `off` means no limit |
+| `providers.<id>.retry.max_attempts` | inherits `retry.max_attempts` | Total attempts of this provider, overriding the global one |
+| `providers.<id>.retry.base_delay` | inherits `retry.base_delay` | Initial backoff wait of this provider |
+| `providers.<id>.retry.max_delay` | inherits `retry.max_delay` | Backoff upper bound of this provider |
+| `providers.<id>.retry.reset_after` | inherits `retry.reset_after` | Failure-free time after which this provider's wait level resets |
+| `providers.<id>.retry.max_elapsed` | inherits `retry.max_elapsed` | Upper bound of the total retry time of one request to this provider |
 | `context.fold_every` | `0` (off) | Move the history fold point forward every N steps (e.g. `10`) |
 | `context.fold_keep` | `5` (≥1) | How many recent steps stay complete |
 | `context.fold_at` | `0` (off; 0..1, `0.5` recommended) | When the estimated size before folding exceeds this fraction of the compaction threshold, folding starts for this segment (and then stays for the segment); with `0` folding starts from the first step by `context.fold_every` only |
@@ -98,11 +117,45 @@ After a timeout, `retry` decides whether to retry: one request makes at most `re
 
 The streaming body has no overall timeout (a long answer may stream for a long time), but `timeouts.stream_idle` guards the silence "between two receptions of data": beyond it this HTTP request is cancelled and requested again as a retryable stream (text already streamed out is discarded and redone). The default is `120s` for ordinary requests and `300s` for requests carrying thinking parameters (`thinking` / `reasoning_effort` / `reasoning`), because such requests may think without saying anything before the first visible increment.
 
+## `budget.*` (turn / session budget)
+
+The budget is a soft wrap-up limit: when it is reached the model is asked to finish. It is enabled only when `budget.tokens` or `budget.cost_usd` is above `0`. Limits resolve as flag (`--budget-tokens`, `--budget-cost-usd`, `--budget-scope`) > environment (`SUGA_BUDGET_TOKENS`, `SUGA_BUDGET_COST_USD`, `SUGA_BUDGET_SCOPE`) > config; the other keys also have `SUGA_BUDGET_ESTIMATE`, `SUGA_BUDGET_ESTIMATE_FACTOR` and `SUGA_BUDGET_NOTICE_RATIO`. An invalid value is a startup error.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `budget.tokens` | `0` (no limit) | Token budget (a whole number ≥ 0) |
+| `budget.cost_usd` | `0` (no limit) | Cost budget in USD (a number ≥ 0); needs a configured `price` or a provider that returns a cost, otherwise a warning says it cannot take effect |
+| `budget.scope` | `turn` | What is counted: `turn` (each turn) or `session` (the whole session) |
+| `budget.estimate` | `auto` | `auto` / `on`: when the provider reports no usage, an estimate fills the missing fields; `off`: no estimate (usage then counts as 0, with a warning) |
+| `budget.estimate_factor` | `1.0` | Multiplier applied to the estimate (a number > 0) |
+| `budget.notice_ratio` | `0.8` | Fraction of the budget at which chat shows a reminder once (a number ≥ 0) |
+
+## `images.*` (image input limits)
+
+Every value must be positive; a non-positive value is a startup error.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `images.history_turns` | `3` | When history folding is off, how many of the latest assistant steps keep their pictures whole; older pictures are trimmed from the request |
+| `images.max_request_count` | `8` | Maximum number of pictures one request may carry |
+| `images.max_request_bytes` | `20971520` (20 MiB) | Encoded-size budget of the pictures of one request |
+| `images.max_side` | `1568` | Long side in pixels a picture is scaled down to when it is larger |
+
+## `network.proxy.*` (global outbound proxy)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `network.proxy.url` | unset (no global proxy) | The single proxy address (`http://`, `https://`, `socks5://`, no path); supports `${VAR}`, and an unresolved reference, an invalid scheme or host is a startup error instead of a silent direct connection. May carry credentials, so `suga config get/list` shows it masked. A protected key |
+| `network.proxy.sites` | `[]` | Allowlist of hosts that use the proxy; the rest connect directly. Entries: an exact `host`, a suffix `.example.com` (the domain and its subdomains), `host:port`, or `*` (all); an empty list proxies nothing |
+
+`tools.web_fetch.proxy` is the older proxy of `web_fetch` only and applies only when `network.proxy.url` is empty.
+
 ## Other top-level keys
 
 | Key | Default | Meaning |
 |---|---|---|
 | `workspace` | `""` (current working directory) | Workspace root of the file and shell tools |
+| `language` | `auto` | Interface language: `auto`, `zh` or `en` (aliases such as `en_US` are normalized); `SUGA_LANGUAGE` takes precedence; see the Language section above |
 | `rules.file` | `AGENTS.md` | Name of the project rules file read at each directory level (a file name only, no path), e.g. `CLAUDE.md`; `$SUGA_HOME/AGENTS.md` is always read |
 | `max_steps` | `240` (run) | Old global step cap; used as the fallback for chat/run when no mode-specific value is set. `SUGA_MAX_STEPS` can still override it; run can also use `run --max-steps N` |
 | `chat.max_steps` | `1000` | Maximum ReAct loop steps for one chat round; can be overridden by `SUGA_CHAT_MAX_STEPS`, then by the global `SUGA_MAX_STEPS` |
@@ -134,6 +187,10 @@ The streaming body has no overall timeout (a long answer may stream for a long t
 | `chat.colors` | see below | Colors of chat's own lines (tool calls, tool results, plans, hints): `style` is `symbol` (color only the marker) / `name` (default, marker and tool name) / `line` (the whole line), `mode` is `auto`/`ansi`/`256`/`truecolor`/`off`; every other key is one color: `read` (file_read/file_grep/... read class), `write` (file_write/file_edit/file_remove), `shell` (shell_exec), `net` (web_fetch/web_search), `agent`, `meta` (session/memory/skill/plan), `ok` (the `⎿ ok:` label), `error` (failed results), `dim` (arguments and hints). Color notation: 16-color names (`blue`, `bright-cyan`, `purple`, `gray`), `256:NNN`, `#rrggbb`, `default` (the terminal's own foreground). Each tool family also has a fixed symbol (`▸` read, `✎` write, `$` command, `⇄` network, `◆` sub-agent, `✦` session/plan), and with `NO_COLOR` or `mode: off` the symbols are what tell them apart. An unknown key, unknown color or invalid style/mode is a startup error, the original color is not silently kept |
 | `chat.ask_outside_dirs` | `true` | When a file tool goes outside the workspace, read-only roots and added directories, ask `[r] 只读 [w] 读写 [n] 拒绝` (zh text of `[r] Read-only [w] Read-write [n] Deny`) and, once granted, write the directory into the session; when off, an out-of-bounds call is refused directly |
 | `chat.win32_input_mode` | `auto` | Native `Ctrl+Enter` newline under Windows Terminal: `auto` requests win32-input-mode (`ESC[?9001h`) only when `WT_SESSION` exists, `on` always requests it, `off` disables it (`Ctrl+J`/`Alt+Enter` still insert a newline). `ESC[?9001l` is restored when leaving line editing, on Ctrl-C, on exiting chat and around `!` local commands; when the terminal does not recognize the sequence, keys are still parsed from their original bytes |
+| `chat.markdown` | `true` | Render the model's Markdown in the terminal; `false` / `"off"` shows the exact model text |
+| `chat.paste_max_lines` | `6` (≥1) | A bracketed paste with more lines than this is written to a temporary workspace file and the model receives its path |
+| `chat.paste_max_chars` | `1280` (≥1) | Same for a paste with more Unicode characters than this |
+| `chat.undo_confirm` | `true` | `:undo` asks for confirmation before it changes files; `false` / `"off"` skips the question |
 
 The switch keys in the table above (`chat.markdown`, `chat.spinner`, `chat.steering`, `chat.highlight_input`, `chat.terminal_title`, `chat.status_metrics`, `chat.history`, `chat.diff`, `chat.ask_outside_dirs`, `chat.code_highlight`) all accept a boolean or a string (`"off"` / `"false"` turns off). `chat.agent_progress` is not a switch and accepts only `summary`, `full`, `off`; `chat.notify` accepts `auto`, `bell`, `osc9`, `off`, and `chat.win32_input_mode` accepts `auto`, `on`, `off`. `chat.markdown`, `chat.spinner`, `chat.highlight_input`, `chat.terminal_title`, `chat.status_metrics` and `chat.code_highlight` take effect only on a color terminal: with a non-terminal, redirected output or `NO_COLOR` the text is shown as is, with no escape added. `chat.steering` only requires the input to be a terminal.
 
@@ -193,6 +250,11 @@ The switch keys in the table above (`chat.markdown`, `chat.spinner`, `chat.steer
 | `tools.dependency_roots` | `true` | Automatically recognize read-only directories outside the workspace (Go module cache, `GOROOT/src`, Rust crate sources) |
 | `tools.standards_roots` | `true` | Automatically recognize the idev-std release directory (`IDEV_STD_RELEASES_ROOT` / `INHERE_DEV_STANDARDS_ROOT`) and the `tmp/idev-std` load-output directory of the bound workspace; `false` turns it off |
 | `tools.read_roots` | `[]` | List of extra read-only directories (absolute paths, `~` supported). Affects only file_read/list/grep/find. To affect only one session use `--add-dir <dir>` or `SUGA_ADD_DIRS` (`:rw` for writable) |
+| `tools.skill_roots` | `true` | Treat the skill directories outside the workspace (`$SUGA_HOME/skills`, `~/.agents/skills`) as read-only roots so a skill's references can be read without an approval question. A protected key |
+| `tools.read_deny` | `[]` | Extra file patterns no read tool ever returns (absolute, starting with `**/`, `~` or `$SUGA_HOME`; a leading `!` makes an exception, the last match wins); a malformed pattern is a startup error. A protected key |
+| `tools.read_deny_defaults` | `true` | Enables the built-in deny list (`**/.env` except `.env.example`/`.sample`/`.template`, `~/.ssh/**`, `~/.aws/credentials`, `~/.gnupg/**`, `~/.netrc`, `~/.docker/config.json`, `~/.git-credentials`, `~/.config/gh/hosts.yml`, `~/.kube/config`, `~/.npmrc`, `~/.pypirc`, `$SUGA_HOME/.env`). A protected key |
+| `tools.protect_changed_files` | `true` | `file_write` / `file_edit` refuse to overwrite a file that was changed on disk since the tools last read or wrote it. A protected key |
+| `tools.disabled` | `[]` | Tool names the runtime does not offer to the model at all (not registered, so absent from the tool list, `tool_search` and the manifest); a single name string is accepted like a one-element list. A protected key |
 | `tools.web_fetch.allow_private` | `false` | Allow `web_fetch` to access private-network/local addresses |
 | `tools.web_fetch.proxy` | `""` | Proxy of `web_fetch` (`http://`, `https://`, `socks5://`); affects only web_fetch, not model requests |
 | `tools.web_fetch.user_agent` | `""` | User-Agent sent by `web_fetch`; empty = `suga-web-fetch/1.0`, can be changed to a browser UA, e.g. `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36` |
@@ -226,6 +288,7 @@ Durations accept days (`180d`, `30d`), Go durations (`4320h`) or seconds. `suga 
 | Key | Default | Meaning |
 |---|---|---|
 | `mcp.servers` | `[]` | Default MCP server list; each entry has `id`, `command`, `args`, `env` |
+| `mcp.startup_timeout_sec` | `30` | Timeout (seconds) of one server's initialize + tools/list discovery, so a slow server cannot extend the startup of the others |
 | `mcp.call_timeout_sec` | `120` | Timeout of one MCP tool call (seconds) |
 
 On the command line `--mcp-config <Claude-style JSON>` can also attach one temporarily (repeatable). MCP subprocesses inherit the startup environment, but `*_API_KEY` / `*_AUTH_TOKEN` and the LLM key variables suga reads are stripped.
@@ -271,9 +334,9 @@ Scan root order: `<workspace>/.agents/skills`, `<workspace>/skills` → `$SUGA_H
 | `memory.project.trusted` | `[]` | List of trusted repository root directories (absolute paths, whole-root match). When the current repository root is in the list, get/search results of the project scope do not count as external origin. protected |
 | `memory.user.backend` | `files` | `files` (`$SUGA_HOME/memory/user`) or `exec` |
 | `memory.project.backend` | automatic (see below) | `files`, `gofer` or `exec` |
-| `memory.<scope>.command` | none (required for `exec`) | External command |
-| `memory.<scope>.args` | `[]` | External command arguments |
-| `memory.<scope>.timeout_sec` | unset | External command timeout in seconds |
+| `memory.<scope>.command` | none (required for `exec`) | External command, for `<scope>` = `user` and `project`. A protected key |
+| `memory.<scope>.args` | `[]` | External command arguments (a list of strings). A protected key |
+| `memory.<scope>.timeout_sec` | unset (10 seconds) | Timeout in seconds of one external command call (a positive integer) |
 
 Selection order when `memory.project.backend` is unset: the repository root has `MEMORY.md` → `files` (repository mode, entries in `.suga/memory/<id>.md`, which can be committed with the project); otherwise the repository root has `.gofer/tracker` → `gofer`; otherwise `files` at `$SUGA_HOME/projects/<key>/memory` (`<key>` = repository directory name + a short path hash). `suga inspect manifest` shows the result and the reason. An embedding host can pin a session's project memory scope with `sugasdk.SessionOptions.ProjectMemoryKey`; when non-empty `$SUGA_HOME/projects/<key>/memory` is always used, and the repository, gofer and this config are not read.
 
