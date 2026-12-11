@@ -95,7 +95,7 @@ func TestForkBg(t *testing.T) {
 		})
 		s.runForkBg("查一下 X")
 		assert.StrContains(t, out.String(), "后台任务已满（2/2）")
-		assert.StrContains(t, out.String(), ":tasks -k <ID>")
+		assert.StrContains(t, out.String(), "/tasks -k <ID>")
 	})
 
 	t.Run("a refusal shows its reason", func(t *testing.T) {
@@ -121,7 +121,7 @@ func TestForkBg(t *testing.T) {
 			return tasks.Info{}, errors.New("agent: fork needs background tasks")
 		})
 		s.runForkBg("查一下 X")
-		assert.StrContains(t, out.String(), ":bg: agent: fork needs background tasks")
+		assert.StrContains(t, out.String(), "/bg: agent: fork needs background tasks")
 	})
 
 	t.Run("the answers are translated", func(t *testing.T) {
@@ -154,7 +154,7 @@ func TestForkBgThroughRun(t *testing.T) {
 	out := stdout.String()
 	assert.StrContains(t, out, testTranslator.T("cmd.bg.usage"))
 	assert.StrContains(t, out, "分身 t1 已在后台启动：查一下 file_read")
-	assert.StrContains(t, out, ":bg 派出只读分身")
+	assert.StrContains(t, out, "/bg 派出只读分身")
 	assert.StrNotContains(t, out, "MODEL_ANSWER")
 }
 
@@ -174,7 +174,7 @@ func TestForkBgHelp(t *testing.T) {
 // command with English text.
 func TestForkBgEnglish(t *testing.T) {
 	tr := enTranslator(t)
-	assert.StrContains(t, tr.T("cmd.bg.usage"), "Usage: :bg <task>")
+	assert.StrContains(t, tr.T("cmd.bg.usage"), "Usage: /bg <task>")
 	assert.StrContains(t, i18n.Fallback().T("cmd.bg.started", map[string]any{"id": "t1", "desc": "x"}), "分身 t1")
 	assert.StrContains(t, tr.T("cmd.bg.disabled"), "Fork unavailable")
 }

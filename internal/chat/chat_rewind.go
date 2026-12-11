@@ -91,7 +91,7 @@ func (s *chatState) runRewind(command rewindCommand) {
 	}
 	plan, err := s.runner.RewindPlan(s.ctx, snapshots, sessionsDir, s.sessionID, command.target, command.scope)
 	if err != nil {
-		fmt.Fprintln(s.errWriter(), rewindCmd+": "+rewindErrorText(s.tr(), err))
+		fmt.Fprintln(s.errWriter(), displayCmd(rewindCmd)+": "+rewindErrorText(s.tr(), err))
 		return
 	}
 	fmt.Fprintln(s.source, BuildRewindPlan(s.tr(), plan, command.target))
@@ -108,7 +108,7 @@ func (s *chatState) runRewind(command rewindCommand) {
 	}
 	result, err := s.runner.ApplyRewind(s.ctx, snapshots, sessionsDir, plan)
 	if err != nil {
-		fmt.Fprintln(s.errWriter(), rewindCmd+": "+rewindErrorText(s.tr(), err))
+		fmt.Fprintln(s.errWriter(), displayCmd(rewindCmd)+": "+rewindErrorText(s.tr(), err))
 		return
 	}
 	s.clearNudgeEvidence() // the history it described is rewound
@@ -176,7 +176,7 @@ func (s *chatState) runFork(target string) {
 	}
 	res, err := s.runner.Fork(s.ctx, snapshots, sessionsDir, s.sessionID, target)
 	if err != nil {
-		fmt.Fprintln(s.errWriter(), forkCmd+": "+rewindErrorText(s.tr(), err))
+		fmt.Fprintln(s.errWriter(), displayCmd(forkCmd)+": "+rewindErrorText(s.tr(), err))
 		return
 	}
 	fmt.Fprintln(s.source, s.tr().T("cmd.fork.done", map[string]any{

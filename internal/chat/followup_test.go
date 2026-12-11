@@ -234,6 +234,28 @@ func TestTableCommandInRunningTurn(t *testing.T) {
 		assert.NoErr(t, <-done)
 		assert.Eq(t, []string{"干活"}, h.cast.prompts())
 	})
+	t.Run("enter puts /quit back to the input line", func(t *testing.T) {
+		h := newSteerHarness(t, newGateProv())
+		done := h.startTurn()
+		<-h.cast.started()
+		h.kb.Type("/quit\r")
+		waitUntil(t, "the busy hint", func() bool {
+			return strings.Contains(h.out.String(), "回合进行中，等它结束再执行本地命令")
+		})
+		assert.Eq(t, "/quit", h.turnInputLine(t))
+		h.cast.letGo()
+		assert.NoErr(t, <-done)
+		assert.Eq(t, []string{"干活"}, h.cast.prompts())
+	})
+	t.Run("tab queues a /path message but not a /command", func(t *testing.T) {
+		h := newSteerHarness(t, newGateProv())
+		for _, line := range []string{"/quit", " /session --pin x ", "/help model"} {
+			assert.False(t, h.state.queueFollowUp(line))
+		}
+		assert.Eq(t, 0, len(h.state.followUps.pending()))
+		assert.True(t, h.state.queueFollowUp("/tmp/x 文件"))
+		assert.Eq(t, []string{"/tmp/x 文件"}, h.state.followUps.pending())
+	})
 	t.Run("tab does not queue a command", func(t *testing.T) {
 		h := newSteerHarness(t, newGateProv())
 		for _, line := range []string{":quit", " :session --pin x ", ":help model"} {

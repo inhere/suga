@@ -53,7 +53,7 @@ func TestParseForkCommand(t *testing.T) {
 
 func TestRewindErrorText(t *testing.T) {
 	for sentinel, want := range map[error]string{
-		personal.ErrRewindStale:             "请重新执行 :rewind",
+		personal.ErrRewindStale:             "请重新执行 /rewind",
 		personal.ErrRewindBusy:              "等回合结束",
 		personal.ErrRewindTargetNotFound:    "找不到这个用户轮",
 		personal.ErrRewindTargetMasked:      "已被之前的回退排除",
@@ -70,7 +70,7 @@ func TestRewindErrorText(t *testing.T) {
 	en, err := i18n.New(i18n.LanguageEN)
 	assert.Require(t, assert.NoErr(t, err))
 	assert.StrContains(t, rewindErrorText(en, personal.ErrRewindBusy), "turn ends")
-	assert.StrContains(t, rewindErrorText(en, personal.ErrRewindStale), "Run :rewind again")
+	assert.StrContains(t, rewindErrorText(en, personal.ErrRewindStale), "Run /rewind again")
 }
 
 func TestBuildRewindPlanAndResult(t *testing.T) {
@@ -103,8 +103,8 @@ func TestBuildRewindPlanAndResult(t *testing.T) {
 
 func TestHelpListsRewindAndFork(t *testing.T) {
 	help := BuildChatHelp(testTranslator)
-	assert.StrContains(t, help, ":rewind ")
-	assert.StrContains(t, help, ":fork ")
+	assert.StrContains(t, help, "/rewind ")
+	assert.StrContains(t, help, "/fork ")
 	assert.StrContains(t, commandUsageText(testTranslator, rewindCmd), "files|conversation|both")
 	assert.StrContains(t, commandUsageText(testTranslator, forkCmd), "suga chat --resume")
 }
@@ -124,7 +124,7 @@ func TestChatPromptRewindWithoutTerminalCancels(t *testing.T) {
 	assert.StrContains(t, out, "第一问")
 	assert.StrContains(t, out, "未送达的后台任务通知将被丢弃")
 	assert.StrContains(t, out, testTranslator.T("cmd.rewind.cancelled.notty"))
-	assert.StrContains(t, out, "用法：:rewind")
+	assert.StrContains(t, out, "用法：/rewind")
 	assert.StrContains(t, stderr.String(), "找不到这个用户轮")
 	assert.NotContains(t, out, "回退完成")
 }

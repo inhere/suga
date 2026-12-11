@@ -257,9 +257,9 @@ func TestGoChainPlanDone(t *testing.T) {
 	wantStop(t, h, goStopPlanDone, 2)
 	// the push line and the stop line, rendered (no placeholder left)
 	out := h.out.String()
-	assert.StrContains(t, out, "↻ :go 自动推回（第 1/9 次）：")
+	assert.StrContains(t, out, "↻ /go 自动推回（第 1/9 次）：")
 	// the :go itself is push 1, so the chain pushed once by itself
-	assert.StrContains(t, out, "⏹ :go 已停止：计划已完成（自动推回 1 次）")
+	assert.StrContains(t, out, "⏹ /go 已停止：计划已完成（自动推回 1 次）")
 	assert.StrNotContains(t, out, "{")
 }
 
@@ -281,7 +281,7 @@ func TestGoChainStopLineCountsAutoPushes(t *testing.T) {
 	}
 	h.runChain(t, "补完测试")
 	wantStop(t, h, goStopPlanDone, 1)
-	assert.StrContains(t, h.out.String(), "⏹ :go 已停止：计划已完成（自动推回 1 次）")
+	assert.StrContains(t, h.out.String(), "⏹ /go 已停止：计划已完成（自动推回 1 次）")
 }
 
 func TestGoChainLimit(t *testing.T) {
@@ -452,7 +452,7 @@ func TestGoChainStopCodes(t *testing.T) {
 		h = newGoHarness(t, prov)
 		h.runChain(t, "")
 		wantStop(t, h, goStopCancelled, 2)
-		assert.StrContains(t, h.out.String(), "⏹ :go 已停止：已取消")
+		assert.StrContains(t, h.out.String(), "⏹ /go 已停止：已取消")
 	})
 	t.Run("leaving chat ends the chain without a line", func(t *testing.T) {
 		prov := &scriptProv{replies: []string{chainPromise}}
@@ -730,7 +730,7 @@ func TestGoChainTexts(t *testing.T) {
 			h.state.nudge.chain.active = true
 			h.state.endGoChain(code, true)
 			out := h.out.String()
-			assert.StrContains(t, out, "⏹ :go 已停止：")
+			assert.StrContains(t, out, "⏹ /go 已停止：")
 			assert.StrNotContains(t, out, "{")
 			assert.StrNotContains(t, out, "status.go.reason")
 		})

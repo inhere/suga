@@ -25,35 +25,70 @@ func installCompletion(source *chatInputSource, dirs SessionDirs, modelRefs ...[
 		source.mu.Lock()
 		asking := source.readMode == modeAsk
 		source.mu.Unlock()
-		if asking || key != '\t' || pos != len(line) || !strings.HasPrefix(line, ":") {
+		if asking || key != '\t' || pos != len(line) || !strings.HasPrefix(line, ":") && !strings.HasPrefix(line, "/") {
 			return "", 0, false
 		}
-		name, arg := splitCommand(line)
-		if !strings.ContainsAny(line, " \t") {
-			var matches []string
-			for _, command := range chatCommands {
-				if strings.HasPrefix(command, line) {
-					matches = append(matches, command)
-				}
-			}
-			return completeCandidates(source, line, matches)
-		}
-		if name == ":model" {
-			var refs []string
-			if len(modelRefs) > 0 {
-				refs = modelRefs[0]
-			}
-			return completeArgs(source, line, name, refs)
-		}
-		if dirs != nil && (name == addDirCmd || name == rmDirCmd) {
-			// A directory is what these two take; a task id is not offered (:tasks
-			// lists the manager's own ids).
-			return completePath(source, dirs.Workspace(), line, name, arg)
-		}
-		// The arguments of the table in chat_usage.go (:queue offers -d, clear and
-		// -h, :help the command names).
-		return completeArgs(source, line, name, commandOptions(name))
+		return completeTyped(source, dirs, modelRefs, line)
 	}
+}
+
+// completeTyped completes a typed command line. "/" completes like ":" and
+// answers with the prefix the person typed (suga-5hbe): the logic works on the
+// ":" spelling of the table.
+func completeTyped(source *chatInputSource, dirs SessionDirs, modelRefs [][]string, line string) (string, int, bool) {
+	if !strings.HasPrefix(line, "/") {
+		return completeCommand(source, dirs, modelRefs, line)
+	}
+	source.slashList = true
+	defer func() { source.slashList = false }()
+	out, n, ok := completeCommand(source, dirs, modelRefs, ":"+line[1:])
+	if ok && strings.HasPrefix(out, ":") {
+		out = "/" + out[1:]
+		n = len(out)
+	}
+	return out, n, ok
+}
+
+// completeCommand completes the command line (":" spelling) at its end.
+func completeCommand(source *chatInputSource, dirs SessionDirs, modelRefs [][]string, line string) (string, int, bool) {
+	name, arg := splitCommand(line)
+	if !strings.ContainsAny(line, " \t") {
+		var matches []string
+		for _, command := range chatCommands {
+			if strings.HasPrefix(command, line) {
+				matches = append(matches, command)
+			}
+		}
+		return completeCandidates(source, line, matches)
+	}
+	if name == ":model" {
+		var refs []string
+		if len(modelRefs) > 0 {
+			refs = modelRefs[0]
+		}
+		return completeArgs(source, line, name, refs)
+	}
+	if dirs != nil && (name == addDirCmd || name == rmDirCmd) {
+		// A directory is what these two take; a task id is not offered (:tasks
+		// lists the manager's own ids).
+		return completePath(source, dirs.Workspace(), line, name, arg)
+	}
+	// The arguments of the table in chat_usage.go (:queue offers -d, clear and
+	// -h, :help the command names).
+	return completeArgs(source, line, name, commandOptions(name))
+}
+
+// listCandidates is what a Tab with several matches prints: the ":" names
+// show as "/" when the person typed "/".
+func listCandidates(source *chatInputSource, items []string) {
+	text := strings.Join(items, "  ")
+	if source.slashList {
+		text = strings.ReplaceAll(text, "  :", "  /")
+		if strings.HasPrefix(text, ":") {
+			text = "/" + text[1:]
+		}
+	}
+	_, _ = fmt.Fprintln(source, text)
 }
 
 // completeArgs offers the candidates name + " " + value that continue line.
@@ -73,7 +108,7 @@ func completeCandidates(source *chatInputSource, line string, matches []string) 
 		return "", 0, false
 	}
 	if len(matches) > 1 {
-		_, _ = fmt.Fprintln(source, strings.Join(matches, "  "))
+		listCandidates(source, matches)
 		return line, len(line), true
 	}
 	return matches[0], len(matches[0]), true

@@ -322,7 +322,7 @@ func NewPersonalCommand(ctx context.Context, mode string, stdin io.Reader, stdou
 	cmd.Var((*cflag.Strings)(&opts.MCPConfigs), "mcp-config", "Claude-style JSON MCP server config{[;mcp]}")
 	cmd.Var((*cflag.Strings)(&opts.AddDirs), "add-dir", "extra absolute directory for this session as \"<directory>[:ro|:rw]\" (default :ro), repeatable; SUGA_ADD_DIRS adds more")
 	cmd.BoolVar(&opts.AllowCwdChange, "allow-cwd-change", false, "continue a resumed session in the current directory even if it was created in another one")
-	cmd.Var((*cflag.Strings)(&opts.ImagePaths), "image", "image file attached to this prompt (same checks, scaling and storage as chat :image)")
+	cmd.Var((*cflag.Strings)(&opts.ImagePaths), "image", "image file attached to this prompt (same checks, scaling and storage as chat /image)")
 	// Registered for both modes like --image, and refused by chat in
 	// validatePersonalOptions, so the error says why instead of "flag not defined".
 	cmd.StringVar(&opts.OutputSchema, "output-schema", "", "JSON Schema the final answer must satisfy: a file path, inline JSON, or - for stdin; an answer that does not satisfy it is corrected once, then the run ends with exit code 6")

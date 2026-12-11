@@ -222,9 +222,30 @@ func (s *chatInputSource) tabFollowUp(line string) bool {
 	return followUp(strings.TrimSpace(line))
 }
 
+// slashCommandPrefix reports a "/..." line Tab completes instead of queues: its
+// first word names a command or is the start of one ("/", "/se", "/session -").
+// A path message ("/tmp/x 文件") is no such line and queues like any message.
+func slashCommandPrefix(text string) bool {
+	if !strings.HasPrefix(text, "/") {
+		return false
+	}
+	if canonCommandLine(text) != text {
+		return true
+	}
+	if strings.ContainsAny(text, " \t") {
+		return false
+	}
+	for _, command := range chatCommands {
+		if strings.HasPrefix(command, ":"+text[1:]) {
+			return true
+		}
+	}
+	return false
+}
+
 // queuesFollowUp reports whether Tab queues a line typed during a turn: a message
 // does, a blank line does nothing and a ":..." line keeps Tab's command completion.
 func queuesFollowUp(line string) bool {
 	text := strings.TrimSpace(line)
-	return text != "" && !strings.HasPrefix(text, ":")
+	return text != "" && !strings.HasPrefix(text, ":") && !slashCommandPrefix(text)
 }

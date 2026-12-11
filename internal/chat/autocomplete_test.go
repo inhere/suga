@@ -66,3 +66,48 @@ func TestChatCompletionIsInstalledOnTerminalSource(t *testing.T) {
 	assert.Eq(t, ":checkpoints", line)
 	assert.Eq(t, len(line), pos)
 }
+
+func TestSlashCommandPrefix(t *testing.T) {
+	t.Run("canonical form", func(t *testing.T) {
+		assert.Eq(t, ":quit", canonCommandLine("/quit"))
+		assert.Eq(t, ":quit", canonCommandLine(":quit"))
+		assert.Eq(t, ":session --pin", canonCommandLine("/session --pin"))
+		assert.Eq(t, ":help model", canonCommandLine("/help model"))
+	})
+	t.Run("not a command stays a message", func(t *testing.T) {
+		for _, line := range []string{"/d/work/a.go 这个文件", "/unknown", "/tmp", "/ 说明", "/", "//quit", "quit"} {
+			assert.Eq(t, line, canonCommandLine(line), line)
+			assert.False(t, isTableCommand(line), line)
+		}
+	})
+	t.Run("table command either prefix", func(t *testing.T) {
+		for _, line := range []string{"/quit", ":quit", "/session --pin", ":session --pin", "/help model"} {
+			assert.True(t, isTableCommand(line), line)
+		}
+	})
+	t.Run("tab queue only for messages", func(t *testing.T) {
+		assert.False(t, queuesFollowUp("/se"))
+		assert.False(t, queuesFollowUp("/session --p"))
+		assert.False(t, queuesFollowUp("/"))
+		assert.True(t, queuesFollowUp("/tmp/x 文件"))
+		assert.True(t, queuesFollowUp("/d/work/a.go"))
+	})
+	t.Run("completion after slash", func(t *testing.T) {
+		var out bytes.Buffer
+		source := &chatInputSource{output: &out}
+		line, pos, ok := completeTyped(source, nil, nil, "/sess")
+		assert.True(t, ok)
+		assert.Eq(t, "/session", line)
+		assert.Eq(t, len(line), pos)
+		line, _, ok = completeTyped(source, nil, nil, ":sess")
+		assert.True(t, ok)
+		assert.Eq(t, ":session", line)
+		line, _, ok = completeTyped(source, nil, nil, "/")
+		assert.True(t, ok)
+		assert.Eq(t, "/", line)
+		assert.Contains(t, out.String(), "/session")
+		assert.NotContains(t, out.String(), ":session")
+		_, _, ok = completeTyped(source, nil, nil, "/tmp/x")
+		assert.False(t, ok)
+	})
+}

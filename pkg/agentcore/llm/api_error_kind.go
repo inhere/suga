@@ -104,7 +104,7 @@ func isContextLengthError(code, typ, msg string) bool {
 	return strings.Contains(lower, "prompt is too long")
 }
 
-const contextLengthHint = "上下文超长，可 :compact 或开新会话"
+const contextLengthHint = "上下文超长，可 /compact 或开新会话"
 
 // isTransientAPIError reports whether an API error is worth requesting again.
 // It lists the permanent failures and treats every other error as temporary

@@ -739,3 +739,21 @@ func TestMixedSteerTurnStoresExternalPartInjected(t *testing.T) {
 	assert.Eq(t, []storedUser{{"[来自 gofer] 还有一句", true}, {"只改 README", false}}, storedUsers(t, h.repo, h.sessID))
 	assert.Nil(t, h.state.turnPre)
 }
+
+// TestRunTurnSteerSlashPath: a "/path ..." line typed during a turn is a message
+// (the model gets it), exactly like a ":)" line - only a table command after "/"
+// is a command (suga-5hbe).
+func TestRunTurnSteerSlashPath(t *testing.T) {
+	h := newSteerHarness(t, newGateProv())
+	done := h.startTurn()
+	<-h.cast.started()
+
+	h.kb.Type("/tmp/x 文件\r")
+	waitUntil(t, "the inserted message is shown", func() bool {
+		return strings.Contains(h.out.String(), "[插话] /tmp/x 文件（等待送达）")
+	})
+	h.cast.letGo()
+
+	assert.NoErr(t, <-done)
+	assert.Eq(t, []string{"干活", "/tmp/x 文件"}, h.cast.prompts())
+}

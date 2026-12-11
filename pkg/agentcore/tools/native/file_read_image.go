@@ -167,7 +167,7 @@ func (t *FileReadTool) readPicture(item readItem, probe imageProbe, offset, limi
 		// to read it for real (design section 3).
 		format, size := imageSummary(data)
 		return fmt.Sprintf("%s: %s%s. Not attached: the current model cannot see images.\n"+
-			"Switch to a model with vision (chat: :model) and read the picture again.", name, format, size), nil, nil
+			"Switch to a model with vision (chat: /model) and read the picture again.", name, format, size), nil, nil
 	}
 	part, text, err := prepareImage(data, name, reader.defaultMaxSide())
 	if err != nil {

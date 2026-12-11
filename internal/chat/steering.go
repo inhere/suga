@@ -198,7 +198,7 @@ func (t *turnInput) endTurn(exit bool) {
 
 // insert hands one message a person typed at the keyboard to the running turn.
 func (t *turnInput) insert(line string) {
-	text := strings.TrimSpace(line)
+	text := canonCommandLine(strings.TrimSpace(line))
 	if text == "" {
 		return
 	}

@@ -126,7 +126,7 @@ func TestFileReadPictureWithoutVision(t *testing.T) {
 	assert.Eq(t, 0, len(res.Images))
 	assert.Contains(t, res.Content, "shot.png: PNG 100×40")
 	assert.Contains(t, res.Content, "cannot see images")
-	assert.Contains(t, res.Content, ":model")
+	assert.Contains(t, res.Content, "/model")
 	assert.True(t, !res.IsError)
 	// A model switch needs no tool rebuild: the gate is read per call.
 	tool.imagePipeline().SetVision(tools.NewVisionGate(true))

@@ -26,7 +26,7 @@ func TestMDCodeFold(t *testing.T) {
 			"─── go",
 			strings.Join(body[:40], "\n"),
 			"───",
-			"… 还有 5 行（:code 查看全部）",
+			"… 还有 5 行（/code 查看全部）",
 			"",
 		}, "\n"), got)
 		blocks := term.CodeBlocks()
@@ -51,7 +51,7 @@ func TestMDCodeFold(t *testing.T) {
 	t.Run("an unclosed block is folded at the message end", func(t *testing.T) {
 		body, _ := codeLines(43)
 		got, term := renderMDWithCode("```go\n"+strings.Join(body, "\n")+"\n", false, true, 40)
-		assert.Eq(t, "─── go\n"+strings.Join(body[:40], "\n")+"\n… 还有 3 行（:code 查看全部）\n", got)
+		assert.Eq(t, "─── go\n"+strings.Join(body[:40], "\n")+"\n… 还有 3 行（/code 查看全部）\n", got)
 		assert.Eq(t, 3, term.CodeBlocks()[0].Folded)
 	})
 	t.Run("several blocks are kept in order", func(t *testing.T) {
@@ -66,7 +66,7 @@ func TestMDCodeFold(t *testing.T) {
 	t.Run("only the last message with a block is kept", func(t *testing.T) {
 		_, text := codeLines(41)
 		got, term := renderMDWithCode(text, false, true, 40)
-		assert.StrContains(t, got, ":code")
+		assert.StrContains(t, got, "/code")
 		// A later message without a block does not clear the kept one.
 		term.Write("just text\n")
 		term.Flush()

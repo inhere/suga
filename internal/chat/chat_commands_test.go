@@ -23,7 +23,7 @@ func TestChatCommandsText(t *testing.T) {
 	help := BuildChatHelp(testTranslator)
 	assert.Eq(t, buildChatHelp(testTranslator), help)
 	lines := strings.Split(help, "\n")
-	assert.Eq(t, ":session 显示会话", lines[0])
+	assert.Eq(t, "/session 显示会话", lines[0])
 	assert.Eq(t, testTranslator.T(chatHelpHintKey), lines[len(lines)-1])
 	assert.StrContains(t, help, "按键：Enter/Alt+Enter/Ctrl+J 提交/换行")
 }
@@ -83,7 +83,7 @@ func TestBuildChatTasksRecent(t *testing.T) {
 	t.Run("default keeps the running task and the 10 most recent", func(t *testing.T) {
 		got := BuildChatTasks(testTranslator, items, now, false)
 		assert.StrContains(t, got, "t99 · running")
-		assert.StrContains(t, got, "还有 2 条已结束任务，:tasks -a 查看全部")
+		assert.StrContains(t, got, "还有 2 条已结束任务，/tasks -a 查看全部")
 		assert.StrContains(t, got, "t3 · exited")
 		assert.False(t, strings.Contains(got, "t1 · exited"), got)
 		assert.False(t, strings.Contains(got, "t2 · exited"), got)
@@ -131,15 +131,15 @@ func TestChatTasksCommand(t *testing.T) {
 	t.Run("help", func(t *testing.T) {
 		buf.Reset()
 		assert.Require(t, assert.True(t, s.runChatCommand(":tasks -h")))
-		assert.StrContains(t, buf.String(), "用法：:tasks [选项]")
-		assert.StrContains(t, buf.String(), ":tasks -k <ID>")
+		assert.StrContains(t, buf.String(), "用法：/tasks [选项]")
+		assert.StrContains(t, buf.String(), "/tasks -k <ID>")
 	})
 
 	t.Run("unknown option shows the usage", func(t *testing.T) {
 		buf.Reset()
 		assert.Require(t, assert.True(t, s.runChatCommand(":tasks -x")))
 		assert.StrContains(t, buf.String(), "未知参数：-x")
-		assert.StrContains(t, buf.String(), "用法：:tasks [选项]")
+		assert.StrContains(t, buf.String(), "用法：/tasks [选项]")
 	})
 
 	t.Run("default and all", func(t *testing.T) {

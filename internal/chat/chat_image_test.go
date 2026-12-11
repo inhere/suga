@@ -67,7 +67,7 @@ func TestChatImageCommand(t *testing.T) {
 		assert.Require(t, assert.True(t, s.runChatCommand(":image a.png")))
 		assert.Eq(t, 0, len(s.pendingImages))
 		assert.Contains(t, buf.String(), "不支持看图")
-		assert.Contains(t, buf.String(), ":model")
+		assert.Contains(t, buf.String(), "/model")
 	})
 	t.Run("without a loader the command says so", func(t *testing.T) {
 		s, buf := imageChatState(nil, true)
@@ -115,7 +115,7 @@ func TestChatPasteClipboard(t *testing.T) {
 		s, buf := clipboardChatState(good, false)
 		s.attachFromClipboard()
 		assert.Eq(t, 0, len(s.pendingImages))
-		assert.Contains(t, buf.String(), ":model")
+		assert.Contains(t, buf.String(), "/model")
 	})
 	t.Run("without a reader the key says so", func(t *testing.T) {
 		s, buf := clipboardChatState(nil, true)

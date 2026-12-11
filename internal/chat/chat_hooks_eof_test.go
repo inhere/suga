@@ -54,7 +54,7 @@ func TestPersonalChatEOFEndsWaitingStopHook(t *testing.T) {
 		name  string
 		input string
 	}{
-		{name: "a pipe closed after its last line", input: "/exit\n"},
+		{name: "a pipe closed after its last line", input: "/tmp/x 文件\n"},
 		{name: "a pipe closed after an ordinary message", input: "hello\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

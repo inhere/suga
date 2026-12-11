@@ -356,7 +356,7 @@ func TestNudgeCheckModes(t *testing.T) {
 	t.Run("hint", func(t *testing.T) {
 		h := run(t, nudgeModeHint)
 		assert.StrContains(t, h.out.String(), "⚠ ")
-		assert.StrContains(t, h.out.String(), ":go 让模型继续")
+		assert.StrContains(t, h.out.String(), "/go 让模型继续")
 		events := h.nudgeEvents(t)
 		assert.True(t, len(events) >= 1)
 		assert.Eq(t, "hinted", events[0].Attrs["action"])
@@ -398,7 +398,7 @@ func TestGoInRunningTurn(t *testing.T) {
 	h.kb.Type(":nudge auto\r")
 	waitUntil(t, "the mode is set", func() bool { return h.state.nudge.getMode() == nudgeModeAuto })
 	h.kb.Type(":go\r")
-	waitUntil(t, "the busy hint", func() bool { return strings.Contains(h.out.String(), "回合结束后再发 :go") })
+	waitUntil(t, "the busy hint", func() bool { return strings.Contains(h.out.String(), "回合结束后再发 /go") })
 	assert.Eq(t, ":go", h.turnInputLine(t))
 
 	h.cast.letGo()
@@ -529,7 +529,7 @@ func TestRunTurnAutoPush(t *testing.T) {
 		// the push turns do not reset the count and carry no hop depth
 		assert.Eq(t, []int{0, 0, 0}, prov.hops)
 		// at the limit the evidence is a plain hint again
-		assert.StrContains(t, h.out.String(), ":go 让模型继续")
+		assert.StrContains(t, h.out.String(), "/go 让模型继续")
 	})
 	t.Run("promise and open plan: two evidence then one", func(t *testing.T) {
 		prov := &scriptProv{replies: []string{promise}}
@@ -545,7 +545,7 @@ func TestRunTurnAutoPush(t *testing.T) {
 		assert.NoErr(t, h.state.runTurn("来自投递", true, nil))
 		assert.Eq(t, 1, prov.requests())
 		assert.Eq(t, 0, h.pushedCount(t))
-		assert.StrContains(t, h.out.String(), ":go 让模型继续")
+		assert.StrContains(t, h.out.String(), "/go 让模型继续")
 	})
 	t.Run("a question is not pushed", func(t *testing.T) {
 		prov := &scriptProv{replies: []string{"接下来我去写 T5 单测，要我继续吗？"}}

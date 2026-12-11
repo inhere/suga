@@ -40,7 +40,7 @@ func streamCode(opts rendererOptions, text string) (*Renderer, string) {
 func TestRendererShowCode(t *testing.T) {
 	t.Run("no argument takes the folded block", func(t *testing.T) {
 		r, got := streamCode(rendererOptions{CodeMaxLines: 40}, codeAnswer(45, "go"))
-		assert.StrContains(t, got, "… 还有 5 行（:code 查看全部）")
+		assert.StrContains(t, got, "… 还有 5 行（/code 查看全部）")
 		var out bytes.Buffer
 		r.opts.Out = &out
 		r.ShowCode("")

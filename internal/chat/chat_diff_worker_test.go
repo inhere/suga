@@ -181,7 +181,7 @@ func TestRewindWorkerNote(t *testing.T) {
 		got := BuildRewindWorkerNote(testTranslator, kept)
 		assert.StrContains(t, got, "回退不包含 worker 的写入")
 		assert.StrContains(t, got, "w:w1")
-		assert.StrContains(t, got, ":undo w:w1")
+		assert.StrContains(t, got, "/undo w:w1")
 	})
 
 	t.Run("nothing after the point says nothing", func(t *testing.T) {

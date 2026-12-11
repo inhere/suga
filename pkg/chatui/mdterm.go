@@ -24,7 +24,7 @@ func (fallbackTranslator) T(key string, args ...map[string]any) string {
 				lines = value
 			}
 		}
-		return fmt.Sprintf("… 还有 %v 行（:code 查看全部）", lines)
+		return fmt.Sprintf("… 还有 %v 行（/code 查看全部）", lines)
 	}
 	return key
 }

@@ -75,7 +75,7 @@ func buildDiffLines(tr i18n.Translator, change *diffview.Change, limit, index in
 		lines = append(lines, diffPaintLine(line, width))
 	}
 	if omitted > 0 {
-		lines = append(lines, LayoutLine{Text: "  " + tr.T("cmd.diff.omitted", map[string]any{"count": omitted, "command": diffCmd}), Color: color.Gray})
+		lines = append(lines, LayoutLine{Text: "  " + tr.T("cmd.diff.omitted", map[string]any{"count": omitted, "command": displayCmd(diffCmd)}), Color: color.Gray})
 	}
 	return lines
 }

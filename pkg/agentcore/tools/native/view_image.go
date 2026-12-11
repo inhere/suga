@@ -149,7 +149,7 @@ func (t *ViewImageTool) Execute(_ context.Context, call api.ToolCall) (*api.Tool
 		return nil, fmt.Errorf("view_image: path is required")
 	}
 	if !t.vision.CanSee() {
-		return nil, fmt.Errorf("current model cannot see images: switch to a model with vision (chat: :model)")
+		return nil, fmt.Errorf("current model cannot see images: switch to a model with vision (chat: /model)")
 	}
 	maxSide := t.defaultMaxSide()
 	if n, ok := numberArg(call.Arguments["max_side"]); ok && n > 0 {

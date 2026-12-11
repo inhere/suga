@@ -79,10 +79,12 @@ type chatInputRequest struct {
 // chatInputSource reads exactly one prompt per request and signals its first byte before
 // forwarding it to the line editor, so callers can interrupt a waiting Stop hook first.
 type chatInputSource struct {
-	ctx    context.Context
-	cancel context.CancelFunc
-	input  io.Reader
-	output io.Writer
+	// slashList shows the ":" names of a Tab candidate list as "/" (autocomplete.go).
+	slashList bool
+	ctx       context.Context
+	cancel    context.CancelFunc
+	input     io.Reader
+	output    io.Writer
 	// makeRaw switches the tty to raw mode and returns the restore func; injectable so tests
 	// need no real tty. nil when input is not a terminal.
 	makeRaw    func() (restore func() error, err error)

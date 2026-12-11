@@ -373,7 +373,7 @@ func TestBannerAndExitSummary(t *testing.T) {
 	t.Run("banner names both exit commands", func(t *testing.T) {
 		var out bytes.Buffer
 		newRenderer(rendererOptions{Out: &out}).Banner()
-		assert.StrContains(t, out.String(), ":quit/:exit 退出")
+		assert.StrContains(t, out.String(), "/quit、/exit 退出")
 	})
 	t.Run("banner names the session", func(t *testing.T) {
 		var out bytes.Buffer

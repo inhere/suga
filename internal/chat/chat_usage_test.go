@@ -19,7 +19,7 @@ func TestChatCommandTable(t *testing.T) {
 		for _, spec := range chatCommandSpecs {
 			assert.Require(t, assert.NotEmpty(t, spec.Names))
 			assert.NotEmpty(t, spec.SummaryKey, spec.Names[0])
-			assert.StrContains(t, testTranslator.T(spec.UsageKey), "用法："+spec.Names[0], spec.Names[0])
+			assert.StrContains(t, testTranslator.T(spec.UsageKey), "用法："+displayCmd(spec.Names[0]), spec.Names[0])
 			// One or two examples, as the task asks.
 			assert.StrContains(t, testTranslator.T(spec.UsageKey), "示例：", spec.Names[0])
 		}
@@ -66,10 +66,14 @@ func TestChatHelpListing(t *testing.T) {
 	help := BuildChatHelp(testTranslator)
 	assert.Eq(t, buildChatHelp(testTranslator), help)
 	for _, spec := range chatCommandSpecs {
-		assert.StrContains(t, help, strings.Join(spec.Names, "/")+" "+testTranslator.T(spec.SummaryKey))
+		shown := make([]string, len(spec.Names))
+		for i, name := range spec.Names {
+			shown[i] = displayCmd(name)
+		}
+		assert.StrContains(t, help, strings.Join(shown, ", ")+" "+testTranslator.T(spec.SummaryKey))
 	}
 	lines := strings.Split(help, "\n")
-	assert.Eq(t, ":session 显示会话", lines[0])
+	assert.Eq(t, "/session 显示会话", lines[0])
 	assert.Eq(t, testTranslator.T(chatHelpHintKey), lines[len(lines)-1])
 	assert.StrContains(t, help, "按键：Enter/Alt+Enter/Ctrl+J 提交/换行")
 }

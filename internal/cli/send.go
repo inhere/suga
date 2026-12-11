@@ -50,7 +50,7 @@ discarded on the way (chat exiting) is reported then; chat prints how many it
 dropped.
 
 --image <path> delivers pictures with the message (repeatable, at most 16). The
-file is read, checked and scaled like run --image / chat :image (a relative path
+file is read, checked and scaled like run --image / chat /image (a relative path
 is resolved against the sender's working directory) and written into the target
 session's images/ directory; the request carries references only. The target
 tells whether it takes pictures: a process of an older version (its record lists
@@ -199,7 +199,7 @@ func newSendCommand(stdin io.Reader, stderr io.Writer) *capp.Cmd {
 	send.BoolVar(&sendWaitProcessed, "wait-processed", false, "wait until the message was processed or failed; exit 3 when it failed or was discarded{[]}")
 	send.BoolVar(&sendWait, "wait", false, "wait until the message reaches the running turn or starts a turn; exit 3 if it is discarded{[]}")
 	send.BoolVar(&sendSteer, "steer", false, "insert the text into the turn running right now; queue it for the next turn when there is none{[]}")
-	send.Var((*cflag.Strings)(&sendImages), "image", "image file delivered with the message (repeatable, at most 16; same checks and scaling as chat :image)")
+	send.Var((*cflag.Strings)(&sendImages), "image", "image file delivered with the message (repeatable, at most 16; same checks and scaling as chat /image)")
 	return send
 }
 

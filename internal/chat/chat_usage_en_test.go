@@ -29,32 +29,32 @@ func TestCommandHelpEnglish(t *testing.T) {
 
 	t.Run("help lists every command in English", func(t *testing.T) {
 		help := BuildChatHelp(tr)
-		assert.StrContains(t, help, ":session Show this session")
-		assert.StrContains(t, help, ":queue")
-		assert.StrContains(t, help, "See a command's details: :<命令> -h")
+		assert.StrContains(t, help, "/session Show this session")
+		assert.StrContains(t, help, "/queue")
+		assert.StrContains(t, help, "See a command's details: /<命令> -h")
 		assert.StrContains(t, help, "Keys: Enter/Alt+Enter/Ctrl+J")
 		assert.NotContains(t, help, "显示会话")
 	})
 
 	t.Run("a command usage keeps its name and options", func(t *testing.T) {
 		usage := commandUsageText(tr, queueCmd)
-		assert.StrContains(t, usage, "Usage: :queue [-d <N>|clear]")
-		assert.StrContains(t, usage, ":queue -d 2")
+		assert.StrContains(t, usage, "Usage: /queue [-d <N>|clear]")
+		assert.StrContains(t, usage, "/queue -d 2")
 		assert.NotContains(t, usage, "用法")
 		// A line whose argument does not parse names the argument as it was typed.
 		assert.StrContains(t, commandUsageText(tr, ":nope"), "Unknown command: :nope")
 	})
 
 	t.Run("unknown command hints", func(t *testing.T) {
-		assert.Eq(t, "Unknown command :sessio, did you mean :session? (close: :session; :help lists every command)",
+		assert.Eq(t, "Unknown command :sessio, did you mean /session? (close: /session; /help lists every command)",
 			unknownCommandHint(tr, ":sessio"))
-		assert.Eq(t, "Unknown command :zzz; :help lists every command", unknownCommandHint(tr, ":zzz"))
+		assert.Eq(t, "Unknown command :zzz; /help lists every command", unknownCommandHint(tr, ":zzz"))
 		assert.Eq(t, "", unknownCommandHint(tr, "hello"))
 	})
 
 	t.Run("help for one command", func(t *testing.T) {
 		assert.Eq(t, commandUsageText(tr, undoCmd), chatHelpFor(tr, " :undo "))
-		assert.Eq(t, "Unknown command: :nope; :help lists every command", chatHelpFor(tr, ":nope"))
+		assert.Eq(t, "Unknown command: :nope; /help lists every command", chatHelpFor(tr, ":nope"))
 	})
 
 	t.Run("a usage ask and an argument a command cannot take", func(t *testing.T) {
@@ -75,7 +75,7 @@ func TestUsageAndContextEnglish(t *testing.T) {
 			session: agentcore.Usage{InputTokens: 10, OutputTokens: 4, CostUSD: 0.25},
 		}
 		got := BuildChatUsage(tr, stats)
-		assert.StrContains(t, got, ":usage usage: this session 2 turns · input 10 / output 4 · cache read 3 / write 1 · cost $0.250000")
+		assert.StrContains(t, got, "/usage usage: this session 2 turns · input 10 / output 4 · cache read 3 / write 1 · cost $0.250000")
 		assert.NotContains(t, got, "用量")
 	})
 

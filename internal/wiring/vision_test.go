@@ -70,7 +70,7 @@ func TestSwitchModelKeepsToolTableStable(t *testing.T) {
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, 0, len(res.Images))
 		assert.Contains(t, res.Content, "cannot see images")
-		assert.Contains(t, res.Content, ":model")
+		assert.Contains(t, res.Content, "/model")
 	})
 	t.Run("a model with vision gets the picture", func(t *testing.T) {
 		_, err := rt.SwitchModel(ctx, session.ID, "fake/gpt-4o")

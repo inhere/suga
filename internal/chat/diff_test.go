@@ -75,7 +75,7 @@ func TestBuildDiffLines(t *testing.T) {
 		got := diffShown(replacedLines("file_edit", "a.go", 30), 20, 0, false)
 		assert.StrContains(t, got, "  diff a.go（+30 -30）\n")
 		assert.StrContains(t, got, "  @@ -1,30 +1,30 @@\n")
-		assert.StrContains(t, got, "  … 还有 41 行（:diff 查看全部）\n")
+		assert.StrContains(t, got, "  … 还有 41 行（/diff 查看全部）\n")
 		// 20 diff lines, then the hint naming :diff.
 		assert.Eq(t, 22, strings.Count(got, "\n"))
 	})
@@ -91,7 +91,7 @@ func TestBuildDiffLines(t *testing.T) {
 			"  @@ -0,0 +1,3 @@\n"+
 			"  + 1 one\n"+
 			"  + 2 two\n"+
-			"  … 还有 1 行（:diff 查看全部）\n", got)
+			"  … 还有 1 行（/diff 查看全部）\n", got)
 	})
 
 	t.Run("a removal shows how many lines it takes away", func(t *testing.T) {

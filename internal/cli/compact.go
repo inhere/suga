@@ -28,7 +28,7 @@ type compactReport struct {
 func newCompactCommand(ctx context.Context, stdout, stderr io.Writer) *capp.Cmd {
 	var model, thinking string
 	var asJSON bool
-	cmd := capp.NewCmd("compact", "Start a new segment of a session now (the CLI form of chat :compact)", func(c *capp.Cmd) error {
+	cmd := capp.NewCmd("compact", "Start a new segment of a session now (the CLI form of chat /compact)", func(c *capp.Cmd) error {
 		sessionID := strings.TrimSpace(c.Arg("session").String())
 		if sessionID == "" {
 			return errors.New("compact: a session id is required")

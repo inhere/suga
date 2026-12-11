@@ -100,7 +100,7 @@ func TestViewImageRefuses(t *testing.T) {
 		_, err := NewViewImageTool(dir, nil, nil, "").SetVision(tools.NewVisionGate(false)).Execute(context.Background(),
 			api.ToolCall{Arguments: map[string]any{"path": "ok.png"}})
 		assert.Require(t, assert.Err(t, err))
-		assert.Contains(t, err.Error(), ":model")
+		assert.Contains(t, err.Error(), "/model")
 	})
 }
 

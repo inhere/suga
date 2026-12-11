@@ -94,9 +94,9 @@ func TestChatDirCommands(t *testing.T) {
 	assert.Eq(t, []string{dir + ":ro", dir}, handle.removed)
 
 	errOut := stderr.String()
-	assert.StrContains(t, errOut, ":add-dir: \"docs\" is not an absolute path")
+	assert.StrContains(t, errOut, "/add-dir: \"docs\" is not an absolute path")
 	assert.StrContains(t, errOut, dirCommandHelp(testTranslator))
-	assert.StrContains(t, errOut, ":rm-dir："+dir+" 不在附加目录中")
+	assert.StrContains(t, errOut, "/rm-dir："+dir+" 不在附加目录中")
 }
 
 // TestChatDirCommandsWithoutHandle: without the session's directory handle (run,

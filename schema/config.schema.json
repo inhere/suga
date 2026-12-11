@@ -232,7 +232,7 @@
           "type": "string"
         },
         "undo_confirm": {
-          "description": ":undo 改文件前是否确认（开关）",
+          "description": "/undo 改文件前是否确认（开关）",
           "type": [
             "boolean",
             "string"
@@ -616,7 +616,7 @@
     "models": {
       "properties": {
         "compact": {
-          "description": "分段摘要（自动压缩、:compact）专用模型",
+          "description": "分段摘要（自动压缩、/compact）专用模型",
           "type": "string"
         },
         "decision": {

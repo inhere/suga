@@ -228,6 +228,9 @@ func unknownCommandHint(tr i18n.Translator, line string) string {
 		return ""
 	}
 	suggestions := similarCommands(line)
+	for i, name := range suggestions {
+		suggestions[i] = displayCmd(name)
+	}
 	if len(suggestions) == 0 {
 		return tr.T("cmd.unknown.none", map[string]any{"name": line})
 	}
@@ -325,6 +328,7 @@ func chatCommandNames() []string {
 // (":)", ": 说明") names none. A running turn uses it so that no command typed
 // into it ends up as a message to the model (suga-pdtx).
 func isTableCommand(line string) bool {
+	line = canonCommandLine(line)
 	if !strings.HasPrefix(line, ":") {
 		return false
 	}
@@ -333,10 +337,41 @@ func isTableCommand(line string) bool {
 	return ok
 }
 
+// canonCommandLine maps the "/" spelling of a command to the ":" one the command
+// table and every handler use (suga-5hbe): "/quit" is ":quit". Only a first word
+// that names a command of the table counts, so "/d/work/a.go 看看", "/tmp" and
+// "/ 说明" stay ordinary messages, exactly the rule ":" follows. Any other line
+// comes back unchanged.
+func canonCommandLine(line string) string {
+	if !strings.HasPrefix(line, "/") {
+		return line
+	}
+	name, _ := splitCommand(line)
+	// "//quit" and "/:quit" are not spellings: lookupCommand would strip them.
+	if tail := name[1:]; tail != "" && tail[0] != '/' && tail[0] != ':' {
+		if _, ok := lookupCommand(":" + tail); !ok {
+			return line
+		}
+		return ":" + line[1:]
+	}
+	return line
+}
+
+// displayCmd is how a command name is shown to the person (help, hints, errors):
+// with "/", the spelling the docs use (suga-5hbe). The table keeps ":". A text
+// that is no command name ("Compact") comes back unchanged.
+func displayCmd(name string) string {
+	if rest, ok := strings.CutPrefix(name, ":"); ok {
+		return "/" + rest
+	}
+	return name
+}
+
 // lookupCommand finds the table entry of a command name; ":queue" and "queue"
 // name the same command.
 func lookupCommand(name string) (chatCommandSpec, bool) {
-	name = ":" + strings.TrimPrefix(strings.TrimSpace(name), ":")
+	name = strings.TrimSpace(name)
+	name = ":" + strings.TrimPrefix(strings.TrimPrefix(name, ":"), "/")
 	for _, spec := range chatCommandSpecs {
 		for _, candidate := range spec.Names {
 			if candidate == name {
@@ -409,7 +444,11 @@ func chatHelpFor(tr i18n.Translator, arg string) string {
 func buildChatHelp(tr i18n.Translator) string {
 	var b strings.Builder
 	for _, spec := range chatCommandSpecs {
-		fmt.Fprintf(&b, "%s %s\n", strings.Join(spec.Names, "/"), tr.T(spec.SummaryKey))
+		shown := make([]string, len(spec.Names))
+		for i, name := range spec.Names {
+			shown[i] = displayCmd(name)
+		}
+		fmt.Fprintf(&b, "%s %s\n", strings.Join(shown, ", "), tr.T(spec.SummaryKey))
 	}
 	b.WriteString(tr.T(chatHelpKeysKey))
 	b.WriteByte('\n')

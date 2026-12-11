@@ -634,6 +634,10 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		// case below).
 		local, isLocal := parseLocalCommand(line)
 		line = strings.TrimSpace(line)
+		if !injected {
+			// "/quit" is ":quit" (suga-5hbe); delivered text is never a command.
+			line = canonCommandLine(line)
+		}
 		// Any input (keyboard, delivery, Stop hook reply) is activity: the idle
 		// clock starts over. A running consolidation is preempted by the
 		// Run/Compact below through the session gate.
@@ -904,9 +908,9 @@ func processChatInputEvent(source *chatInputSource, event chatInputEvent, waitin
 // (the display only: run, ACP and stream-json keep the raw error text).
 func formatCommandError(t i18n.Translator, name string, err error) string {
 	if errors.Is(err, context.Canceled) {
-		return name + ": " + trOf(t).T("status.command.interrupted")
+		return displayCmd(name) + ": " + trOf(t).T("status.command.interrupted")
 	}
-	return name + ": " + err.Error()
+	return displayCmd(name) + ": " + err.Error()
 }
 
 func appendContext(current, next string) string {

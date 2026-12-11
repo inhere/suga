@@ -84,7 +84,7 @@ func (s *chatState) runDirCommand(line string) {
 			return
 		}
 		if !removed {
-			fmt.Fprintln(s.stderr, s.tr().T("cmd.dirs.not_added", map[string]any{"command": rmDirCmd, "path": adddir.Expand(arg)}))
+			fmt.Fprintln(s.stderr, s.tr().T("cmd.dirs.not_added", map[string]any{"command": displayCmd(rmDirCmd), "path": adddir.Expand(arg)}))
 			return
 		}
 		fmt.Fprintln(s.source, s.tr().T("cmd.dirs.revoked", map[string]any{"path": adddir.Expand(arg)}))

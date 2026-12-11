@@ -80,7 +80,7 @@ func TestChatSkillsCommand(t *testing.T) {
 		buf.Reset()
 		assert.Require(t, assert.True(t, s.runChatCommand(":skills -n abc")))
 		assert.StrContains(t, buf.String(), "未知参数：-n abc 需要非负整数")
-		assert.StrContains(t, buf.String(), "用法：:skills")
+		assert.StrContains(t, buf.String(), "用法：/skills")
 
 		buf.Reset()
 		assert.Require(t, assert.True(t, s.runChatCommand(":skills --verbose")))
@@ -90,7 +90,7 @@ func TestChatSkillsCommand(t *testing.T) {
 	t.Run("help", func(t *testing.T) {
 		buf.Reset()
 		assert.Require(t, assert.True(t, s.runChatCommand(":skills -h")))
-		assert.StrContains(t, buf.String(), "用法：:skills [--only-names] [-n N]")
+		assert.StrContains(t, buf.String(), "用法：/skills [--only-names] [-n N]")
 	})
 
 	t.Run("without a registry", func(t *testing.T) {
@@ -194,7 +194,7 @@ func TestChatContextCommand(t *testing.T) {
 	t.Run("help and an unknown option", func(t *testing.T) {
 		buf.Reset()
 		assert.Require(t, assert.True(t, s.runChatCommand(":context -h")))
-		assert.StrContains(t, buf.String(), "用法：:context [--files]")
+		assert.StrContains(t, buf.String(), "用法：/context [--files]")
 
 		buf.Reset()
 		assert.Require(t, assert.True(t, s.runChatCommand(":context --dirs")))
@@ -212,10 +212,10 @@ func TestUnknownCommandHint(t *testing.T) {
 		hint bool
 		want string // a substring of the hint when hint is true
 	}{
-		{line: ":sessio", hint: true, want: "未知命令 :sessio，是否想用 :session？"},
-		{line: ":contxt", hint: true, want: ":context"},
+		{line: ":sessio", hint: true, want: "未知命令 :sessio，是否想用 /session？"},
+		{line: ":contxt", hint: true, want: "/context"},
 		{line: ":taskss", hint: true, want: ":tasks"},
-		{line: ":zzzzzzzzzz", hint: true, want: "未知命令 :zzzzzzzzzz；:help 列出全部命令"},
+		{line: ":zzzzzzzzzz", hint: true, want: "未知命令 :zzzzzzzzzz；/help 列出全部命令"},
 		// Known commands, and commands with arguments, are not typos.
 		{line: ":session", hint: false},
 		{line: ":session foo", hint: false},
