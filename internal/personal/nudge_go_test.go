@@ -165,3 +165,30 @@ func TestLatestTypedRequest(t *testing.T) {
 		assert.Eq(t, "", f.runner.LatestTypedRequest(f.ctx, "s4"))
 	})
 }
+
+// TestTypedTexts covers suga-dhlz: only what a person typed counts as theirs.
+func TestTypedTexts(t *testing.T) {
+	f := newMaskFixture(t)
+	t.Run("typed prompts and keyboard steers, not injected text", func(t *testing.T) {
+		f.session("s1")
+		f.turn("s1", "t1", store.TurnCompleted)
+		f.msg("s1", "t1", "user", "first typed with a link")
+		f.meta("s1", "t1", "stop hook reply", metaInjected)
+		f.meta("s1", "t1", "task notice", metaTaskNotice)
+		f.add("s1", "t1", store.EntryUser, SteerMessage(Steer{Text: "typed steer", Source: SteerSourceKeyboard}))
+		f.add("s1", "t1", store.EntryUser, SteerMessage(Steer{Text: "other session steer", Source: "send:peer"}))
+		f.turn("s1", "t2", store.TurnCompleted)
+		f.msg("s1", "t2", "user", "second typed")
+		assert.Eq(t, []string{"first typed with a link", "typed steer", "second typed"}, f.runner.TypedTexts(f.ctx, "s1"))
+	})
+	t.Run("a rewound request is dropped", func(t *testing.T) {
+		f.session("s2")
+		f.turn("s2", "t21", store.TurnCompleted)
+		f.msg("s2", "t21", "user", "kept request")
+		cut := f.msg("s2", "t21", "assistant", "answer")
+		f.turn("s2", "t22", store.TurnCompleted)
+		f.msg("s2", "t22", "user", "undone request")
+		f.rewind("s2", cut)
+		assert.Eq(t, []string{"kept request"}, f.runner.TypedTexts(f.ctx, "s2"))
+	})
+}

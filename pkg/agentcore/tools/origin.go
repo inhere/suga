@@ -55,6 +55,11 @@ type originSession struct {
 	// allowed holds the windows the user let through for this session, keyed by
 	// the tool whose result held them. It outlives the sources it came from.
 	allowed map[string]map[uint64]struct{}
+	// trusted holds the windows of text the person typed in this session (see
+	// Trust). A window in it is never a copied-from-external hit, whatever
+	// the external results hold; seen keeps the texts already added.
+	trusted map[uint64]struct{}
+	seen    map[uint64]struct{}
 }
 
 // originWindow is one 40-byte window of a copied piece and the tool whose
@@ -71,14 +76,39 @@ func NewExternalOrigin() *ExternalOrigin {
 
 // Record remembers text, the result of tool, for session.
 func (o *ExternalOrigin) Record(session, tool, text string) {
+	o.RecordCall(session, tool, text, nil)
+}
+
+// RecordCall is Record for the result of a call made with args. A window that
+// lies wholly inside a string of args is not remembered: the tool echoed back
+// what the model itself asked for (web_fetch prints the requested URL in its
+// header), and that is not external content. Anything else the result holds,
+// a redirect target or a link in the page body, is remembered as before, and
+// so is a window that only partly overlaps an argument.
+func (o *ExternalOrigin) RecordCall(session, tool, text string, args map[string]any) {
 	if o == nil {
 		return
 	}
 	norm := normalizeOrigin(text)
+	// An argument string echoed whole is cut out first and leaves a NUL, so the
+	// windows that only touch it (a quote or a label next to the URL, as in
+	// `Get "<url>": ...`) cannot match a command that quotes the same URL.
+	for _, v := range argStrings(args) {
+		norm = strings.ReplaceAll(norm, v, "\x00")
+	}
 	if len(norm) > originMaxResultBytes {
 		norm = norm[:originMaxResultBytes]
 	}
 	hashes := originWindows(norm)
+	if own := argWindows(args); len(own) > 0 {
+		kept := hashes[:0]
+		for _, h := range hashes {
+			if _, echoed := own[h]; !echoed {
+				kept = append(kept, h)
+			}
+		}
+		hashes = kept
+	}
 	if len(hashes) == 0 {
 		return
 	}
@@ -112,6 +142,101 @@ func (o *ExternalOrigin) Record(session, tool, text string) {
 	for _, h := range hashes {
 		s.index[h] = src.id
 	}
+}
+
+// argStrings returns the normalized strings of args that are long enough to
+// make a window (OriginWindow bytes or more), longest first.
+func argStrings(args map[string]any) []string {
+	var out []string
+	visitStrings(args, func(v string) bool {
+		if v = normalizeOrigin(v); len(v) >= OriginWindow {
+			out = append(out, v)
+		}
+		return true
+	})
+	sort.Slice(out, func(i, j int) bool { return len(out[i]) > len(out[j]) })
+	return out
+}
+
+// argWindows returns the windows of every string in args (nil for none).
+func argWindows(args map[string]any) map[uint64]struct{} {
+	if len(args) == 0 {
+		return nil
+	}
+	var out map[uint64]struct{}
+	visitStrings(args, func(v string) bool {
+		for _, h := range originWindowHashes(normalizeOrigin(v)) {
+			if h == 0 {
+				continue
+			}
+			if out == nil {
+				out = map[uint64]struct{}{}
+			}
+			out[h] = struct{}{}
+		}
+		return true
+	})
+	return out
+}
+
+// HasSources reports whether session holds any remembered external result.
+func (o *ExternalOrigin) HasSources(session string) bool {
+	if o == nil {
+		return false
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	s := o.sessions[session]
+	return s != nil && len(s.index) > 0
+}
+
+// Trust marks text the person typed in session (a prompt, a steer) as not
+// external: a window of it that an external result also holds is no longer
+// reported by Find, because the person wrote it. Only windows wholly inside
+// text count, so a call that glues a typed link to text from a page still hits
+// on the windows across the join. The same text is added once; the set is
+// capped at originMaxHashes windows.
+func (o *ExternalOrigin) Trust(session, text string) {
+	if o == nil {
+		return
+	}
+	norm := normalizeOrigin(text)
+	if len(norm) > originMaxResultBytes {
+		norm = norm[:originMaxResultBytes]
+	}
+	key := originTextKey(norm)
+	hashes := originWindows(norm)
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	s := o.sessions[session]
+	if s == nil {
+		s = &originSession{index: map[uint64]uint64{}, names: map[uint64]string{}}
+		o.sessions[session] = s
+	}
+	if _, done := s.seen[key]; done {
+		return
+	}
+	if s.seen == nil {
+		s.seen = map[uint64]struct{}{}
+		s.trusted = map[uint64]struct{}{}
+	}
+	s.seen[key] = struct{}{}
+	for _, h := range hashes {
+		if len(s.trusted) >= originMaxHashes {
+			return
+		}
+		s.trusted[h] = struct{}{}
+	}
+}
+
+// originTextKey is a 64-bit FNV-1a hash of a normalized text, to tell whether
+// Trust has seen it already.
+func originTextKey(s string) uint64 {
+	h := uint64(14695981039346656037)
+	for i := 0; i < len(s); i++ {
+		h = (h ^ uint64(s[i])) * 1099511628211
+	}
+	return h
 }
 
 // OriginHit is a verbatim piece of an external result found in call arguments.
@@ -179,8 +304,17 @@ func (o *ExternalOrigin) findAll(session string, args map[string]any, ignoreURLs
 		}
 		norm := normalizeOrigin(v)
 		hashes := originWindowHashes(norm)
+		// A window the person typed (Trust) is not a hit, even when an external
+		// result holds it too.
+		lookup := func(h uint64) (uint64, bool) {
+			if _, typed := s.trusted[h]; typed {
+				return 0, false
+			}
+			id, ok := s.index[h]
+			return id, ok
+		}
 		for i := 0; i < len(hashes); {
-			id, ok := s.index[hashes[i]]
+			id, ok := lookup(hashes[i])
 			if hashes[i] == 0 || !ok {
 				i++
 				continue
@@ -188,7 +322,7 @@ func (o *ExternalOrigin) findAll(session string, args map[string]any, ignoreURLs
 			tool := s.names[id]
 			j := i + 1
 			for j < len(hashes) && hashes[j] != 0 {
-				id2, ok2 := s.index[hashes[j]]
+				id2, ok2 := lookup(hashes[j])
 				if !ok2 || s.names[id2] != tool {
 					break
 				}

@@ -2,9 +2,11 @@ package personal
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 
 	"github.com/inhere/suga/internal/personal/store"
+	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/api"
 )
 
@@ -13,6 +15,16 @@ import (
 // material (api.WithInjectedTurnText, suga-xsvv).
 func (r *Runner) withTurnRequest(ctx context.Context, sessionID string, req RunRequest) context.Context {
 	ctx = api.WithTurnPrompt(ctx, r.turnPrompt(ctx, sessionID, req))
+	// What the person typed in this session, read lazily: the external-origin
+	// guard does not count it as external text. The turn's own prompt is in the
+	// store already (appendTurnInput), but is added from req in case it is not.
+	ctx = api.WithUserTexts(ctx, func() []string {
+		texts := r.TypedTexts(ctx, sessionID)
+		if !req.Injected && req.Prompt != "" {
+			texts = append(texts, req.Prompt)
+		}
+		return texts
+	})
 	if req.Injected {
 		ctx = api.WithInjectedTurnText(ctx, req.Prompt)
 	}
@@ -60,4 +72,40 @@ func (r *Runner) LatestTypedRequest(ctx context.Context, sessionID string) strin
 		return m.Content
 	}
 	return ""
+}
+
+// TypedTexts returns every text a person typed in the session: prompts of user
+// turns and steers typed at the keyboard. Injected turns (hook replies,
+// deliveries), task notices, cross-session steers, context updates and
+// rewound entries are left out. nil on a failed read.
+func (r *Runner) TypedTexts(ctx context.Context, sessionID string) []string {
+	entries, err := r.cfg.Repository.ListEntries(ctx, sessionID, store.EntryFilter{Types: []string{store.EntryUser}})
+	if err != nil {
+		slog.Warn("typed texts: list user entries", "session_id", sessionID, "err", err)
+		return nil
+	}
+	masked, err := r.maskedRanges(ctx, sessionID)
+	if err != nil {
+		slog.Warn("typed texts: read rewind records", "session_id", sessionID, "err", err)
+		return nil
+	}
+	var out []string
+	for _, e := range dropMasked(entries, masked) {
+		var m agentcore.Message
+		if json.Unmarshal(e.JSON, &m) != nil || m.Role != "user" || isContextUpdate(m) || isSegmentContext(m) {
+			continue
+		}
+		if v, _ := m.Metadata[metaInjected].(bool); v {
+			continue
+		}
+		if isSteerItem(m) {
+			if src := steerSourceOf(m); src != SteerSourceKeyboard && src != SteerSourceHeld {
+				continue
+			}
+		} else if isInjectedItem(m) {
+			continue
+		}
+		out = append(out, m.Content)
+	}
+	return out
 }

@@ -62,6 +62,26 @@ func InjectedTurnTextFrom(ctx context.Context) string {
 	return text
 }
 
+// userTextsKey carries the lazy list of what the person typed in the session.
+type userTextsKey struct{}
+
+// WithUserTexts marks ctx with a function returning every text the person typed
+// in the session so far (prompts of earlier and current turns, steers they typed
+// into running turns), never text a hook, a task notice or another session
+// injected. The external-origin guard does not treat such text as external.
+func WithUserTexts(ctx context.Context, fn func() []string) context.Context {
+	return context.WithValue(ctx, userTextsKey{}, fn)
+}
+
+// UserTextsFrom returns what WithUserTexts set, or nil.
+func UserTextsFrom(ctx context.Context) []string {
+	fn, _ := ctx.Value(userTextsKey{}).(func() []string)
+	if fn == nil {
+		return nil
+	}
+	return fn()
+}
+
 // WithTurnID marks ctx with the agent turn the call belongs to. llm.headers
 // expands it as "{{turn_id}}" (a gateway tracing one turn of a long session).
 func WithTurnID(ctx context.Context, id string) context.Context {

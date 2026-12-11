@@ -39,6 +39,7 @@ func (o *originObserver) ListTools(ctx context.Context) ([]agentcore.ToolSchema,
 func (o *originObserver) Get(name string) (agentcore.Tool, error) { return o.inner.Get(name) }
 
 func (o *originObserver) ExecuteTool(ctx context.Context, call agentcore.ToolCall) (*agentcore.ToolResult, error) {
+	o.trustTyped(ctx)
 	res, err := o.inner.ExecuteTool(ctx, call)
 	if res == nil {
 		return res, err
@@ -46,9 +47,26 @@ func (o *originObserver) ExecuteTool(ctx context.Context, call agentcore.ToolCal
 	tool, _ := o.inner.Get(call.Name)
 	external, _ := res.Metadata["external"].(bool)
 	if external || tools.MetaOf(tool).External {
-		o.origin.Record(api.SessionIDFrom(ctx), call.Name, res.Content)
+		// The call's own arguments are not external: a tool that echoes the
+		// requested URL (web_fetch, also in a failure message) must not make
+		// the model's later use of that URL look copied from the page.
+		o.origin.RecordCall(api.SessionIDFrom(ctx), call.Name, res.Content, call.Arguments)
 	}
 	return res, err
+}
+
+// trustTyped hands the session's origin set what the person typed (prompts of
+// every turn, keyboard steers), so a link or command they wrote themselves is
+// not taken for text copied from a page. It runs before every call but reads the
+// store only once some external result is remembered; Trust adds a text once.
+func (o *originObserver) trustTyped(ctx context.Context) {
+	session := api.SessionIDFrom(ctx)
+	if !o.origin.HasSources(session) {
+		return
+	}
+	for _, t := range api.UserTextsFrom(ctx) {
+		o.origin.Trust(session, t)
+	}
 }
 
 // originGuard stops a write or exec call whose arguments carry a verbatim piece
