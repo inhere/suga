@@ -93,9 +93,9 @@ providers:
 
 ## Chat
 
-- 本地命令：`:session`、`:compact`、`:diff`、`:model`、`:tasks`、`:go`、`:nudge`、`:bg`、`:help`、`:usage`；只认本地键盘输入。
+- 本地命令（也可写成 `:` 前缀，如 `:quit`）：`/session`、`/compact`、`/diff`、`/model`、`/tasks`、`/go`、`/nudge`、`/bg`、`/help`、`/usage`；只认本地键盘输入。
 - 收工检查：`agents.nudge`（默认开）与 `agents.nudge_judge` 在回合半途停下时推回模型。
-- `:go [文字]` 开一条推回链（最多 10 次），`:nudge [auto|hint|off]` 切换本会话的收工检查模式。
+- `/go [文字]` 开一条推回链（最多 10 次），`/nudge [auto|hint|off]` 切换本会话的收工检查模式。
 - 输入：Up/Down 历史、Ctrl+R 反查、Tab 补全；多行用 `Ctrl+Enter`/`Ctrl+J`（Windows）或 `Alt+Enter`。
 - 插话：模型干活时回车插进当前回合，`Tab` 排到本轮之后，`Esc` 中止本轮。
 - `!cmd` 直接在本地 shell 执行、不叫模型；`!!cmd` 把结果附在下一条消息里。
@@ -119,7 +119,7 @@ providers:
 - 工具：文件读写与检索、`web_fetch`/`web_search`、`shell_exec`、`task`、`agent`、`memory`、`skill` 与会话检索。
 - 默认只读：写工具需 `run --allow-write`、chat 的 `tools.allow_write: true` 或 ACP `default` 模式；`--read-only` 永远优先。
 - 审批：`tools.approval: ask` 时写/shell 前询问；`tools.approval_rules` 可配 `allow`/`ask`/`deny` 规则。
-- 回滚：文件工具改动前自动快照，chat 用 `:undo`，CLI 用 `suga session undo <session>`。
+- 回滚：文件工具改动前自动快照，chat 用 `/undo`，CLI 用 `suga session undo <session>`。
 - MCP 默认全部拒绝，需在 `tools.auto_allow` / `tools.read_only_allow` 放行。
 - `--add-dir <绝对目录>[:ro|:rw]` 追加授权目录；`shell_exec` 带 `background: true` 后台运行。
 
@@ -130,7 +130,7 @@ providers:
 - `agent` 工具把独立任务交给子 agent，只带回最终报告；类型 `explore`（默认）、`research`、`fork`、`worker`。
 - `explore`、`research`、`fork` 只读；`worker` 可写文件、执行命令，但权限不超过主会话。
 - `background: true` 后台运行，用 `task wait` 取报告，可并行派多个。
-- 分身（`type: fork` 或 `:bg <任务>`）以本对话最近一次请求为起点，只读、后台运行。
+- 分身（`type: fork` 或 `/bg <任务>`）以本对话最近一次请求为起点，只读、后台运行。
 - 上限 `agents.max_steps`（30）、`agents.max_tokens`（400000）、`agents.timeout`（10m）；`agents.model` 可换模型。
 - 每次调用是一个子会话：`suga session list --agents` 列出，用量计入父会话。
 
@@ -171,7 +171,7 @@ providers:
 - `--session-id` 创建（12–40 个字符）或复用，`--resume` 要求已存在（不存在退出码 4），`run --from` 继承摘要与计划。
 - 交互式 chat 里 `--resume <词>` 不是会话 ID 时打开可搜索的会话选择器（`suga -r auto`）。
 - 换目录续接会先询问；非终端用 `--allow-cwd-change`。
-- 上下文接近窗口或 `:compact` 时开启新段并带交接摘要；旧段可用 `session_search` / `recall` 取回。
+- 上下文接近窗口或 `/compact` 时开启新段并带交接摘要；旧段可用 `session_search` / `recall` 取回。
 - 中断的回合回放到最后一个完整的工具调用，并附小结。
 - 可选历史折叠（`context.fold_every`）；chat 空闲时后台整理（`context.idle_after`）。
 - 系统提示词只含稳定内容；环境、规则、记忆索引、skills 列表在每段的上下文消息里。

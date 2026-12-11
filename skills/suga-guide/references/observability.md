@@ -36,7 +36,7 @@ suga inspect manifest [--json] [--model <p/m>]            # model, tools, MCP, s
 - **`schedule` events**: chat idle housekeeping: fired, done, cancelled, skipped.
 - **`session recovered` lines**: a session left in `running` by a dead process was recovered to `open` by this run (`turn=` is the id of the turn that had not ended, now recorded as `cancelled`); `chat --resume` and `run --resume` need this to be able to start a new turn.
 - **`local_command` lines**: a `!`/`!!` command run at the prompt, outside a turn (`exit=`, the output `bytes=`, `model=next-message` when the result goes to the model with the next message, `cancelled`/`timeout` when it was terminated), with the command itself in square brackets at the end of the line.
-- Others: `model_switch` (`:model` switch), `fold` (the fold point moved forward), `session_cwd_changed` (resumed from another directory), `danger=…` (the reason a dangerous delete was blocked).
+- Others: `model_switch` (`/model` switch), `fold` (the fold point moved forward), `session_cwd_changed` (resumed from another directory), `danger=…` (the reason a dangerous delete was blocked).
 
 ## `suga inspect trace --analyze`
 

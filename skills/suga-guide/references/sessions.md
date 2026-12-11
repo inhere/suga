@@ -24,9 +24,9 @@ All data lives in `$SUGA_HOME/db/sessions.db` (a single SQLite database).
 
 ### Segments (compaction)
 
-- A session is a series of segments. Each segment begins with a segment-start record (reasons: start, threshold, `:compact`, idle, `--from`), and the record holds the context messages.
+- A session is a series of segments. Each segment begins with a segment-start record (reasons: start, threshold, `/compact`, idle, `--from`), and the record holds the context messages.
 - After the first segment there is also a handoff package: a summary oriented to the current task, the verbatim text of the most recent user requests, and the refs that are still relevant. The summary is output in fixed sections (current task / coordinates (file / symbol / branch / version) / adopted and rejected / how far verification got / progress and blockers / next steps / references related to the current task), which makes it easy to locate by section and also easy to full-text search.
-- A new segment starts when the context approaches the model window or `:compact` runs, and only the last complete group of tool call / result is kept verbatim.
+- A new segment starts when the context approaches the model window or `/compact` runs, and only the last complete group of tool call / result is kept verbatim.
 - Old segments are still in the database and are retrieved with `session_search` and `recall`; the handoff summary itself is also full-text indexed (both segment handoffs and `--from` handoffs count), `session_search` with `kind: handoff` looks only at handoffs, and the ref it returns is handed to `recall` to read the original text.
 - The summary can be generated with a cheaper `compact_model` (see `references/config.md`).
 

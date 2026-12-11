@@ -93,12 +93,12 @@ Details: [references/config.md](skills/suga-guide/references/config.md) (onboard
 
 ## Chat
 
-- Local `:` commands: `:session`, `:compact`, `:diff`, `:undo`, `:model`, `:tasks`, `:go`, `:nudge`, `:help`; each answers `-h`.
+- Local `/` commands (`:` works too): `/session`, `/compact`, `/diff`, `/undo`, `/model`, `/tasks`, `/go`, `/nudge`, `/help`; each answers `-h`.
 - Answers render as terminal markdown (`chat.markdown`, `chat.theme`); a gray metrics line per turn goes off with `chat.status_metrics: false`.
 - Input: Up/Down history, Ctrl+R reverse search, Tab completion; `Ctrl+Enter` or `Alt+Enter` for a newline.
 - Steering: while the model works, Enter adds a line to the turn, `Tab` queues it for the next one, `Esc` stops the turn.
 - `!cmd` runs in the local shell without the model; `!!cmd` also attaches the result to your next message.
-- Resume shows the last reply first; `:image <path>` or `Alt+V` attaches a picture to the next message.
+- Resume shows the last reply first; `/image <path>` or `Alt+V` attaches a picture to the next message.
 
 Details: [references/chat.md](skills/suga-guide/references/chat.md)
 
@@ -119,7 +119,7 @@ Details: [references/config.md](skills/suga-guide/references/config.md) (every k
 - Read-only by default: writes need `run --allow-write`, `tools.allow_write: true` in chat or ACP `default` mode; `--read-only` always wins.
 - Approval: `tools.approval: ask` asks before writes and shell; `--approve ask|auto|trust` picks the tier.
 - `approval-rules.yaml` holds allow/ask/deny globs for commands and paths.
-- Undo: file tools snapshot first; `:undo` in chat or `suga session undo <session>` rolls back; `file_remove` keeps a 7-day trash.
+- Undo: file tools snapshot first; `/undo` in chat or `suga session undo <session>` rolls back; `file_remove` keeps a 7-day trash.
 - Credential files such as `.env*` are never read; MCP calls are denied until allowed in `tools.auto_allow`.
 - `--add-dir <dir>[:ro|:rw]` adds directories; `shell_exec` with `background: true` runs as a background task.
 
@@ -130,7 +130,7 @@ Details: [references/tools.md](skills/suga-guide/references/tools.md)
 - The `agent` tool hands a task to a sub-agent and brings back only its final report; types are `explore` (default), `research`, `fork` and `worker`.
 - `explore`, `research` and `fork` are read-only; `worker` may write and run commands but never gets more permission than the main session.
 - `background: true` runs it as a task; `task wait` returns the report, and several can run in parallel.
-- Fork (`type: fork`, or `:bg <task>` in chat) starts from this conversation's last request and runs read-only in the background.
+- Fork (`type: fork`, or `/bg <task>` in chat) starts from this conversation's last request and runs read-only in the background.
 - Limits: `agents.max_steps` (30), `agents.max_tokens` (400000), `agents.timeout` (10m); `agents.model` picks another model.
 - Each call is a child session: `suga session list --agents` lists them, and their usage counts toward the parent.
 
@@ -183,7 +183,7 @@ Details: [references/sessions.md#memory](skills/suga-guide/references/sessions.m
 - In an interactive chat, `--resume <word>` that is no session id opens a searchable session picker (`suga -r auto`).
 - `run --from` carries over summary and plan.
 - Resuming from another directory asks first; without a terminal use `--allow-cwd-change`.
-- Near the context window or on `:compact` a new segment starts with a handoff summary; old segments stay reachable via `session_search` / `recall`.
+- Near the context window or on `/compact` a new segment starts with a handoff summary; old segments stay reachable via `session_search` / `recall`.
 - An interrupted turn is replayed up to its last complete tool call, with a short recap.
 - History folding (`context.fold_at`, off by default) and idle compaction (`context.idle_after`) keep the context small.
 - The system prompt holds only stable content; environment, rules, memory index and skills list go into each segment's context message.

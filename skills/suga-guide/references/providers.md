@@ -39,7 +39,7 @@ fallback_models:
 - `providers.<id>.models.<model>.type` / `base_url`: the model's own protocol and address, overriding the provider's; `api_key` and `headers` still follow the provider's. The same gateway often puts Claude models on an Anthropic endpoint and the other models on an OpenAI-compatible endpoint; in that case write `type: anthropic` and the matching `base_url` only on the Claude models, with no need to split a second provider.
 - `providers.<id>.models.<model>.price`: `{input, output, cache_read, cache_write}`, USD price per million tokens; when the provider does not return a cost, `suga inspect stats` and `usage_update` use it to compute the cost.
 - `providers.<id>.prompt_cache` (`anthropic` type only, off by default): adds `cache_control` breakpoints (system becomes an array of blocks); some gateways do not accept it.
-- `compact_model`: the model used by automatic compaction and `:compact`; the reference rules are the same as `model`; a bare model name uses the main model's provider; when not set, the model of the current turn is used.
+- `compact_model`: the model used by automatic compaction and `/compact`; the reference rules are the same as `model`; a bare model name uses the main model's provider; when not set, the model of the current turn is used.
 - `fallback_models`: the list of models tried in order after the main model fails.
 
 ## Thinking level (thinking)
