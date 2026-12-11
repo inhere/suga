@@ -33,7 +33,7 @@ const (
 	forkEnded   = `agent "smoke fork" finished \(stop=final\)`
 	forkReport  = `SUBREPORT: SMOKE is in target\.txt`
 	forkKilled  = `已终止任务 t1：`
-	forkBgUsage = `用法：:bg <任务>`
+	forkBgUsage = `用法：/bg <任务>`
 	forkBgUp    = `分身 t1 已在后台启动`
 	// forkTerminated is what a killed fork's task output holds (the report is
 	// cancelled with the task; no failure notice follows).

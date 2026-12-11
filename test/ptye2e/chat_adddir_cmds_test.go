@@ -82,7 +82,7 @@ func TestChatAddDirCommands(t *testing.T) {
 
 		m := s.Mark()
 		until(t, s, "❯ prompt", `❯ `, m)
-		check(t, "banner omits the rare directory commands", !s.Contains(`:add-dir/:dirs/:rm-dir`, m))
+		check(t, "banner omits the rare directory commands", !s.Contains(`/add-dir`, m))
 
 		promptReady(t, s, m)
 		m = s.Mark()
@@ -137,7 +137,7 @@ func TestChatAddDirCommands(t *testing.T) {
 		m = s.Mark()
 		s.SendLine(":add-dir docs")
 		check(t, "a relative :add-dir is refused with the usage",
-			s.Expect(`:add-dir: .*is not an absolute path`, m, 15*time.Second) && s.Expect(`用法：:add-dir`, m, 15*time.Second))
+			s.Expect(`/add-dir: .*is not an absolute path`, m, 15*time.Second) && s.Expect(`用法：/add-dir`, m, 15*time.Second))
 
 		// The revoked directory is out of reach again: the write asks again
 		// (chat.ask_outside_dirs is on), n leaves it refused, no file appears.
