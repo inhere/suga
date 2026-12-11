@@ -309,7 +309,11 @@ func (t *Terminal) readLine() (line string, err error) {
 			if key == keyEscape && t.win32Input && !t.pasteActive {
 				// win32-input-mode: an Esc is a record of its own, so it is the Esc key
 				// with nothing to wait for - SetEscAlone's declaration is not needed
-				// (esc.go).
+				// (esc.go). During Ctrl-R it cancels the search, as on the byte path.
+				if t.reverseActive {
+					t.cancelReverseSearch()
+					continue
+				}
 				if escCallback := t.EscCallback; escCallback != nil {
 					t.lock.Unlock()
 					escCallback()
@@ -318,8 +322,12 @@ func (t *Terminal) readLine() (line string, err error) {
 				continue
 			}
 			if key == utf8.RuneError {
-				if t.reverseActive && len(rest) > 0 && rest[len(rest)-1] == keyEscape {
-					rest = rest[:len(rest)-1]
+				if t.reverseActive && t.takeEscAlone(&rest) {
+					// A lone Esc the caller declared cancels Ctrl-R. An Esc byte that
+					// is not declared waits for the rest of its sequence like
+					// everywhere else: a byte-by-byte reader hands an arrow key over
+					// as a bare 0x1b first, and cancelling on it dropped the match and
+					// typed "[C" into the line (suga-oq9c).
 					t.cancelReverseSearch()
 					continue
 				}
@@ -465,6 +473,15 @@ func (t *Terminal) searchRing() *stRingBuffer {
 }
 
 // reverseSearch implements bash-like incremental search over the loaded history.
+// ReverseSearchActive reports whether a Ctrl-R search is in progress. A byte
+// pump asks it to decide whether a lone Esc is a key press (it cancels the
+// search) or the start of an escape sequence.
+func (t *Terminal) ReverseSearchActive() bool {
+	t.lock.Lock()
+	defer t.lock.Unlock()
+	return t.reverseActive
+}
+
 func (t *Terminal) reverseSearch() {
 	if !t.reverseActive {
 		t.reverseActive = true

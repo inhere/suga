@@ -18,6 +18,8 @@
 
 ### 修复
 
+- chat 里 Ctrl+R 搜到历史后按 Right、Left、Home、End 会结束搜索，搜到的那行留在输入栏继续编辑；以前按方向键会直接退出搜索并清空输入栏，还会把 `[C` 打进去（suga-oq9c）。
+
 - `suga config get` / `config list` 读 `providers.<id>.prompt_cache_retention`，以及 provider 与模型两级的 `vision`、`stream_required`、`thinking_style` 时报 “unknown provider configuration key”：这几项已注册可写，但读取分支缺失；运行时读取本就正常，只影响查看。
 
 ## [0.65.0] - 2026-12-09

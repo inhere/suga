@@ -185,6 +185,15 @@ func ctrlByteToKey(b byte) (rune, bool) {
 	return 0, false
 }
 
+// isMovementKey reports the keys that only move the cursor along the line.
+func isMovementKey(key rune) bool {
+	switch key {
+	case keyLeft, keyRight, keyHome, keyEnd, keyAltLeft, keyAltRight:
+		return true
+	}
+	return false
+}
+
 func isPrintable(key rune) bool {
 	isInSurrogateArea := key >= 0xd800 && key <= 0xdbff
 	return key >= 32 && !isInSurrogateArea
@@ -216,6 +225,13 @@ func (t *Terminal) handleKey(key rune) (line string, ok bool) {
 	if declaredNewline && (key == keyEnter || key == keyLF) {
 		t.addKeyToLine('\n')
 		return
+	}
+	if t.reverseActive && isMovementKey(key) {
+		// Like readline: a movement key ends Ctrl-R and leaves the match on
+		// the input line with the normal prompt, then moves the cursor, so the
+		// keys after it edit the matched line (suga-oq9c).
+		t.endReverseSearch()
+		_ = t.repaintLocked()
 	}
 
 	switch key {

@@ -104,12 +104,19 @@ func (s *chatInputSource) AltEnterWanted() bool {
 }
 
 // EscKeyWanted reports whether the read in progress takes a lone Esc as a key press
-// and has a wait for the follow-up byte: a steer read on a terminal. Every other
-// read keeps x/term's behaviour, an Esc byte waiting for its sequence.
+// and has a wait for the follow-up byte: a steer read on a terminal, or any read
+// while a Ctrl-R search is open (a lone Esc cancels it). Every other read keeps
+// x/term's behaviour, an Esc byte waiting for its sequence.
 func (s *chatInputSource) EscKeyWanted() bool {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.readMode == modeSteer && s.terminal != nil && s.inputWait != nil
+	term, steer, wait := s.terminal, s.readMode == modeSteer, s.inputWait != nil
+	s.mu.Unlock()
+	if term == nil || !wait {
+		return false
+	}
+	// The editor's lock is free here: the pump runs inside the editor's read,
+	// which releases it around the Read call.
+	return steer || term.ReverseSearchActive()
 }
 
 // WaitInput reports whether more input is ready within timeout, without reading it

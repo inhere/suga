@@ -14,8 +14,12 @@ import (
 	"github.com/gookit/gopty/ptytest"
 )
 
-// upArrow is the escape sequence a terminal sends for one press of Up.
-const upArrow = "\x1b[A"
+// upArrow and rightArrow are the escape sequences a terminal sends for one
+// press of Up and of Right.
+const (
+	upArrow    = "\x1b[A"
+	rightArrow = "\x1b[C"
+)
 
 // TestChatPTYSmokeHistoryScope: chat.history_scope defaults to project, so Up
 // only recalls the lines typed in the current project (a git repository's root
@@ -158,6 +162,19 @@ func TestChatHistoryRecallAndCompletion(t *testing.T) {
 	check(t, "Ctrl-R finds a match",
 		s.Expect(`reverse-i-search`, mark, 15*time.Second) && s.Contains(`second history line`, mark))
 	s.Send("\x07") // Ctrl-G
+
+	// Right ends the search like readline and leaves the match on the line to
+	// edit: the text typed after it is appended, and Enter sends the edited line
+	// instead of the history entry (suga-oq9c).
+	mark = s.Mark()
+	s.Send("\x12") // Ctrl-R
+	s.Send("second")
+	check(t, "Ctrl-R finds the match again", s.Expect(`second history line`, mark, 15*time.Second))
+	mark = s.Mark()
+	s.Send(rightArrow)
+	s.SendLine(" edited")
+	expect(t, s, `收到：second history line edited`, mark)
+	promptReady(t, s, mark)
 
 	// Tab completes a :command.
 	mark = s.Mark()

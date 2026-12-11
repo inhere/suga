@@ -147,6 +147,88 @@ func TestTerminal_ReverseSearchUsesTypedKeys(t *testing.T) {
 	assert.StrContains(t, feed.out.String(), "second history line")
 }
 
+// A movement key during Ctrl-R ends the search and leaves the match on the
+// input line to be edited, like readline: the keys typed after it edit the
+// line instead of extending the query (suga-oq9c).
+func TestTerminal_ReverseSearchMovementKeyEditsMatch(t *testing.T) {
+	cases := []struct {
+		name, keys, want string
+	}{
+		{"right then type", "\x12second\x1b[C v2\r", "second history line v2"},
+		{"left then type", "\x12first\x1b[DX\r", "firsXt"},
+		{"home then type", "\x12first\x01> \r", "> first"},
+		{"end then type", "\x12first\x05!\r", "first!"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			feed := &feedingTerm{in: make(chan string, 1), waiting: make(chan struct{}, 1)}
+			tm := NewTerminal(feed, "❯ ")
+			tm.SetHistory([]string{"first", "second history line"})
+			lines := make(chan string, 1)
+			go func() {
+				line, err := tm.ReadLine()
+				if err != nil {
+					t.Errorf("ReadLine: %v", err)
+				}
+				lines <- line
+			}()
+			waitRead(t, feed.waiting)
+			feed.in <- tc.keys
+			assert.Eq(t, tc.want, readLineWithin(t, lines))
+			// The normal prompt is back once the search ended.
+			assert.Eq(t, "❯ ", string(tm.prompt))
+		})
+	}
+}
+
+// A byte-by-byte reader (chat's pump) hands an arrow key over as a bare 0x1b
+// first. During Ctrl-R that byte must wait for the rest of its sequence, not
+// cancel the search: cancelling dropped the match and typed "[C" into the line
+// (suga-oq9c). A lone Esc the caller declared still cancels the search.
+func TestTerminal_ReverseSearchEscByteByByte(t *testing.T) {
+	read := func(t *testing.T, feed *feedingTerm, tm *Terminal) chan string {
+		lines := make(chan string, 1)
+		go func() {
+			line, err := tm.ReadLine()
+			if err != nil {
+				t.Errorf("ReadLine: %v", err)
+			}
+			lines <- line
+		}()
+		waitRead(t, feed.waiting)
+		return lines
+	}
+	t.Run("arrow split into bytes", func(t *testing.T) {
+		feed := &feedingTerm{in: make(chan string, 1), waiting: make(chan struct{}, 1)}
+		tm := NewTerminal(feed, "❯ ")
+		tm.SetHistory([]string{"first", "second history line"})
+		lines := read(t, feed, tm)
+		for _, chunk := range []string{"\x12", "s", "e", "c", "\x1b", "[", "C", " ", "v", "2", "\r"} {
+			feed.in <- chunk
+			if chunk != "\r" {
+				waitRead(t, feed.waiting)
+			}
+		}
+		assert.Eq(t, "second history line v2", readLineWithin(t, lines))
+	})
+	t.Run("declared lone esc cancels", func(t *testing.T) {
+		feed := &feedingTerm{in: make(chan string, 1), waiting: make(chan struct{}, 1)}
+		tm := NewTerminal(feed, "❯ ")
+		tm.SetHistory([]string{"first", "second history line"})
+		lines := read(t, feed, tm)
+		feed.in <- "\x12sec"
+		waitRead(t, feed.waiting)
+		assert.True(t, tm.ReverseSearchActive())
+		tm.SetEscAlone()
+		feed.in <- "\x1b"
+		waitRead(t, feed.waiting)
+		assert.False(t, tm.ReverseSearchActive())
+		feed.in <- "typed\r"
+		// The search restored the line it started from (empty), then "typed".
+		assert.Eq(t, "typed", readLineWithin(t, lines))
+	})
+}
+
 func TestTerminal_AutoCompleteUsesTypedTab(t *testing.T) {
 	feed := &feedingTerm{in: make(chan string, 1), waiting: make(chan struct{}, 1)}
 	tm := NewTerminal(feed, "❯ ")
