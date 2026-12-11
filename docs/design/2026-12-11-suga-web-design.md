@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # suga web 设计
 
-> 状态：Draft 0.3 / 待人工计划批准
+> 状态：Draft 0.4 / 待人工计划批准（先看原型）
 
 ## 修订记录
 
@@ -10,6 +10,7 @@
 | 0.1 | 2026-12-11 | Claude | 初稿：界面按三期完整设计，第一期实施会话浏览器、会话详情、时间线与向运行中会话投递消息 |
 | 0.2 | 2026-12-11 | Claude | 第 1 轮两轴均 BLOCKED 后修订：<br>- 旧 trace 页面的时间线、上下文、分析、环境四个标签与深链逐项对照到新位置，作为 P1 验收（G-1、S-1）；<br>- 条目分页改为“回合定边界、seq 区间取”，store 加只读查询 `EntriesPage` 与存根长度访问器（S-2、S-5）；<br>- 拆出“P1 落地 / 界面已定、实施后置”清单，用量视图与主题、手机、英文等列入待确认（G-2）；<br>- dist 例外进 `.gitignore`，CI 重建后核对一致；Go 生成 golden fixture 给 vitest，替代 node DOM 测试（G-3、S-6、S-7）；<br>- 补三项目归属理由（G-4）；<br>- 投递：mode 用 `follow_up`/`steer`，服务端生成消息 ID，补错误映射与“来自 web”的判定（S-4）；<br>- 命令名改为 `suga inspect trace --web`，来源常量、cwd 归一、短名搜索、token 存储、摘要与费用口径、CSP、ScanDir 的清理行为按事实更正（S-3、S-8–S-13、G-5） |
 | 0.3 | 2026-12-11 | Claude | 第 2 轮 PASS 后按其 8 条 CORE_CORRECTIVE 修订（未另行评审，Gate 披露）：<br>- 环境视图补 MCP 服务器，对照表补后台任务与启动它的 shell_exec 双向跳转（N-1、N-2）；<br>- `EntriesPage` 补“之前只剩无回合条目”的行为，时序图改用新接口（N-3）；<br>- 投递错误按 `ResolveScan` 的 `ErrRecordUnreadable`、`ErrQueueFull`、`delivery failed: invalid_request` 字符串映射（N-4）；<br>- fixture 规范化规则（N-5）；<br>- 新标签看纯文本改走前端路由（N-6）；<br>- token 存储的残余风险（N-7）；<br>- 时间线补 `approval_rule_persist`、`memory_write`、`memory_denied`、`memory_judge`（N-8） |
+| 0.4 | 2026-12-11 | Claude | 按用户意见修订（未另行评审，Gate 披露）：<br>- 构建产物不进 git，照 gofer 忽略 `internal/webui/dist`、只放占位页，`make build`/`install` 与 release 先构建前端（更正：0.1 把“产物提交进仓库”记成用户决定，实为我的推荐项里的一条）；<br>- 只在进入具体会话时轮询，会话列表不轮询；<br>- 手机布局进 P1；<br>- Q1 全部项目、Q2 IBM Plex、Q3 其余后置；<br>- 加原型 `2026-12-11-suga-web-prototype.html` |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -159,7 +160,7 @@ P2、P3 的界面在本文定稿，实施另行设计（见“分期”）。
 - 命令注册：`internal/cli/root.go:64-80`。`internal/wiring` 负责组装。
 - 现有分层守卫：`internal/decide`、`pkg/agentcore`、`pkg/chatui`、`codeintel` 的 `layering_test.go`。
 - 参照项目 gofer：前端源码在 `web/`（Vue 3 + Vite + TS + vue-router + marked + dompurify + lucide + @fontsource），构建到 `internal/webui/dist`，由 `internal/webui/embed.go` 的 `//go:embed all:dist` 嵌入。gofer 的 dist 被 git 忽略，仓库里只放 `placeholder.html`；`go install` 装出的 gofer 只有占位页（`gofer/README.md:86-89`）。
-- suga 根 `.gitignore` 第 9 行是 `dist/`，会连带忽略 `internal/webui/dist`。
+- suga 根 `.gitignore` 第 9 行是 `dist/`，已经会忽略 `internal/webui/dist`，与 gofer 做法一致。
 - 适用规范：
   - SR1403、SR1405 / SR1405.1、SR1410（最小充分，P2/P3 机制不提前实现）；
   - SR1409（暴露度）；
@@ -211,7 +212,7 @@ P1 的写者只有 chat 进程。网页不直写 store（调研文档的约束�
 | `internal/web/` | `server.go`（监听、token、Host/Origin 校验、静态资源）、`api_sessions.go`、`api_entries.go`、`api_events.go`、`api_deliver.go`、`dto.go`；只做 HTTP 与 DTO，不含归类逻辑 |
 | `internal/personal/` | 新增 `timeline.go`：事件归类与时间线摘要，与 `AnalyzeTrace` 同处，`inspect trace` 文本输出将来也可复用 |
 | `internal/personal/store/` | 新增只读查询 `EntriesPage` 与存根正文长度访问器，不改表结构 |
-| `internal/webui/` | `embed.go`（`//go:embed all:dist`）与构建产物 `dist/` |
+| `internal/webui/` | `embed.go`（`//go:embed all:dist`）；`dist/` 被 git 忽略，仓库里只有 `dist/placeholder.html` |
 | `web/` | Vue 工程：`src/views`、`src/components`、`src/api`、`src/styles/tokens.css`、`src/i18n`，vitest 测试 |
 
 依赖方向：`cli → wiring → web → personal/store、personal/process`。
@@ -220,11 +221,12 @@ P1 的写者只有 chat 进程。网页不直写 store（调研文档的约束�
 - trace 页面的读层（`BuildTraceViewSince`、`AnalyzeTrace`）留在 `internal/personal`，`internal/web` 调用它，不复制。
 - 环境加载经 `web.Deps.LoadEnv` 注入，`internal/web` 不 import wiring。
 
-偏离 gofer 的一处：构建产物 `internal/webui/dist` 提交进仓库，不像 gofer 那样忽略。
+构建产物照 gofer 处理，不进 git：
 
-- 理由：用户 12-11 定的“构建产物提交进仓库”。这样不装 node 也能 `go build`、`go install` 出带完整页面的二进制；gofer 走 `go install` 只能得到占位页。
-- `.gitignore` 加 `!internal/webui/dist/` 例外。
-- 代价：每次前端改动都会带一批 hash 文件名的改动。用 `.gitattributes` 把 `internal/webui/dist/**` 标为 `linguist-generated -diff`，减少评审噪声。
+- `internal/webui/dist/` 被忽略，只用 `git add -f` 提交一个 `placeholder.html`，让 `//go:embed all:dist` 在没构建前端时也能编译；
+- 只有占位页时，`suga web` 打开的页面提示“这个二进制没有包含网页界面。请用 make build 构建，或安装 release 包”，`inspect trace --web` 同样；
+- `make web` 用 pnpm 构建前端到 `internal/webui/dist`；`make build`、`make install` 先执行 `make web`；
+- `release.yml` 在 Go 构建前先构建前端，release 包带完整页面；`go install` 装出的只有占位页（与 gofer 相同）。
 
 ### 接口（P1）
 
@@ -247,7 +249,7 @@ P1 的写者只有 chat 进程。网页不直写 store（调研文档的约束�
 
 条目里的长文本截到 4KB 并带 `truncated:true`；存根带 `full_len`（来自新访问器）。
 
-实时性靠轮询：会话 `status=running` 或 `live` 时每 3s 拉 entries/events 增量，否则每 15s；页面可关闭自动刷新。这样 gofer 派发的 `run`/ACP 会话没有 socket 也会自动刷新，与旧页面一致。
+实时性靠轮询，只在打开了某个会话的详情时才拉，且只拉这一个会话：`status=running` 或 `live` 时每 3s 拉 entries/events 增量，否则每 15s；页面不可见（`document.hidden`）时暂停；会话头有自动刷新开关。这样 gofer 派发的 `run`/ACP 会话没有 socket 也会自动刷新，与旧页面一致。会话列表不轮询，只在窗口重新获得焦点和手动刷新时重新加载。
 
 ## 关键流程
 
@@ -425,10 +427,10 @@ sequenceDiagram
 
 | 部分 | P1 实施 | 界面已定、实施后置 |
 |---|---|---|
-| 视图 | 会话浏览器、会话头、对话、时间线（含脊线耗时条）、上下文、分析、环境、检查器、输入框 | 用量视图（待 Q3） |
-| 主题 | 深色 | 浅色（待 Q3） |
-| 尺寸 | 桌面三栏、中等宽度抽屉 | 手机单列（待 Q3） |
-| 语言 | 中文；文案集中在 i18n 字典里 | 英文（待 Q3） |
+| 视图 | 会话浏览器、会话头、对话、时间线（含脊线耗时条）、上下文、分析、环境、检查器、输入框 | 用量视图 |
+| 主题 | 深色 | 浅色 |
+| 尺寸 | 桌面三栏、中等宽度抽屉、手机单列（用户 12-11 要求） | — |
+| 语言 | 中文；文案集中在 i18n 字典里 | 英文 |
 | 键盘 | `/` 聚焦搜索、`Esc` 关闭检查器、Tab 顺序与焦点环 | `j`/`k`、`[`/`]`、`g s` |
 | 长内容 | 4KB 截断、展开全文、检查器里按 64KB 分块追加 | 虚拟滚动 |
 | P2、P3 | 不做 | 流式、待答项、停止、新建、接管 |
@@ -576,9 +578,9 @@ sequenceDiagram
 
 构建：
 
-- `make web` 需要 node 与 pnpm，构建到 `internal/webui/dist` 并提交；`.gitignore` 加 `!internal/webui/dist/` 例外。
-- `make build` 不依赖 node。
-- CI 新增前端 job：`pnpm install --frozen-lockfile`、vitest、`make web`，然后 `git diff --exit-code internal/webui/dist`。改了前端忘记重建时 CI 失败。
+- `make web` 需要 node 与 pnpm，构建到 `internal/webui/dist`（不进 git）；`make build`、`make install` 依赖它。
+- 只用 `go build` 不需要 node，得到占位页。
+- CI 新增前端 job：`pnpm install --frozen-lockfile`、vitest、`pnpm build`；Go job 不依赖它，用占位页编译。`release.yml` 先构建前端再构建 Go。
 
 测试：
 
@@ -599,19 +601,20 @@ sequenceDiagram
 ## 决策
 
 - D1 入口：新子命令 `suga web`，`inspect trace --web` 改为复用它（用户 12-11）。
-- D2 前端栈：Vue 3 + Vite + TS，与 gofer 同栈。构建产物提交进仓库，这一点与 gofer 不同，理由见“代码组织”（用户 12-11）。
+- D2 前端栈：Vue 3 + Vite + TS，与 gofer 同栈；构建产物不进 git，与 gofer 相同（用户 12-11）。
 - D3 P1 范围：浏览、详情、时间线、投递，审批仍在终端（用户 12-11）；加上从旧页面迁移的上下文、分析、环境三个视图（删除旧页面的必要条件）。其余按“P1 落地与后置”。
 - D4 界面：本文一次定稿三期全部屏幕。P2/P3 实施时只补数据源和后端机制，不重做布局（用户 12-11“UI 设计按最全的来”）。
 - D5 鉴权：回环、每次启动的随机 token、Host 校验、Origin 校验（沿用 10-14 调研结论）。
 - D6 旧页面：P1 删除 `traceweb.html` 与 node DOM 测试，前提是“旧页面对照”逐项通过；`BuildTraceViewSince`、`AnalyzeTrace` 等读层保留并复用；契约检查改为 Go fixture + vitest。
-- D7 实时：P1 用轮询（running 或 live 时 3s，否则 15s），P2 再引入 SSE；不提前建事件总线（SR1405）。
+- D7 实时：P1 只在会话详情里轮询当前会话（running 或 live 时 3s，否则 15s），会话列表不轮询（用户 12-11）；P2 再引入 SSE；不提前建事件总线（SR1405）。
 - D8 视觉：状态色语义与 gofer 一致，底色与强调色不同；最有辨识度的元素是回合脊线。
 
 ## 待确认事项
 
-- Q1 浏览器里看到的会话范围：默认列出全部项目（等同 `session list --all`），还是默认只看启动目录所在项目、可切换到全部？本文按“全部项目，启动目录所在项目展开在最上面”写。
-- Q2 字体：本文选 IBM Plex Sans 加 Plex Mono，与 gofer 的 Schibsted Grotesk 区分。若希望 suga 与 gofer 的界面看起来是同一家族，可以改用 gofer 的字体组合。
-- Q3 P1 是否同时实施用量视图、浅色主题、手机布局、英文界面？本文按全部后置写，P1 只做深色、桌面与中等宽度、中文。
+- Q1（已定，用户 12-11）：默认列出全部项目，启动目录所在项目展开在最上面。
+- Q2（已定）：IBM Plex Sans 加 Plex Mono。
+- Q3（已定）：手机布局进 P1；用量视图、浅色主题、英文界面后置。
+- 原型：`docs/design/2026-12-11-suga-web-prototype.html`（静态假数据，单文件），用户看过原型后再批准设计。
 
 ## 结论与人工计划 Gate
 
