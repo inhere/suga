@@ -1,6 +1,7 @@
 package lineedit
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/gookit/goutil/x/assert"
@@ -247,4 +248,28 @@ func TestTerminal_AbortLineDropsTheStatusLine(t *testing.T) {
 	// test leaves no goroutine behind.
 	feed.in <- "\r"
 	assert.Eq(t, "", <-lines)
+}
+
+// TestTerminal_EnterWithStatusLine: submitting a line while the status row is up
+// takes the whole block (status row and line) off the screen and leaves the cursor
+// on its first row, so what the caller prints next lands there and no status row
+// stays in the scrollback (suga-ffu5).
+func TestTerminal_EnterWithStatusLine(t *testing.T) {
+	t.Run("the block is erased and the cursor stays on its first row", func(t *testing.T) {
+		tm, feed, lines := startStatusRead(t, "↳ ")
+		tm.SetStatus("⠋ 执行 x… 1s")
+		feed.in <- "ab"
+		waitRead(t, feed.waiting)
+
+		before := len(feed.out.String())
+		feed.in <- "\r"
+		assert.Eq(t, "ab", readLineWithin(t, lines))
+		out := feed.out.String()[before:]
+		// One row up to the status row, both rows erased, and no line break after
+		// them: the next write starts on the status row.
+		assert.False(t, strings.HasSuffix(out, "\r\n"), "out = %q", out)
+		assert.False(t, tm.statusOn)
+		assert.Eq(t, 0, tm.cursorY)
+		assert.Eq(t, 0, tm.cursorX)
+	})
 }

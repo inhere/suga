@@ -343,12 +343,24 @@ func (t *Terminal) handleKey(key rune) (line string, ok bool) {
 		t.cancelReverseSearch()
 	case keyEnter, keyLF:
 		t.endReverseSearch()
-		// A submitted line stays on screen, repainted on the input style's
-		// background when one is set (highlight.go).
-		if !t.repaintSubmittedLine() {
-			t.moveCursorToPos(len(t.line))
+		if t.statusOn {
+			// The block is the status row above the prompt and the line: the read
+			// ends, so the whole block is erased and the cursor stays on its first
+			// row. Leaving the status row up and moving on a row (the plain path)
+			// shifted the block one row away from the cursor the editor tracks, so the
+			// next Write erased the submitted line and left this row in the scrollback
+			// (suga-ffu5).
+			t.clearBlock()
+			t.cursorX, t.cursorY = 0, 0
+			t.statusOn = false
+		} else {
+			// A submitted line stays on screen, repainted on the input style's
+			// background when one is set (highlight.go).
+			if !t.repaintSubmittedLine() {
+				t.moveCursorToPos(len(t.line))
+			}
+			t.queue([]rune("\r\n"))
 		}
-		t.queue([]rune("\r\n"))
 		line = string(t.line)
 		ok = true
 		t.line = t.line[:0]

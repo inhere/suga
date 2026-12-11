@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gookit/color"
 	"github.com/gookit/goutil/x/assert"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/internal/personal/store"
@@ -566,7 +567,34 @@ func TestRendererSteerNotices(t *testing.T) {
 		line := strings.TrimSuffix(out.String(), "\n")
 		assert.True(t, strings.HasPrefix(line, inputHighlightPrefix), "line = %q", line)
 		assert.True(t, strings.HasSuffix(line, highlightSuffix), "line = %q", line)
-		assert.StrContains(t, line, "[插话] 只改 README（已送达）")
+		// The marker has its own color, so the line is checked in two parts.
+		assert.StrContains(t, line, "[插话]")
+		assert.StrContains(t, line, " 只改 README（已送达）")
+	})
+
+	t.Run("the marker is yellow on a colored terminal, plain without colors", func(t *testing.T) {
+		yellow := color.Yellow.Text("[插话]")
+		t.Run("waiting", func(t *testing.T) {
+			color.ForceColor()
+			t.Cleanup(func() { color.RevertColorLevel() })
+			r, out := newR(true)
+			r.SteerWaiting("只改 README")
+			assert.True(t, strings.HasPrefix(out.String(), yellow), "out = %q", out.String())
+			assert.StrContains(t, out.String(), "只改 README（等待送达）")
+		})
+		t.Run("delivered keeps the background behind the marker", func(t *testing.T) {
+			color.ForceColor()
+			t.Cleanup(func() { color.RevertColorLevel() })
+			r, out := newR(true)
+			r.SteerDelivered("只改 README")
+			assert.StrContains(t, out.String(), yellow+inputHighlightPrefix+" 只改 README（已送达）")
+		})
+		t.Run("no color, no escape codes", func(t *testing.T) {
+			r, out := newR(false)
+			r.SteerWaiting("只改 README")
+			r.SteerDelivered("只改 README")
+			assert.False(t, strings.Contains(out.String(), "\x1b"), "out = %q", out.String())
+		})
 	})
 
 	t.Run("a multi-line message is shown as one line", func(t *testing.T) {

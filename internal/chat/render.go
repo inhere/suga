@@ -578,14 +578,14 @@ func (r *Renderer) Answer(text string) {
 // not taken for the model's answer.
 func (r *Renderer) SteerWaiting(text string) {
 	r.stopThinking()
-	fmt.Fprintln(r.opts.Out, r.paintDim(steerNotice(r.tr(), text, steerWaitingSuffix)))
+	fmt.Fprintln(r.opts.Out, r.steerDim(steerNotice(r.tr(), text, steerWaitingSuffix)))
 }
 
 // SteerLate prints that line when the turn did not take the message (it was
 // already ending, or its inbox was full): it becomes the person's next input.
 func (r *Renderer) SteerLate(text string) {
 	r.stopThinking()
-	fmt.Fprintln(r.opts.Out, r.paintDim(steerNotice(r.tr(), text, steerLateSuffix)))
+	fmt.Fprintln(r.opts.Out, r.steerDim(steerNotice(r.tr(), text, steerLateSuffix)))
 }
 
 // SteerDelivered prints the message again once a model request of the turn
@@ -596,7 +596,15 @@ func (r *Renderer) SteerDelivered(text string) {
 	r.stopThinking()
 	line := steerNotice(r.tr(), text, steerTakenSuffix)
 	if r.highlightInput() {
+		// The marker's own color ends with a reset: open the highlight again behind
+		// it, the way the line editor does for a prompt (lineedit/highlight.go).
+		marker, rest := splitSteerMarker(line)
+		if marker != "" {
+			line = r.paint(color.Yellow, marker) + inputHighlightPrefix + rest
+		}
 		line = inputHighlightPrefix + lineedit.PadLine(line, r.opts.HighlightWidth()) + highlightSuffix
+	} else if marker, rest := splitSteerMarker(line); marker != "" {
+		line = r.paint(color.Yellow, marker) + rest
 	}
 	fmt.Fprintln(r.opts.Out, line)
 }
@@ -607,7 +615,7 @@ func (r *Renderer) SteerDelivered(text string) {
 // and the text is on the input line for editing again.
 func (r *Renderer) SteerWithdrawn(text string) {
 	r.stopThinking()
-	fmt.Fprintln(r.opts.Out, r.paintDim(steerNotice(r.tr(), text, steerWithdrawnSuffix)))
+	fmt.Fprintln(r.opts.Out, r.steerDim(steerNotice(r.tr(), text, steerWithdrawnSuffix)))
 }
 
 // FollowUpQueued prints the line a Tab press queued during a turn (followup.go):
@@ -631,6 +639,31 @@ func followUpNotice(t i18n.Translator, text, suffix string) string {
 		key = "approval.render.followup.queued"
 	}
 	return trOf(t).T("approval.render.queue", map[string]any{"text": truncateLine(text, resultSummaryLimit), "suffix": trOf(t).T(key)})
+}
+
+// splitSteerMarker cuts the "[插话]" / "[interjection]" marker off the front of a
+// steerNotice line; marker is "" when the line does not start with one.
+func splitSteerMarker(line string) (marker, rest string) {
+	if !strings.HasPrefix(line, "[") {
+		return "", line
+	}
+	i := strings.Index(line, "]")
+	if i < 0 {
+		return "", line
+	}
+	return line[:i+1], line[i+1:]
+}
+
+// steerDim paints a steer notice dim with its marker in yellow, the color of the
+// other "needs attention / waiting" lines, so a message inserted into the turn
+// stands out from the tool lines around it. Without colors (NO_COLOR, not a
+// terminal) r.paint and r.paintDim write no escape codes.
+func (r *Renderer) steerDim(line string) string {
+	marker, rest := splitSteerMarker(line)
+	if marker == "" {
+		return r.paintDim(line)
+	}
+	return r.paint(color.Yellow, marker) + r.paintDim(rest)
 }
 
 // steerNotice is the one-line display of an inserted message: the marker, the
