@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # suga web 设计
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.3 / 待人工计划批准
 
 ## 修订记录
 
@@ -9,6 +9,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-11 | Claude | 初稿：界面按三期完整设计，第一期实施会话浏览器、会话详情、时间线与向运行中会话投递消息 |
 | 0.2 | 2026-12-11 | Claude | 第 1 轮两轴均 BLOCKED 后修订：<br>- 旧 trace 页面的时间线、上下文、分析、环境四个标签与深链逐项对照到新位置，作为 P1 验收（G-1、S-1）；<br>- 条目分页改为“回合定边界、seq 区间取”，store 加只读查询 `EntriesPage` 与存根长度访问器（S-2、S-5）；<br>- 拆出“P1 落地 / 界面已定、实施后置”清单，用量视图与主题、手机、英文等列入待确认（G-2）；<br>- dist 例外进 `.gitignore`，CI 重建后核对一致；Go 生成 golden fixture 给 vitest，替代 node DOM 测试（G-3、S-6、S-7）；<br>- 补三项目归属理由（G-4）；<br>- 投递：mode 用 `follow_up`/`steer`，服务端生成消息 ID，补错误映射与“来自 web”的判定（S-4）；<br>- 命令名改为 `suga inspect trace --web`，来源常量、cwd 归一、短名搜索、token 存储、摘要与费用口径、CSP、ScanDir 的清理行为按事实更正（S-3、S-8–S-13、G-5） |
+| 0.3 | 2026-12-11 | Claude | 第 2 轮 PASS 后按其 8 条 CORE_CORRECTIVE 修订（未另行评审，Gate 披露）：<br>- 环境视图补 MCP 服务器，对照表补后台任务与启动它的 shell_exec 双向跳转（N-1、N-2）；<br>- `EntriesPage` 补“之前只剩无回合条目”的行为，时序图改用新接口（N-3）；<br>- 投递错误按 `ResolveScan` 的 `ErrRecordUnreadable`、`ErrQueueFull`、`delivery failed: invalid_request` 字符串映射（N-4）；<br>- fixture 规范化规则（N-5）；<br>- 新标签看纯文本改走前端路由（N-6）；<br>- token 存储的残余风险（N-7）；<br>- 时间线补 `approval_rule_persist`、`memory_write`、`memory_denied`、`memory_judge`（N-8） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -280,8 +281,8 @@ sequenceDiagram
   B->>W: GET /api/projects
   W->>S: ListSessions（内存按 cwd 聚合）
   B->>W: GET /api/sessions?cwd=…
-  B->>W: GET /api/sessions/{id} + entries?limit=…
-  W->>S: ListEntries(NoHydrate)
+  B->>W: GET /api/sessions/{id} + entries?before_seq=…&turns=20
+  W->>S: EntriesPage（存根不展开）
   Note over B: 长内容显示前 4KB 或 120 字预览
   B->>W: GET entries/{seq}/body（点“展开全文”）
   W->>S: HydrateEntries(seq)
@@ -290,7 +291,8 @@ sequenceDiagram
 - 条目分页：首屏取最近 20 回合，向上滚动再取更早的。store 新增只读查询 `EntriesPage(session, beforeSeq, turns)`：
   1. 在 `seq < beforeSeq` 的条目里找出最近 `turns` 个不同的 turn_id，取其中最早那个回合的最小 seq 作为下界；
   2. 返回 `[下界, beforeSeq)` 区间内的全部条目，包括没有 turn_id 的 handoff、compaction；
-  3. 同时返回下界作为下一页的 `before_seq`，为 0 表示到头。
+  3. 同时返回下界作为下一页的 `before_seq`，为 0 表示到头；
+  4. `before_seq` 之前已没有带 turn_id 的条目、只剩无回合条目（例如会话开头的 handoff）时，下界取 1，一次返回剩余全部条目并标记到头。
 
   按回合定边界、按 seq 区间取，一个回合不会被截断，无回合条目也不会漏。游标在三期内不变。
 - 子 agent：父会话里的 `agent` 工具行显示子会话标题和结论摘要，点开进入子会话详情；子会话头部有“返回父会话”。
@@ -314,6 +316,8 @@ sequenceDiagram
 | 本地命令 | `local_command`、`add_dir`、`undo` |
 | 守卫 | `budget`、`loop_guard`、`nudge`、`verify`、`output_schema` |
 | 会话与配置 | `session`、`config` |
+| 审批规则 | `approval_rule_persist`：显示规则与作用范围 |
+| 记忆 | `memory_write`、`memory_denied`、`memory_judge` |
 | 错误 | 任一事件 status 为 error 或 error 非空，叠加错误标记 |
 
 未知 kind 归入“其他”，原样显示 kind 和 name，不丢弃。
@@ -327,7 +331,8 @@ sequenceDiagram
 | 时间线标签：事件行、筛选（kind、错误、慢、搜索）、关联条目 | 时间线视图；筛选项全部保留 |
 | 上下文标签：每回合上下文组成条（系统提示、工具定义、环境、规则、记忆索引、skills、历史…）、模型调用输入/缓存/输出、回合输入、分段原文 | 新增“上下文”视图，内容与分类原样迁移 |
 | 分析标签：完整 `TraceAnalysis` | 新增“分析”视图，完整列出全部字段；时间线顶部只放摘要 |
-| 本机环境标签：与会话记录核对、主模型、工具 schema、skills、规则、hooks、记忆后端 | 环境视图，全部保留 |
+| 本机环境标签：与会话记录核对、主模型、工具 schema、skills、规则、hooks、MCP 服务器、记忆后端 | 环境视图，全部保留 |
+| 后台任务与启动它的 shell_exec 之间的双向跳转（`traceweb.html:104-117`） | 时间线与检查器里的“跳到启动它的调用”“跳到后台任务”链接 |
 | 自动刷新开关与状态 | 会话头的自动刷新开关 |
 | 深链 `#tab=`、`#ev=` | 路由 `#/s/<id>/<view>`，时间线支持 `?ev=<事件 id>` 定位并打开检查器 |
 
@@ -344,9 +349,9 @@ sequenceDiagram
    |---|---|---|
    | `ok` | 200，带 `queued`、`steered`、`message_id` | 无 |
    | 找不到进程、`ErrNotOnline` | 409 `not_online` | “这个会话没有正在运行的 chat。在终端运行 suga chat --resume <短名> 后再发送” |
-   | 进程登记暂时读不到（ScanDir 错误） | 503 `registry_unavailable` | “暂时读不到运行中的会话列表，请稍后重试” |
-   | 对端返回队列已满 | 429 `queue_full` | “这个会话的待处理消息已满，等当前回合结束后再发” |
-   | 对端返回 `invalid_request` | 400 | 原样显示对端错误 |
+   | `ScanDir` 出错，或 `ResolveScan` 返回 `ErrRecordUnreadable`（登记文件暂时读不到） | 503 `registry_unavailable` | “暂时读不到运行中的会话列表，请稍后重试” |
+   | `errors.Is(err, ErrQueueFull)` | 429 `queue_full` | “这个会话的待处理消息已满，等当前回合结束后再发” |
+   | 错误文本为 `delivery failed: invalid_request`（`Send` 未类型化，按字符串判断） | 400 | 原样显示对端错误 |
    | 其他错误 | 502 | 原样显示错误信息 |
 
    所有错误都返回给页面并写进服务端日志，不丢（GR109）。
@@ -497,11 +502,11 @@ sequenceDiagram
    - 按模型汇总；
    - 不另做图表库，用表格加行内比例条。
 
-8. 环境视图（P1）：旧页面“本机环境”标签原样迁移：与会话记录的核对结果、主模型、工具与参数 schema、skills、规则文件、hooks、记忆后端。
+8. 环境视图（P1）：旧页面“本机环境”标签原样迁移：与会话记录的核对结果、主模型、工具与参数 schema、skills、规则文件、hooks、MCP 服务器、记忆后端。
 
 9. 检查器（P1）：
    - 标签页：参数、结果、原始 JSON；
-   - 结果按需拉全文，可复制，可在新标签打开纯文本；
+   - 结果按需拉全文，可复制，可在新标签打开纯文本：新标签打开前端路由 `#/s/<id>/body/<seq>`，由页面带 Bearer 头取全文后显示，不直接链到 API；
    - 工具结果里的路径与行号显示为可复制文本，不做跳转。
 
 10. 输入框（P1）：
@@ -548,7 +553,8 @@ sequenceDiagram
 
 - 只绑回环地址，非回环直接报错。
 - 每次启动生成随机 token，所有 API 都要；Host 校验防 DNS 重绑定；POST 校验 Origin；CSP 禁止外部脚本与外部连接。
-- token 不写盘，不进日志；打印的地址里带 token 是为了打开页面，与 Jupyter 的做法相同。
+- token 不写进 suga 的任何文件，不进日志；打印的地址里带 token 是为了打开页面，与 Jupyter 的做法相同。
+- 浏览器把 token 存在该 origin 的 localStorage 里，会留在浏览器配置目录。残余风险：同一端口上之后起的其他本机服务能读到旧 token，但它已随 suga web 进程退出失效；本机其他用户读不到当前用户的浏览器配置。可以接受。
 - 渲染：模型输出与工具结果经 DOMPurify，markdown 不允许原始 HTML 里的脚本、事件属性与外部图片。工具输出按纯文本显示。
 - 唯一的写路径是投递，它的权限与本机 `suga send` 相同：能访问本机回环和 token 的人，本来就能在终端运行 `suga send`。审批仍在终端，网页发来的消息不能绕过审批。
 - `inspect trace --web` 现在没有 token，改造后加上，属于收紧。
@@ -583,6 +589,9 @@ sequenceDiagram
   - CLI 至少一个测试经 `app.Run([]string{"web", ...})` 真实分发（GR110），另测 `inspect trace --web` 的分发；
   - `internal/web/layering_test.go` 守依赖方向。
 - 契约 fixture：Go 测试用 `BuildTraceView`、各 API handler 生成 JSON fixture 写到 `web/src/__fixtures__/`，并比对仓库里的版本，不一致即失败（`-update` 重写）。vitest 用这些 fixture 渲染各视图。这样“Go 数据 → 页面渲染”的契约检查保留下来。
+  - 输入用固定时钟与固定 id 构造的内存 store，不读本机环境；
+  - 输出前规范化：时间戳换成固定值、临时路径换成 `<TMP>`、版本换成 `<VERSION>`、map 键排序、路径分隔符统一为 `/`；
+  - 环境视图的 fixture 由构造的 env 结构生成，不调用 `LoadLocalEnv`。
 - 迁移用例：`traceweb_render_test.go` 现有的检查（各标签渲染不出现 `[object ...]`、空数据、长文本截断）逐条改写为 vitest 用例。
 - 端到端：`suga web` 启动后用 HTTP 客户端走一遍 info → projects → sessions → entries → body → messages，投递对端是真实 `suga chat`（ptye2e 假模型），确认消息进入会话记录。
 - 反向验证：去掉 token 校验、去掉 `EntriesPage` 的下界计算，对应测试必须失败。
