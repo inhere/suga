@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>suga web 原型</title>
 <!--
-  suga web 界面原型（设计 docs/design/2026-12-11-suga-web-design.md 0.4）。
+  suga web 界面原型（设计 docs/design/2026-12-11-suga-web-design.md 0.5）。
   静态假数据、单文件、无外部依赖；只用来看布局、配色、信息层级与交互。
   字体：实现时经 @fontsource 打包 IBM Plex Sans / Mono；原型里本机没装时回退到系统字体。
 -->
@@ -352,7 +352,7 @@ details.think div { border-left:2px solid var(--line); padding:4px 0 4px 12px; m
           <button data-v="env" role="tab">环境</button>
         </nav>
         <div class="tools">
-          <label class="toggle hide-sm" title="只在打开会话时拉取；运行中每 3 秒，空闲每 15 秒；页面不可见时暂停"><input type="checkbox" id="auto" checked> 自动刷新 <span class="mute" id="autoState">3 秒</span></label>
+          <label class="toggle hide-sm" title="打开会话时由服务端推送新内容；页面不可见时断开，回来后续传"><input type="checkbox" id="auto" checked> 实时更新 <span class="mute" id="autoState">已连接</span></label>
           <button class="btn hide-sm" id="copyResume" title="复制在终端续接这个会话的命令"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>复制续接命令</button>
         </div>
       </div>
@@ -529,7 +529,7 @@ function renderHead() {
     h("span",{}, "32 回合"), h("span",{}, "1.24M tokens"), h("span",{}, "$0.84"), h("span",{class:"hide-sm"}, "用时 3h12m"),
     h("span",{class:"hide-sm mono"}, "gpt-6.2-sol"),
     live && state !== "offline" ? h("span",{class:"hide-sm mute"}, "chat · pid 41872") : null);
-  $("#autoState").textContent = st === "running" || st === "need" ? "3 秒" : "15 秒";
+  $("#autoState").textContent = "已连接";
 }
 
 /* ---------------- conversation ---------------- */
