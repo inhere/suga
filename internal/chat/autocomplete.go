@@ -75,7 +75,18 @@ func completeCommand(source *chatInputSource, dirs SessionDirs, modelRefs [][]st
 	}
 	// The arguments of the table in chat_usage.go (:queue offers -d, clear and
 	// -h, :help the command names).
-	return completeArgs(source, line, name, commandOptions(name))
+	options := commandOptions(name)
+	if name == ":help" && source.slashList {
+		// A "/" line offers the bare names ("/help session"): help looks a
+		// name up with or without its prefix, and a ":" here would mix the
+		// two spellings on one line.
+		bare := make([]string, 0, len(options))
+		for _, option := range options {
+			bare = append(bare, strings.TrimPrefix(option, ":"))
+		}
+		options = bare
+	}
+	return completeArgs(source, line, name, options)
 }
 
 // listCandidates is what a Tab with several matches prints: the ":" names

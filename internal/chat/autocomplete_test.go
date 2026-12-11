@@ -110,4 +110,16 @@ func TestSlashCommandPrefix(t *testing.T) {
 		_, _, ok = completeTyped(source, nil, nil, "/tmp/x")
 		assert.False(t, ok)
 	})
+	t.Run("help names after slash help", func(t *testing.T) {
+		var out bytes.Buffer
+		source := &chatInputSource{output: &out}
+		// "/help sess" completes to a bare name, never ":session" on a "/" line.
+		line, _, ok := completeTyped(source, nil, nil, "/help sess")
+		assert.True(t, ok)
+		assert.Eq(t, "/help session", line)
+		// The ":" spelling keeps offering ":" names.
+		line, _, ok = completeTyped(source, nil, nil, ":help :sess")
+		assert.True(t, ok)
+		assert.Eq(t, ":help :session", line)
+	})
 }
