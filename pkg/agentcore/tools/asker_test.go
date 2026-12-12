@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/gookit/goutil/x/assert"
@@ -63,4 +64,9 @@ func TestAskProbe(t *testing.T) {
 		asker.Bind(nil)
 		assert.False(t, asker.CanAsk())
 	})
+}
+
+func TestErrAskCancelledCharacterization(t *testing.T) {
+	assert.True(t, errors.Is(ErrAskCancelled, context.Canceled))
+	assert.Eq(t, "确认被取消: context canceled", ErrAskCancelled.Error())
 }

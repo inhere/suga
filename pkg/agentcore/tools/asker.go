@@ -3,12 +3,20 @@ package tools
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 )
 
 // ErrCannotAsk means nobody can be asked (no interactive terminal, or the
 // asker is not bound yet). Approvers turn it into a refusal (fail closed).
 var ErrCannotAsk = errors.New("no interactive terminal to ask for approval")
+
+// ErrAskCancelled is returned when the person ends an approval question with
+// Ctrl-C or Ctrl-D. It wraps context.Canceled so the runner records the turn as
+// cancelled; the approval layer wraps it in tools.ErrAborted. A worker
+// sub-agent's approval path turns it into a refusal of that call instead of
+// aborting the main turn.
+var ErrAskCancelled = fmt.Errorf("确认被取消: %w", context.Canceled)
 
 // Question is one approval prompt for the person at the terminal.
 type Question struct {

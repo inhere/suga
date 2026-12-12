@@ -9,12 +9,12 @@ import (
 
 	gkconfig "github.com/gookit/config/v2"
 
-	chatreply "github.com/inhere/suga/internal/chat"
 	"github.com/inhere/suga/internal/originjudge"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/api"
 	"github.com/inhere/suga/pkg/agentcore/redact"
 	"github.com/inhere/suga/pkg/agentcore/tools"
+	"github.com/inhere/suga/pkg/chatui"
 )
 
 // askOnExternalOrigin reads tools.ask_on_external_origin (default true).
@@ -285,11 +285,11 @@ func (g *originGuard) confirm(ctx context.Context, call agentcore.ToolCall, tool
 		return err
 	}
 	wait := time.Since(asked)
-	switch chatreply.ParseApprovalReply(answer) {
-	case chatreply.ReplyAllow:
+	switch chatui.ParseApprovalReply(answer) {
+	case chatui.ReplyAllow:
 		tools.ReportApproval(ctx, tools.ApprovedByUser, wait)
 		return nil
-	case chatreply.ReplyAllowAlways:
+	case chatui.ReplyAllowAlways:
 		// "allow this snippet for the session": remember exactly the windows the
 		// question showed, so a later call made of them skips this question. The
 		// hit is the one this call found; find is not run again.

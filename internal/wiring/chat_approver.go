@@ -13,7 +13,6 @@ import (
 
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/inhere/suga/internal/adddir"
-	chatreply "github.com/inhere/suga/internal/chat"
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/internal/output/termtext"
@@ -23,6 +22,7 @@ import (
 	"github.com/inhere/suga/pkg/agentcore/tools"
 	"github.com/inhere/suga/pkg/agentcore/tools/native"
 	approvalrules "github.com/inhere/suga/pkg/agentcore/tools/rules"
+	"github.com/inhere/suga/pkg/chatui"
 )
 
 // chatApprover is the chat tools.Approver: the shared policy decides whether a
@@ -238,17 +238,17 @@ func (a *chatApprover) previewAsk(call agentcore.ToolCall, tool agentcore.Tool) 
 
 // persistRule resolves the explicit user choice to one of the two rule files.
 // The session rule remains in memory regardless of the write result.
-func (a *chatApprover) persistRule(ctx context.Context, destination chatreply.PersistReply, rule approvalrules.Rule) error {
+func (a *chatApprover) persistRule(ctx context.Context, destination chatui.PersistReply, rule approvalrules.Rule) error {
 	var (
 		path       string
 		source     approvalrules.Source
 		resolveErr error
 	)
 	switch destination {
-	case chatreply.PersistUser:
+	case chatui.PersistUser:
 		source = approvalrules.SourceUser
 		path, resolveErr = appconfig.ResolveUserApprovalRulesPath()
-	case chatreply.PersistProject:
+	case chatui.PersistProject:
 		source = approvalrules.SourceProject
 		path, resolveErr = appconfig.ResolveProjectApprovalRulesPath(a.workspace)
 	default:
@@ -546,9 +546,9 @@ func (a *chatApprover) questionFor(call agentcore.ToolCall, _ agentcore.Tool, sc
 	for i, detail := range details {
 		details[i] = displaySafe(redact.Secrets(detail))
 	}
-	prompt := chatreply.ApprovalPromptWithTranslator(a.translator, call.Name, "", true)
+	prompt := chatui.ApprovalPromptWithTranslator(a.translator, call.Name, "", true)
 	if scope.rule.Tool != "" || scope.key != "" {
-		prompt = chatreply.ApprovalPromptWithTranslator(a.translator, call.Name, scope.description, scope.allowAlways)
+		prompt = chatui.ApprovalPromptWithTranslator(a.translator, call.Name, scope.description, scope.allowAlways)
 	}
 	return tools.Question{Tool: call.Name, Details: details, Prompt: displaySafe(prompt)}
 }

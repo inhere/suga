@@ -10,13 +10,13 @@ import (
 	"time"
 
 	"github.com/inhere/suga/internal/adddir"
-	chatreply "github.com/inhere/suga/internal/chat"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/api"
 	"github.com/inhere/suga/pkg/agentcore/redact"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 	"github.com/inhere/suga/pkg/agentcore/tools/native"
 	approvalrules "github.com/inhere/suga/pkg/agentcore/tools/rules"
+	"github.com/inhere/suga/pkg/chatui"
 )
 
 // Worker approval layers: one worker question is one layer of the main approval
@@ -64,11 +64,11 @@ func (a *chatApprover) askAndApply(ctx context.Context, call agentcore.ToolCall,
 	}
 	wait := time.Since(asked)
 	if !a.usePolicy {
-		switch chatreply.ParseApprovalReply(answer) {
-		case chatreply.ReplyAllow:
+		switch chatui.ParseApprovalReply(answer) {
+		case chatui.ReplyAllow:
 			tools.ReportApprovalAnswer(ctx, tools.ApprovedByUser, wait)
 			return nil
-		case chatreply.ReplyAllowAlways:
+		case chatui.ReplyAllowAlways:
 			a.always[name] = true
 			tools.ReportApprovalAnswer(ctx, tools.ApprovedByUser, wait)
 			return nil
@@ -77,18 +77,18 @@ func (a *chatApprover) askAndApply(ctx context.Context, call agentcore.ToolCall,
 		return tools.Denied("用户拒绝执行 " + name)
 	}
 
-	reply := chatreply.ParseApprovalReply(answer)
+	reply := chatui.ParseApprovalReply(answer)
 	switch reply {
-	case chatreply.ReplyAllow:
+	case chatui.ReplyAllow:
 		tools.ReportApprovalAnswer(ctx, tools.ApprovedByUser, wait)
 		return nil
-	case chatreply.ReplyAllowAlways, chatreply.ReplyDenyAlways:
-		if reply == chatreply.ReplyAllowAlways && !scope.allowAlways {
+	case chatui.ReplyAllowAlways, chatui.ReplyDenyAlways:
+		if reply == chatui.ReplyAllowAlways && !scope.allowAlways {
 			tools.ReportApproval(ctx, tools.AskedAndDenied, wait)
 			return tools.Denied("用户拒绝执行 " + name)
 		}
 		decision := approvalrules.Allow
-		if reply == chatreply.ReplyDenyAlways {
+		if reply == chatui.ReplyDenyAlways {
 			decision = approvalrules.Deny
 		}
 		if scope.rule.Tool == "" {
@@ -107,14 +107,14 @@ func (a *chatApprover) askAndApply(ctx context.Context, call agentcore.ToolCall,
 			tools.ReportApproval(ctx, tools.AskedAndDenied, wait)
 		}
 		if a.policy.PersistAsk {
-			persistAnswer, persistErr := a.asker.Ask(ctx, tools.Question{Tool: "approval_rule", Prompt: chatreply.PersistPromptWithTranslator(a.translator, string(decision))})
+			persistAnswer, persistErr := a.asker.Ask(ctx, tools.Question{Tool: "approval_rule", Prompt: chatui.PersistPromptWithTranslator(a.translator, string(decision))})
 			if persistErr != nil {
 				// The session rule is already active. A failed follow-up must not
 				// turn a successful approval into a failed tool call.
 				slog.Warn("approval rule persistence prompt failed", "action", decision, "err", persistErr)
 			} else {
-				switch destination := chatreply.ParsePersistReply(persistAnswer); destination {
-				case chatreply.PersistUser, chatreply.PersistProject:
+				switch destination := chatui.ParsePersistReply(persistAnswer); destination {
+				case chatui.PersistUser, chatui.PersistProject:
 					if persistErr := a.persistRule(ctx, destination, scope.rule); persistErr != nil {
 						// Writeback is best effort: this call keeps using the session rule.
 						slog.Warn("persist approval rule", "action", decision, "err", persistErr)
@@ -240,11 +240,11 @@ func (a *chatApprover) askWorkerOrigin(ctx context.Context, q tools.WorkerQuesti
 		return reply, askErr
 	}
 	wait := time.Since(asked)
-	switch chatreply.ParseApprovalReply(answer) {
-	case chatreply.ReplyAllow:
+	switch chatui.ParseApprovalReply(answer) {
+	case chatui.ReplyAllow:
 		tools.ReportApproval(ctx, tools.ApprovedByUser, wait)
 		return tools.WorkerReplyAllow, nil
-	case chatreply.ReplyAllowAlways:
+	case chatui.ReplyAllowAlways:
 		a.rememberWorkerSnippet(ctx, q)
 		tools.ReportApproval(ctx, tools.ApprovedByUser, wait)
 		return tools.WorkerReplyAlways, nil
@@ -382,7 +382,7 @@ func (a *chatApprover) askWorkerPolicy(ctx context.Context, q tools.WorkerQuesti
 		return tools.WorkerReplyAllow, nil
 	case errors.Is(err, tools.ErrDenied):
 		return tools.WorkerReplyDeny, nil
-	case errors.Is(err, chatreply.ErrAskCancelled):
+	case errors.Is(err, tools.ErrAskCancelled):
 		// Ctrl-C on the question refuses this call; the main turn goes on.
 		return tools.WorkerReplyDeny, nil
 	}
@@ -455,7 +455,7 @@ func workerAskFailure(err error, tool, layer string) (refused bool, reply tools.
 	switch {
 	case err == nil:
 		return false, "", nil
-	case errors.Is(err, chatreply.ErrAskCancelled):
+	case errors.Is(err, tools.ErrAskCancelled):
 		return true, tools.WorkerReplyDeny, nil
 	case errors.Is(err, tools.ErrCannotAsk):
 		return true, tools.WorkerReplyDeny, nil

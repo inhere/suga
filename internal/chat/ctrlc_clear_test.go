@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/gookit/goutil/x/assert"
+	"github.com/inhere/suga/pkg/agentcore/tools"
 	"github.com/inhere/suga/pkg/chatui/lineedit"
 )
 
@@ -75,7 +76,7 @@ func TestChatInputSource_AskKeepsCtrlCOnTypedText(t *testing.T) {
 		h.waitPrompt(t)
 		h.kb.Type("ab\x03")
 		res := h.answer(t, done)
-		assert.ErrIs(t, res.err, errAskCancelled)
+		assert.ErrIs(t, res.err, tools.ErrAskCancelled)
 	})
 
 	t.Run("a question borrowing the turn's read", func(t *testing.T) {
@@ -88,6 +89,6 @@ func TestChatInputSource_AskKeepsCtrlCOnTypedText(t *testing.T) {
 		h.waitPrompt(t)
 		h.kb.Type("ab\x03")
 		res := h.answer(t, done)
-		assert.ErrIs(t, res.err, errAskCancelled)
+		assert.ErrIs(t, res.err, tools.ErrAskCancelled)
 	})
 }
