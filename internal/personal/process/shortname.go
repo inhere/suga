@@ -95,15 +95,16 @@ func RandomSuffix() string {
 }
 
 // TakenNames returns a predicate reporting whether a short name is already used
-// by another live chat process. ownPID's own record (the process that is about
-// to register) is ignored, and so are records without a name (sessions that
+// by another live chat process. The own record (ownPID, ownSlot: the slot that
+// is about to register) is ignored, other slots of the same process are not, and
+// neither are records without a name (sessions that
 // started before short names existed). Names compare without case, the same way
 // Resolve matches them.
-func TakenNames(records []Record, ownPID int) func(string) bool {
+func TakenNames(records []Record, ownPID, ownSlot int) func(string) bool {
 	taken := make(map[string]struct{}, len(records))
 	for _, record := range records {
 		name := strings.TrimSpace(record.Name)
-		if record.PID == ownPID || name == "" {
+		if (record.PID == ownPID && record.Slot == ownSlot) || name == "" {
 			continue
 		}
 		taken[strings.ToLower(name)] = struct{}{}

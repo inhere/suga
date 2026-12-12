@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"runtime"
 	"strings"
 	"time"
@@ -94,6 +95,7 @@ var subAgentTools = map[string][]string{
 func (s *subAgents) Scope(ctx context.Context) (string, string) { return personal.CurrentTurn(ctx) }
 
 func (s *subAgents) RunAgent(ctx context.Context, req native.AgentRequest) (native.AgentReport, error) {
+	ctx = withHostedSessionOf(ctx, req.ParentSession)
 	if req.Type == native.AgentWorker {
 		return s.runWorker(ctx, req)
 	}
@@ -153,6 +155,50 @@ func (s *subAgents) RunAgent(ctx context.Context, req native.AgentRequest) (nati
 		}
 	}
 	return rep, runErr
+}
+
+// maxParentChain bounds the climb up the ParentSession chain: a store that
+// somehow holds a loop must not hang a sub-agent.
+const maxParentChain = 32
+
+// withHostedSessionOf returns ctx carrying the hosted session of a sub-agent
+// run. A foreground sub-agent runs on its parent's turn ctx, which already has
+// it. A background one runs on a fresh context.Background() (agentcore's task
+// runner, which cannot import personal), so there is none: the hosted session
+// is then the root of the ParentSession chain, the session without a parent.
+// Without a parent session or a readable store, ctx is returned as it was and
+// the callers fall back to recognising themselves by process.
+func withHostedSessionOf(ctx context.Context, parentSession string) context.Context {
+	if _, ok := personal.HostedSessionFrom(ctx); ok || parentSession == "" {
+		return ctx
+	}
+	dbPath, err := appconfig.ResolveCoreStorePath()
+	if err != nil {
+		slog.Warn("cannot resolve the session store for the hosted session of a sub-agent", "err", err)
+		return ctx
+	}
+	repo, err := store.Open(dbPath)
+	if err != nil {
+		slog.Warn("cannot open the session store for the hosted session of a sub-agent", "err", err)
+		return ctx
+	}
+	defer func() { _ = repo.Close() }()
+	root := parentSession
+	for range maxParentChain {
+		sess, err := repo.GetSession(context.WithoutCancel(ctx), root)
+		if err != nil {
+			if !errors.Is(err, store.ErrSessionNotFound) {
+				slog.Warn("cannot read a session on the parent chain of a sub-agent", "session", root, "err", err)
+			}
+			break
+		}
+		next := store.ParentSession(sess)
+		if next == "" || next == root {
+			break
+		}
+		root = next
+	}
+	return personal.WithHostedSession(ctx, root)
 }
 
 // markTainted marks session as having read external content (through the

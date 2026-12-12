@@ -34,7 +34,7 @@ func sessionLine(sessionID, shortName string, t i18n.Translator) string {
 // by another process: this chat then registers under a temporary name and leaves
 // the stored one alone, so the next start finds it free again.
 func resolveChatShortName(stored string, records []personalprocess.Record, dir string, suffix personalprocess.SuffixSource, t i18n.Translator) (name string, save bool, notice string) {
-	taken := personalprocess.TakenNames(records, os.Getpid())
+	taken := personalprocess.TakenNames(records, os.Getpid(), chatSlot)
 	if stored == "" {
 		return personalprocess.NewShortName(dir, taken, suffix), true, ""
 	}

@@ -72,13 +72,15 @@ func (e *LiveSessionError) Error() string {
 // Unwrap lets errors.Is(err, ErrSessionLive) hold.
 func (e *LiveSessionError) Unwrap() error { return ErrSessionLive }
 
-// FindLive returns the records of sessionID that belong to another live process
-// than selfPID. records come from ScanDir, which already drops dead owners and
-// reused PIDs (processAlive checks the recorded start time).
-func FindLive(records []Record, sessionID string, selfPID int) []Record {
+// FindLive returns the records of sessionID that are not the caller's own
+// registration, which is the one at (selfPID, selfSlot): a record of the same
+// session in another slot of this very process is a conflict and comes back.
+// records come from ScanDir, which already drops dead owners and reused PIDs
+// (processAlive checks the recorded start time).
+func FindLive(records []Record, sessionID string, selfPID, selfSlot int) []Record {
 	var others []Record
 	for _, record := range records {
-		if record.SessionID == sessionID && record.PID != selfPID {
+		if record.SessionID == sessionID && !(record.PID == selfPID && record.Slot == selfSlot) {
 			others = append(others, record)
 		}
 	}
@@ -151,16 +153,17 @@ func RequestTakeover(record Record, by string) error {
 	return err
 }
 
-// WaitGone waits until no live record of sessionID other than selfPID is left in
-// root, or timeout passes (the live ones then come back as a LiveSessionError).
-func WaitGone(ctx context.Context, root, sessionID string, selfPID int, timeout time.Duration) error {
+// WaitGone waits until no live record of sessionID other than the caller's own
+// (selfPID, selfSlot) is left in root, or timeout passes (the live ones then
+// come back as a LiveSessionError).
+func WaitGone(ctx context.Context, root, sessionID string, selfPID, selfSlot int, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for {
 		scan, err := ScanDir(root)
 		if err != nil {
 			return err
 		}
-		others := FindLive(scan.Records, sessionID, selfPID)
+		others := FindLive(scan.Records, sessionID, selfPID, selfSlot)
 		if len(others) == 0 {
 			return nil
 		}

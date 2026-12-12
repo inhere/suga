@@ -63,18 +63,44 @@ func currentSessionID(ctx context.Context) string {
 	return api.SessionIDFrom(ctx)
 }
 
+// selfSession is the session the caller speaks for: the hosted session of ctx
+// (what a sub-agent of a hosted turn inherits, see personal.WithHostedSession),
+// else the session of the turn.
+func selfSession(ctx context.Context) string {
+	if hosted, ok := personal.HostedSessionFrom(ctx); ok {
+		return hosted
+	}
+	return currentSessionID(ctx)
+}
+
+// isSelf reports whether record is the caller's own session. With a hosted
+// session in ctx that is the session id alone (a process may host several
+// sessions, the others are peers); without one it is the old rule: any record of
+// this process, or of the session of the turn.
+func isSelf(ctx context.Context, record personalprocess.Record) bool {
+	if hosted, ok := personal.HostedSessionFrom(ctx); ok {
+		if record.SessionID == hosted {
+			return true
+		}
+		current := currentSessionID(ctx)
+		return current != "" && record.SessionID == current
+	}
+	current := currentSessionID(ctx)
+	return record.PID == os.Getpid() || (current != "" && record.SessionID == current)
+}
+
 // Peers lists the running chat sessions of this SUGA_HOME, the caller's own
-// process excluded (a chat can list itself only by PID: the session ID in ctx is
-// not registered for a run or ACP session).
+// session excluded: by hosted session when ctx has one, else by process (a chat
+// can list itself only by PID: the session ID in ctx is not registered for a run
+// or ACP session).
 func (m *sessionMessenger) Peers(ctx context.Context) ([]native.SessionPeer, error) {
 	records, err := personalprocess.List(m.root)
 	if err != nil {
 		return nil, err
 	}
-	self := currentSessionID(ctx)
 	peers := make([]native.SessionPeer, 0, len(records))
 	for _, record := range records {
-		if record.PID == os.Getpid() || (self != "" && record.SessionID == self) {
+		if isSelf(ctx, record) {
 			continue
 		}
 		peers = append(peers, native.SessionPeer{
@@ -107,9 +133,9 @@ func (m *sessionMessenger) Send(ctx context.Context, to, text, mode string) (nat
 	case err != nil:
 		return native.SessionSendResult{}, err
 	}
-	sender := senderOf(records)
-	self := currentSessionID(ctx)
-	if record.PID == os.Getpid() || (self != "" && record.SessionID == self) {
+	sender := senderOf(ctx, records)
+	self := selfSession(ctx)
+	if isSelf(ctx, record) {
 		return native.SessionSendResult{}, fmt.Errorf("不能把消息发给自己（%s）", record.Name)
 	}
 	if sender.SessionID == "" && self == "" {
@@ -186,13 +212,17 @@ func ambiguousMessage(to string, err error) error {
 	return fmt.Errorf("选择器 %q 匹配多个会话进程：%s。请改用完整会话 ID 或短名称；若是同一会话开了多个窗口，请关闭多余的窗口", to, personalprocess.DescribeAll(candidates))
 }
 
-// senderOf is the record of this process, the empty one when it is not
-// registered (a run or ACP session, which never registers).
-func senderOf(records []personalprocess.Record) personalprocess.Record {
+// senderOf is the record of the caller's own session in this process: the slot
+// of the hosted session when ctx has one, else the record of this process (slot
+// order). It is the empty record when there is none (a run or ACP session, which
+// never registers, or a hosted session without a record).
+func senderOf(ctx context.Context, records []personalprocess.Record) personalprocess.Record {
+	hosted, ok := personal.HostedSessionFrom(ctx)
 	for _, record := range records {
-		if record.PID == os.Getpid() {
-			return record
+		if record.PID != os.Getpid() || (ok && record.SessionID != hosted) {
+			continue
 		}
+		return record
 	}
 	return personalprocess.Record{}
 }

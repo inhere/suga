@@ -82,13 +82,13 @@ func TestTakenNames(t *testing.T) {
 		{PID: 10, Name: ""}, // a record from before short names
 	}
 	t.Run("ignores own record and nameless records", func(t *testing.T) {
-		taken := TakenNames(records, 7)
+		taken := TakenNames(records, 7, 0)
 		assert.Eq(t, false, taken("ws-k7"))
 		assert.Eq(t, true, taken("other-aa"))
 		assert.Eq(t, false, taken(""))
 	})
 	t.Run("compares without case and around spaces", func(t *testing.T) {
-		taken := TakenNames(records, 7)
+		taken := TakenNames(records, 7, 0)
 		assert.Eq(t, true, taken("OTHER-AA"))
 		assert.Eq(t, true, taken(" spaced-bb "))
 		assert.Eq(t, false, taken("ws-k8"))
