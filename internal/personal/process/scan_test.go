@@ -244,7 +244,7 @@ func TestScanDirDropsRecordOfReusedUnreadablePID(t *testing.T) {
 	processStartIDFn = func(int) string { return "" }
 	root := t.TempDir()
 	pid := 4242
-	rec := Record{PID: pid, SessionID: "s1", Socket: preferredSocketPath(root, pid), ProcStart: "123", Host: "h"}
+	rec := Record{PID: pid, SessionID: "s1", Socket: preferredSocketPath(root, pid, 0), ProcStart: "123", Host: "h"}
 	data, _ := json.Marshal(rec)
 	path := filepath.Join(root, itoa(pid)+".json")
 	assert.NoErr(t, os.WriteFile(path, data, 0o600))

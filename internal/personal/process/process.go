@@ -36,6 +36,11 @@ type Record struct {
 	// field, and an older receiver would silently drop an images request, so a
 	// sender checks the feature before it sends anything (design send --image D2).
 	Features []string `json:"features,omitempty"`
+	// Slot is the registry slot of this record inside its process: 0 (omitted, the
+	// only value older versions know) for the first session, n>=1 for the other
+	// sessions one process hosts. The record file name carries the same number
+	// (<pid>.json, <pid>.<n>.json) and a scan skips a record whose two disagree.
+	Slot int `json:"slot,omitempty"`
 }
 
 // FeatureImages is the Record.Features entry of a process that accepts
@@ -277,10 +282,10 @@ func Start(root, sessionID, name, cwd string, deliver DeliverFunc) (*Server, err
 // StartFeatures is Start with the Record.Features the process declares: the
 // features a sender checks before it relies on them (FeatureImages).
 func StartFeatures(root, sessionID, name, cwd string, features []string, deliver DeliverFunc) (*Server, error) {
-	return startServer(root, sessionID, name, cwd, features, nil, func(mode, text, from string) (Delivery, <-chan error, error) {
+	return StartWith(root, StartOptions{SessionID: sessionID, Name: name, Cwd: cwd, Features: features, Deliver: func(mode, text, from string) (Delivery, <-chan error, error) {
 		delivery, err := deliver(mode, text, from)
 		return delivery, nil, err
-	}, nil, nil)
+	}})
 }
 
 // StartMessages is the receiver of a process that knows message IDs: deliver takes
@@ -288,23 +293,61 @@ func StartFeatures(root, sessionID, name, cwd string, features []string, deliver
 // status answers Request.Type == TypeStatus for this process (design
 // session-message-delivery D1/D3).
 func StartMessages(root, sessionID, name, cwd string, features []string, deliver DeliverMessageFunc, status StatusFunc) (*Server, error) {
-	return startServer(root, sessionID, name, cwd, features, nil, nil, deliver, status)
+	return StartWith(root, StartOptions{SessionID: sessionID, Name: name, Cwd: cwd, Features: features, Messages: deliver, Status: status})
 }
 
 // StartWaitImages is StartWait with the Record.Features the process declares and a
 // deliver func that also takes the request's images (`suga send --image`).
 func StartWaitImages(root, sessionID, name, cwd string, features []string, deliver DeliverImagesFunc) (*Server, error) {
-	return startServer(root, sessionID, name, cwd, features, deliver, nil, nil, nil)
+	return StartWith(root, StartOptions{SessionID: sessionID, Name: name, Cwd: cwd, Features: features, DeliverImages: deliver})
 }
 
 func StartWait(root, sessionID, name, cwd string, deliver DeliverWaitFunc) (*Server, error) {
-	return startServer(root, sessionID, name, cwd, nil, nil, deliver, nil, nil)
+	return StartWith(root, StartOptions{SessionID: sessionID, Name: name, Cwd: cwd, Deliver: deliver})
 }
 
-// startServer is what every Start variant runs: the record declares features,
-// and either deliverImages (a receiver that takes pictures) or deliver (a text
-// only one) handles a request.
-func startServer(root, sessionID, name, cwd string, features []string, deliverImages DeliverImagesFunc, deliver DeliverWaitFunc, messages DeliverMessageFunc, status StatusFunc) (*Server, error) {
+// StartOptions is everything StartWith registers one session with. Every Start*
+// function fills the same fields (Kind "chat", Slot 0) and calls StartWith.
+type StartOptions struct {
+	// SessionID is required; Name, Cwd and Features go into the Record as given.
+	SessionID string
+	Name      string
+	Cwd       string
+	// Kind is the Record.Kind of the registration ("chat", "acp", "web"); empty
+	// means KindChat.
+	Kind string
+	// Slot is the registry slot of the registration: 0 for a chat, otherwise a
+	// number AllocSlot returned. StartWith marks it held in the process slot
+	// table and Server.Close returns it.
+	Slot int
+	// Features is the Record.Features the process declares.
+	Features []string
+	// The receiver of a request, exactly one of the four is normally set, and the
+	// most capable one wins: Messages (knows message IDs and receipts, with Status
+	// answering TypeStatus), DeliverImages (also takes pictures), Deliver (text
+	// only, may report the final fate of the message). With none of them the
+	// server answers every delivery with "delivery_unavailable".
+	Deliver       DeliverWaitFunc
+	DeliverImages DeliverImagesFunc
+	Messages      DeliverMessageFunc
+	Status        StatusFunc
+}
+
+// StartWith registers one session in the slot opts.Slot: the record declares
+// the features, and Messages, DeliverImages or Deliver handles a request. It
+// removes only the socket of its own slot, so the other slots of the process
+// keep serving.
+func StartWith(root string, opts StartOptions) (*Server, error) {
+	sessionID, name, cwd, features := opts.SessionID, opts.Name, opts.Cwd, opts.Features
+	deliver, deliverImages, messages, status := opts.Deliver, opts.DeliverImages, opts.Messages, opts.Status
+	slot := opts.Slot
+	if slot < 0 {
+		return nil, fmt.Errorf("process registration slot must not be negative")
+	}
+	kind := opts.Kind
+	if kind == "" {
+		kind = KindChat
+	}
 	if strings.TrimSpace(root) == "" || strings.TrimSpace(sessionID) == "" {
 		return nil, fmt.Errorf("process registration requires root and session ID")
 	}
@@ -316,12 +359,12 @@ func startServer(root, sessionID, name, cwd string, features []string, deliverIm
 		return nil, fmt.Errorf("secure %s: %w", root, err)
 	}
 	pid := os.Getpid()
-	socket, err := sessionSocketPath(root, pid)
+	socket, err := sessionSocketPath(root, pid, slot)
 	if err != nil {
 		return nil, err
 	}
 	procStart := processStartID(pid)
-	recordPath := filepath.Join(root, fmt.Sprintf("%d.json", pid))
+	recordPath := filepath.Join(root, recordFileName(pid, slot))
 	if data, err := os.ReadFile(recordPath); err == nil {
 		var existing Record
 		// Same PID and same start time is this very process; a different start time
@@ -331,8 +374,9 @@ func startServer(root, sessionID, name, cwd string, features []string, deliverIm
 		}
 		_ = os.Remove(recordPath)
 	}
-	// Our own PID's socket can only be left behind by a dead owner (or one that died
-	// between listening and registering), so it is always safe to remove here.
+	// The socket of our own PID and slot can only be left behind by a dead owner
+	// (or one that died between listening and registering), so it is always safe to
+	// remove here; the sockets of the other slots are not touched.
 	_ = os.Remove(socket)
 	listener, err := net.Listen("unix", socket)
 	if err != nil {
@@ -340,11 +384,17 @@ func startServer(root, sessionID, name, cwd string, features []string, deliverIm
 	}
 	_ = os.Chmod(socket, 0o600)
 	host, _ := os.Hostname()
-	record := Record{PID: pid, SessionID: sessionID, Name: name, CWD: cwd, Kind: "chat", Socket: socket, StartedAt: time.Now().UTC(), ProcStart: procStart, Host: host, State: "idle", Features: features}
+	record := Record{PID: pid, SessionID: sessionID, Name: name, CWD: cwd, Kind: kind, Slot: slot, Socket: socket, StartedAt: time.Now().UTC(), ProcStart: procStart, Host: host, State: "idle", Features: features}
+	// The slot is held from here on; a failure below gives it back only when this
+	// call took it (an AllocSlot caller returns its own reservation).
+	tookSlot := markSlot(slot)
 	server := &Server{root: root, record: record, listener: listener, done: make(chan struct{}), closing: make(chan struct{}), messages: messages, status: status}
 	if err := server.writeRecord(); err != nil {
 		_ = listener.Close()
 		_ = os.Remove(socket)
+		if tookSlot {
+			ReleaseSlot(slot)
+		}
 		return nil, err
 	}
 	go server.serve(deliver, deliverImages)
@@ -374,11 +424,11 @@ func (s *Server) persistRecord() error {
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(s.root, fmt.Sprintf("%d.json.tmp", copy.PID))
+	tmp := filepath.Join(s.root, recordTmpName(copy.PID, copy.Slot))
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, filepath.Join(s.root, fmt.Sprintf("%d.json", copy.PID)))
+	return os.Rename(tmp, filepath.Join(s.root, recordFileName(copy.PID, copy.Slot)))
 }
 
 func (s *Server) Close() error {
@@ -388,8 +438,10 @@ func (s *Server) Close() error {
 	s.closeOne.Do(func() { close(s.closing) })
 	err := s.listener.Close()
 	<-s.done
-	_ = os.Remove(filepath.Join(s.root, fmt.Sprintf("%d.json", s.record.PID)))
-	_ = os.Remove(s.record.Socket)
+	// Only this slot's record and socket: the other slots of the process stay.
+	removeOwnFile(filepath.Join(s.root, recordFileName(s.record.PID, s.record.Slot)))
+	removeOwnFile(s.record.Socket)
+	ReleaseSlot(s.record.Slot)
 	return err
 }
 
@@ -398,11 +450,11 @@ func (s *Server) writeRecord() error {
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(s.root, fmt.Sprintf("%d.json.tmp", s.record.PID))
+	tmp := filepath.Join(s.root, recordTmpName(s.record.PID, s.record.Slot))
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, filepath.Join(s.root, fmt.Sprintf("%d.json", s.record.PID)))
+	return os.Rename(tmp, filepath.Join(s.root, recordFileName(s.record.PID, s.record.Slot)))
 }
 
 func (s *Server) serve(deliver DeliverWaitFunc, deliverImages DeliverImagesFunc) {
