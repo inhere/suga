@@ -139,7 +139,14 @@ func (a *Approval) ExecuteTool(ctx context.Context, call api.ToolCall) (*api.Too
 		if hint, ok := a.disabled[call.Name]; ok {
 			return nil, Denied(fmt.Sprintf("工具 %s 在本会话未启用：%s。不要重试，请告诉用户开启方法。", call.Name, hint))
 		}
-		return nil, fmt.Errorf("%w; available tools: %s", err, a.availableNames(ctx))
+		names := a.toolNames(ctx)
+		// A likely meant tool is named first, so the model's next call can use
+		// it instead of guessing again from the list (models carry tool names
+		// over from other harnesses: read, write, shell_command...).
+		if hint := suggestToolName(call.Name, names); hint != "" {
+			return nil, fmt.Errorf("%w; did you mean %q? available tools: %s", err, hint, listToolNames(names))
+		}
+		return nil, fmt.Errorf("%w; available tools: %s", err, listToolNames(names))
 	}
 	if a.approver == nil {
 		return nil, Denied(fmt.Sprintf("tool %q is not permitted: no approval policy", call.Name))
@@ -173,19 +180,31 @@ func (a *Approval) ExecuteTool(ctx context.Context, call api.ToolCall) (*api.Too
 	return a.inner.ExecuteTool(ctx, call)
 }
 
-// availableNames lists the registered tool names for a not-found error.
-func (a *Approval) availableNames(ctx context.Context) string {
+// toolNames lists the names of the session's tools (nil on a failed list).
+func (a *Approval) toolNames(ctx context.Context) []string {
 	schemas, err := a.inner.ListTools(ctx)
-	if err != nil || len(schemas) == 0 {
+	if err != nil {
+		return nil
+	}
+	names := make([]string, 0, len(schemas))
+	for _, s := range schemas {
+		names = append(names, s.Name)
+	}
+	return names
+}
+
+// listToolNames renders the names for an error, at most maxListedTools of them.
+func listToolNames(all []string) string {
+	if len(all) == 0 {
 		return "(none)"
 	}
-	names := make([]string, 0, min(len(schemas), maxListedTools))
-	for i, s := range schemas {
+	names := make([]string, 0, min(len(all), maxListedTools+1))
+	for i, n := range all {
 		if i == maxListedTools {
-			names = append(names, fmt.Sprintf("… %d more", len(schemas)-i))
+			names = append(names, fmt.Sprintf("… %d more", len(all)-i))
 			break
 		}
-		names = append(names, s.Name)
+		names = append(names, n)
 	}
 	return strings.Join(names, ", ")
 }

@@ -217,6 +217,12 @@ func TestDisabledToolHints(t *testing.T) {
 		assert.Err(t, execErr)
 		assert.False(t, errors.Is(execErr, tools.ErrDenied))
 		assert.StrContains(t, execErr.Error(), "available tools:")
+		// Read-only tools here: shell_exec is not offered, so bash suggests nothing,
+		// while a name carried over from another harness for a tool the session
+		// has points at suga's own tool.
+		assert.StrNotContains(t, execErr.Error(), "did you mean")
+		readErr := call(t, rt, err, "read")
+		assert.StrContains(t, readErr.Error(), `did you mean "file_read"?`)
 	})
 }
 
