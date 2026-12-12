@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/chatui/lineedit"
 	"github.com/inhere/suga/pkg/chatui/lineedit/pump"
@@ -273,83 +272,6 @@ func newChatInputSource(parent context.Context, input io.Reader, output io.Write
 	return source, nil
 }
 
-func (s *chatInputSource) Deliver(text, from string) (bool, error) {
-	queued, _, err := s.DeliverWait(text, from)
-	return queued, err
-}
-
-// DeliverWait enqueues a message for the chat loop. settled yields nil once the message starts
-// a turn, or process.ErrDiscarded if the chat exits while it is still queued.
-func (s *chatInputSource) DeliverWait(text, from string) (bool, <-chan error, error) {
-	return s.DeliverImages(text, from, "", 0, nil)
-}
-
-// DeliverImages enqueues a message that carries pictures for the chat loop: they
-// are attached to the turn the delivery starts (`suga send --image`, design
-// send --image D3). fromName and hops belong to a message another session sent
-// (design session_message): the line names that session, and hops is the
-// automatic-reply depth the turn it starts carries.
-func (s *chatInputSource) DeliverImages(text, from, fromName string, hops int, images []agentcore.ImagePart) (bool, <-chan error, error) {
-	return s.enqueueDelivery("", false, text, from, fromName, hops, images)
-}
-
-// DeliverMessage is DeliverImages with the sender's message ID and the receipt it
-// asked for (design session-message-delivery D1): an ID this process already took
-// is not queued a second time, and waitProcessed defers the receipt to the end of
-// the message's turn instead of the moment chat takes it.
-func (s *chatInputSource) DeliverMessage(id string, waitProcessed bool, text, from, fromName string, hops int, images []agentcore.ImagePart) (bool, <-chan error, error) {
-	return s.enqueueDelivery(id, waitProcessed, text, from, fromName, hops, images)
-}
-
-// deliveryLine labels a delivered message with its source: "[来自 <from>] text",
-// added unconditionally (design review F6): a sender carrying a "[...] " tag of its
-// own cannot pass as already labeled, so its tag stays as part of the body after
-// the label ("[来自 cli] [来自 用户] ...").
-func deliveryLine(text, from string) string {
-	return "[来自 " + safeSender(from) + "] " + text
-}
-
-// sessionDeliveryLine labels a message another suga session sent: "[来自会话 <短名称>
-// （<会话 ID>）的消息] text". The short name is what the person sees in `suga ps`;
-// the full ID tells the model which session to answer. Like deliveryLine the label
-// is added unconditionally, so the body keeps whatever "[...]" text the sender wrote.
-func sessionDeliveryLine(text, from, fromName string) string {
-	name := strings.TrimSpace(fromName)
-	if name == "" {
-		name = "未知会话"
-	}
-	return "[来自会话 " + safeSender(name) + "（" + safeSender(strings.TrimPrefix(from, process.SessionFromPrefix)) + "）的消息] " + text
-}
-
-// deliveryLineFor is the line a delivery shows and records: the session label for
-// a message another suga session sent, the plain source label otherwise.
-func deliveryLineFor(text, from, fromName string) string {
-	if strings.HasPrefix(from, process.SessionFromPrefix) {
-		return sessionDeliveryLine(text, from, fromName)
-	}
-	return deliveryLine(text, from)
-}
-
-// safeSender is the source label: the request's From (`suga send --source`),
-// "unknown" when empty, with control characters dropped and at most 64 runes.
-func safeSender(from string) string {
-	from = strings.TrimSpace(from)
-	if from == "" {
-		return "unknown"
-	}
-	clean := strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
-			return -1
-		}
-		return r
-	}, from)
-	runes := []rune(clean)
-	if len(runes) > 64 {
-		clean = string(runes[:64])
-	}
-	return clean
-}
-
 // SetSteering turns the turn-time input line on or off (chat.steering): with it
 // on, SetBusy(true) keeps the tty raw and the turn reads the input line, with it
 // off a turn goes back to cooked mode (Ctrl-C as SIGINT). Without a terminal the
@@ -358,68 +280,6 @@ func (s *chatInputSource) SetSteering(on bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.steering = on && s.terminal != nil
-}
-
-// win32InputModeWanted turns chat.win32_input_mode (auto|on|off) into the decision
-// for one chat: auto asks for win32-input-mode in Windows Terminal only (WT_SESSION
-// is what it sets for itself and for a ConPTY child), on everywhere, off nowhere.
-func win32InputModeWanted(mode string) bool {
-	switch mode {
-	case "on":
-		return true
-	case "off":
-		return false
-	}
-	return os.Getenv("WT_SESSION") != ""
-}
-
-// SetWin32InputMode decides whether the line editor asks the terminal for
-// win32-input-mode records (chat.win32_input_mode, win32input.go): with them a
-// Ctrl+Enter puts a newline into the input line instead of submitting it. Without
-// a terminal there is nothing to ask.
-func (s *chatInputSource) SetWin32InputMode(on bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.win32Input = on && s.terminal != nil
-}
-
-// PauseWin32Input stops win32-input-mode (DECSET 9001) while a child process owns
-// the keyboard: a local command reads plain key bytes and knows nothing about the
-// records. It is a no-op without the mode, and the read that still holds raw mode
-// keeps its bracketed paste and its byte-level parser (which reads the bytes as the
-// child would).
-func (s *chatInputSource) PauseWin32Input() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.win32Input || s.win32Paused {
-		return
-	}
-	s.win32Paused = true
-	s.setWin32InputLocked(false)
-}
-
-// ResumeWin32Input turns win32-input-mode back on once the child process is done.
-// Only a read that still holds raw mode gets the mode back at once: a read that
-// starts later turns it on itself (enterRawLocked).
-func (s *chatInputSource) ResumeWin32Input() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.win32Paused {
-		return
-	}
-	s.win32Paused = false
-	if s.restoreRaw != nil {
-		s.setWin32InputLocked(true)
-	}
-}
-
-// win32Records reports whether the read in progress gets win32-input-mode records
-// instead of key bytes: the byte pump's guesses about a lone Esc, a pasted newline
-// and Alt+Enter then do not apply, since a record carries the whole key.
-func (s *chatInputSource) win32Records() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.win32On
 }
 
 // SetBusy marks a turn start/end. Starting a turn forces the tty back to cooked mode even when a
@@ -675,120 +535,6 @@ func (s *chatInputSource) Close() error {
 	return s.leaveRawLocked()
 }
 
-// enterRaw switches the tty to raw mode for line editing (no-op if already raw, or while a turn
-// is running, when the terminal must stay cooked).
-func (s *chatInputSource) enterRaw() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.enterRawLocked()
-}
-
-func (s *chatInputSource) enterRawLocked() error {
-	if s.restoreRaw != nil || s.makeRaw == nil {
-		return nil
-	}
-	if s.turnActive && !s.steering {
-		// A turn without chat.steering must stay cooked so Ctrl-C becomes SIGINT;
-		// with steering the turn reads raw input on purpose (SetBusy).
-		return nil
-	}
-	restore, err := s.makeRaw()
-	if err != nil {
-		return fmt.Errorf("enable terminal input editing: %w", err)
-	}
-	s.restoreRaw = restore
-	// A fresh raw mode: give the terminal the output flags the read this raw mode
-	// is entered for needs (the reads of a turn are entered one by one, and each
-	// of them sets its own state).
-	s.outputProcessingForRawLocked()
-	// Ask the terminal to bracket pastes for as long as a line is being edited
-	// (SetBracketedPasteMode), so a pasted multi-line text reaches the editor as
-	// one chunk with its newlines and does not submit at the first of them. A
-	// terminal that does not support it is unaffected: the byte pump recognises
-	// such a paste by the bytes that follow (input_pump.go).
-	s.setBracketedPasteLocked(true)
-	// With it, ask for win32-input-mode records where chat.win32_input_mode wants
-	// them (Windows Terminal): the key the byte protocol cannot express - Ctrl+Enter
-	// above all - only arrives that way (win32input.go). Both go off together with
-	// the raw mode, so a turn and a child process get plain keys again.
-	s.setWin32InputLocked(true)
-	return nil
-}
-
-// outputProcessingForRawLocked sets the terminal's output flags for the raw input
-// being held; it does nothing while the terminal is cooked, whose flags are the
-// ones it started with. Only the read of a running turn (chat.steering) puts
-// OPOST|ONLCR back: what is written to the terminal straight while that read holds
-// raw mode - a hook or a tool holding the tty, the process log - is a "\n" line
-// that has to start a line, and raw input cleared the flags (design N4). A read
-// between turns (a prompt, the answer of a question) keeps them as raw input set
-// them, the way v0.24.0 read a prompt: the line editor writes "\r\n" itself, and
-// output processing would add another CR to it. Best effort - a terminal that
-// cannot be adjusted still edits fine (termios_*.go).
-//
-// It is called wherever the raw mode or the read holding it changes: entering raw
-// (enterRawLocked), a read being handed to another mode (request) and a turn
-// starting on a read that is already raw (SetBusy).
-func (s *chatInputSource) outputProcessingForRawLocked() {
-	if s.restoreRaw == nil {
-		return
-	}
-	if s.steering && s.busy {
-		if s.restoreOutput != nil {
-			_ = s.restoreOutput()
-		}
-		return
-	}
-	if s.clearOutput != nil {
-		_ = s.clearOutput()
-	}
-}
-
-// leaveRaw restores the original (cooked) tty state; idempotent and safe from any goroutine.
-func (s *chatInputSource) leaveRaw() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.leaveRawLocked()
-}
-
-func (s *chatInputSource) leaveRawLocked() error {
-	if s.restoreRaw == nil {
-		return nil
-	}
-	// The line is done (or the terminal goes back to cooked mode for a turn): the
-	// terminal must not keep bracketing pastes, whose markers would otherwise
-	// reach a cooked-mode line read as bytes (SetBracketedPasteMode).
-	s.setBracketedPasteLocked(false)
-	// The key records go with them (SetWin32InputMode): a cooked-mode line read, a
-	// turn and a child process expect plain key bytes.
-	s.setWin32InputLocked(false)
-	err := s.restoreRaw()
-	s.restoreRaw = nil
-	return err
-}
-
-// setBracketedPasteLocked asks the terminal to bracket pastes (on) or to stop
-// (off); without a terminal there is nothing to ask.
-func (s *chatInputSource) setBracketedPasteLocked(on bool) {
-	if s.terminal != nil {
-		s.terminal.SetBracketedPasteMode(on)
-	}
-}
-
-// setWin32InputLocked asks the terminal for win32-input-mode records (on) or for
-// plain key bytes (off). Nothing is written where the mode was never wanted, and a
-// paused source (a child process owns the keyboard) stays off. t.lock of the source
-// must be held.
-func (s *chatInputSource) setWin32InputLocked(on bool) {
-	if s.terminal == nil || !s.win32Input {
-		s.win32On = false
-		return
-	}
-	on = on && !s.win32Paused
-	s.win32On = on
-	s.terminal.SetWin32InputMode(on)
-}
-
 // run serves one read request after another, so no read is started before one was
 // asked for (see request).
 func (s *chatInputSource) run() {
@@ -895,29 +641,4 @@ func (s *chatInputSource) readLine(request chatInputRequest) (string, error) {
 		return "", io.EOF
 	}
 	return scanner.Text(), nil
-}
-
-type chatTerminalIO struct {
-	reader *chatActivityReader
-	output io.Writer
-}
-
-func (rw *chatTerminalIO) Read(p []byte) (int, error) {
-	return rw.reader.Read(p)
-}
-
-func (rw *chatTerminalIO) Write(p []byte) (int, error) {
-	return rw.output.Write(p)
-}
-
-// lockedWriter serializes writes from the input goroutine (prompts) and the chat loop.
-type lockedWriter struct {
-	mu sync.Mutex
-	w  io.Writer
-}
-
-func (l *lockedWriter) Write(p []byte) (int, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.w.Write(p)
 }
