@@ -573,10 +573,12 @@ func TestRendererSteerNotices(t *testing.T) {
 	})
 
 	t.Run("the marker is yellow on a colored terminal, plain without colors", func(t *testing.T) {
-		yellow := color.Yellow.Text("[插话]")
+		// The expected marker is rendered after ForceColor: without a TERM (CI)
+		// the library is off until then and would give plain text.
 		t.Run("waiting", func(t *testing.T) {
 			color.ForceColor()
 			t.Cleanup(func() { color.RevertColorLevel() })
+			yellow := color.Yellow.Text("[插话]")
 			r, out := newR(true)
 			r.SteerWaiting("只改 README")
 			assert.True(t, strings.HasPrefix(out.String(), yellow), "out = %q", out.String())
@@ -585,6 +587,7 @@ func TestRendererSteerNotices(t *testing.T) {
 		t.Run("delivered keeps the background behind the marker", func(t *testing.T) {
 			color.ForceColor()
 			t.Cleanup(func() { color.RevertColorLevel() })
+			yellow := color.Yellow.Text("[插话]")
 			r, out := newR(true)
 			r.SteerDelivered("只改 README")
 			assert.StrContains(t, out.String(), yellow+inputHighlightPrefix+" 只改 README（已送达）")
