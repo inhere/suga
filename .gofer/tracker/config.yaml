@@ -2,4 +2,4 @@ prefix: suga
 tracker_id: tracker-088cee9d67
 project_key: my-tools-dev
 commit_policy: local-commit
-auto_sync: false
+auto_sync: true
