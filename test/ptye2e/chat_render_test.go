@@ -43,7 +43,7 @@ func TestChatRender(t *testing.T) {
 	expectRaw(t, s, `\x1b\[36m(?:\x1b\[K)?(?:\r\n)?func`, rawMark)
 	expectRaw(t, s, `\x1b\[32m"step 1"`, rawMark)
 	// Past chat.code_max_lines the block folds and names :code.
-	expect(t, s, fmt.Sprintf(`… 还有 %d 行（:code 查看全部）`, codeLines+2-40), mark)
+	expect(t, s, fmt.Sprintf(`… 还有 %d 行（/code 查看全部）`, codeLines+2-40), mark)
 	check(t, "the folded line is not printed", !s.Contains(fmt.Sprintf(`step %d`, codeLines), mark))
 	expect(t, s, `tokens · `, mark)
 

@@ -15,7 +15,7 @@ import (
 
 // TestChatPipeEOFExitsWithWaitingStopHook is the process-level regression of
 // suga-b8ag: chat runs with a hook whose Stop waits (the gofer hook of the bug
-// report), stdin is a pipe that ends after "/exit" (an ordinary message, so the
+// report), stdin is a pipe that ends after "exit" (an ordinary message, so the
 // turn runs and the Stop wait starts) and the process must end with exit code 0
 // instead of hanging on the wait. The unit test
 // TestPersonalChatEOFEndsWaitingStopHook covers the same path in package chat.
@@ -71,7 +71,7 @@ hooks:
 	}()
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
-	if _, err := io.WriteString(input, "/exit\n"); err != nil {
+	if _, err := io.WriteString(input, "exit\n"); err != nil {
 		t.Fatal(err)
 	}
 	// Close the pipe only once the Stop hook of that turn is waiting: that is the

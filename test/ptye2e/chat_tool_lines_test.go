@@ -41,9 +41,9 @@ func TestChatToolLines(t *testing.T) {
 	// look at the banner's own text, before :help runs.
 	banner := s.Since(mark)
 	check(t, "banner names the common commands",
-		strings.Contains(banner, ":session") && strings.Contains(banner, ":compact") && strings.Contains(banner, ":diff"))
+		strings.Contains(banner, "/session") && strings.Contains(banner, "/compact") && strings.Contains(banner, "/diff"))
 	check(t, "banner omits the rare commands",
-		!strings.Contains(banner, ":add-dir") && !strings.Contains(banner, ":checkpoints") && !strings.Contains(banner, ":undo"))
+		!strings.Contains(banner, "/add-dir") && !strings.Contains(banner, "/checkpoints") && !strings.Contains(banner, "/undo"))
 
 	// One line per call of the turn.
 	mark = s.Mark()
@@ -61,10 +61,10 @@ func TestChatToolLines(t *testing.T) {
 	promptReady(t, s, mark)
 	mark = s.Mark()
 	s.SendLine(":help")
-	expect(t, s, `:add-dir `, mark)
-	expect(t, s, `:rm-dir `, mark)
-	expect(t, s, `:checkpoints`, mark)
-	expect(t, s, `:undo `, mark)
+	expect(t, s, `/add-dir `, mark)
+	expect(t, s, `/rm-dir `, mark)
+	expect(t, s, `/checkpoints`, mark)
+	expect(t, s, `/undo `, mark)
 
 	session := ctrlCTwice(t, s)
 	check(t, "session id", session != "")

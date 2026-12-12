@@ -284,7 +284,7 @@ func TestChatPTYSmoke(t *testing.T) {
 		// typed while the output is still being drawn.
 		for _, step := range []struct{ command, output string }{
 			{":help", `查看命令详情`},
-			{":session -h", `用法：:session`},
+			{":session -h", `用法：/session`},
 			{":tasks", `没有后台任务|任务 t\d`},
 			{":skills", `已加载 \d+ 个 skill`},
 			{":context", `上下文构成`},

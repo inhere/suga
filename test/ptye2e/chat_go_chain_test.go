@@ -29,7 +29,7 @@ func goStopsOf(events []map[string]any) (reasons []string, pushes []int) {
 // waitStopLine waits for the chain's stop line with the given reason text.
 func waitStopLine(t *testing.T, s *ptytest.Session, name, reason string, timeout time.Duration) bool {
 	t.Helper()
-	ok := waitScreen(s, chatCols, regexp.MustCompile(`⏹ :go 已停止：`+reason), timeout)
+	ok := waitScreen(s, chatCols, regexp.MustCompile(`⏹ /go 已停止：`+reason), timeout)
 	if !ok {
 		t.Logf("%s: no stop line %q; rows %q", name, reason, screenRows(s, chatCols))
 	}
@@ -77,7 +77,7 @@ func TestChatGoChain(t *testing.T) {
 		s.SendLine(":go")
 		// Each push the chain makes by itself shows a line led by its marker (the
 		// :go itself used push 1 of the 10).
-		untilScreen(t, s, chatCols, "the chain's own push shows its line", `↻ :go 自动推回（第 2/9 次）：`)
+		untilScreen(t, s, chatCols, "the chain's own push shows its line", `↻ /go 自动推回（第 2/9 次）：`)
 		waitStopLine(t, s, "the plan-done stop line", `计划已完成（自动推回 2 次）`, 40*time.Second)
 		reasons, pushes := exitAndStops(t, binary, s, env, ws)
 		check(t, "trace: one go_stopped, plan_done", strings.Join(reasons, ",") == "plan_done")

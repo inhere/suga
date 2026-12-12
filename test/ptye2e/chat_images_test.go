@@ -59,7 +59,7 @@ func waitRequestUser(t *testing.T, f *fakeLLM, want string) (fakeRequest, bool) 
 }
 
 // TestChatImages ports scripts/ptysmoke/chat_images.py: Alt+V and `:image` are
-// refused with a `:model` hint on a model the vision list does not know, and on
+// refused with a `/model` hint on a model the vision list does not know, and on
 // a model that can see both attach paths fill one queue, `:image`/`:image clear`
 // answer, the pictures ride the message to the model as image parts, and the
 // store keeps them under sessions/<sid>/images.
@@ -84,13 +84,13 @@ func TestChatImages(t *testing.T) {
 		expect(t, s, `❯ `, mark)
 		mark = s.Mark()
 		s.Send("\x1bv") // Alt+V as one chunk, like the terminal sends it
-		ok := check2(t, "alt+v refused with :model hint", s.Expect(`不支持看图`, mark, 15*time.Second))
-		check(t, "alt+v refused with :model hint", ok && s.Expect(`:model`, mark, 15*time.Second))
+		ok := check2(t, "alt+v refused with /model hint", s.Expect(`不支持看图`, mark, 15*time.Second))
+		check(t, "alt+v refused with /model hint", ok && s.Expect(`/model`, mark, 15*time.Second))
 		before := len(fake.Requests())
 		mark = s.Mark()
 		s.SendLine(":image " + shot)
-		ok = check2(t, ":image refused with :model hint", s.Expect(`不支持看图`, mark, 15*time.Second))
-		check(t, ":image refused with :model hint", ok && s.Expect(`:model`, mark, 15*time.Second))
+		ok = check2(t, ":image refused with /model hint", s.Expect(`不支持看图`, mark, 15*time.Second))
+		check(t, ":image refused with /model hint", ok && s.Expect(`/model`, mark, 15*time.Second))
 		check(t, "refusals started no turn", len(fake.Requests()) == before)
 
 		id := ctrlCTwice(t, s)
@@ -204,7 +204,7 @@ func TestChatReadImage(t *testing.T) {
 			return
 		}
 		check(t, "vision off: the tool text is the note", toolTexts(fake, from, "cannot see images"))
-		check(t, "vision off: the note names the switch", toolTexts(fake, from, ":model"))
+		check(t, "vision off: the note names the switch", toolTexts(fake, from, "/model"))
 		check(t, "vision off: no picture is stored", len(sessionImages(homeOf(env), id)) == 0)
 		read := fileReadEvents(t, binary, work, env, id)
 		check(t, "vision off: trace has the file_read event", len(read) >= 1)

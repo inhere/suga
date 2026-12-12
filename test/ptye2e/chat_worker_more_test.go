@@ -133,7 +133,7 @@ func workerUndoScenario(t *testing.T, binary string) {
 	m = s.Mark()
 	s.SendLine(":undo")
 	until(t, s, "W7: the main turn is refused while a worker runs", `有 worker 正在运行（`, m)
-	check(t, "W7: the refusal names the command that ends it", s.Contains(`:tasks -k`, m))
+	check(t, "W7: the refusal names the command that ends it", s.Contains(`/tasks -k`, m))
 
 	// The worker's own undo asks for the confirmation first and refuses the restore
 	// afterwards: the worker is looked up under the session lock.
