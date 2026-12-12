@@ -1,0 +1,736 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "<WP>/inhere-tools/suga",
+  "commit": "479dcd7ba12b2b995119e6a61bf3754a5bfd0bf0",
+  "subject_path": "docs/design/2026-12-12-session-host-core-design.md",
+  "document_revision": "0.2"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1,
+  2
+ ],
+ "required_sections": [
+  "修订记录",
+  "背景与目标",
+  "名词",
+  "范围与非目标",
+  "已确认事实与规范",
+  "总体方案",
+  "架构",
+  "关键流程",
+  "安全、数据、运维与回滚",
+  "决策",
+  "待确认事项",
+  "结论与人工计划 Gate"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "e80025f9913ae816268e5ddb16e3168826f01fce",
+    "subject_path": "docs/design/2026-12-12-session-host-core-design.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-12-session-host-core-design.md",
+    "docs/review/2026-12-12-session-host-core/standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-12-session-host-core/standards-review.md",
+    "source_report_commit_oid": "37497efbd95269347df548d5bcfb2ac147baf769",
+    "source_report_blob_oid": "980a1b89b43a209d63a15c47625992a913a83e82",
+    "direct_repo_paths": [
+     "docs/design/2026-12-12-session-host-core-design.md",
+     "docs/review/2026-12-12-session-host-core/standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "终端 chat 的用户可见行为不变",
+    "ACP 审批策略不变，危险类守卫在 ACP 维持拒绝",
+    "不改表结构与 socket 请求格式"
+   ],
+   "findings": [
+    {
+     "finding_id": "HG-1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "ACP 每回合新开 runtime，生命周期持锁会自锁",
+     "impact": "[SAFETY_OR_FEASIBILITY] ACP 每回合新开 runtime，生命周期持锁会自锁",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "ACP 接入",
+     "necessary_causal_chain": [
+      "不修→ACP 接入不成立"
+     ],
+     "minimal_owner": [
+      "修订设计对应章节"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "HG-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HG-2",
+     "impact": "HG-2",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HG-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HG-3",
+     "impact": "HG-3",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HG-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HG-4",
+     "impact": "HG-4",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HG-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HG-5",
+     "impact": "HG-5",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HG-6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HG-6",
+     "impact": "HG-6",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HG-7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HG-7",
+     "impact": "HG-7",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HG-8",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HG-8",
+     "impact": "HG-8",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HG-9",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HG-9",
+     "impact": "HG-9",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HG-10",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "HG-11",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "HG-12",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "HG-13",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "e80025f9913ae816268e5ddb16e3168826f01fce",
+    "subject_path": "docs/design/2026-12-12-session-host-core-design.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-12-session-host-core-design.md",
+    "docs/review/2026-12-12-session-host-core/spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-12-session-host-core/spec-review.md",
+    "source_report_commit_oid": "37497efbd95269347df548d5bcfb2ac147baf769",
+    "source_report_blob_oid": "ac6a710472b772ad1a53207c16da82586f94ba93",
+    "direct_repo_paths": [
+     "docs/design/2026-12-12-session-host-core-design.md",
+     "docs/review/2026-12-12-session-host-core/spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "终端 chat 的用户可见行为不变",
+    "ACP 审批策略不变，危险类守卫在 ACP 维持拒绝",
+    "不改表结构与 socket 请求格式"
+   ],
+   "findings": [
+    {
+     "finding_id": "HS-1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "ACP 每回合新开 runtime，持锁自锁",
+     "impact": "[SAFETY_OR_FEASIBILITY] ACP 每回合新开 runtime，持锁自锁",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "ACP 接入",
+     "necessary_causal_chain": [
+      "不修→ACP 接入不成立"
+     ],
+     "minimal_owner": [
+      "修订设计对应章节"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "HS-2",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "ACP 执行 Stop hook 会挂起 Prompt",
+     "impact": "[SAFETY_OR_FEASIBILITY] ACP 执行 Stop hook 会挂起 Prompt",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "ACP 接入",
+     "necessary_causal_chain": [
+      "不修→ACP 接入不成立"
+     ],
+     "minimal_owner": [
+      "修订设计对应章节"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "HS-3",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "危险类守卫不在 ACP 审批器上，D6 前提不成立",
+     "impact": "[SAFETY_OR_FEASIBILITY] 危险类守卫不在 ACP 审批器上，D6 前提不成立",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "审批结构化",
+     "necessary_causal_chain": [
+      "不修→审批结构化不成立"
+     ],
+     "minimal_owner": [
+      "修订设计对应章节"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "HS-4",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "前端接口不足以保持 chat 行为",
+     "impact": "[SAFETY_OR_FEASIBILITY] 前端接口不足以保持 chat 行为",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "chat 行为不变",
+     "necessary_causal_chain": [
+      "不修→chat 行为不变不成立"
+     ],
+     "minimal_owner": [
+      "修订设计对应章节"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "HS-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HS-5",
+     "impact": "HS-5",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HS-6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HS-6",
+     "impact": "HS-6",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HS-7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HS-7",
+     "impact": "HS-7",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HS-8",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HS-8",
+     "impact": "HS-8",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HS-9",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HS-9",
+     "impact": "HS-9",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HS-10",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HS-10",
+     "impact": "HS-10",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HS-11",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HS-11",
+     "impact": "HS-11",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HS-12",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HS-12",
+     "impact": "HS-12",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HS-13",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HS-13",
+     "impact": "HS-13",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HS-14",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "HS-15",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "HS-16",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "479dcd7ba12b2b995119e6a61bf3754a5bfd0bf0",
+    "subject_path": "docs/design/2026-12-12-session-host-core-design.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-12-session-host-core-design.md",
+    "docs/review/2026-12-12-session-host-core/standards-review-r2.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-12-session-host-core/standards-review-r2.md",
+    "source_report_commit_oid": "facbb97aef9ccca1ff40673065e927d0c7b5b0d8",
+    "source_report_blob_oid": "ce26ee88f7876a2d60aa328af80370068b544941",
+    "direct_repo_paths": [
+     "docs/design/2026-12-12-session-host-core-design.md",
+     "docs/review/2026-12-12-session-host-core/standards-review-r2.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "终端 chat 的用户可见行为不变",
+    "ACP 审批策略不变，危险类守卫在 ACP 维持拒绝",
+    "不改表结构与 socket 请求格式"
+   ],
+   "findings": [
+    {
+     "finding_id": "HG2-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "持有凭据只写了 Run",
+     "impact": "持有凭据只写了 Run",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HG2-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "GR109 表两处",
+     "impact": "GR109 表两处",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HG2-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Q2 未列全 ACP 新出站",
+     "impact": "Q2 未列全 ACP 新出站",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "HG2-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "MessageID 不经 sugasdk",
+     "impact": "MessageID 不经 sugasdk",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HG2-5",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "HG2-6",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "479dcd7ba12b2b995119e6a61bf3754a5bfd0bf0",
+    "subject_path": "docs/design/2026-12-12-session-host-core-design.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-12-session-host-core-design.md",
+    "docs/review/2026-12-12-session-host-core/spec-review-r2.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-12-session-host-core/spec-review-r2.md",
+    "source_report_commit_oid": "facbb97aef9ccca1ff40673065e927d0c7b5b0d8",
+    "source_report_blob_oid": "5a3531611b6179a46cc27cef57631d1773c96713",
+    "direct_repo_paths": [
+     "docs/design/2026-12-12-session-host-core-design.md",
+     "docs/review/2026-12-12-session-host-core/spec-review-r2.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "终端 chat 的用户可见行为不变",
+    "ACP 审批策略不变，危险类守卫在 ACP 维持拒绝",
+    "不改表结构与 socket 请求格式"
+   ],
+   "findings": [
+    {
+     "finding_id": "HS2-1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "回合中退出先 Cancel 再 Close 丢失 exiting 语义并有取投递竞态",
+     "impact": "[SAFETY_OR_FEASIBILITY] 回合中退出先 Cancel 再 Close 丢失 exiting 语义并有取投递竞态",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "chat 行为不变",
+     "necessary_causal_chain": [
+      "不修→chat 行为不变不成立"
+     ],
+     "minimal_owner": [
+      "修订设计对应章节"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "HS2-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HS2-2",
+     "impact": "HS2-2",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HS2-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HS2-3",
+     "impact": "HS2-3",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HS2-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HS2-4",
+     "impact": "HS2-4",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HS2-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HS2-5",
+     "impact": "HS2-5",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HS2-6",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "BLOCKED"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "总体方案",
+   "to": "架构"
+  },
+  {
+   "from": "总体方案",
+   "to": "关键流程"
+  },
+  {
+   "from": "决策",
+   "to": "结论与人工计划 Gate"
+  }
+ ],
+ "global_invariants": [
+  "终端 chat 的用户可见行为不变",
+  "ACP 审批策略不变，危险类守卫在 ACP 维持拒绝",
+  "不改表结构与 socket 请求格式"
+ ],
+ "open_core_blockers": [
+  "HS2-1"
+ ],
+ "status": "BLOCKED"
+}
