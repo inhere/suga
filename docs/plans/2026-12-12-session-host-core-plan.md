@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # suga 宿主核心抽取 实施计划
 
-> 状态：Draft 0.2 / 第 2 轮评审中，待人工计划批准
+> 状态：Draft 0.3 / 第 2 轮两轴 PASS 后纠正修订（未复核），待人工计划批准
 >
 > 跟踪：issue `suga-5ih1`
 
@@ -11,6 +11,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-12 | Claude | 初稿：按设计 0.4 的 S1–S7 拆为三个波次 24 个任务，对应三次发版 |
 | 0.2 | 2026-12-12 | Claude | 第 1 轮两轴 BLOCKED 后修订：<br>- `ErrAskCancelled` 保留 `%w context.Canceled` 包装并加 characterization（HP-1、PL-1）；<br>- 波次 B 重排：chat 前端适配与 Notice 文案提前到 T13，回合中 Close 的 exiting 语义移到 T16，每步中间态 chat 不变（PL-2）；<br>- 持有表过渡期语义、undo 持锁闭包改签名、T17 的 ctx 凭据清单（PL-3）；<br>- `host.Open` 完整选项与按回合 Runner 工厂、run 与 ACP 的差异参数（HP-4、PL-8、PL-10）；<br>- 波次 A 的等价声明补 characterization 与基线回放，T21 `tool_call` 基线快照录制方式（HP-5）；<br>- GR109 写路径逐行分到任务并有 Warn 断言（HP-2）；<br>- ptye2e 过滤按实际测试名、关键步骤跑全量；修正行号、文件位置、`-a suga-acp`、行数目标；补 ACP `MessageID`、登记失败 Notice、PromptResponse 映射回归（HP-3、PL-4–PL-14）；<br>- 统一运行目录与环境、纯移动判定、acpprobe 凭据说明（HP-6–HP-8） |
+| 0.3 | 2026-12-12 | Claude | 第 2 轮两轴 PASS 后的纠正修订（未复核）：<br>- 回合中 `Close` 只标记并取消、立即返回，退出序列在会话 goroutine 执行（PR2-1）；<br>- `OpenOptions` 加 `Mode`、`BeforeClaim` 回调，`NewTitle` 改为显式值（PR2-2）；<br>- `InputSource` 加键盘错误通道与 Ack 握手，点名必过用例（PR2-3）；<br>- 前端退出钩子与 T15 期间的临时 steer 接口（PR2-4）；<br>- T23 命令更正、锁释放检查不调模型（PR2-5）；<br>- 持有表按 (root, id) 作键、超时可注入（PR2-6）；<br>- `delivery_images.go` 归入 T14；纯移动判定方法；波次 B 中间步的平台约定；措辞（HG-R2-1–4） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -92,7 +93,7 @@ workspace baseline（2026-12-12）：
 - 运行目录：Git root `inhere-tools/suga`（容器内即 `<WP>/inhere-tools/suga` 对应的 worktree 目录）。
 - 环境：`TMPDIR=/tmp/sgotmp GOWORK=off`；不 export `GIT_DIR`/`GIT_WORK_TREE`；不 `git stash`。
 - ptye2e：`go test -tags ptye2e ./test/ptye2e/ -run '<正则>' -timeout 30m`；“全量 ptye2e”指不带 `-run`、`-timeout 60m`；Windows 主机用 gofer exec job 跑同一命令。
-- 纯移动判定（T01–T04）：`git diff --color-moved=zebra --stat` 无非移动的增删（只允许 package/import 头）；改动前后 `go doc -all <pkg>` 输出相同。
+- 纯移动判定（T01–T04）：`git diff --color-moved=plain --color-moved-ws=allow-indentation-change` 中未着色为 moved 的增删只允许 package/import 头；另把拆分前文件与拆分后全部文件的非空行各自排序后 `diff`，差异只允许 package/import 头；改动前后 `go doc -all <pkg>` 输出相同。
 - 包级测试：纯移动与跨文件迁移任务用包级测试（改动面是整个包）；其余任务以列出的 focused 用例为准，包级与全量放在波次 Gate。
 - 基线回放：characterization 用例先在该任务的基线提交上运行：`git archive <基线> | tar -x -C <WP>/tmp/suga-host-base-<任务>`，拷入新用例后 focused 运行通过，再在改动后运行通过。基线不可回放的用例列入进度并给替代证据。
 
@@ -119,7 +120,7 @@ fail-closed：
 
 依赖：任务按编号串行（每个任务基于上一个任务的合并结果）；T01–T04 之间无代码依赖，可并行派发但按编号合并。波次 B 依赖波次 A 发版完成（或用户批准不发版直接继续）；波次 C 依赖波次 B。
 
-波次 B 的中间态约定：T13–T16 每步结束时 chat 仍由 `chat.Run` 驱动、屏幕输出不变；host 组件逐步接入 chat，T17 才切换主循环。每步都跑全量 ptye2e（容器），T17 另加 Windows。
+波次 B 的中间态约定：T13–T16 每步结束时 chat 仍由 `chat.Run` 驱动、屏幕输出不变；host 组件逐步接入 chat，T17 才切换主循环。T12–T16 每步跑容器全量 ptye2e（含 T11 用例）；T17 与波次 Gate 另在 Windows 主机跑全量 ptye2e（含 T11 用例）。
 
 ## 任务
 
@@ -238,7 +239,7 @@ fail-closed：
 - 文件: 新增 `test/ptye2e/chat_host_char_test.go`（ptye2e）与 `internal/personal/hold_char_test.go`（单测）。用例只经基线已有入口（`suga chat` 二进制、`personal.Runner` 导出方法）调用。
 - 动作: 新增用例：
   1. 后台任务结束唤醒空闲 chat 开新回合；
-  2. 续开被占用会话被拒绝的文案，`--takeover` 后旧进程打印被接管并退出；
+  2. 续开被占用会话被拒绝的文案，`--takeover` 后旧进程打印被接管并退出；续开时 `session id:` 行、上下文通知、SetupSession 输出先于续开检查的顺序；
   3. 退出序列输出顺序（下方清单）；
   4. 续开时会话被标为交互使用（会话元数据可见）；
   5. Stop 等待中按任意键打断，`lostReply` 并入下一回合；
@@ -246,7 +247,7 @@ fail-closed：
   7. 回合中第二次 Ctrl-C 退出：不打印 go 链停止提示，排队投递按 discarded 结算（`send --wait` 退出码 3），插话计入退出警告；
   8. 持锁期间 `:compact` 与 `:undo` 在 30 秒内完成（不自锁）；`ClearContext` 在 chat 中无入口，改由单测覆盖：持有会话锁的 Runner 调 `ClearContext` 不自锁。
 - 退出序列 defer 清单（`chat.go`，LIFO 执行顺序）：`render.endThinking` → 退出警告（丢弃投递、held 会话消息、follow-up、插话丢弃、`!!` 结果、hook 回复未送达）与 SessionEnd hook → `opts.Asker.Bind(nil)` → `idle.Close` → `title.Restore` → `inputSource.Close` → `releaseClaim` → `processServer.Close` 与 `releaseSessionLock` → `stats.print` → `cancelRun`。
-- 验证: 基线回放（基线为 T10 合并提交），Linux 容器与 Windows 主机均通过；改动后（T12–T17 每步）同样通过。
+- 验证: 基线回放（基线为 T10 合并提交），Linux 容器与 Windows 主机均通过；改动后按波次 B 中间态约定的平台运行（T12–T16 容器，T17 两平台）。
 - 完成标准: 8 组用例在基线两平台通过并提交。
 - 依赖: T10。
 
@@ -254,7 +255,7 @@ fail-closed：
 
 - 文件: 新增 `internal/personal/hold.go`、`hold_test.go`；修改 `gate.go`（`HoldSessionLock`）、`runner.go`（`Run` 取锁处）、`compact.go`（`breakSegment`）、`segment_clear.go`（`ClearContext` 取锁处）、`undo.go`（`UndoCore.HeldLock` 改签名为 `func(ctx context.Context, sessionID string) bool`，调用点 `:219`、`:245` 传 ctx）、`undo_runner.go`（`heldLockForUndo`）。
 - 动作:
-  1. `AcquireHold(root, sessionID string) (HoldToken, func() error, error)`：取 OS 会话锁并登记到进程级表（`sync.Mutex` + map）；同进程重复持有返回 `ErrSessionHeldInProcess`。
+  1. `AcquireHold(root, sessionID string) (HoldToken, func() error, error)`：取 OS 会话锁并登记到进程级表（`sync.Mutex` + map，键为 `(root, sessionID)`，不同临时 root 的并行单测互不影响）；同进程重复持有返回 `ErrSessionHeldInProcess`。现有三处写死的 30 秒取锁等待统一为包级变量 `sessionLockWait`，测试可注入短值。
   2. `WithHold(ctx, token) context.Context`；`HeldIn(ctx, sessionID) bool`：ctx 凭据是本进程对该会话的有效持有。
   3. 过渡期：`HoldSessionLock` 改为调用 `AcquireHold`，把 token 存入 Runner 的 `holdTokens` 映射（取代 `heldLocks`，不再另存 `*SessionLock`）；四处取锁点的判断统一为 `HeldIn(ctx, id) || r.ownsHold(id)`，`ownsHold` 只认本 Runner 存的 token。
 - 验证:
@@ -269,7 +270,7 @@ fail-closed：
 - 文件: 新增 `internal/host/frontend.go`（`Frontend` 接口、`Event`、`Notice`、`NoticeKind`、`State`、`Phase`、`SubmitResult`、`Disposition`、`Input`、`InputSource`）、`internal/host/layering_test.go`；新增 `internal/chat/frontend.go`（`termFrontend` 实现 `host.Frontend`，内部调用现有 `Renderer`、标题、通知器）、`internal/chat/render_notice.go`（Notice → 原文案）；修改 `internal/personal/runner_types.go`、`runner.go`（`Event.MessageID`）。
 - 动作:
   1. 按设计“托管会话与前端接口”定义类型；`Notice{Kind, Args map[string]any}`，Kind：`delivery_arrived`、`steer_returned`、`hook_notice`、`idle_status`、`task_finished`、`compaction`、`taken_over`、`register_failed`、`exit_warning`（`Args["what"]` 区分六类退出警告）；文字不在 host 生成。
-  2. `Input{Text, Images, Mode(follow_up|steer), Source(keyboard|send|task|followup|stop_hook), Injected, Hops, Deliveries}`；`InputSource` 接口：`Lines() <-chan Input`、`Activity() <-chan struct{}`（前端把键盘事件转换成 host 类型，host 不 import chat）。
+  2. `Input{Text, Images, Mode(follow_up|steer), Source(keyboard|send|task|followup|stop_hook), Injected, Hops, Deliveries}`；`InputSource` 接口：`Lines() <-chan Input`、`Activity() <-chan struct{}`、`Errors() <-chan error`（键盘读错误：提示符处 Ctrl-C 为 `ErrInterrupt`、输入结束为 `io.EOF`，由前端决定退出）、`AckActivity()`、`CompleteLine()`（host 处理完一次活动或一行后回调，对应 chat 现有 `AckActivity`/`CompleteLine` 的调用时机）。前端把键盘事件转换成 host 类型，host 不 import chat。
   3. `State` 只含 chat 读取的字段：Phase、Waiting{ID, CallID}、Queue{Steer, FollowUp, Held}、Tasks{Running}、Session{ID, Model, Mode}。
   4. `personal.Event` 加 `MessageID`，Runner 对 `text_delta`、`reasoning_delta`、`message_stop` 填 `<turnID>-<模型调用序号>`；`sugasdk.convertEvent` 不转发。
   5. `render_notice.go` 的每个 Notice 格式化输出与 chat 现有输出逐字一致（文案从现有调用处搬来，原调用处改为构造 Notice 再经 `termFrontend.Notice` 输出，屏幕不变）。
@@ -280,12 +281,12 @@ fail-closed：
 
 ### T14 S5：Inbox（输入合流与投递状态机）迁入 host
 
-- 文件: 新增 `internal/host/inbox.go`、`internal/host/delivery.go`、`inbox_test.go`；修改 `internal/chat/chat_input.go`、`chat_input_delivery.go`、`chat_input_delivery_api.go`、`chat_delivery.go`、`chat.go`（`nextChatInput`、`processChatInputEvent`）。
+- 文件: 新增 `internal/host/inbox.go`、`internal/host/delivery.go`、`inbox_test.go`；修改 `internal/chat/chat_input.go`、`chat_input_delivery.go`、`chat_input_delivery_api.go`、`chat_delivery.go`、`delivery_images.go`（投递图片的接收与校验迁入 `host/delivery.go`）、`chat.go`（`nextChatInput`、`processChatInputEvent`）。
 - 动作:
   1. `chatInputSource` 中的 `deliveries`、`deliveryStates`、`deliverySeen`、`deliveryWaiters`、`taskWake`、`taskNotice`、`taskPending` 及其方法迁入 `host.Inbox`（自己的锁）；`busy` 由 Inbox 持有；键盘、历史、行编辑留在 chat。
   2. `Inbox.Next(ctx, src InputSource, stop StopWait) (Input, error)`：沿用 `nextChatInput` 两段 select 语义（第一段在已就绪的人输入、投递、唤醒间按 Go select 选择，第二段阻塞）；Stop 等待以 `StopWait` 接口传入（`Done() <-chan string`、`Interrupt() string`），`src.Activity()` 触发 `Interrupt`；终端调用（提示符、状态行）由 chat 在调用前后自己做。投递合并上限 10 条；注入文本不当命令。
   3. `Inbox.BeginExit()`：之后 `Next` 不再返回投递与唤醒；`DiscardQueued()` 按 discarded 结算。本任务 chat 尚不调用 `BeginExit`（T16 接入）。
-- 验证: Inbox 单测（假 InputSource）：合流、去重、回执、held 与释放、hops 合并取最大值、Activity 打断 Stop、BeginExit 后不再返回投递（反向验证只针对该单测：去掉 BeginExit 检查即失败）；全量 ptye2e（容器）；T11 第 1、5 组。
+- 验证: Inbox 单测（假 InputSource）：合流、去重、回执、held 与释放、hops 合并取最大值、Activity 打断 Stop、键盘错误经 `Errors()` 返回、投递图片校验、BeginExit 后不再返回投递（反向验证只针对该单测：去掉 BeginExit 检查即失败）；全量 ptye2e（容器），其中 `TestChatPipeEOFExitsWithWaitingStopHook`、`TestChatInterrupt`、`TestChatSendImage`、`TestChatPipeStdinStaysOpenDuringStopWait` 为必过项；T11 第 1、5 组。
 - 完成标准: chat 行为不变。
 - 依赖: T13。
 
@@ -300,8 +301,10 @@ fail-closed：
      | `Runner` | `*personal.Runner` | 会话级操作（打开、查找、标题、claim、交互打标）用的 Runner |
      | `TurnRunner` | `func(ctx) (*personal.Runner, func() error, error)` | 每回合取 Runner 的工厂；nil 时每回合用 `Runner`（chat、run）；ACP 传按回合开 runtime 的工厂 |
      | `Origin` | `string` | `personal.OriginChat`/`OriginRun`/`OriginACP` |
-     | `SessionID`、`From` | `string` | 续开 / handoff 源；都空则新建 |
-     | `NewTitle` | `string` | 新会话标题（run 传 prompt 前缀，chat 传空走现有启动标题） |
+     | `Mode` | `OpenMode` | `OpenNew`（新建）、`OpenResume`（会话必须存在，chat `--resume`）、`OpenSessionID`（有则续开、无则以该 id 新建，chat `--session-id` 与 run）、`OpenFrom`（handoff） |
+     | `SessionID`、`From` | `string` | 目标会话 / handoff 源 |
+     | `NewTitle` | `string` | 新会话标题，显式值：chat 传现有的 "New chat" 文案，run 传 prompt 前缀，ACP 传空 |
+     | `BeforeClaim` | `func(OpenInfo) error` | 会话确定后、续开检查之前回调（chat 在此输出 `session id:` 行、上下文通知并执行 SetupSession，保持现有顺序）；nil 跳过 |
      | `Kind` | `string` | 登记 Kind：`chat`/`acp` |
      | `Register`、`HoldLock`、`Claim` | `bool` | 登记槽 / `AcquireHold` / 续开唯一性检查 |
      | `Takeover`、`Interactive` | `bool` | 接管占用者 / 续开时交互打标 |
@@ -311,7 +314,8 @@ fail-closed：
      | `Frontend` | `Frontend` | 当前前端 |
 
      返回的 `*Session` 提供 `ID()`、`Existed() bool`（会话在打开前已存在，供 run `--clear-ctx`）、`Context() context.Context`（带 `WithHold` 与 `WithHostedSession` 的会话 ctx）。错误：`ErrSessionLive`（包装 `process.LiveSessionError`，文案由前端格式化，与 chat 现有拒绝一致）、`ErrSessionHeldInProcess`、`ErrTakenOver`。
-  2. `Session.Close(reason)`（本任务只处理空闲时退出）：按 T11 清单的 LIFO 顺序迁移，每条警告发 `Notice{exit_warning}`，由 T13 的 `render_notice` 输出原文案。
+  2. `Session.Close(reason)`（本任务只处理空闲时退出）：按 T11 清单的 LIFO 顺序迁移，每条警告发 `Notice{exit_warning}`，由 T13 的 `render_notice` 输出原文案。前端状态与动作经 `ExitHooks` 接口（`Frontend` 可选实现）取得：`ExitCounts() (followUps, steersDropped int, localPending bool)` 提供三类 chat 状态；`ExitStep(step)` 在清单对应位置被调用，step 为 `unbind_asker`、`restore_title`、`close_input`，保持原顺序。
+  2a. T15 期间回合仍在 chat：投递的 send steer 经临时接口 `TurnSteerer{Steer(personal.Steer) (bool, error)}` 交给 chat 持有的当前回合（chat 实现），T16 由 `host.Turn` 实现后删除该临时接口。
   3. takeover 回调经 Session 互斥锁串行化：取消回合 ctx、标记 closing，发 `Notice{taken_over, By}`。
   4. `Session.Guard(cmd)`：回合中禁止 undo/rewind/fork/bg。
   5. GR109：Close 释放槽或锁失败写 Warn；交互打标失败照旧以 warning 输出（Notice）。
@@ -325,10 +329,10 @@ fail-closed：
 - 动作:
   1. `runOneTurn` 的非渲染逻辑迁入 `host.Turn`；`render.*`、`source.SetBusy`、`title.Set`、notifier 改为 Frontend 回调或 `State` 推送；回合用 `OpenOptions.TurnRunner` 取 Runner，回合 ctx 由 `Session.Context()` 派生。
   2. `Submit(Input) SubmitResult`：回合中 steer 调当前回合 Runner 的 `Steer`，同步返回 `Accepted`；未接受时 `Disposition=returned` 附原文；空闲 follow_up 返回 `started`；exiting 期间一律不接受。
-  3. 回合中 `Close`：`Inbox.BeginExit()` → 标记 exiting → 取消回合；回合收尾（Stop 判定、投递结算）结束后在会话 goroutine 上执行退出序列；已插入回合的 send steer 按 discarded 结算；收尾按“退出”处理（对应现在的 `turnEnd.exited`）。chat 的退出键与回合中第二次 Ctrl-C 改为调用 `Close`。
+  3. 回合中 `Close`：`Inbox.BeginExit()` → 标记 exiting → 取消回合，然后立即返回（不等待退出完成，避免与回合收尾中等待输入消费者的 `turnInput.end()` 互等）；回合收尾（Stop 判定、投递结算）结束后由会话 goroutine 执行退出序列，前端经 `Session.Done() <-chan struct{}` 得知退出完成；已插入回合的 send steer 按 discarded 结算；收尾按“退出”处理（对应现在的 `turnEnd.exited`）。chat 的退出键与回合中第二次 Ctrl-C 改为调用 `Close`。
   4. 合流后发 `turn_input`；`Run` 返回后无论成败发 `turn_end{Status, ErrorKind, Summary}`。
   5. `Activity()` 打断 Stop 等待，不刷新空闲计时。
-- 验证: host 单测：插话同步结果与两类退回、`turn_end` 在出错与取消路径都发出、`turn_input` 内容、回合中 Close 不再取新输入且 send steer 按 discarded 结算；全量 ptye2e（容器）；T11 第 5、6、7 组。反向验证：出错路径不发 `turn_end`，对应单测失败；回合中 Close 不调 `BeginExit`，T11 第 7 组失败。
+- 验证: host 单测：插话同步结果与两类退回、`turn_end` 在出错与取消路径都发出、`turn_input` 内容、回合中 Close 不再取新输入且 send steer 按 discarded 结算、从按键 goroutine 调用 `Close` 在回合收尾等待输入消费者时不阻塞（带超时断言）；全量 ptye2e（容器）；T11 第 5、6、7 组。反向验证：出错路径不发 `turn_end`，对应单测失败；回合中 Close 不调 `BeginExit`，T11 第 7 组失败。
 - 完成标准: chat 行为不变。
 - 依赖: T15。
 
@@ -392,16 +396,16 @@ fail-closed：
 
 - 文件: `internal/cli/run.go`（`openRequestedSession`）、`internal/cli/run_test.go`。
 - 动作: `openRequestedSession` 换为 `host.Open(Origin=OriginRun, NewTitle=<prompt 前缀>, Register=false, HoldLock=false, Claim=false)`，`--clear-ctx` 用 `Session.Existed()`；回合仍直接调 `runner.Run`；`finishBackgroundTasks`、`runSummary` 不变。
-- 验证: `go test ./internal/cli/ -run 'Run'`（含经 `app.Run` 分发的 run 命令用例，GR110；无则新增一条 `suga run --clear-ctx` 的分发测试）；`smoke-run` 若存在于 Makefile 则运行，否则以 T10 suga-verify 的 linux-ci-sim 覆盖。
+- 验证: `go test ./internal/cli/ -run 'Run'`（含经 `app.Run` 分发的 run 命令用例，GR110；无则新增一条 `suga run --clear-ctx` 的分发测试）；端到端由波次 Gate 的 suga-verify（linux-ci-sim）覆盖。
 - 完成标准: run 行为不变。
 - 依赖: T21。
 
 ### T23 波次 C 真实环境验证
 
-- 文件: 无代码改动；证据写入 `<WP>/tmp/suga-host-c/`。
+- 文件: `internal/personal/hold_e2e_test.go`（`TestE2ESessionLockFree`，无环境变量时 skip）；证据写入 `<WP>/tmp/suga-host-c/`。
 - 动作:
   1. `scripts/acpprobe/acp_probe.py` 真实模型跑一轮带工具调用，确认 `agent_thought_chunk`、工具结果 content 出现，trace 正常。
-  2. gofer 主机端到端：提交常驻 ACP job `gofer job run -a suga-acp ...`（不 --sync），运行中 `suga ps` 看到该会话（Kind=acp）；`suga send <会话> "..."` 返回 queued；再用 `gofer job say <job> "..."` 发下一条 Prompt，确认投递内容并入该回合（job 日志出现 `user_message_chunk`）；job 结束后登记文件与锁释放（`suga ps` 不再列出、`suga run --session <id>` 可立即取锁）。
+  2. gofer 主机端到端：提交常驻 ACP 会话 job `gofer job run -p my-tools-dev -a suga-acp --session ...`（不 --sync），SUGA_HOME 用临时目录（经 job 环境传入；gofer 不支持时改用真实 SUGA_HOME 与一次性新会话，并在交付说明写明）；运行中 `suga ps` 看到该会话（Kind=acp）；`suga send <会话> "..."` 返回 queued；再用 `gofer job say <job> "..."` 发下一条 Prompt，确认投递内容并入该回合（job 日志出现 `user_message_chunk`）；job 结束后 `suga ps` 不再列出，锁释放用不调模型的检查确认：`SUGA_E2E_SESSION=<id> go test ./internal/personal/ -run TestE2ESessionLockFree`（新增、仅在该环境变量存在时运行，用 `AcquireHold` 加 1 秒等待取锁后立即释放）。
   3. Windows 主机跑 `go test ./internal/acpserver/ ./internal/host/ ./internal/personal/process/`。
 - 验证: 上述三项的输出文件与退出码。
 - 完成标准: 三项通过；做不到真实模型时在交付说明写明 UNVERIFIED_REAL_ENV。
@@ -424,7 +428,7 @@ fail-closed：
 
 ## 人工 Gate
 
-1. 计划批准（本文档评审 PASS 后）：批准只授权编写完成，不授权实施。
+1. 计划批准（本文档评审 PASS 后）：计划批准不授权实施。
 2. 当前执行请求：用户另行要求开始实施（可按波次分别下达）。
 3. 外部动作 Gate：每个波次的发版（push main 与 tag、CI 等待、`make install`、内网上传）各需一次授权，批准时列出版本号。
 4. 实施中出现 `Semantic Amendment`：停，回到计划评审与批准。
