@@ -103,7 +103,7 @@ func runChat(ctx context.Context, runtime *wiring.Runtime, opts personalOptions,
 		}
 	}
 	return chat.Run(ctx, runtime.Runner, chat.Options{
-		SessionID: opts.SessionID, ResumeID: opts.ResumeID, FromID: opts.FromID,
+		SessionID: opts.SessionID, ResumeID: opts.ResumeID, Takeover: opts.Takeover, FromID: opts.FromID,
 		ContextNotices: contextNotices, Skills: chatSkills, ContextParts: contextParts,
 		ProtectedChange: protectedChange, ProtectedPath: protectedPath, OnBannerShown: onBannerShown,
 		Translator: runtime.Translator,

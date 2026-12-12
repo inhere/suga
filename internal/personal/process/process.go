@@ -169,6 +169,9 @@ type Response struct {
 	// an older client are byte-identical to the ones this version always sent.
 	MessageID string `json:"message_id,omitempty"`
 	State     string `json:"state,omitempty"`
+	// PID and SessionID answer a ping: the identity of the answering process.
+	PID       int    `json:"pid,omitempty"`
+	SessionID string `json:"session_id,omitempty"`
 }
 
 // Delivery is the acknowledgement of one accepted message: exactly one of Queued
@@ -263,6 +266,8 @@ type Server struct {
 	// (StartMessages); both are set before serve starts and never change after.
 	messages DeliverMessageFunc
 	status   StatusFunc
+	// takeover answers TypeTakeover requests (SetTakeover, takeover.go); guarded by mu.
+	takeover TakeoverFunc
 }
 
 func Start(root, sessionID, name, cwd string, deliver DeliverFunc) (*Server, error) {
@@ -488,11 +493,17 @@ func (s *Server) handle(conn net.Conn, deliver DeliverWaitFunc, deliverImages De
 		return
 	}
 	if request.Type == "ping" {
-		_ = json.NewEncoder(conn).Encode(Response{OK: true})
+		// pid and session let a prober tell this process from a reused PID.
+		rec := s.Record()
+		_ = json.NewEncoder(conn).Encode(Response{OK: true, PID: rec.PID, SessionID: rec.SessionID})
 		return
 	}
 	if request.Type == TypeStatus {
 		s.handleStatus(conn, request)
+		return
+	}
+	if request.Type == TypeTakeover {
+		_ = json.NewEncoder(conn).Encode(s.handleTakeover(request))
 		return
 	}
 	if request.Type != "deliver" || request.SessionID != s.Record().SessionID || strings.TrimSpace(request.Text) == "" {
@@ -738,7 +749,7 @@ func scanDirWith(root string, read recordReader) (Scan, error) {
 		if json.Unmarshal(data, &record) != nil || record.PID <= 0 || filepath.Base(entry.Name()) != fmt.Sprintf("%d.json", record.PID) || !trustedSocket(record.Socket, root, record.PID) {
 			continue
 		}
-		if !processAlive(record.PID, record.ProcStart) {
+		if !recordAlive(record) {
 			// Both candidate locations are removed: whichever the record
 			// named, only a dead owner can have left either behind.
 			_ = os.Remove(path)
@@ -755,13 +766,13 @@ func scanDirWith(root string, read recordReader) (Scan, error) {
 }
 
 func Send(record Record, request Request) (Response, error) {
-	if !processAlive(record.PID, record.ProcStart) {
+	if !recordAlive(record) {
 		return Response{}, ErrNotOnline
 	}
 	conn, err := net.DialTimeout("unix", record.Socket, 2*time.Second)
 	if err != nil {
 		// The owner may have exited between the liveness check and the dial.
-		if !processAlive(record.PID, record.ProcStart) {
+		if !recordAlive(record) {
 			return Response{}, ErrNotOnline
 		}
 		return Response{}, fmt.Errorf("connect session socket: %w", err)
@@ -849,17 +860,72 @@ func Status(record Record, id string) (string, error) {
 	return response.State, nil
 }
 
-// processAlive reports whether pid still runs the process that recorded procStart.
-// An empty procStart (older record or unsupported platform) falls back to the PID alone.
+// processAlive reports whether pid still runs the process that recorded procStart,
+// for a caller that has no record (no socket to probe, see recordAlive).
 func processAlive(pid int, procStart string) bool {
-	if !processExists(pid) {
+	return recordAlive(Record{PID: pid, ProcStart: procStart})
+}
+
+// The platform probes recordAlive builds on; variables so a test can simulate a
+// process that exists but cannot be inspected (Windows ACCESS_DENIED on a system
+// process that reused the PID, an unreadable /proc).
+var (
+	processExistsFn  = processExists
+	processStartIDFn = processStartID
+	probeSocketFn    = probeRecordSocket
+)
+
+// recordAlive reports whether the process that wrote record is still running.
+// The PID alone is not proof: a dead owner's PID is soon reused. So the recorded
+// start time is compared with the PID's current one. When the current start time
+// cannot be read (the PID now belongs to a process this user may not open, or
+// /proc is hidden) that comparison is impossible, and "cannot tell" must not mean
+// "alive": the record's own session socket is probed instead, since a live suga
+// answers there with its pid and a reused PID has no listener. An empty
+// record.ProcStart (older record or unsupported platform) falls back to the PID alone.
+func recordAlive(record Record) bool {
+	if !processExistsFn(record.PID) {
 		return false
 	}
-	if procStart == "" {
+	if record.ProcStart == "" {
 		return true
 	}
-	current := processStartID(pid)
-	return current == "" || current == procStart
+	if current := processStartIDFn(record.PID); current != "" {
+		return current == record.ProcStart
+	}
+	return probeSocketFn(record)
+}
+
+// probeRecordSocket pings the record's session socket with a short timeout and
+// accepts the answer only when it names this record's PID and session (an older
+// suga answers without them; reaching its socket at all still proves a listener).
+func probeRecordSocket(record Record) bool {
+	if record.Socket == "" {
+		return false
+	}
+	for attempt := 0; attempt < 2; attempt++ {
+		if probeOnce(record) {
+			return true
+		}
+	}
+	return false
+}
+
+func probeOnce(record Record) bool {
+	conn, err := net.DialTimeout("unix", record.Socket, 500*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(time.Second))
+	if err := json.NewEncoder(conn).Encode(Request{Type: "ping"}); err != nil {
+		return false
+	}
+	var response Response
+	if err := json.NewDecoder(conn).Decode(&response); err != nil || !response.OK {
+		return false
+	}
+	return (response.PID == 0 || response.PID == record.PID) && (response.SessionID == "" || response.SessionID == record.SessionID)
 }
 
 // Resolve picks the live process a selector names. Three stages, each only
@@ -886,7 +952,9 @@ func Resolve(records []Record, selector string) (Record, error) {
 			}
 		}
 		if len(picked) > 1 {
-			return Record{}, ErrAmbiguous
+			// The candidates ride along so the caller can name them; delivery never
+			// picks one itself.
+			return Record{}, &AmbiguousError{Selector: selector, Candidates: picked}
 		}
 		if len(picked) == 1 {
 			return picked[0], nil

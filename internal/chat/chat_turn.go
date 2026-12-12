@@ -115,6 +115,8 @@ type chatState struct {
 	// steersDropped counts the inserted messages chat did not run because it is
 	// exiting; the exit summary warns about them, like queued deliveries.
 	steersDropped int
+	// cancelRun ends the whole chat with a cause (a takeover, session_claim.go).
+	cancelRun context.CancelCauseFunc
 	// sessionMu guards sessionHeld, the session messages that arrived at the
 	// automatic-reply limit and wait for the next turn the person starts (design
 	// session_message; session_message.go).

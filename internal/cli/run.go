@@ -34,6 +34,9 @@ type personalOptions struct {
 	Thinking  string
 	SessionID string
 	ResumeID  string
+	// Takeover (chat only) asks another live process that has the session open to
+	// exit, then continues it here (--takeover).
+	Takeover bool
 	// FromID starts a NEW session that inherits summary, plan and loaded tools
 	// from this session (read-only on the source).
 	FromID             string
@@ -326,6 +329,9 @@ func NewPersonalCommand(ctx context.Context, mode string, stdin io.Reader, stdou
 	// Registered for both modes like --image, and refused by chat in
 	// validatePersonalOptions, so the error says why instead of "flag not defined".
 	cmd.StringVar(&opts.OutputSchema, "output-schema", "", "JSON Schema the final answer must satisfy: a file path, inline JSON, or - for stdin; an answer that does not satisfy it is corrected once, then the run ends with exit code 6")
+	if isChatMode {
+		cmd.BoolVar(&opts.Takeover, "takeover", false, "when --resume/--session-id continues a session another live chat process has open, ask that process to exit and take the session over (refused if it is running a turn); without it such a resume is refused")
+	}
 	if !isChatMode {
 		cmd.StringVar(&opts.Prompt, "prompt", "", "task prompt for run mode;;p")
 		cmd.BoolVar(&opts.Injected, "injected", false, "mark this turn's prompt as not typed by a person")

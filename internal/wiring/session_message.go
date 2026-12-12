@@ -103,7 +103,7 @@ func (m *sessionMessenger) Send(ctx context.Context, to, text, mode string) (nat
 	case errors.Is(err, personalprocess.ErrNotOnline):
 		return native.SessionSendResult{}, fmt.Errorf("对方会话 %q 不存在或已退出（可用 action=list 查看正在运行的会话）", to)
 	case errors.Is(err, personalprocess.ErrAmbiguous):
-		return native.SessionSendResult{}, fmt.Errorf("选择器 %q 匹配多个会话，请改用完整会话 ID 或短名称", to)
+		return native.SessionSendResult{}, ambiguousMessage(to, err)
 	case err != nil:
 		return native.SessionSendResult{}, err
 	}
@@ -161,7 +161,7 @@ func (m *sessionMessenger) Status(ctx context.Context, to, id string) (string, e
 	case errors.Is(err, personalprocess.ErrNotOnline):
 		return "", fmt.Errorf("对方会话 %q 不存在或已退出（可用 action=list 查看正在运行的会话）", to)
 	case errors.Is(err, personalprocess.ErrAmbiguous):
-		return "", fmt.Errorf("选择器 %q 匹配多个会话，请改用完整会话 ID 或短名称", to)
+		return "", ambiguousMessage(to, err)
 	case err != nil:
 		return "", err
 	}
@@ -173,6 +173,17 @@ func (m *sessionMessenger) Status(ctx context.Context, to, id string) (string, e
 		return "", err
 	}
 	return state, nil
+}
+
+// ambiguousMessage words an ambiguous selector with its candidates (pid, name,
+// start time, cwd). Two windows of one session cannot be told apart by ID or
+// name, so the advice is to close the extra one; nothing is picked for the caller.
+func ambiguousMessage(to string, err error) error {
+	candidates := personalprocess.CandidatesOf(err)
+	if len(candidates) == 0 {
+		return fmt.Errorf("选择器 %q 匹配多个会话，请改用完整会话 ID 或短名称", to)
+	}
+	return fmt.Errorf("选择器 %q 匹配多个会话进程：%s。请改用完整会话 ID 或短名称；若是同一会话开了多个窗口，请关闭多余的窗口", to, personalprocess.DescribeAll(candidates))
 }
 
 // senderOf is the record of this process, the empty one when it is not

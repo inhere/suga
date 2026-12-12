@@ -49,6 +49,10 @@ type ModelSwitch func(ctx context.Context, sessionID, ref string) (ModelOption, 
 type Options struct {
 	SessionID string
 	ResumeID  string
+	// Takeover (--takeover) lets a chat that continues a session another live chat
+	// process has open ask that process to exit and take the session over; without
+	// it such a chat is refused (session_claim.go).
+	Takeover bool
 	// FromID starts a NEW session that inherits state from this session.
 	FromID string
 	// Asker is where the chat approver asks before running a tool. Run binds
@@ -226,6 +230,10 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 	if opts.Translator == nil {
 		opts.Translator = i18n.Fallback()
 	}
+	// A process that takes this session over (session_claim.go) ends the chat by
+	// cancelling this context with a takenOverError cause.
+	ctx, cancelRun := context.WithCancelCause(ctx)
+	defer cancelRun(nil)
 	// chat.colors: the styling of chat's own lines, resolved once for this terminal.
 	// A bad key, style, mode or color stops chat before it prints anything, instead
 	// of leaving the line it meant to paint as it was.
@@ -315,9 +323,21 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 			_ = releaseSessionLock()
 		}
 	}()
+	// Continuing a session another live chat process has open is refused (or, with
+	// --takeover, that process is asked to leave); the claim lock stays held until
+	// this process has registered, so two simultaneous openers cannot both pass.
+	releaseClaim := func() {}
+	defer func() { releaseClaim() }()
+	if source == "resume" {
+		release, claimErr := claimSession(ctx, runner, sessionID, opts.Takeover, stderr, opts.Translator)
+		if claimErr != nil {
+			return claimErr
+		}
+		releaseClaim = release
+	}
 	if sessionID != "" {
 		var lockErr error
-		releaseSessionLock, lockErr = runner.HoldSessionLock(sessionID)
+		releaseSessionLock, lockErr = holdSessionLockAfterTakeover(ctx, runner, sessionID, opts.Takeover)
 		if lockErr != nil {
 			return lockErr
 		}
@@ -490,7 +510,7 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		translator: opts.Translator,
 		ctx:        ctx, runner: runner, hooks: hooks, source: inputSource, render: render,
 		stderr: stderr, errOut: errOut, baseEvent: baseEvent, title: title, idle: idle,
-		stats: &stats, sessionID: sessionID,
+		stats: &stats, sessionID: sessionID, cancelRun: cancelRun,
 		createdAtStartup: createdAtStartup, dirs: opts.Dirs,
 		modelOptions: opts.ModelOptions, modelSwitch: opts.ModelSwitch,
 		skills: opts.Skills, contextParts: opts.ContextParts,
@@ -518,7 +538,11 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 			fmt.Fprintf(stderr, "%s\n", state.tr().T("status.session.socket_failed", map[string]any{"error": err.Error()}))
 		}
 		state.server, state.sessionName = processServer, sessionName
+		if processServer != nil {
+			processServer.SetTakeover(state.takeover)
+		}
 	}
+	releaseClaim() // registered: a later opener sees this process's record
 	// The banner names the session; the short name is only known after registration.
 	render.SetSessionName(sessionName)
 	// The same two names label the terminal: a resumed session starts with its
@@ -606,6 +630,9 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		}
 		if stopDone && !injected {
 			continue
+		}
+		if err != nil && reportTakenOver(ctx, stderr, opts.Translator) {
+			return nil
 		}
 		if err != nil {
 			// Ctrl-C at the prompt exits only when pressed twice in a row
@@ -729,6 +756,9 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		// turn ends (chat_delivery.go).
 		state.turnDeliveries = in.deliveries
 		if err := state.runTurn(line, injected, in.images); err != nil {
+			if reportTakenOver(ctx, stderr, opts.Translator) {
+				return nil
+			}
 			if errors.Is(err, errExitChat) {
 				// A second Ctrl-C during a turn: leave chat like the second one at
 				// the prompt does, with the usual summary on the way out.

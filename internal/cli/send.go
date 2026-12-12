@@ -104,7 +104,9 @@ func newSendCommand(stdin io.Reader, stderr io.Writer) *capp.Cmd {
 			return processExitError{code: 3, err: err}
 		}
 		if errors.Is(err, personalprocess.ErrAmbiguous) {
-			return processExitError{code: 2, err: err}
+			// The error lists every candidate (pid, name, start time, cwd). Nothing is
+			// picked here: two windows of one session need one of them closed.
+			return processExitError{code: 2, err: fmt.Errorf("%w; use the full session ID or short name, or close the extra window of the same session", err)}
 		}
 		if err != nil {
 			return err

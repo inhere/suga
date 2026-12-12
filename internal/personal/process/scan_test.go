@@ -203,3 +203,54 @@ func TestReadFileWithRetriesTransientFailure(t *testing.T) {
 		assert.Eq(t, 1, attempts)
 	})
 }
+
+// A record whose PID now belongs to a process that cannot be inspected (Windows
+// ACCESS_DENIED on a system process, hidden /proc) must not count as alive just
+// because the start time is unreadable: its session socket decides.
+func TestRecordAliveUnreadableStart(t *testing.T) {
+	origExists, origStart, origProbe := processExistsFn, processStartIDFn, probeSocketFn
+	t.Cleanup(func() { processExistsFn, processStartIDFn, probeSocketFn = origExists, origStart, origProbe })
+	processExistsFn = func(int) bool { return true } // ACCESS_DENIED counts as existing
+	processStartIDFn = func(int) string { return "" }
+	record := Record{PID: 4242, ProcStart: "123", SessionID: "s1", Socket: "/nonexistent.sock"}
+
+	t.Run("no listener means dead", func(t *testing.T) {
+		probeSocketFn = probeRecordSocket
+		assert.False(t, recordAlive(record))
+	})
+	t.Run("listener answering with the record's pid means alive", func(t *testing.T) {
+		probeSocketFn = func(Record) bool { return true }
+		assert.True(t, recordAlive(record))
+	})
+	t.Run("readable and different start time means dead without probing", func(t *testing.T) {
+		processStartIDFn = func(int) string { return "999" }
+		probeSocketFn = func(Record) bool { t.Fatal("probe must not run"); return true }
+		assert.False(t, recordAlive(record))
+	})
+	t.Run("empty recorded start falls back to the pid", func(t *testing.T) {
+		processStartIDFn = func(int) string { return "" }
+		assert.True(t, recordAlive(Record{PID: 4242}))
+	})
+	t.Run("missing pid is dead", func(t *testing.T) {
+		processExistsFn = func(int) bool { return false }
+		assert.False(t, recordAlive(record))
+	})
+}
+
+func TestScanDirDropsRecordOfReusedUnreadablePID(t *testing.T) {
+	origExists, origStart := processExistsFn, processStartIDFn
+	t.Cleanup(func() { processExistsFn, processStartIDFn = origExists, origStart })
+	processExistsFn = func(int) bool { return true }
+	processStartIDFn = func(int) string { return "" }
+	root := t.TempDir()
+	pid := 4242
+	rec := Record{PID: pid, SessionID: "s1", Socket: preferredSocketPath(root, pid), ProcStart: "123", Host: "h"}
+	data, _ := json.Marshal(rec)
+	path := filepath.Join(root, itoa(pid)+".json")
+	assert.NoErr(t, os.WriteFile(path, data, 0o600))
+	scan, err := ScanDir(root)
+	assert.NoErr(t, err)
+	assert.Len(t, scan.Records, 0)
+	_, statErr := os.Stat(path)
+	assert.True(t, os.IsNotExist(statErr))
+}
