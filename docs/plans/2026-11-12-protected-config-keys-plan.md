@@ -101,9 +101,9 @@
 
 ## 前置检查与 fail-closed 条件
 
-- workspace baseline（2026-11-12）：Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；branch `main`；计划 0.2 写于 HEAD `97e26d11`；`git status --short` 干净；本地领先 origin（nf95/xrxl/xsvv 与设计、评审、tracker 提交），未推送。实施开始时重新记录 HEAD 与 status。
+- workspace baseline（2026-11-12）：Git root `<WP>/inhere-tools/suga`；branch `main`；计划 0.2 写于 HEAD `97e26d11`；`git status --short` 干净；本地领先 origin（nf95/xrxl/xsvv 与设计、评审、tracker 提交），未推送。实施开始时重新记录 HEAD 与 status。
 - 并行工作：多命令 hook 设计 `docs/design/2026-11-12-multi-command-hooks-design.md`（`suga-5xmf`，提交 `b11cd717`，设计评审中）会新增 `hooks.commands`（protected），与本计划共用 `settings_registry.go` 与 T1 的分类表测试。落地顺序：本计划先合入；`suga-5xmf` 实施时在分类表中加一行并标 `Protected`。若顺序反转，由后合入者补分类表一行。
-- 实施在主机建的 worktree：`gofer job run -p my-tools-dev -a exec --runner local --sync -- pwsh -File tmp/xhen-p1/wt-repo.ps1 -Repo inhere-tools/suga -Name hyj7 -Branch feat/protected-config-keys`（`.worktrees/hyj7`）。容器内不 `git worktree add/prune`；对 worktree 的 git 命令只用单条前缀 `GIT_DIR`/`GIT_WORK_TREE`，不 export，不与测试同一命令。
+- 实施在主机建的 worktree：`gofer job run -p <project> -a exec --runner local --sync -- pwsh -File tmp/xhen-p1/wt-repo.ps1 -Repo inhere-tools/suga -Name hyj7 -Branch feat/protected-config-keys`（`.worktrees/hyj7`）。容器内不 `git worktree add/prune`；对 worktree 的 git 命令只用单条前缀 `GIT_DIR`/`GIT_WORK_TREE`，不 export，不与测试同一命令。
 - 测试隔离：所有测试与 ptye2e 用临时 `SUGA_HOME`，并 `t.Setenv("SUGA_SESSION_ID", "")`（在 suga 会话里跑测试时宿主会带这个变量）；不读写真实 `~/.suga`、`~/.xhen`。
 - 测试写法：`github.com/gookit/goutil/x/assert`，同一方法多用例用 `t.Run`（SR2002、AGENTS.md）。
 - fail-closed：任一任务的 focused 测试或反向验证不符合预期即停止，按实施发现四类记录；遇到其他人的改动（Ownership Conflict）停止。

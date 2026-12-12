@@ -26,7 +26,7 @@
 
 ### N-1 CORE_CORRECTIVE（user_visible_effect: false）事实引用的来源不含所列字段
 
-证据：设计“已确认事实”写：model 与工具事件都带 `turn_id`；`agent` 事件 attrs 含 `child_session_id`、`input_tokens`、`cache_read_tokens`、`model`；读/搜事件 `arg` 形如 `path=README.md`，来源为“`suga-fuqg` 2026-12-08 评论”。核对 `gofer issue show suga-fuqg`：该评论只记录会话 ID `sg_gkohc7a2p1mo`/`sg_pmj6vpgghg93`、`agent=reviewer`、`agent_type=explore` 和子会话工具表，没有 `turn_id`（含 model 事件）、`child_session_id`、`arg` 格式。仓库内可核实的只有 `internal/cli/subagent_test.go:171,414` 的 `child_session_id`。方案的回合对齐与复查路径重叠都依赖这些字段，却被写成“已确认事实”。
+证据：设计“已确认事实”写：model 与工具事件都带 `turn_id`；`agent` 事件 attrs 含 `child_session_id`、`input_tokens`、`cache_read_tokens`、`model`；读/搜事件 `arg` 形如 `path=README.md`，来源为“`suga-fuqg` 2026-12-08 评论”。核对 `gofer issue show suga-fuqg`：该评论只记录会话 ID `sg_<id>`/`sg_<id>`、`agent=reviewer`、`agent_type=explore` 和子会话工具表，没有 `turn_id`（含 model 事件）、`child_session_id`、`arg` 格式。仓库内可核实的只有 `internal/cli/subagent_test.go:171,414` 的 `child_session_id`。方案的回合对齐与复查路径重叠都依赖这些字段，却被写成“已确认事实”。
 
 改法（改文字，不增加范围）：把无来源的字段从“已确认事实”移到“待预跑核实的假设”一行，或补上落盘证据（trace 摘录路径）；并在预跑步骤的核对项里加入“model 事件带 `turn_id`、读/搜事件 `arg` 可取 `path`、`child_session_id` 可读子 trace”，缺失则按文中既有降级（回合写 null）处理。该项不改变方案与用户结果。
 

@@ -213,7 +213,7 @@ Gofer 中两种 `suga run` 用法：
 - MCP 工具不询问，仍按 `tools.auto_allow` / `tools.read_only_allow`。
 
 ```powershell
-gofer job run --runner server --project my-tools-dev --cwd inhere-tools/suga --agent suga --read-only --prompt "检查当前项目"
+gofer job run --runner server --project <project> --cwd inhere-tools/suga --agent suga --read-only --prompt "检查当前项目"
 gofer job show <job-id>
 gofer job logs <job-id> --stream stdout --tail -n 20
 gofer job resume <job-id> --prompt "继续上个问题"
@@ -367,7 +367,7 @@ run:
 ## ACP 常驻与审批
 
 ```powershell
-gofer job run --runner server --project my-tools-dev --cwd inhere-tools/suga --agent suga-acp --session --read-only --prompt "检查当前项目"
+gofer job run --runner server --project <project> --cwd inhere-tools/suga --agent suga-acp --session --read-only --prompt "检查当前项目"
 gofer job say <job-id> "继续分析"
 gofer job end <job-id>
 gofer job resume <job-id> --prompt "从上次会话继续"

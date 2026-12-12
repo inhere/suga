@@ -1,5 +1,5 @@
 {"version": 2, "width": 100, "height": 28, "idle_time_limit": 2, "env": {"TERM": "xterm-256color"}}
-[0.345, "o", "session id: sg_8vpbahpuh0h3\r\n"]
+[0.345, "o", "session id: sg_<id>\r\n"]
 [0.362, "o", "\u001b[22;0t\u001b]0;suga · todo-6y\u0007"]
 [0.362, "o", "\u001b[36mSuga chat · demo/demo-chat · ctx 65.5k · 会话 todo-6y\u001b[0m\r\r\n\u001b[90m输入任务开始对话；!<命令> 直接在本地执行（!!<命令> 把结果附给下一条消息）；:session 显示会话，:compact 压缩上下文，:diff 显示文件改动，:quit/:exit 退出；:help 查看命令；Alt+Enter（Windows 上 Ctrl+Enter / Ctrl+J）在输入里换行，多行时上下键移动光标。\u001b[0m\r\r\n\u001b[90m工具：可读写文件、执行 shell（tools.approval 决定是否先确认）。\u001b[0m\r\r\n"]
 [0.362, "o", "\u001b[?2004h\u001b[36m❯ \u001b[0m"]
@@ -138,4 +138,4 @@
 [18.066, "o", "\u001b[2D\u001b[K\u001b[A\u001b[K\u001b[32m▣\u001b[0m 改好了：新增待办的提示从 \u001b[93madded:\u001b[0m 换成了 \u001b[93m已添加:\u001b[0m，再执行一次 \u001b[93mpython todo.py add ...\u001b[0m 就能看到。\r\r\n\u001b[90m⠦ 思考中… 2s\u001b[0m\r\r\n↳ "]
 [18.088, "o", "\u001b[2D\u001b[K\u001b[A\u001b[K↳ \u001b[2D\u001b[K\u001b[90mdemo/demo-chat · in 20 / out 4 tokens · ctx 0% · 5.6s · 21:06\u001b[0m\r\r\n↳ "]
 [19.489, "o", "\u001b[2D\u001b[K\u001b[36m❯ \u001b[0m:context\u001b[10D\u001b[48;5;236m\u001b[38;5;253m\u001b[36m❯ \u001b[0m\u001b[48;5;236m\u001b[38;5;253m:context                                                                                          \u001b[0m\r\r\n\u001b[?2004l上下文构成（估算 token 与 context trace 事件同一套算法）：\r\r\n工具 schema：23.2 KB · 约 5.9k tok · 20 个工具\r\r\n常驻上下文：\r\r\n  系统提示：3.5 KB · 约 890 tok\r\r\n  环境信息：1.0 KB · 约 284 tok\r\r\n  记忆索引：644 B · 约 206 tok\r\r\n  skills 列表：667 B · 约 183 tok\r\r\n交接包：0 B · 约 0 tok\r\r\n历史消息：2.1 KB · 约 563 tok · 12 条\r\r\n上一回合消息：41 B\r\r\n估算合计：约 8.1k tok；上一回合请求实测估算 8k tok / 窗口 65.5k tok\r\r\n\u001b[?2004h\u001b[36m❯ \u001b[0m"]
-[21.94, "o", ":quit\u001b[7D\u001b[48;5;236m\u001b[38;5;253m\u001b[36m❯ \u001b[0m\u001b[48;5;236m\u001b[38;5;253m:quit                                                                                             \u001b[0m\r\n\u001b[?2004l\u001b]0;\u0007\u001b[23;0t\r\n本次 3 轮 · in 60 / out 12 tokens（会话累计 in 60 / out 12） · 运行 21.4s\r\n会话 todo-6y · 续接：suga chat --resume sg_8vpbahpuh0h3\r\n"]
+[21.94, "o", ":quit\u001b[7D\u001b[48;5;236m\u001b[38;5;253m\u001b[36m❯ \u001b[0m\u001b[48;5;236m\u001b[38;5;253m:quit                                                                                             \u001b[0m\r\n\u001b[?2004l\u001b]0;\u0007\u001b[23;0t\r\n本次 3 轮 · in 60 / out 12 tokens（会话累计 in 60 / out 12） · 运行 21.4s\r\n会话 todo-6y · 续接：suga chat --resume sg_<id>\r\n"]

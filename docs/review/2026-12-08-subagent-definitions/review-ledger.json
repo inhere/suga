@@ -3,7 +3,7 @@
  "schema_version": "2.2.0",
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
-  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "git_root": "<WP>/inhere-tools/suga",
   "commit": "61eebcb2ad9bd645bea855ad13095cd9de6e7598",
   "subject_path": "docs/design/2026-12-08-subagent-definitions-design.md",
   "document_revision": "0.2"
@@ -35,7 +35,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "e1dfc492409a0b9a45733cee7726b344397e3f54",
     "subject_path": "docs/design/2026-12-08-subagent-definitions-design.md",
     "document_revision": "0.1"
@@ -171,7 +171,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "e1dfc492409a0b9a45733cee7726b344397e3f54",
     "subject_path": "docs/design/2026-12-08-subagent-definitions-design.md",
     "document_revision": "0.1"
@@ -331,7 +331,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "61eebcb2ad9bd645bea855ad13095cd9de6e7598",
     "subject_path": "docs/design/2026-12-08-subagent-definitions-design.md",
     "document_revision": "0.2"
@@ -423,7 +423,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "61eebcb2ad9bd645bea855ad13095cd9de6e7598",
     "subject_path": "docs/design/2026-12-08-subagent-definitions-design.md",
     "document_revision": "0.2"

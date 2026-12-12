@@ -3,7 +3,7 @@
  "schema_version": "2.2.0",
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
-  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "git_root": "<WP>/inhere-tools/suga",
   "commit": "700a45ecdcd6ba715cf7c5fcfa24b3d7a05b29da",
   "subject_path": "docs/design/2026-12-09-supervisor-flow-design.md",
   "document_revision": "0.2"
@@ -35,7 +35,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "cf99416d779522009ecd445295b5a41c87ef44f2",
     "subject_path": "docs/design/2026-12-09-supervisor-flow-design.md",
     "document_revision": "0.1"
@@ -163,7 +163,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "cf99416d779522009ecd445295b5a41c87ef44f2",
     "subject_path": "docs/design/2026-12-09-supervisor-flow-design.md",
     "document_revision": "0.1"
@@ -341,7 +341,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "700a45ecdcd6ba715cf7c5fcfa24b3d7a05b29da",
     "subject_path": "docs/design/2026-12-09-supervisor-flow-design.md",
     "document_revision": "0.2"
@@ -415,7 +415,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "700a45ecdcd6ba715cf7c5fcfa24b3d7a05b29da",
     "subject_path": "docs/design/2026-12-09-supervisor-flow-design.md",
     "document_revision": "0.2"

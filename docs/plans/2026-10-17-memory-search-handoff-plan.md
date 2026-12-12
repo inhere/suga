@@ -219,7 +219,7 @@
 
 宣布完成必须同时满足：
 
-- 文档 validator：`python -I D:\work\inhere\runtime\idev-std-releases\0.26.1\plugins\inhere-dev-standards\skills\inhere-doc-workflow\scripts\validate_document.py --kind design docs/design/2026-10-17-memory-search-handoff-design.md` 与 `--kind plan docs/plans/2026-10-17-memory-search-handoff-plan.md` 均 exit code=0、`errors=[]`。
+- 文档 validator：`python -I <WORK>\runtime\idev-std-releases\0.26.1\plugins\inhere-dev-standards\skills\inhere-doc-workflow\scripts\validate_document.py --kind design docs/design/2026-10-17-memory-search-handoff-design.md` 与 `--kind plan docs/plans/2026-10-17-memory-search-handoff-plan.md` 均 exit code=0、`errors=[]`。
 - Windows 主机：`go build ./...`、`go vet ./...`、`gofmt -l $(git ls-files "*.go")`（无输出）、`go test -count=1 ./internal/... ./pkg/...`、`staticcheck ./...` 均 exit code=0。
 - Linux 容器：`go test -race ./...`、`go vet ./...` 通过；如新增 PTY 场景则 `make smoke-chat` 通过并有正反向日志（否则写 `UNVERIFIED_PTY`）。
 - 真实模型：至少一轮验证摘要模板产出固定小节，或用 `suga trace --json` 展示摘要文本；做不到写 `UNVERIFIED_REAL_MODEL`。

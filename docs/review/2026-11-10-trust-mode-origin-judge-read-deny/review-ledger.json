@@ -3,7 +3,7 @@
  "schema_version": "2.1.0",
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
-  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "git_root": "<WP>/inhere-tools/suga",
   "commit": "900536a6fa9b1cde86a4138a3a002eb3625e07eb",
   "subject_path": "docs/design/2026-11-10-trust-mode-origin-judge-read-deny-design.md",
   "document_revision": "0.4"
@@ -36,7 +36,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "113fa5f5990057684d170a840d5c4b0ddc846290",
     "subject_path": "docs/design/2026-11-10-trust-mode-origin-judge-read-deny-design.md",
     "document_revision": "0.2"
@@ -232,7 +232,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "113fa5f5990057684d170a840d5c4b0ddc846290",
     "subject_path": "docs/design/2026-11-10-trust-mode-origin-judge-read-deny-design.md",
     "document_revision": "0.2"
@@ -445,7 +445,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "d50f631fc5fa6cf3b10c9a94d46aa2c7ec05879e",
     "subject_path": "docs/design/2026-11-10-trust-mode-origin-judge-read-deny-design.md",
     "document_revision": "0.3"
@@ -535,7 +535,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "d50f631fc5fa6cf3b10c9a94d46aa2c7ec05879e",
     "subject_path": "docs/design/2026-11-10-trust-mode-origin-judge-read-deny-design.md",
     "document_revision": "0.3"
@@ -641,7 +641,7 @@
   {
    "round": 3,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "900536a6fa9b1cde86a4138a3a002eb3625e07eb",
     "subject_path": "docs/design/2026-11-10-trust-mode-origin-judge-read-deny-design.md",
     "document_revision": "0.4"
@@ -715,7 +715,7 @@
   {
    "round": 3,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "900536a6fa9b1cde86a4138a3a002eb3625e07eb",
     "subject_path": "docs/design/2026-11-10-trust-mode-origin-judge-read-deny-design.md",
     "document_revision": "0.4"

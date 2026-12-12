@@ -3,7 +3,7 @@
  "schema_version": "2.1.0",
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
-  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "git_root": "<WP>/inhere-tools/suga",
   "commit": "c099198b7fdd17d3a3bbfbc6e787ab80c60f0f90",
   "subject_path": "docs/design/2026-11-12-multi-command-hooks-design.md",
   "document_revision": "0.5"
@@ -37,7 +37,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "b11cd71747bb9d3ff5edadf4c2f7962752e5c66d",
     "subject_path": "docs/design/2026-11-12-multi-command-hooks-design.md",
     "document_revision": "0.1"
@@ -143,7 +143,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "b11cd71747bb9d3ff5edadf4c2f7962752e5c66d",
     "subject_path": "docs/design/2026-11-12-multi-command-hooks-design.md",
     "document_revision": "0.1"
@@ -316,7 +316,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "096c9e93fa8364aa448e957679e3c6526279cd20",
     "subject_path": "docs/design/2026-11-12-multi-command-hooks-design.md",
     "document_revision": "0.3"
@@ -406,7 +406,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "096c9e93fa8364aa448e957679e3c6526279cd20",
     "subject_path": "docs/design/2026-11-12-multi-command-hooks-design.md",
     "document_revision": "0.3"
@@ -548,7 +548,7 @@
   {
    "round": 3,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "46272dc5e8bceb9729badfc7202b9f327c7518a1",
     "subject_path": "docs/design/2026-11-12-multi-command-hooks-design.md",
     "document_revision": "0.4"
@@ -622,7 +622,7 @@
   {
    "round": 3,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "46272dc5e8bceb9729badfc7202b9f327c7518a1",
     "subject_path": "docs/design/2026-11-12-multi-command-hooks-design.md",
     "document_revision": "0.4"
@@ -728,7 +728,7 @@
   {
    "round": 4,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "c099198b7fdd17d3a3bbfbc6e787ab80c60f0f90",
     "subject_path": "docs/design/2026-11-12-multi-command-hooks-design.md",
     "document_revision": "0.5"
@@ -810,7 +810,7 @@
   {
    "round": 4,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "c099198b7fdd17d3a3bbfbc6e787ab80c60f0f90",
     "subject_path": "docs/design/2026-11-12-multi-command-hooks-design.md",
     "document_revision": "0.5"

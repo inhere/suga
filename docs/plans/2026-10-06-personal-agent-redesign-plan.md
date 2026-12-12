@@ -27,7 +27,7 @@
 
 ## 范围、排除项与授权
 
-- 代码归属：独立 Git 根 `D:/work/inhere/my-tools-dev/inhere-tools/suag`；Gofer 源码根 `D:/work/inhere/my-tools-dev/gofer` 只读。目标主机 Gofer 配置 `D:/work/inhere/config/win-env/gofer/config.yaml` 仅在联调波次按单独 Gate 调整。
+- 代码归属：独立 Git 根 `<WP>/inhere-tools/suag`；Gofer 源码根 `<WP>/gofer` 只读。目标主机 Gofer 配置 `<WORK>/config/win-env/gofer/config.yaml` 仅在联调波次按单独 Gate 调整。
 - 保持现有 SQLite session/run 数据的读取兼容；本计划不实施数据库迁移、不清理已有会话数据、不发布或推送代码。Pigo 仅作设计参考，不引入为依赖。
 - 个人 CLI/ACP 的默认会话数据库为 `~/.suag/db/suag.db`，run/transcript 根为 `~/.suag/db/agentcore/host`；`~` 通过用户主目录解析。显式 `database_url`、`agentcore.run_root` 继续优先；旧 Web 在删除前保留原默认目录。已有仓库 `db/` 不自动迁移或覆盖。
 - 当前用户明确要求本次不用 `bd`；进度与后续事项使用 Suag 仓库的 `.gofer/tracker`、`gofer issue` 和 `gofer memory`。已置 `auto_sync: false`，不把嵌套仓库记录自动镜像到父项目。
@@ -73,7 +73,7 @@
 ## 前置检查与 fail-closed 条件
 
 - Baseline：Suag Git root 如上，branch `main`；改造前 HEAD `8c84aa9465b5521a1b2ec196a0f10e87fd3a8e52` 已由本地注释 tag `v0.1.0` 固定。用户指定的计划前 chi → rux/v2 调整已单独提交 `6ff259b`，并通过 `go test ./...`；chi 原本仅供 T06 将删除的旧 Web gateway 使用，T06 不因这个先行提交保留 gateway。随后 `git status --short --untracked-files=all` 仅有本次创建的 `.codex/hooks.json`、`.gofer/.gitignore`、`.gofer/tracker/{config.yaml,issues.jsonl,memories.jsonl}`、设计与计划文档。根工作区另有原有 dirty/untracked，特别是 `workspace.md`；不得触碰或随 Suag 提交。
-- Gofer tracker 已按用户指令执行一次 `gofer repo sync` 到 server 项目 `my-tools-dev`，当时 `pending_sync: 0`；本地 `auto_sync: false` 保持，后续进度若需服务器可见须显式同步。tag 与 rux 先行提交均不代表 T01–T08 已开始或通过。
+- Gofer tracker 已按用户指令执行一次 `gofer repo sync` 到 server 项目 `<project>`，当时 `pending_sync: 0`；本地 `auto_sync: false` 保持，后续进度若需服务器可见须显式同步。tag 与 rux 先行提交均不代表 T01–T08 已开始或通过。
 - Gofer 源码只读 HEAD `2ef84014ef945c7289a28ad2c650d1af4f7ac2e3`，本机 CLI 报告 `0.81.0-1-g11aef54`。实施前重新运行 `gofer --version`、`gofer job run --help`、`gofer config validate server`；不能由源码 HEAD 推断本机 CLI 已具相同合同。
 - Suag 当前 `go test ./...` 于 2026-10-06 PASS；实施前复测。检查 Go 1.25、ACP SDK 版本与 Gofer 协议版本。缺 SDK/Gofer 兼容证据、缺会话数据备份路径、Gofer 配置无法验证或 read-only/permission 无法阻止副作用时，停止对应波次。
 - 实施前重查嵌套 Git 根、HEAD、dirty 与数据库路径；既有 `db/suag.db` 及 `db/agentcore/**` 视为用户数据，不在测试和迁移中覆盖。测试使用临时目录。Codebase Memory 图服务本次 `list_projects` 返回 `Transport closed`，相关 owner 与导入需以当前源文件和 `go list` 再核实。
@@ -128,9 +128,9 @@
 
 ### T05 Gofer 双入口真机联调
 
-- 文件/owner：Suag `docs/usage/` 的 Gofer 接入说明；主机 `D:/work/inhere/config/win-env/gofer/config.yaml` 的 `agents.suag-cli/suag-acp`，以及仅在准入要求时的 `projects.my-tools-dev.allowed_agents`；Suag 源码不在此任务修改。
-- 动作：先备份配置并校验候选，经过外部动作 Gate 后登记 `suag-cli`、`suag-acp`；对 `suag-acp` 设置 `acp.permission_policy: ask`，只收紧此 Agent，不改变 `my-tools-dev` 项目下其他 Agent 的审批模式。按 Gofer 支持的配置 reload 让当前 server 生效。使用 `--runner server --project my-tools-dev --cwd inhere-tools/suag` 提交批处理与 ACP 常驻 job；调用 `gofer job say/end`、`job resume`，分别检查结果、工具事件、只读与权限拒绝。凭据只引用环境或 Gofer 已有安全配置，不写入 agent argv、任务或日志。
-- 验证：`gofer config validate server`、`gofer agent list`、`gofer project show my-tools-dev`、`gofer job show/logs <id>` 与真实运行记录。若 reload 不支持该配置项，停止并按现有 Gofer runbook 判断有界重启，不能假定生效。
+- 文件/owner：Suag `docs/usage/` 的 Gofer 接入说明；主机 `<WORK>/config/win-env/gofer/config.yaml` 的 `agents.suag-cli/suag-acp`，以及仅在准入要求时的 `projects.<project>.allowed_agents`；Suag 源码不在此任务修改。
+- 动作：先备份配置并校验候选，经过外部动作 Gate 后登记 `suag-cli`、`suag-acp`；对 `suag-acp` 设置 `acp.permission_policy: ask`，只收紧此 Agent，不改变 `<project>` 项目下其他 Agent 的审批模式。按 Gofer 支持的配置 reload 让当前 server 生效。使用 `--runner server --project <project> --cwd inhere-tools/suag` 提交批处理与 ACP 常驻 job；调用 `gofer job say/end`、`job resume`，分别检查结果、工具事件、只读与权限拒绝。凭据只引用环境或 Gofer 已有安全配置，不写入 agent argv、任务或日志。
+- 验证：`gofer config validate server`、`gofer agent list`、`gofer project show <project>`、`gofer job show/logs <id>` 与真实运行记录。若 reload 不支持该配置项，停止并按现有 Gofer runbook 判断有界重启，不能假定生效。
 - 完成标准：Gofer 两类 Agent 均可提交；ACP `--session` 同一 job 第二轮成功、新进程 resume 成功；审批拒绝和只读失败边界在 Gofer 中可观察；源码/本机 CLI 版本差异已核对。
 - 依赖：T03、T04；主机配置与真实 Agent 作业的外部动作 Gate。
 

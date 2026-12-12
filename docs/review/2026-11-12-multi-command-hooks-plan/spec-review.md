@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；subject `docs/plans/2026-11-12-multi-command-hooks-plan.md`；candidate commit `147ad4a3b024f523c7e960761b597bfabaabce1c`（Draft 0.3）；上轮 candidate `3ef5f64239958d36404022be9381688565c46105`（Draft 0.2，两轴 PASS）。
+- 目标: Git root `<WP>/inhere-tools/suga`；subject `docs/plans/2026-11-12-multi-command-hooks-plan.md`；candidate commit `147ad4a3b024f523c7e960761b597bfabaabce1c`（Draft 0.3）；上轮 candidate `3ef5f64239958d36404022be9381688565c46105`（Draft 0.2，两轴 PASS）。
 - 修订版本: Draft 0.3
 - 评审者: 独立评审子 agent（Spec/Executability 轴），未参与 0.3 修订
 - 日期: 2026-11-12

@@ -123,7 +123,7 @@ issue `suag-7ih4` 的证据是“同模型同档位对比中 suga 探索阶段 9
 | 模型 | `opencode-go/deepseek-v4.1-flash`（thinking high） | 同 |
 | 任务 | T1–T4 提示词同基线口径（T1 为基线原文；T2 为基线 `tasks.json` 可见原文；T3/T4 按报告 1.3 节提问栏与同一句式复原，措辞可能有细微差异） | 复原而非字节级相同，见 7.5 局限 |
 | 次数 | 每个任务 **2 次**（基线每档 1 次），10 次运行全部 `exit 0`、全部答案正确 | 复测样本加倍 |
-| 新增任务 | M1：`D:/work/inhere/my-tools-dev/inhere-tools/gofer/web/src/api`（19 个 `.ts`，含 2 个测试文件）列出“所有导出的函数/类型及文件:行”，只读方式为 `--add-dir …:ro` | 基线没有跨语言任务 |
+| 新增任务 | M1：`<WP>/inhere-tools/gofer/web/src/api`（19 个 `.ts`，含 2 个测试文件）列出“所有导出的函数/类型及文件:行”，只读方式为 `--add-dir …:ro` | 基线没有跨语言任务 |
 | 环境 | 3 个运行并发（每个独立 SUGA_HOME/会话） | 基线串行 |
 
 指标口径：`步数 = model_calls`、`工具调用 = tool_calls`、token = `input_tokens/cache_read/output_tokens`、墙钟 = 进程墙钟；**重复读**给了两个口径：(a) `trace --analyze` 的 `re-reads`（同一 `target` 读多次，行段读的 target 含行段所以天然不重复）；(b) 本报告自己按 trace 事件统计的“同一文件被 `file_read` 读到多次”（与 3 节的基线口径一致，基线的“T4-A 24 次读里 12 次是重复读”就是这个口径）。

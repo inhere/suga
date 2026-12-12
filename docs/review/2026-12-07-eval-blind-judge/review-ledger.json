@@ -3,7 +3,7 @@
  "schema_version": "2.2.0",
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
-  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "git_root": "<WP>/inhere-tools/suga",
   "commit": "d42251f2704a5a9d29161c45159eb30c417e911c",
   "subject_path": "docs/design/2026-12-07-eval-blind-judge-design.md",
   "document_revision": "0.2"
@@ -35,7 +35,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "c6213d7321dc549efb7041464256e3204313d551",
     "subject_path": "docs/design/2026-12-07-eval-blind-judge-design.md",
     "document_revision": "0.1"
@@ -201,7 +201,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "c6213d7321dc549efb7041464256e3204313d551",
     "subject_path": "docs/design/2026-12-07-eval-blind-judge-design.md",
     "document_revision": "0.1"
@@ -355,7 +355,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "d42251f2704a5a9d29161c45159eb30c417e911c",
     "subject_path": "docs/design/2026-12-07-eval-blind-judge-design.md",
     "document_revision": "0.2"
@@ -437,7 +437,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "d42251f2704a5a9d29161c45159eb30c417e911c",
     "subject_path": "docs/design/2026-12-07-eval-blind-judge-design.md",
     "document_revision": "0.2"

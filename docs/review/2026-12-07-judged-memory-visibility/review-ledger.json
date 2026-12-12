@@ -3,7 +3,7 @@
  "schema_version": "2.2.0",
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
-  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "git_root": "<WP>/inhere-tools/suga",
   "commit": "75e9952025264e730acfeac9787fa60835eab5eb",
   "subject_path": "docs/design/2026-12-07-judged-memory-visibility-design.md",
   "document_revision": "0.2"
@@ -35,7 +35,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "f1d0f263b53264b844b79ca69cc05db4192134f5",
     "subject_path": "docs/design/2026-12-07-judged-memory-visibility-design.md",
     "document_revision": "0.1"
@@ -165,7 +165,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "f1d0f263b53264b844b79ca69cc05db4192134f5",
     "subject_path": "docs/design/2026-12-07-judged-memory-visibility-design.md",
     "document_revision": "0.1"
@@ -321,7 +321,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "75e9952025264e730acfeac9787fa60835eab5eb",
     "subject_path": "docs/design/2026-12-07-judged-memory-visibility-design.md",
     "document_revision": "0.2"
@@ -403,7 +403,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "75e9952025264e730acfeac9787fa60835eab5eb",
     "subject_path": "docs/design/2026-12-07-judged-memory-visibility-design.md",
     "document_revision": "0.2"

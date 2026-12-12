@@ -127,7 +127,7 @@ characterization：run 的推回声称等价。基线用例 `TestNudgeAfterTurnP
 
 - workspace baseline（0.1 写作时）：Git root `inhere-tools/suga`，branch `main`，HEAD `92e351a7`（已推送），`git status --short` 为空。实施开始时重新记录。
 - expected symbols：`nudgePrompt`、`nudgePushes`、`nudgePushBucket`、`maxNudgePromisePushes`、`maxNudgeUnverifiedPushes`、`nudgeAfterTurn`、`NudgeFindings`、`RecordNudge`、`openPlanSteps`、`latestPlanModel`、`latestPlan`、`nudgeTail`、`nudgeQuestionEnd`、`runTurn`、`runOneTurn`、`steerTurn`、`takeFollowUp`、`takeHeldSessionMessages`、`localSystemContext`、`appendContext`、`nudgeHint`、`chatCommandSpecs`、`ReadNudgeSetting`、`dispatchConfigReader`、`truncateRunes`。
-- 进度跟踪：`gofer plan create --title "suga chat :go/:nudge 实施" --project my-tools-dev --desc "仓库 inhere-tools/suga；计划 docs/plans/2026-11-30-chat-go-nudge-plan.md"`，再 `add-todo … --cwd inhere-tools/suga --after prev` 建 T1–T5。
+- 进度跟踪：`gofer plan create --title "suga chat :go/:nudge 实施" --project <project> --desc "仓库 inhere-tools/suga；计划 docs/plans/2026-11-30-chat-go-nudge-plan.md"`，再 `add-todo … --cwd inhere-tools/suga --after prev` 建 T1–T5。
 - worktree：主机 gofer exec job 直接执行 `git -C inhere-tools/suga worktree add .worktrees/gonudge -b feat/chat-go-nudge main`，保留完整输出，再 `git worktree list` 核对。容器内不执行 `git worktree add/prune`。
 - 执行环境：T1–T4 由 sonnet 子 agent 在容器内 `.worktrees/gonudge` 依次完成。
   - git 命令只用单条前缀 `GIT_DIR=<主仓库>/.git/worktrees/gonudge GIT_WORK_TREE=.`，不 export，不与测试同一条命令。

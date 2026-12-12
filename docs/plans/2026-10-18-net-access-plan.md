@@ -218,9 +218,9 @@
 宣布完成必须同时满足：
 
 - 文档 validator：
-  `python -I D:\work\inhere\runtime\idev-std-releases\0.26.1\plugins\inhere-dev-standards\skills\inhere-doc-workflow\scripts\validate_document.py --kind design docs/design/2026-10-18-net-access-design.md`
+  `python -I <WORK>\runtime\idev-std-releases\0.26.1\plugins\inhere-dev-standards\skills\inhere-doc-workflow\scripts\validate_document.py --kind design docs/design/2026-10-18-net-access-design.md`
   与
-  `python -I D:\work\inhere\runtime\idev-std-releases\0.26.1\plugins\inhere-dev-standards\skills\inhere-doc-workflow\scripts\validate_document.py --kind plan docs/plans/2026-10-18-net-access-plan.md`
+  `python -I <WORK>\runtime\idev-std-releases\0.26.1\plugins\inhere-dev-standards\skills\inhere-doc-workflow\scripts\validate_document.py --kind plan docs/plans/2026-10-18-net-access-plan.md`
   均 exit code=0 且 `errors=[]`。
 - Windows：`go build ./...`、`go vet ./...`、`gofmt -l $(git ls-files "*.go")` 无输出、`go test -count=1 ./internal/... ./pkg/...`、`staticcheck ./...` 均 exit code=0。
 - Linux：`go test -race ./...`；只有新增交互时才 `make smoke-chat`，并有正反向日志。Windows 不声称 PTY/race 通过。

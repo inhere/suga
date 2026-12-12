@@ -200,7 +200,7 @@
 宣布完成必须同时满足：
 
 - 文档 validator：
-  `python -I D:\work\inhere\runtime\idev-std-releases\0.26.1\plugins\inhere-dev-standards\skills\inhere-doc-workflow\scripts\validate_document.py --kind design docs/design/2026-10-17-preferred-tools-design.md`
+  `python -I <WORK>\runtime\idev-std-releases\0.26.1\plugins\inhere-dev-standards\skills\inhere-doc-workflow\scripts\validate_document.py --kind design docs/design/2026-10-17-preferred-tools-design.md`
   和对应 `--kind plan` 返回 exit code=0、`errors=[]`。
 - 容器：`gofmt -l $(git ls-files "*.go")` 无输出、`go vet ./...`、`go test -race ./...`、`make smoke-chat` 通过；PTY 正向和反向均有日志。
 - Windows 主机：`go build ./...`、`go vet ./...`、`gofmt -l $(git ls-files "*.go")`、`go test -count=1 ./internal/... ./pkg/...`、`staticcheck ./...` 均 exit code=0；输出无新告警。

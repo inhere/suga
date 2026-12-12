@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate commit `1a8331ed`；subject `docs/plans/2026-11-26-background-fork-plan.md`；document revision Draft 0.3（设计引用 Draft 0.5）
+- 目标: Git root `<WP>/inhere-tools/suga`；candidate commit `1a8331ed`；subject `docs/plans/2026-11-26-background-fork-plan.md`；document revision Draft 0.3（设计引用 Draft 0.5）
 - 修订版本: Draft 0.3（上一轮评审 `806af9b2` / Draft 0.2）
 - 评审者: 独立评审子 agent（Spec/Executability 轴），未参与计划编写与修订
 - 日期: 2026-11-26

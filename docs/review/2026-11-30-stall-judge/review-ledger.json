@@ -3,7 +3,7 @@
  "schema_version": "2.2.0",
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
-  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "git_root": "<WP>/inhere-tools/suga",
   "commit": "94056fcf8f0f2b6f72898edf830f45fb4cbfd6fc",
   "subject_path": "docs/design/2026-11-30-stall-judge-design.md",
   "document_revision": "0.2"
@@ -38,7 +38,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "ccc8d565ac4f8ae69af4c48d49e82e52982c37c1",
     "subject_path": "docs/design/2026-11-30-stall-judge-design.md",
     "document_revision": "0.1"
@@ -188,7 +188,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "ccc8d565ac4f8ae69af4c48d49e82e52982c37c1",
     "subject_path": "docs/design/2026-11-30-stall-judge-design.md",
     "document_revision": "0.1"
@@ -372,7 +372,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "94056fcf8f0f2b6f72898edf830f45fb4cbfd6fc",
     "subject_path": "docs/design/2026-11-30-stall-judge-design.md",
     "document_revision": "0.2"
@@ -458,7 +458,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "94056fcf8f0f2b6f72898edf830f45fb4cbfd6fc",
     "subject_path": "docs/design/2026-11-30-stall-judge-design.md",
     "document_revision": "0.2"

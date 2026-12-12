@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: suga 计划 `docs/plans/2026-11-28-origin-confirm-remember-plan.md`；Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate commit `6bf852a6`（工作树与 candidate 一致）；subject path 同上
+- 目标: suga 计划 `docs/plans/2026-11-28-origin-confirm-remember-plan.md`；Git root `<WP>/inhere-tools/suga`；candidate commit `6bf852a6`（工作树与 candidate 一致）；subject path 同上
 - 修订版本: Draft 0.1
 - 评审者: Standards/Governance 轴独立评审者（Claude 子 agent，未参与计划编写），REPORT_ONLY
 - 日期: 2026-11-28

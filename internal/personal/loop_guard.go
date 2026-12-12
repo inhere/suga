@@ -25,7 +25,7 @@ import (
 //     内失败 loopGuardRule3Fails 次。
 //   - R4 前缀相同反复失败：同工具、参数前缀相同（前 loopGuardPrefixChars 个字符）
 //     的调用连续失败 loopGuardRule4Fails 次，即“一直在改后缀猜参数”（会话
-//     sg_31nv13n28jb8：file_read 的 path 被追加自我叙述后重试 16 次）。
+//     sg_<id>：file_read 的 path 被追加自我叙述后重试 16 次）。
 //   - 编辑重置：一次成功的写入类工具调用（file_edit/file_write/file_remove）之后
 //     工作区变了，R1/R2/R4 的计数清零——改完再跑同一条命令是正常迭代，不是死循环。
 //     R3 的失败计数不重置：中间改了还失败，才是真正的死路。

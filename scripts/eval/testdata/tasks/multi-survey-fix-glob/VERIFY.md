@@ -6,7 +6,7 @@
 
 ```bash
 # 1) 期望值必须在该 ref 的 Go 文件里出现
-git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n '<期望值>' f1676ff -- '*.go'
+git --git-dir=<WP>/inhere-tools/suga/.git grep -n '<期望值>' f1676ff -- '*.go'
 ```
 
 要求：`*.go` 有命中、期望值不出现在提示词里、长度 ≥ 8 且不是常见英文单词。非 Go 文件命中仅作参考，不参与判定（计划只对 `multi-module-qa` 要求非 Go 无命中）。
@@ -23,7 +23,7 @@ git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n '<期�
 ### `searchStart`（turn 1，file_grep / file_find 解析 path 的入口）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n searchStart f1676ff -- '*.go'
+$ git --git-dir=<WP>/inhere-tools/suga/.git grep -n searchStart f1676ff -- '*.go'
 f1676ff:pkg/agentcore/tools/native/find.go:59:	start, err := searchStart(t.workspace, t.readRoots, call.Arguments)
 f1676ff:pkg/agentcore/tools/native/grep.go:77:	start, err := searchStart(t.workspace, t.readRoots, args)
 f1676ff:pkg/agentcore/tools/native/grep.go:170:// searchStart resolves the optional path argument (default: the workspace),
@@ -31,14 +31,14 @@ f1676ff:pkg/agentcore/tools/native/grep.go:172:func searchStart(workspace string
 ```
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n searchStart f1676ff -- . :!*.go
+$ git --git-dir=<WP>/inhere-tools/suga/.git grep -n searchStart f1676ff -- . :!*.go
 (no output，退出码 1：无命中)
 ```
 
 ### `walkWorkspace`（turn 1，两者共用的目录遍历）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n walkWorkspace f1676ff -- '*.go'
+$ git --git-dir=<WP>/inhere-tools/suga/.git grep -n walkWorkspace f1676ff -- '*.go'
 f1676ff:pkg/agentcore/tools/native/find.go:76:	walk, err := walkWorkspace(ctx, start.base, start.abs, noIgnore, func(_ *os.Root, rel string, d fs.DirEntry) error {
 f1676ff:pkg/agentcore/tools/native/grep.go:93:	walk, err := walkWorkspace(ctx, start.base, start.abs, noIgnore, func(root *os.Root, rel string, d fs.DirEntry) error {
 f1676ff:pkg/agentcore/tools/native/walk.go:32:// walkWorkspace visits the regular files under start (a path inside workspace)
@@ -46,14 +46,14 @@ f1676ff:pkg/agentcore/tools/native/walk.go:39:func walkWorkspace(ctx context.Con
 ```
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n walkWorkspace f1676ff -- . :!*.go
+$ git --git-dir=<WP>/inhere-tools/suga/.git grep -n walkWorkspace f1676ff -- . :!*.go
 (no output，退出码 1：无命中)
 ```
 
 ### `globMatch`（turn 2，共用的 glob 匹配函数）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n globMatch f1676ff -- '*.go'
+$ git --git-dir=<WP>/inhere-tools/suga/.git grep -n globMatch f1676ff -- '*.go'
 f1676ff:pkg/agentcore/tools/native/find.go:77:		if !globMatch(pattern, rel) {
 f1676ff:pkg/agentcore/tools/native/grep.go:94:		if glob != "" && !globMatch(glob, rel) {
 f1676ff:pkg/agentcore/tools/native/grep_test.go:151:		assert.Eq(t, tc.want, globMatch(tc.pattern, tc.rel), tc.pattern+" "+tc.rel)
@@ -62,14 +62,14 @@ f1676ff:pkg/agentcore/tools/native/walk.go:88:func globMatch(pattern, rel string
 ```
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n globMatch f1676ff -- . :!*.go
+$ git --git-dir=<WP>/inhere-tools/suga/.git grep -n globMatch f1676ff -- . :!*.go
 (no output，退出码 1：无命中)
 ```
 
 ### `matchSegments`（turn 2，按路径段递归匹配）
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n matchSegments f1676ff -- '*.go'
+$ git --git-dir=<WP>/inhere-tools/suga/.git grep -n matchSegments f1676ff -- '*.go'
 f1676ff:pkg/agentcore/tools/native/ignore.go:106:			if matchSegments(r.segs, segs[depth:]) {
 f1676ff:pkg/agentcore/tools/native/walk.go:94:	return matchSegments(strings.Split(pattern, "/"), strings.Split(rel, "/"))
 f1676ff:pkg/agentcore/tools/native/walk.go:97:func matchSegments(pat, segs []string) bool {
@@ -77,7 +77,7 @@ f1676ff:pkg/agentcore/tools/native/walk.go:101:				if matchSegments(pat[1:], seg
 ```
 
 ```text
-$ git --git-dir=D:/work/inhere/my-tools-dev/inhere-tools/suga/.git grep -n matchSegments f1676ff -- . :!*.go
+$ git --git-dir=<WP>/inhere-tools/suga/.git grep -n matchSegments f1676ff -- . :!*.go
 (no output，退出码 1：无命中)
 ```
 

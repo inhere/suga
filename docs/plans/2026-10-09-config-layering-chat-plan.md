@@ -73,7 +73,7 @@
 
 - workspace baseline（2026-10-09 规划时）：Git 根 `inhere-tools/suag`，分支 `main`，HEAD `4624e4c`，dirty 仅本计划与设计批准标注（本计划提交时一并提交）；无需保护的 untracked 文件。实施前再执行 `git status --short`，出现非本计划产生的 dirty 文件即 `Ownership Conflict`，停止。
 - 依赖：Go 1.25；新增 `github.com/gookit/cliui v0.5.3` 及其带入的 `gookit/color`、`xo/terminfo`（T12 引入）；不新增其他第三方依赖。
-- 环境：容器内 Go 跑 race；Windows 主机经 `gofer job run -p my-tools-dev -a exec --runner local --cwd inhere-tools/suag --sync -- go test ./...`。
+- 环境：容器内 Go 跑 race；Windows 主机经 `gofer job run -p <project> -a exec --runner local --cwd inhere-tools/suag --sync -- go test ./...`。
 - 测试隔离：现有 `TestMain`（app、personal、acpserver、cmd/suag）与 W1 新建的 wiring、hooks、chat、cli 包各有一个 `TestMain`，把 `SUAG_HOME` 设为临时目录并关闭 hooks；hooks 关闭开关在 T08 由 `SUAG_GOFER_HOOKS=off` 统一改为 `SUAG_HOOKS=off`；任何测试触及真实 `~/.suag` 立即停止。
 - W1 测试基线：开始前执行 `go test -list . ./... | grep '^Test' | sort > tmp/w1-tests-before.txt`，W1 结束后同样生成 after，两份名单必须一致（跨包移动不计差异）。
 - 预期路径（规划证据，非封闭白名单）：新增 `internal/{cli,wiring,output,chat,hooks}/`、`internal/platform/llm/claude_stream.go`、`internal/config/providers.go`；删除 `internal/app/`、`cmd/suag/observe_cmd.go`；修改 `cmd/suag/main.go`、`internal/config/*`、`internal/platform/llm/{claude.go,pool.go}`、`internal/personal/{runner.go,observe.go}`、`internal/acpserver/server.go`（注释）、文档与样例。

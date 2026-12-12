@@ -4,7 +4,7 @@
 > 日期：2026-10-18
 > 关联：`docs/research/2026-10-18-explore-compare.md`（探索方式 A/B）、`docs/research/2026-10-18-explore-efficiency.md`（基线与复测）
 > 用途：给后续「suga 只读探索」评测提供固定题目与标准答案；**本任务只出题，不运行评测**（评测下一步另派）
-> 仓库快照：相对工作空间根 `D:\work\inhere\my-tools-dev` 的路径，见 §1
+> 仓库快照：相对工作空间根 `<WP>` 的路径，见 §1
 
 ## 1. 快照、口径与判分约定
 
@@ -108,7 +108,7 @@
 
 ## 4. 附表（tmp-free，机器可读）
 
-`repo_dir` 相对工作空间根 `D:\work\inhere\my-tools-dev`；`提问` 可直接作为 `suga run --read-only -p "<提问>"` 的 prompt。
+`repo_dir` 相对工作空间根 `<WP>`；`提问` 可直接作为 `suga run --read-only -p "<提问>"` 的 prompt。
 
 ```tsv
 id	repo_dir	提问

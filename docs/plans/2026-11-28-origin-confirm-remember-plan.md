@@ -79,12 +79,12 @@ characterization：本设计改变行为（问句文案、片段长度），不�
 
 ## 前置检查与 fail-closed 条件
 
-- workspace baseline（2026-11-28，0.1 写作时）：Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；branch `main`；HEAD `112e8fcd`；`git status --short` 为空；`git worktree list` 只有主仓库；另一会话在 main 上提交 tracker（如 `suga-rj4h`），不碰。expected symbols：`ExternalOrigin`、`originSession`、`OriginHit`、`find`、`originSnippet`、`originSnippetBytes`、`normalizeOrigin`、`originGuard.Decide`、`originGuard.confirm`、`originConfirmedKey`、`ApprovalReport`、`ReportOriginJudge`。实施开始时重新记录 HEAD 与 status。
-- 进度跟踪：`gofer plan create --title "suga 外部来源确认记住实施" --project my-tools-dev --desc "仓库 inhere-tools/suga；计划 docs/plans/2026-11-28-origin-confirm-remember-plan.md"`，再 `gofer plan add-todo <plan-id> "T1 …" --cwd inhere-tools/suga --after prev` 建 T1–T4；每个执行者 job 挂到对应 todo。
-- worktree：主机 `gofer job run -p my-tools-dev -a exec --runner local --sync -- pwsh -File tmp/xhen-p1/wt-repo.ps1 -Repo inhere-tools/suga -Name ilko -Branch feat/origin-remember`。容器内不 `git worktree add/prune`。
+- workspace baseline（2026-11-28，0.1 写作时）：Git root `<WP>/inhere-tools/suga`；branch `main`；HEAD `112e8fcd`；`git status --short` 为空；`git worktree list` 只有主仓库；另一会话在 main 上提交 tracker（如 `suga-rj4h`），不碰。expected symbols：`ExternalOrigin`、`originSession`、`OriginHit`、`find`、`originSnippet`、`originSnippetBytes`、`normalizeOrigin`、`originGuard.Decide`、`originGuard.confirm`、`originConfirmedKey`、`ApprovalReport`、`ReportOriginJudge`。实施开始时重新记录 HEAD 与 status。
+- 进度跟踪：`gofer plan create --title "suga 外部来源确认记住实施" --project <project> --desc "仓库 inhere-tools/suga；计划 docs/plans/2026-11-28-origin-confirm-remember-plan.md"`，再 `gofer plan add-todo <plan-id> "T1 …" --cwd inhere-tools/suga --after prev` 建 T1–T4；每个执行者 job 挂到对应 todo。
+- worktree：主机 `gofer job run -p <project> -a exec --runner local --sync -- pwsh -File tmp/xhen-p1/wt-repo.ps1 -Repo inhere-tools/suga -Name ilko -Branch feat/origin-remember`。容器内不 `git worktree add/prune`。
 - 执行环境：
-  - T1：sonnet 子 agent 在容器内工作于 `/d/work/inhere/my-tools-dev/inhere-tools/suga/.worktrees/ilko`；git 命令只用单条前缀 `GIT_DIR=<主仓库>/.git/worktrees/ilko GIT_WORK_TREE=.`，不 export，不与测试同一命令；测试带 `-race`，`TMPDIR=/tmp/gofer-gotmp`。
-  - T2、T3：`gofer job run -p my-tools-dev -a suga --model <模型> --runner local --cwd inhere-tools/suga/.worktrees/ilko --timeout 5400 --sync`，Windows 主机，测试不带 `-race`。
+  - T1：sonnet 子 agent 在容器内工作于 `<WP>/inhere-tools/suga/.worktrees/ilko`；git 命令只用单条前缀 `GIT_DIR=<主仓库>/.git/worktrees/ilko GIT_WORK_TREE=.`，不 export，不与测试同一命令；测试带 `-race`，`TMPDIR=/tmp/gofer-gotmp`。
+  - T2、T3：`gofer job run -p <project> -a suga --model <模型> --runner local --cwd inhere-tools/suga/.worktrees/ilko --timeout 5400 --sync`，Windows 主机，测试不带 `-race`。
   - T4：我在容器（`-race`、Linux ptye2e、staticcheck）与主机（Windows 全量与 ConPTY）两边跑。
 - 任务书约束（每个任务都写）：只改本任务列出的文件；不删注释、不重排无关代码；不用 web_fetch；可改 go.mod/go.sum（预期不改）；遵守 GR104、GR108、GR109 与 `pkg/agentcore` 不依赖 `internal/*`；只暂存本任务文件，提交前核对 `git diff --cached --name-only`；禁用 `git stash`、`git reset`、`git checkout -- <他人路径>`；首个提交不晚于开始后 20 分钟；`--sync`，不起空等后台任务。断言用 `github.com/gookit/goutil/x/assert`，多用例 `t.Run`（SR2002）。
 - 反向验证写法：临时改动必须可编译，确认输出含对应断言失败且不含 `[build failed]`，恢复后写进提交说明。

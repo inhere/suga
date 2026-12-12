@@ -17,7 +17,7 @@ const windowsInvalidNameChars = `<>:"|?*`
 // checkPathChars returns an actionable error for a path this platform cannot
 // open, instead of leaving it to the OS.
 //
-// The reason for the pre-check (session sg_31nv13n28jb8): a model appended its
+// The reason for the pre-check (session sg_<id>): a model appended its
 // own commentary to a path ("login_test.go; why? Hmm tool sees weird.") and,
 // because the OS only answered "The filename, directory name, or volume label
 // syntax is incorrect", it retried 16 times with a new suffix each time. Naming

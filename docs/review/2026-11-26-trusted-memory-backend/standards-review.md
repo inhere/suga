@@ -4,7 +4,7 @@
 ## 评审目标与范围
 
 - 目标: suga 设计 `docs/design/2026-11-26-trusted-memory-backend-design.md`
-- 候选身份: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate commit `8639724b`；上轮 candidate `d5dc67ce`；subject path 同上
+- 候选身份: Git root `<WP>/inhere-tools/suga`；candidate commit `8639724b`；上轮 candidate `d5dc67ce`；subject path 同上
 - 修订版本: Draft 0.3
 - 评审轴: Standards/Governance（独立评审者，未参与本候选的撰写或修订）
 - 评审者: Claude（Standards/Governance 轴独立子 agent）

@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate commit `6f8e39e7`；subject `docs/plans/2026-11-26-trusted-memory-backend-plan.md`；document revision Draft 0.3（上一轮 `428f7d2c` / Draft 0.2）
+- 目标: Git root `<WP>/inhere-tools/suga`；candidate commit `6f8e39e7`；subject `docs/plans/2026-11-26-trusted-memory-backend-plan.md`；document revision Draft 0.3（上一轮 `428f7d2c` / Draft 0.2）
 - 修订版本: Draft 0.3
 - 评审者: Spec/Executability 轴的独立评审子 agent（Claude），未参与计划编写；REPORT_ONLY
 - 日期: 2026-11-26

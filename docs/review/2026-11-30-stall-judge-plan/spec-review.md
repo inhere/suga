@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标：Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate `8a968e79`；subject `docs/plans/2026-11-30-stall-judge-plan.md`（Draft 0.1，481 行）；依据设计 `docs/design/2026-11-30-stall-judge-design.md` Draft 0.3；issue `suga-anus`。
+- 目标：Git root `<WP>/inhere-tools/suga`；candidate `8a968e79`；subject `docs/plans/2026-11-30-stall-judge-plan.md`（Draft 0.1，481 行）；依据设计 `docs/design/2026-11-30-stall-judge-design.md` Draft 0.3；issue `suga-anus`。
 - 评审者：独立子 agent（Spec/Executability 轴，RIGOROUS，REPORT_ONLY）。没有参与设计或计划编写，没有读 standards 轴报告。
 - 日期：2026-11-30。
 - 排除项：

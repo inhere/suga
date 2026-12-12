@@ -137,7 +137,7 @@
 - 文件: 无新文件（主机脚本在 WP `tmp/suga-sd/`）。
 - 动作与命令:
   - 容器（运行目录 `.worktrees/sd`）：`TMPDIR=/tmp/sgotmp GOWORK=off go test -race -count=1 ./...`；`go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...`（输出须为空）；`go test -tags ptye2e -count=1 -timeout 60m ./test/ptye2e/`。
-  - 主机 Windows：`gofer job run -p my-tools-dev -a exec --runner local --sync --cwd inhere-tools/suga/.worktrees/sd -- cmd /c "go test -count=1 ./... && make smoke-go"`。
+  - 主机 Windows：`gofer job run -p <project> -a exec --runner local --sync --cwd inhere-tools/suga/.worktrees/sd -- cmd /c "go test -count=1 ./... && make smoke-go"`。
   - 真实 provider：在 `tmp/suga-sd/ws`（放只读 reviewer 定义）用主机构建的二进制 `suga run -p "请派发 reviewer 子 agent 读一下 README 并概括"`，再 `suga inspect trace --json` 核对子 agent 事件 attr `agent` 与工具表。
   - ACP：`python scripts/acpprobe/acp_probe.py --bin <构建> --cwd <同上 ws> --config-from %USERPROFILE%\.suga --prompt "请派发 reviewer 子 agent 读一下 README 并概括"`，核对 trace。
   - 主机合并 `feat/sd`：先提交 tracker；确认 `merge_rc=0`、`is_ancestor=0` 后再单独跑清理；核对 CHANGELOG 已发布小节与 tag v0.64.0 一致；`make install`。

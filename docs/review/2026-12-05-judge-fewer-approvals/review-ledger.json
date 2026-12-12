@@ -3,7 +3,7 @@
  "schema_version": "2.2.0",
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
-  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "git_root": "<WP>/inhere-tools/suga",
   "commit": "2a909bb625538b56084caff0cb057f643e7f3ed4",
   "subject_path": "docs/design/2026-12-05-judge-fewer-approvals-design.md",
   "document_revision": "0.2"
@@ -36,7 +36,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "d1d7f19c0c63e0b578d2d9ac5088bb467d7dab65",
     "subject_path": "docs/design/2026-12-05-judge-fewer-approvals-design.md",
     "document_revision": "0.1"
@@ -184,7 +184,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "d1d7f19c0c63e0b578d2d9ac5088bb467d7dab65",
     "subject_path": "docs/design/2026-12-05-judge-fewer-approvals-design.md",
     "document_revision": "0.1"
@@ -366,7 +366,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "2a909bb625538b56084caff0cb057f643e7f3ed4",
     "subject_path": "docs/design/2026-12-05-judge-fewer-approvals-design.md",
     "document_revision": "0.2"
@@ -466,7 +466,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "2a909bb625538b56084caff0cb057f643e7f3ed4",
     "subject_path": "docs/design/2026-12-05-judge-fewer-approvals-design.md",
     "document_revision": "0.2"

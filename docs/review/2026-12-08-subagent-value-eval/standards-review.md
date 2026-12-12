@@ -53,7 +53,7 @@
 
 证据：
 1. “评测运行器已解析父会话 trace 的 model 事件（`scripts/eval/trace.go:9-35`，`traceCall`…）”。核对 `trace.go`：现只有 `firstMainCall`（取首个非 compact 的 ok model 事件）和 `providerFaultMs`；没有逐事件、按回合或按工具事件的解析。方案的“按回合解析、`turn_context`、`agent_calls`”全是新增工作，事实节应只陈述“已有字段读法与 `uncached()` 口径”，不要写成已解析。
-2. “trace 的 `agent` 工具事件 attrs 含 `child_session_id`…事件带 `turn_id`（本期 T5 真实探测 `sg_gkohc7a2p1mo`）”。“T5”在本设计中没有定义（本仓库没有对应计划），该会话 ID 也没有可复核的落盘位置。仓库内能核实的只有 `internal/cli/subagent_test.go:171,414` 的 `child_session_id`。`model` 事件是否带 `turn_id`（`turn_context` 分回合所需）完全没有证据。
+2. “trace 的 `agent` 工具事件 attrs 含 `child_session_id`…事件带 `turn_id`（本期 T5 真实探测 `sg_<id>`）”。“T5”在本设计中没有定义（本仓库没有对应计划），该会话 ID 也没有可复核的落盘位置。仓库内能核实的只有 `internal/cli/subagent_test.go:171,414` 的 `child_session_id`。`model` 事件是否带 `turn_id`（`turn_context` 分回合所需）完全没有证据。
 3. “改模型请求类工作先 1 轮预跑查 trace 再完整评测并中途抽查（工作区约定）”：`workspace.md` 与 suga `AGENTS.md` 都没有这条，来源是个人记忆。
 
 改法：事实节改为“可核实事实（文件:行）”与“待计划阶段探测的假设”两栏；把 `turn_id`（含 model 事件）列入待探测项并指明落盘证据路径（例如放到 `docs/review/` 或设计附录）；“T5”删除或改成明确引用；第 3 条改标“用户/个人约定（记忆）”，或改引 SR1407“非平凡修改至少运行一个最小可执行检查”作为依据。

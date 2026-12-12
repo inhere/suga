@@ -51,7 +51,7 @@
 
 - `host_or_non_offline_action=REQUIRED`
 
-说明：唯一需要在主机上执行的动作，是经 `gofer job run -p my-tools-dev --runner local -a exec` 在 Windows 主机上运行只读的 `go test`。项目 key `my-tools-dev` 已通过 `gofer project list` 确认，修复批的回归也用过它。这属于工作区 CLAUDE.md 已约定的常规主机验证，不涉及发布、部署或外部消息。
+说明：唯一需要在主机上执行的动作，是经 `gofer job run -p <project> --runner local -a exec` 在 Windows 主机上运行只读的 `go test`。项目 key `<project>` 已通过 `gofer project list` 确认，修复批的回归也用过它。这属于工作区 CLAUDE.md 已约定的常规主机验证，不涉及发布、部署或外部消息。
 
 ## 输入与批准证据
 
@@ -318,7 +318,7 @@
 - 文件: 无新增（只修复回归中发现的问题，归类为 Corrective）。
 - 动作:
   - 容器内运行 `go vet ./...`、`GOOS=windows go vet ./...`、`GOOS=darwin go vet ./...`、`gofmt -l cmd internal pkg`、`go test -race -count=1 ./...`。
-  - Windows 主机运行 `gofer job run -p my-tools-dev -a exec --runner local --cwd inhere-tools/suag --sync -- go test -count=1 ./...`。
+  - Windows 主机运行 `gofer job run -p <project> -a exec --runner local --cwd inhere-tools/suag --sync -- go test -count=1 ./...`。
 - 验证: 以上命令的输出（记录 job id）。
 - 完成标准: 全部通过，对应完成定义第 8 条。
 - 依赖: T13。

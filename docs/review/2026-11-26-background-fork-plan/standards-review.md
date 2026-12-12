@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate commit `1a8331ed`；subject `docs/plans/2026-11-26-background-fork-plan.md`（连带设计 `docs/design/2026-11-26-background-fork-design.md`）；上轮 candidate `806af9b2`
+- 目标: Git root `<WP>/inhere-tools/suga`；candidate commit `1a8331ed`；subject `docs/plans/2026-11-26-background-fork-plan.md`（连带设计 `docs/design/2026-11-26-background-fork-design.md`）；上轮 candidate `806af9b2`
 - 修订版本: 计划 Draft 0.3；设计 Draft 0.5
 - 评审者: Standards/Governance 轴独立评审者（Claude 子 agent），计划评审第 3 轮（闭合确认，用户“hao6 Q6 选 A”授权），REPORT_ONLY
 - 日期: 2026-11-26

@@ -126,7 +126,7 @@ characterization：只新增行为，不声称等价，不做基线回放。交�
   - Git root `inhere-tools/suga`，branch `main`，HEAD `ecff877a`，`git status --short` 为空。
   - expected symbols：`maskedRangesOf`、`dropMasked`、`userRequestMessage`、`isFillerRequest`、`isInjectedItem`、`recentRequests`、`renderPackage`、`foldPreviousPackage`、`latestPlanModel`、`planSymbol`、`segmentReasonClear`、`NewLedger`、`Ledger.bind`、`Ledger.Search`、`LedgerSearcher`、`NewSessionSearchTool`、`ParseMemoryResult`。
   - 实施开始时重新记录 HEAD 与 status。
-- 进度跟踪：先 `gofer plan create --title "suga 会话时间线实施" --project my-tools-dev --desc "仓库 inhere-tools/suga；计划 docs/plans/2026-11-30-session-timeline-plan.md"`，再用 `add-todo … --cwd inhere-tools/suga --after prev` 建 T1–T4。
+- 进度跟踪：先 `gofer plan create --title "suga 会话时间线实施" --project <project> --desc "仓库 inhere-tools/suga；计划 docs/plans/2026-11-30-session-timeline-plan.md"`，再用 `add-todo … --cwd inhere-tools/suga --after prev` 建 T1–T4。
 - worktree：在主机用 gofer exec job 直接执行 `git -C inhere-tools/suga worktree add .worktrees/g6t1 -b feat/session-timeline main`，保留完整输出，再用 `git worktree list` 核对。容器内不执行 `git worktree add/prune`。
 - 执行环境：T1–T3 由 sonnet 子 agent 在容器内的 `.worktrees/g6t1` 中依次完成。
   - git 命令只用单条前缀 `GIT_DIR=<主仓库>/.git/worktrees/g6t1 GIT_WORK_TREE=.`，不 export，也不和测试放在同一条命令里。

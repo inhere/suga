@@ -104,7 +104,7 @@
 - 进度：先建 gofer plan，再用 `add-todo … --cwd inhere-tools/suga --after prev` 建 T1–T6：
 
   ```text
-  gofer plan create --title "suga go 链与判定小修" --project my-tools-dev --desc "仓库 inhere-tools/suga；计划 docs/plans/2026-12-01-go-chain-plan.md"
+  gofer plan create --title "suga go 链与判定小修" --project <project> --desc "仓库 inhere-tools/suga；计划 docs/plans/2026-12-01-go-chain-plan.md"
   ```
 - worktree：主机 gofer exec job 执行 `git -C inhere-tools/suga worktree add .worktrees/gochain -b feat/go-chain main`，保留完整输出，再 `git worktree list` 核对。容器内不执行 `git worktree add/prune`。
 - 执行环境：T1–T5 由 sonnet 子 agent 在容器内的 `.worktrees/gochain` 依次完成，T6 由我做。

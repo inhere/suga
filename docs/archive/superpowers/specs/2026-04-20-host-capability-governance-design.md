@@ -83,7 +83,7 @@ MCP 在系统内应被建模为一种 `ToolProvider` 来源。
 
 ### 2.4 Skill 是 capability recipe，不是 executable primitive
 
-这里的 skill，指类似 [skill-creator](C:/Users/inhere/.agents/skills/skill-creator/SKILL.md) 这类 `SKILL.md` 能力包。
+这里的 skill，指类似 [skill-creator](C:/Users/<user>/.agents/skills/skill-creator/SKILL.md) 这类 `SKILL.md` 能力包。
 
 skill 的本质是：
 

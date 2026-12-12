@@ -69,7 +69,7 @@
 
 - Workspace baseline：开工时（建 worktree 前）记录主仓库分支、HEAD、`git status --short` 与 `git worktree list`，写入 plan todo 评论；要求 HEAD 包含本计划批准提交，主仓库无本计划以外的未提交改动；其他 worktree 不属于本计划（PM2-2）。
 - 开工：主机 job `tmp/suga-nb/mkwt.ps1 -Name ad -Branch feat/ad -Base main` 建 `inhere-tools/suga/.worktrees/ad`；容器内不建、不 prune worktree。
-- 执行：任务顺序在 `.worktrees/ad`、分支 `feat/ad` 上做。容器内 git 用 `git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git/worktrees/ad --work-tree=. <子命令>`；Go 测试带 `TMPDIR=/tmp/sgotmp GOWORK=off`。
+- 执行：任务顺序在 `.worktrees/ad`、分支 `feat/ad` 上做。容器内 git 用 `git --git-dir=<WP>/inhere-tools/suga/.git/worktrees/ad --work-tree=. <子命令>`；Go 测试带 `TMPDIR=/tmp/sgotmp GOWORK=off`。
 - 任务书约束：`github.com/gookit/goutil/x/assert`、`t.Run`；关键逻辑加注释；单文件 ≤1000 行；禁止删注释与无关重排；只提交自己的文件；同步等待；Meta 写入与定义加载错误一律返回，不用 `_ =` 丢弃（GR109）。所有验证命令在 `inhere-tools/suga/.worktrees/ad` 目录下运行。
 - `internal/wiring/runtime.go`（993 行）改动行清单，上限 996 行：① `Options` 加 `Agent AgentOptions` 一行；② `:641` 改为 `removeDisabledTools(reg, opts.Agent.Tools)`（同行改写），这是主会话唯一的白名单终点（两种构建与两条 MCP 路径都在它之前注册进 `capabilities.Registry`）；`runtime_build.go:326` 与 `tools_disabled.go:50` 的调用传 `nil`（该处没有 `opts`，且 `:641` 会再过滤，P2-2）；④ `:568` 的 `subAgents` 字面量在现有行尾同行追加 `agentTools: opts.Agent.Tools,`（不增行，P2-3）；③ `:684` 与 `:852` 两处各加 `AgentPrompt: opts.Agent.Prompt,` 一行。合计 993+1+2=996。超出时先做一个纯移动提交：把 `bindFileReadImage`、`forgetRestoredFiles`、`mergeTaintTools`（`:949-993`）移到 `runtime_helpers.go`，现有测试全绿为 characterization。`internal/cli/run.go`（702 行）净增 ≤15 行，其余放新文件。
 - fail-closed：需要改 `pkg/agentcore`、新增放宽能力的路径、或某处只读效果与 `--read-only` 无法等价 → 停止回到计划评审。
@@ -131,7 +131,7 @@
 ### T6 全量验证、合并、安装
 
 - 文件: 无新文件（合并提交、tracker）
-- 动作: 容器 `go test -race ./...`、`GOWORK=off go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...`、`make smoke-go`；主机 Windows（gofer exec job）`go test ./...` 与 `make smoke-go`；主机以 `-F D:\work\inhere\my-tools-dev\tmp\suga-ad\merge-msg.txt` 合并 `feat/ad` 到 main，检查 `is_ancestor=0`；容器内以 `T=$(git describe --tags --abbrev=0 main)` 取最新 tag，`diff <(git show $T:CHANGELOG.md | sed -n "/## \[${T#v}\]/,\$p") <(sed -n "/## \[${T#v}\]/,\$p" CHANGELOG.md)` 无输出；主机 `make install`；主机删除 `.worktrees/ad` 与分支 `feat/ad`（授权见上）；更新 plan todo 与 issue `suga-fuqg`。
+- 动作: 容器 `go test -race ./...`、`GOWORK=off go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...`、`make smoke-go`；主机 Windows（gofer exec job）`go test ./...` 与 `make smoke-go`；主机以 `-F <WP>\tmp\suga-ad\merge-msg.txt` 合并 `feat/ad` 到 main，检查 `is_ancestor=0`；容器内以 `T=$(git describe --tags --abbrev=0 main)` 取最新 tag，`diff <(git show $T:CHANGELOG.md | sed -n "/## \[${T#v}\]/,\$p") <(sed -n "/## \[${T#v}\]/,\$p" CHANGELOG.md)` 无输出；主机 `make install`；主机删除 `.worktrees/ad` 与分支 `feat/ad`（授权见上）；更新 plan todo 与 issue `suga-fuqg`。
 - 验证: 各命令退出码 0；`git merge-base --is-ancestor feat/ad main` 为真；主机 `suga version` 显示新提交；`suga agent ls` 在主机可运行。
 - 完成标准: main 含本功能，主机已安装；未 push、未发版。
 - 依赖: T1–T5

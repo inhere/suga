@@ -26,11 +26,11 @@
 
 ## 范围、排除项与授权
 
-运行目录：Git root `inhere-tools/suag`（容器路径 `/d/work/inhere/my-tools-dev/inhere-tools/suag`）；`AC = pkg/agentcore`。
+运行目录：Git root `inhere-tools/suag`（容器路径 `<WP>/inhere-tools/suag`）；`AC = pkg/agentcore`。
 
 范围：设计 0.3「范围」所列目录与文件。排除：设计非目标（独立 module、会话策略下沉、删除 resume/authority/Artifact、改历史设计/计划文档、重写 personal、旧数据兼容）。
 
-授权：本计划批准即授权按任务本地原子提交（SR1211），以及下列验证动作：经 `gofer job run -p my-tools-dev -a exec --runner local --cwd inhere-tools/suag --sync` 在主机跑 `go test ./...` 与 `make install`，经 `gofer job run --runner server -p my-tools-dev -a suag --no-fallback --max-tokens 50k --cwd inhere-tools/suag --sync` 用已配置 provider 跑一次真实回归（少量 token；gofer 的 suag 模板已带 `--allow-write`），以及主机只读的 `suag version`、`suag trace <session>` 核对。`make install` 会替换主机正在使用的 `suag.exe`：安装前记录 `suag version`，回滚方式为按记录的上一个提交重新 `make install`（或恢复 `suag.exe.old`）。push、发版不在授权内。
+授权：本计划批准即授权按任务本地原子提交（SR1211），以及下列验证动作：经 `gofer job run -p <project> -a exec --runner local --cwd inhere-tools/suag --sync` 在主机跑 `go test ./...` 与 `make install`，经 `gofer job run --runner server -p <project> -a suag --no-fallback --max-tokens 50k --cwd inhere-tools/suag --sync` 用已配置 provider 跑一次真实回归（少量 token；gofer 的 suag 模板已带 `--allow-write`），以及主机只读的 `suag version`、`suag trace <session>` 核对。`make install` 会替换主机正在使用的 `suag.exe`：安装前记录 `suag version`，回滚方式为按记录的上一个提交重新 `make install`（或恢复 `suag.exe.old`）。push、发版不在授权内。
 
 - `host_or_non_offline_action=REQUIRED`
 
@@ -245,7 +245,7 @@
 
 - 文件: 无
 - 动作: 全量测试与冒烟；主机测试与安装；真实回归；推送前 CI 由用户另行决定。
-- 验证: `go test -race ./...`；`go vet ./...`；`make smoke-chat`；主机 `gofer job run -p my-tools-dev -a exec --runner local --cwd inhere-tools/suag --sync -- go test ./...`；安装前记录主机 `suag version`，再 `-- make install`，安装后 `suag version` 的 commit 须等于 HEAD；`gofer job run --runner server -p my-tools-dev -a suag --no-fallback --max-tokens 50k --cwd inhere-tools/suag --sync --prompt '用 file_grep 找到 DefaultShellTimeout 的定义并用 shell_exec 运行 go version'`，主机 `suag trace <session>` 核对 file_grep 与 shell_exec 均被调用且成功。
+- 验证: `go test -race ./...`；`go vet ./...`；`make smoke-chat`；主机 `gofer job run -p <project> -a exec --runner local --cwd inhere-tools/suag --sync -- go test ./...`；安装前记录主机 `suag version`，再 `-- make install`，安装后 `suag version` 的 commit 须等于 HEAD；`gofer job run --runner server -p <project> -a suag --no-fallback --max-tokens 50k --cwd inhere-tools/suag --sync --prompt '用 file_grep 找到 DefaultShellTimeout 的定义并用 shell_exec 运行 go version'`，主机 `suag trace <session>` 核对 file_grep 与 shell_exec 均被调用且成功。
 - 完成标准: 全部通过；真实运行工具调用正常。
 - 依赖: T17
 

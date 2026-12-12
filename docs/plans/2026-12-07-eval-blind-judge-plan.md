@@ -63,9 +63,9 @@
 
 ## 前置检查与 fail-closed 条件
 
-- Workspace baseline（2026-12-07）：Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`，main 包含本计划提交 `4d6a5bec`；`git status` 只允许 `.gofer/tracker/issues.jsonl`。
+- Workspace baseline（2026-12-07）：Git root `<WP>/inhere-tools/suga`，main 包含本计划提交 `4d6a5bec`；`git status` 只允许 `.gofer/tracker/issues.jsonl`。
 - 开工：主机 job 运行 `tmp/suga-nb/mkwt.ps1 -Name bj -Branch feat/bj` 建 worktree `.worktrees/bj`（容器内不建、不 prune worktree）。
-- 执行方式：T1–T4 顺序在 `.worktrees/bj`、分支 `feat/bj` 上做，同一时刻一个执行者。容器内 git 用 `git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git/worktrees/bj --work-tree=. <子命令>`，不 export `GIT_DIR`/`GIT_WORK_TREE`。
+- 执行方式：T1–T4 顺序在 `.worktrees/bj`、分支 `feat/bj` 上做，同一时刻一个执行者。容器内 git 用 `git --git-dir=<WP>/inhere-tools/suga/.git/worktrees/bj --work-tree=. <子命令>`，不 export `GIT_DIR`/`GIT_WORK_TREE`。
 - 验证命令运行目录为 `inhere-tools/suga/.worktrees/bj`，Go 测试带 `TMPDIR=/tmp/sgotmp GOWORK=off`。
 - 任务书必带约束：`github.com/gookit/goutil/x/assert` 断言、同一方法多用例用 `t.Run`；关键逻辑加注释；单文件 ≤1000 行；不删无关注释、不重排无关代码；不用 web_fetch；测试不调真实模型。
 - fail-closed：

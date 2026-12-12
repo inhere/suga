@@ -502,7 +502,7 @@ prompt 总量已含它们）、耗时。
 
 ### 真实数据的两组结论
 
-2026-10-25 用主机上已有的结果（`D:/work/inhere/my-tools-dev/inhere-tools/suga/tmp/eval/`，全程只读）跑 `compare`：
+2026-10-25 用主机上已有的结果（`<WP>/inhere-tools/suga/tmp/eval/`，全程只读）跑 `compare`：
 
 | 对比 | 结论 | 关键数字 |
 |---|---|---|
@@ -525,12 +525,12 @@ prompt 总量已含它们）、耗时。
 
 ```bash
 go run ./scripts/eval --agent claude --claude-args "--effort high" --task repo-t9-schedule --repeat 3 \
-  --out D:/work/inhere/tmp/suga-eval/<run>
+  --out <WORK>/tmp/suga-eval/<run>
 ```
 
 - 运行 `claude -p <prompt> --output-format stream-json --verbose --dangerously-skip-permissions --strict-mcp-config`，多轮任务从第二轮起加 `--continue`；`--model` 原样传给 claude，`--claude-args` 放在 prompt 之前。
 - 隔离：`CLAUDE_CONFIG_DIR=<out>/<task>/claude-home`，其中的 settings.json 只取 `--claude-config-from`（默认 `~/.claude`）settings.json 的 `env`（网关地址、令牌、模型映射），另加 `disableAllHooks`，所以用户的 hooks、skills、agents、插件、记忆与会话都不进入评测；不加载 MCP；关闭自动更新、非必要流量与 auto memory。settings.json 含令牌，权限 0600，运行结束即删除。
-- **工作区必须在任何含 CLAUDE.md / AGENTS.md 的目录之外**：Claude Code 从工作目录一直向上读这些文件（越过工作区自己的 git 根，AGENTS.md 由内置插件读取），在 WP 里运行会把 WP 与 suga 仓库的说明带进去（实测确认；omp 与 suga 在 git 根停止，不受影响）。上层有这类文件时该任务直接报错，`--out` 改到外面，如 `D:/work/inhere/tmp/suga-eval/...`。
+- **工作区必须在任何含 CLAUDE.md / AGENTS.md 的目录之外**：Claude Code 从工作目录一直向上读这些文件（越过工作区自己的 git 根，AGENTS.md 由内置插件读取），在 WP 里运行会把 WP 与 suga 仓库的说明带进去（实测确认；omp 与 suga 在 git 根停止，不受影响）。上层有这类文件时该任务直接报错，`--out` 改到外面，如 `<WORK>/tmp/suga-eval/...`。
 - 统计：模型调用按 assistant 事件的 `message.id` 去重（一次响应可拆成多条事件），工具调用数 tool_use 块；token 取每轮 result 事件的 `modelUsage` 之和（含子 agent），经网关时逐条消息的 usage 为 0，因此 FIRST 列为空。原始事件流存为 `<out>/<task>/claude-events.jsonl`。`total_cost_usd` 是 claude 按 Claude 价目的估算，经网关换了模型时无意义。
 
 ## first_call_uncached

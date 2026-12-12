@@ -3,7 +3,7 @@
  "schema_version": "2.1.0",
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
-  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "git_root": "<WP>/inhere-tools/suga",
   "commit": "58dbf9df0b7706198a0758c0cf97d4f46ddb0850",
   "subject_path": "docs/design/2026-11-26-background-fork-design.md",
   "document_revision": "0.3"
@@ -35,7 +35,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "dd7b5fd84fdba50322368088c176ec92ed9d563d",
     "subject_path": "docs/design/2026-11-26-background-fork-design.md",
     "document_revision": "0.2"
@@ -117,7 +117,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "dd7b5fd84fdba50322368088c176ec92ed9d563d",
     "subject_path": "docs/design/2026-11-26-background-fork-design.md",
     "document_revision": "0.2"
@@ -275,7 +275,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "58dbf9df0b7706198a0758c0cf97d4f46ddb0850",
     "subject_path": "docs/design/2026-11-26-background-fork-design.md",
     "document_revision": "0.3"
@@ -365,7 +365,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "58dbf9df0b7706198a0758c0cf97d4f46ddb0850",
     "subject_path": "docs/design/2026-11-26-background-fork-design.md",
     "document_revision": "0.3"

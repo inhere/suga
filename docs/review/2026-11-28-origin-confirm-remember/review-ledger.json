@@ -3,7 +3,7 @@
  "schema_version": "2.2.0",
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
-  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "git_root": "<WP>/inhere-tools/suga",
   "commit": "7e75b6a9c5f42ce2525bad3b59b318911242afc3",
   "subject_path": "docs/design/2026-11-28-origin-confirm-remember-design.md",
   "document_revision": "0.3"
@@ -36,7 +36,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "146ac624d4353936aa22f7aa1fbe8bd8702c64b3",
     "subject_path": "docs/design/2026-11-28-origin-confirm-remember-design.md",
     "document_revision": "0.1"
@@ -145,7 +145,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "146ac624d4353936aa22f7aa1fbe8bd8702c64b3",
     "subject_path": "docs/design/2026-11-28-origin-confirm-remember-design.md",
     "document_revision": "0.1"
@@ -254,7 +254,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "0c2f444c5e1c6d51144487bdd0a8c93aeb2b7729",
     "subject_path": "docs/design/2026-11-28-origin-confirm-remember-design.md",
     "document_revision": "0.2"
@@ -355,7 +355,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "0c2f444c5e1c6d51144487bdd0a8c93aeb2b7729",
     "subject_path": "docs/design/2026-11-28-origin-confirm-remember-design.md",
     "document_revision": "0.2"
@@ -429,7 +429,7 @@
   {
    "round": 3,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "7e75b6a9c5f42ce2525bad3b59b318911242afc3",
     "subject_path": "docs/design/2026-11-28-origin-confirm-remember-design.md",
     "document_revision": "0.3"
@@ -503,7 +503,7 @@
   {
    "round": 3,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "7e75b6a9c5f42ce2525bad3b59b318911242afc3",
     "subject_path": "docs/design/2026-11-28-origin-confirm-remember-design.md",
     "document_revision": "0.3"

@@ -77,12 +77,12 @@ characterization：改变行为，不声称等价，不做基线回放。未传 
 
 ## 前置检查与 fail-closed 条件
 
-- workspace baseline（0.1 写作时）：Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；branch `main`；HEAD `e73a8eda`；`git status --short` 为空；`git worktree list` 只有主仓库。expected symbols：`AgentTool.Schema`、`Execute`、`AgentRequest`、`AgentReport`、`agentResult`、`agentFooter`、`startAgentTask`、`subAgents.assemble`、`subAgents.build`、`RunAgent`、`configuredModelOptions`、`agentAttrKeys`、`agentTraceParts`、`chatTaskLine`、`loadManifest`。实施开始时重新记录 HEAD 与 status。
-- 进度跟踪：`gofer plan create --title "suga 子 agent 指定模型实施" --project my-tools-dev --desc "仓库 inhere-tools/suga；计划 docs/plans/2026-11-29-agent-model-param-plan.md"`，再 `gofer plan add-todo <plan-id> "T1 …" --cwd inhere-tools/suga --after prev` 建 T1–T3；执行者 job 挂到对应 todo。
-- worktree：主机 `gofer job run -p my-tools-dev -a exec --runner local --sync -- pwsh -File tmp/xhen-p1/wt-repo.ps1 -Repo inhere-tools/suga -Name kdv1 -Branch feat/agent-model-param`。容器内不 `git worktree add/prune`。
+- workspace baseline（0.1 写作时）：Git root `<WP>/inhere-tools/suga`；branch `main`；HEAD `e73a8eda`；`git status --short` 为空；`git worktree list` 只有主仓库。expected symbols：`AgentTool.Schema`、`Execute`、`AgentRequest`、`AgentReport`、`agentResult`、`agentFooter`、`startAgentTask`、`subAgents.assemble`、`subAgents.build`、`RunAgent`、`configuredModelOptions`、`agentAttrKeys`、`agentTraceParts`、`chatTaskLine`、`loadManifest`。实施开始时重新记录 HEAD 与 status。
+- 进度跟踪：`gofer plan create --title "suga 子 agent 指定模型实施" --project <project> --desc "仓库 inhere-tools/suga；计划 docs/plans/2026-11-29-agent-model-param-plan.md"`，再 `gofer plan add-todo <plan-id> "T1 …" --cwd inhere-tools/suga --after prev` 建 T1–T3；执行者 job 挂到对应 todo。
+- worktree：主机 `gofer job run -p <project> -a exec --runner local --sync -- pwsh -File tmp/xhen-p1/wt-repo.ps1 -Repo inhere-tools/suga -Name kdv1 -Branch feat/agent-model-param`。容器内不 `git worktree add/prune`。
 - 执行环境：
   - T1：sonnet 子 agent 在容器内工作于 `.worktrees/kdv1`；git 命令只用单条前缀 `GIT_DIR=<主仓库>/.git/worktrees/kdv1 GIT_WORK_TREE=.`，不 export，不与测试同一命令；测试带 `-race`，`TMPDIR=/tmp/gofer-gotmp`。
-  - T2：`gofer job run -p my-tools-dev -a suga --model opencode-go/deepseek-v4.1-flash --runner local --cwd inhere-tools/suga/.worktrees/kdv1 --timeout 5400 --sync`，Windows 主机，测试不带 `-race`。
+  - T2：`gofer job run -p <project> -a suga --model opencode-go/deepseek-v4.1-flash --runner local --cwd inhere-tools/suga/.worktrees/kdv1 --timeout 5400 --sync`，Windows 主机，测试不带 `-race`。
 - 任务书约束（每个任务都写）：只改本任务文件；不删注释、不重排无关代码；不用 web_fetch；可改 go.mod/go.sum（预期不改）；遵守 GR104、GR108、GR109 与 `pkg/agentcore` 不依赖 `internal/*`；只暂存本任务文件，提交前核对 `git diff --cached --name-only`；禁用 `git stash`、`git reset`、`git checkout -- <他人路径>`；首个提交不晚于开始后 20 分钟；`--sync`，不起空等后台任务。断言用 `github.com/gookit/goutil/x/assert`，多用例 `t.Run`（SR2002）。
 - 反向验证写法：临时改动必须可编译，输出含对应断言失败且不含 `[build failed]`，恢复后写进提交说明。
 - fail-closed：`go build ./...`、focused 测试或反向验证不符预期即停止，按实施发现四类记录；遇到他人改动停止。不新增第三方依赖。
@@ -132,7 +132,7 @@ characterization：改变行为，不声称等价，不做基线回放。未传 
   - 主机 Windows（gofer exec job，只写 `tmp/`）：worktree 根 `go test ./...`。
   - 复核 R1–R10（含 R4b）：抽查提交说明里的失败输出，亲自重跑 R4 与 R10。
   - 真实复现：不做（UNVERIFIED_REAL_ENV）。provider 协议路径不变（子 Runner 仍经 `buildMainProviderWithEstimate`），跨 provider 的端点、凭据与模型字段由 T1 ⑥⑦ 与 T2 GR110 接线测试覆盖。裸 fallback 不改绑由 ⑦/R4 单测覆盖，不做端到端（需要注入故障）：`assemble` 把 `childModels` 返回的 `rs.models` 整体交给 provider 与价格构建，重解析只可能发生在 `childModels`。
-  - 合并前核对（fail-closed）：主机 job `git -C inhere-tools/suga branch --show-current` 为 `main`、`status --short` 为空，记录合并前 `rev-parse HEAD`；不用 `host-merge.ps1`（吞 git 报错，memory `host-merge-script-silent-fail`），主机 job 直接 `git -C inhere-tools/suga -c user.name=inhere -c user.email=in.798@qq.com merge --no-ff -F D:/work/inhere/my-tools-dev/tmp/suga-kdv1/merge-msg.txt feat/agent-model-param`，`-F` 用绝对路径（`git -C` 改变相对路径基准），保留完整输出，再 `merge-base --is-ancestor feat/agent-model-param main` 退出码 0。
+  - 合并前核对（fail-closed）：主机 job `git -C inhere-tools/suga branch --show-current` 为 `main`、`status --short` 为空，记录合并前 `rev-parse HEAD`；不用 `host-merge.ps1`（吞 git 报错，memory `host-merge-script-silent-fail`），主机 job 直接 `git -C inhere-tools/suga -c user.name=inhere -c user.email=in.798@qq.com merge --no-ff -F <WP>/tmp/suga-kdv1/merge-msg.txt feat/agent-model-param`，`-F` 用绝对路径（`git -C` 改变相对路径基准），保留完整输出，再 `merge-base --is-ancestor feat/agent-model-param main` 退出码 0。
 - 验证: 以上命令全部通过。
 - 完成标准: 全绿并合并到本地 main；issue `suga-kdv1` 评论附验证结果，并写明“未经真实模型验证（UNVERIFIED_REAL_ENV：协议路径不变，由接线测试覆盖）”。
 - 依赖: T2。

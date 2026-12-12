@@ -64,7 +64,7 @@
 
 - Workspace baseline（2026-12-07）：main 包含本计划 0.1 提交 `731f7250`；`git status` 只有 tracker 与用户自己的无关改动。
 - 开工：主机 job 运行 `tmp/suga-nb/mkwt.ps1 -Name jv -Branch feat/jv -Base main` 建 worktree `inhere-tools/suga/.worktrees/jv`；容器内不建、不 prune worktree。
-- 执行：所有任务顺序在 `.worktrees/jv`、分支 `feat/jv` 上做，同一时刻一个执行者。容器内 git 用 `git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git/worktrees/jv --work-tree=. <子命令>`（不 export `GIT_DIR`/`GIT_WORK_TREE`）；Go 测试带 `TMPDIR=/tmp/sgotmp GOWORK=off`；下文命令的运行目录均为该 worktree。
+- 执行：所有任务顺序在 `.worktrees/jv`、分支 `feat/jv` 上做，同一时刻一个执行者。容器内 git 用 `git --git-dir=<WP>/inhere-tools/suga/.git/worktrees/jv --work-tree=. <子命令>`（不 export `GIT_DIR`/`GIT_WORK_TREE`）；Go 测试带 `TMPDIR=/tmp/sgotmp GOWORK=off`；下文命令的运行目录均为该 worktree。
 - 任务书约束：`github.com/gookit/goutil/x/assert` 断言、同一方法多用例用 `t.Run`；关键逻辑加注释；单文件 ≤1000 行（`internal/chat/chat.go` 现 962 行，只加一行字段赋值；`internal/personal/runner.go` 现 999 行，不得加行）；禁止删注释与无关重排；只提交自己的文件；同步等待，不起后台空等。
 - fail-closed：
   - 需要改 `pkg/agentcore` 的任何代码，或改确认门/判断结论 → Semantic Amendment，停止回到计划评审。

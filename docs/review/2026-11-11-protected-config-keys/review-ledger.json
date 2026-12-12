@@ -3,7 +3,7 @@
  "schema_version": "2.1.0",
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
-  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "git_root": "<WP>/inhere-tools/suga",
   "commit": "6ea0178466b92313c7ef3dc2d7b8649a56100902",
   "subject_path": "docs/design/2026-11-11-protected-config-keys-design.md",
   "document_revision": "0.7"
@@ -39,7 +39,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "5095088921667f6c7f9f109c48510e5b395eacad",
     "subject_path": "docs/design/2026-11-11-protected-config-keys-design.md",
     "document_revision": "0.2"
@@ -172,7 +172,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "5095088921667f6c7f9f109c48510e5b395eacad",
     "subject_path": "docs/design/2026-11-11-protected-config-keys-design.md",
     "document_revision": "0.2"
@@ -305,7 +305,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "a08457674817632068a03ef69fcbb8e502ac5bbb",
     "subject_path": "docs/design/2026-11-11-protected-config-keys-design.md",
     "document_revision": "0.3"
@@ -423,7 +423,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "a08457674817632068a03ef69fcbb8e502ac5bbb",
     "subject_path": "docs/design/2026-11-11-protected-config-keys-design.md",
     "document_revision": "0.3"
@@ -564,7 +564,7 @@
   {
    "round": 3,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "4a67c13c65546f3292a6408245ce39e1caf9be84",
     "subject_path": "docs/design/2026-11-11-protected-config-keys-design.md",
     "document_revision": "0.4"
@@ -670,7 +670,7 @@
   {
    "round": 3,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "4a67c13c65546f3292a6408245ce39e1caf9be84",
     "subject_path": "docs/design/2026-11-11-protected-config-keys-design.md",
     "document_revision": "0.4"
@@ -820,7 +820,7 @@
   {
    "round": 4,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "c5b77adcdfeb8be6c051c5a968419f96253be3e2",
     "subject_path": "docs/design/2026-11-11-protected-config-keys-design.md",
     "document_revision": "0.5"
@@ -930,7 +930,7 @@
   {
    "round": 4,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "c5b77adcdfeb8be6c051c5a968419f96253be3e2",
     "subject_path": "docs/design/2026-11-11-protected-config-keys-design.md",
     "document_revision": "0.5"
@@ -1044,7 +1044,7 @@
   {
    "round": 5,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "1832e4652d8a9104284910cf0f428f1da27c0cb5",
     "subject_path": "docs/design/2026-11-11-protected-config-keys-design.md",
     "document_revision": "0.6"
@@ -1126,7 +1126,7 @@
   {
    "round": 5,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "1832e4652d8a9104284910cf0f428f1da27c0cb5",
     "subject_path": "docs/design/2026-11-11-protected-config-keys-design.md",
     "document_revision": "0.6"
@@ -1232,7 +1232,7 @@
   {
    "round": 6,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "6ea0178466b92313c7ef3dc2d7b8649a56100902",
     "subject_path": "docs/design/2026-11-11-protected-config-keys-design.md",
     "document_revision": "0.7"
@@ -1314,7 +1314,7 @@
   {
    "round": 6,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "6ea0178466b92313c7ef3dc2d7b8649a56100902",
     "subject_path": "docs/design/2026-11-11-protected-config-keys-design.md",
     "document_revision": "0.7"

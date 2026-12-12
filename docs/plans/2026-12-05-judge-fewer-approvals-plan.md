@@ -68,11 +68,11 @@
 
 ## 前置检查与 fail-closed 条件
 
-- Workspace baseline（2026-12-05）：Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`，main HEAD 为本计划提交，`git status` 仅 `.gofer/tracker/issues.jsonl`（tracker，随功能提交）；`feat/nf` 在 `.worktrees/nf`（T2 已提交，工作区干净）。
+- Workspace baseline（2026-12-05）：Git root `<WP>/inhere-tools/suga`，main HEAD 为本计划提交，`git status` 仅 `.gofer/tracker/issues.jsonl`（tracker，随功能提交）；`feat/nf` 在 `.worktrees/nf`（T2 已提交，工作区干净）。
 - 开工：主机 job 运行 `tmp/suga-nb/mkwt.ps1 -Name jf -Branch feat/jf -Base feat/nf` 建 worktree `.worktrees/jf`（容器内不建 worktree）。
 - 执行方式：所有任务**顺序**在同一个 worktree `.worktrees/jf`、同一分支 `feat/jf` 上做，同一时刻只有一个执行者，避免共用 index。
-  - 容器内的 git 命令用参数而不是环境变量：`git --git-dir=/d/work/inhere/my-tools-dev/inhere-tools/suga/.git/worktrees/jf --work-tree=. <子命令>`（在 worktree 目录下运行；容器内直接 `git` 会因 `.git` 指向 `D:/` 报 not a git repository）。
-  - suga job 在主机跑：`gofer job run -p my-tools-dev -a suga --cwd inhere-tools/suga/.worktrees/jf --sync --timeout 5400 ...`，由 suga 自己在主机 worktree 内提交；验证与审查由我在容器内按下文命令执行。
+  - 容器内的 git 命令用参数而不是环境变量：`git --git-dir=<WP>/inhere-tools/suga/.git/worktrees/jf --work-tree=. <子命令>`（在 worktree 目录下运行；容器内直接 `git` 会因 `.git` 指向 `D:/` 报 not a git repository）。
+  - suga job 在主机跑：`gofer job run -p <project> -a suga --cwd inhere-tools/suga/.worktrees/jf --sync --timeout 5400 ...`，由 suga 自己在主机 worktree 内提交；验证与审查由我在容器内按下文命令执行。
   - 下文“验证”命令的运行目录均为 `inhere-tools/suga/.worktrees/jf`（相对 WP 根；即该 worktree 的 Git 根），Go 测试一律带 `TMPDIR=/tmp/sgotmp GOWORK=off`。
 - 任务书必带约束（子 agent 与 suga job 都写明）：`github.com/gookit/goutil/x/assert` 断言、同一方法多用例用 `t.Run`；关键逻辑加注释；单文件 ≤1000 行；`pkg/agentcore` 不依赖 `internal/*`（改 `pkg/agentcore` 时跑 `go test ./pkg/agentcore/ -run Layering`）；禁止删注释与无关重排；禁 web_fetch；允许改 go.mod/go.sum（如需）；同步等待（`--sync`），不起后台空等；不在 export 了 `GIT_DIR`/`GIT_WORK_TREE` 的 shell 中跑测试；只提交自己的文件。
 - 期望路径与符号：`internal/originjudge/{judge.go,memory.go}`、`internal/wiring/{memory_runtime.go,memory_judge.go,runtime.go,decision_judge.go}`、`internal/personal/memory.go`、`pkg/agentcore/tools/asker.go`、`internal/config/{settings_registry.go,settings_registry_desc.go}`、`internal/cli/manifest.go`、`internal/wiring/manifest.go`、`test/ptye2e/{systemone_fake_test.go,chat_memory_judge_test.go}`、`schema/config.schema.json`（`make schema` 生成）、文档见 T5。

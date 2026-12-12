@@ -3,7 +3,7 @@
  "schema_version": "2.2.0",
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
-  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "git_root": "<WP>/inhere-tools/suga",
   "commit": "b58706766af03bc6840ee5d1a2201562317cd40d",
   "subject_path": "docs/design/2026-11-30-chat-go-nudge-design.md",
   "document_revision": "0.2"
@@ -35,7 +35,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "94b0393271e8feb6b4d6ee3806d2f30946761345",
     "subject_path": "docs/design/2026-11-30-chat-go-nudge-design.md",
     "document_revision": "0.1"
@@ -149,7 +149,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "94b0393271e8feb6b4d6ee3806d2f30946761345",
     "subject_path": "docs/design/2026-11-30-chat-go-nudge-design.md",
     "document_revision": "0.1"
@@ -327,7 +327,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "b58706766af03bc6840ee5d1a2201562317cd40d",
     "subject_path": "docs/design/2026-11-30-chat-go-nudge-design.md",
     "document_revision": "0.2"
@@ -417,7 +417,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "b58706766af03bc6840ee5d1a2201562317cd40d",
     "subject_path": "docs/design/2026-11-30-chat-go-nudge-design.md",
     "document_revision": "0.2"

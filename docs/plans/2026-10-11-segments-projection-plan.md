@@ -26,11 +26,11 @@
 
 ## 范围、排除项与授权
 
-运行目录：Git root `inhere-tools/suag`（容器路径 `/d/work/inhere/my-tools-dev/inhere-tools/suag`）；`AC = pkg/agentcore`。
+运行目录：Git root `inhere-tools/suag`（容器路径 `<WP>/inhere-tools/suag`）；`AC = pkg/agentcore`。
 
 范围：设计 0.3「范围」W0–W4。排除：设计非目标。
 
-授权：本计划批准即授权按任务本地原子提交（SR1211），以及下列验证动作：经 `gofer job run -p my-tools-dev -a exec --runner local --cwd inhere-tools/suag --sync [--no-stall]` 在主机跑 `go test ./...`、staticcheck、`go build`、`make install`、`go run ./scripts/eval`（真实模型 `opencode-go/deepseek-v4.1-flash`，隔离的临时 `SUAG_HOME`，强制 files 记忆后端；omp 多轮用临时 `--session-dir`）、前缀缓存探针与最小提示探测；向负责 gofer 的会话发送 T1 完成通知；T9 按用户选定方式派给 suag/omp/codex（各自独立 worktree，不合并、不推送，由我复核后择一并入）。不写真实 gofer memory；push 与发版不在授权内。
+授权：本计划批准即授权按任务本地原子提交（SR1211），以及下列验证动作：经 `gofer job run -p <project> -a exec --runner local --cwd inhere-tools/suag --sync [--no-stall]` 在主机跑 `go test ./...`、staticcheck、`go build`、`make install`、`go run ./scripts/eval`（真实模型 `opencode-go/deepseek-v4.1-flash`，隔离的临时 `SUAG_HOME`，强制 files 记忆后端；omp 多轮用临时 `--session-dir`）、前缀缓存探针与最小提示探测；向负责 gofer 的会话发送 T1 完成通知；T9 按用户选定方式派给 suag/omp/codex（各自独立 worktree，不合并、不推送，由我复核后择一并入）。不写真实 gofer memory；push 与发版不在授权内。
 
 - `host_or_non_offline_action=REQUIRED`
 

@@ -3,7 +3,7 @@
  "schema_version": "2.2.0",
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
-  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "git_root": "<WP>/inhere-tools/suga",
   "commit": "1940ea7bad331ba44fd66234ae59fc78efbbf863",
   "subject_path": "docs/design/2026-11-29-agent-model-param-design.md",
   "document_revision": "0.2"
@@ -34,7 +34,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "1940ea7bad331ba44fd66234ae59fc78efbbf863",
     "subject_path": "docs/design/2026-11-29-agent-model-param-design.md",
     "document_revision": "0.2"
@@ -124,7 +124,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "1940ea7bad331ba44fd66234ae59fc78efbbf863",
     "subject_path": "docs/design/2026-11-29-agent-model-param-design.md",
     "document_revision": "0.2"

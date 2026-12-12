@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate `ccc8d565`；subject `docs/design/2026-11-30-stall-judge-design.md`；issue `suga-anus`（来源 `suga-cx70`）
+- 目标: Git root `<WP>/inhere-tools/suga`；candidate `ccc8d565`；subject `docs/design/2026-11-30-stall-judge-design.md`；issue `suga-anus`（来源 `suga-cx70`）
 - 修订版本: Draft 0.1
 - 评审者: 独立子 agent（Spec/Executability 轴，RIGOROUS，REPORT_ONLY）。没有参与设计编写；没有读同目录的 standards-review.md
 - 日期: 2026-11-30

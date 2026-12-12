@@ -251,7 +251,7 @@
 宣布实施完成必须同时满足：
 
 - 文档 validator：
-  `python -I D:\work\inhere\runtime\idev-std-releases\0.26.1\plugins\inhere-dev-standards\skills\inhere-doc-workflow\scripts\validate_document.py --kind design docs/design/2026-10-19-data-governance-design.md`
+  `python -I <WORK>\runtime\idev-std-releases\0.26.1\plugins\inhere-dev-standards\skills\inhere-doc-workflow\scripts\validate_document.py --kind design docs/design/2026-10-19-data-governance-design.md`
   与 `--kind plan docs/plans/2026-10-19-data-governance-plan.md` 均 exit code=0、`errors=[]`。
 - Windows 主机：`go build ./...`、`go vet ./...`、`gofmt -l $(git ls-files "*.go")` 无输出、`go test -count=1 ./internal/... ./pkg/...`、`staticcheck ./...` exit code=0。
 - Linux：`go test -race ./...`；大库 benchmark 的命令、设备、批量、耗时和内存证据齐全。

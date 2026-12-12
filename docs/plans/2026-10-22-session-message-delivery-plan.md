@@ -114,7 +114,7 @@
 
 - 文件: `scripts/ptysmoke/chat_session_message.py`（或新增 `chat_delivery.py`，加入 `make smoke-chat`）、`skills/suga-guide/references/*.md`（会话消息与 `suga send` 说明）、`docs/usage/gofer-personal-agent.md`（gofer 依赖的退出码与 `--wait` 不变的说明）、`CHANGELOG.md`（`## [未发布]`）。
 - 动作: 冒烟覆盖两个 chat 会话间：合并投递、失败屏障（假模型让投递回合失败）、`--wait-processed` 返回 processed/failed、退出回执；脚本遵守公共附录（清空工作目录、子会话结果计入）。
-- 验证: 容器内 `python3 -I scripts/ptysmoke/<脚本>.py --bin tmp/smoke/suga`；反向验证一项；最后 `gofer wf run --template suga-verify -p my-tools-dev --var commit=<sha>` 全通过（不与容器内其他冒烟并发）。
+- 验证: 容器内 `python3 -I scripts/ptysmoke/<脚本>.py --bin tmp/smoke/suga`；反向验证一项；最后 `gofer wf run --template suga-verify -p <project> --var commit=<sha>` 全通过（不与容器内其他冒烟并发）。
 - 完成标准: 冒烟全过、workflow 全过。
 - 依赖: T2–T4。
 

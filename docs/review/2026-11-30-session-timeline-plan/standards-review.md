@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate commit `bf4cba31`；subject `docs/plans/2026-11-30-session-timeline-plan.md`
+- 目标: Git root `<WP>/inhere-tools/suga`；candidate commit `bf4cba31`；subject `docs/plans/2026-11-30-session-timeline-plan.md`
 - 修订版本: Draft 0.2（消费已批准设计 `docs/design/2026-11-30-session-timeline-design.md` Draft 0.5，提交 `375d1fd0`）
 - 评审者: 独立的 Standards/Governance 轴评审者（只读，REPORT_ONLY，没有参与计划撰写和 0.2 修订）
 - 日期: 2026-11-30

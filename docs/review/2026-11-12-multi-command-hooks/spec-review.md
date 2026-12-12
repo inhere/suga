@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: `inhere-tools/suga` 仓库（Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`）`docs/design/2026-11-12-multi-command-hooks-design.md`，candidate commit `c099198b7fdd17d3a3bbfbc6e787ab80c60f0f90`（上轮 `46272dc5e8bceb9729badfc7202b9f327c7518a1` / Draft 0.4，两轴 PASS），issue `suga-5xmf`
+- 目标: `inhere-tools/suga` 仓库（Git root `<WP>/inhere-tools/suga`）`docs/design/2026-11-12-multi-command-hooks-design.md`，candidate commit `c099198b7fdd17d3a3bbfbc6e787ab80c60f0f90`（上轮 `46272dc5e8bceb9729badfc7202b9f327c7518a1` / Draft 0.4，两轴 PASS），issue `suga-5xmf`
 - 修订版本: Draft 0.5
 - 评审者: 独立 Spec/Executability 轴评审 agent（Claude，REPORT_ONLY，未改仓库、未提交）
 - 日期: 2026-11-12

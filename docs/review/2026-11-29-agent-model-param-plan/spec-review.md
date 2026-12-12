@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate `8f73bdcd`；subject `docs/plans/2026-11-29-agent-model-param-plan.md`；消费已批准设计 `docs/design/2026-11-29-agent-model-param-design.md` 0.3
+- 目标: Git root `<WP>/inhere-tools/suga`；candidate `8f73bdcd`；subject `docs/plans/2026-11-29-agent-model-param-plan.md`；消费已批准设计 `docs/design/2026-11-29-agent-model-param-design.md` 0.3
 - 修订版本: Draft 0.1
 - 评审者: 独立子 agent（Spec/Executability 轴，RIGOROUS，REPORT_ONLY；未参与该计划编写或修订）
 - 日期: 2026-11-29

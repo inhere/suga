@@ -28,7 +28,7 @@
 
 ## 范围、排除项与授权
 
-运行目录：Git root `inhere-tools/suag`（容器路径 `/d/work/inhere/my-tools-dev/inhere-tools/suag`）；`AC = pkg/agentcore`。
+运行目录：Git root `inhere-tools/suag`（容器路径 `<WP>/inhere-tools/suag`）；`AC = pkg/agentcore`。
 
 范围：设计 0.3「范围」W0–W4。排除：设计非目标（分段与交接代替压缩、子 agent、编辑稳健性、检查点、离线整理、前瞻记忆、people、权限档位、向量检索、OTel、配置补丁提案）；与 opencode/pi 的对比评测（设计“继续的条件”）不在本计划实施，完成后作为剩余工作提出。
 
@@ -41,7 +41,7 @@
 - 设计“数据”一节的“FTS 行 rowid 等于 entries rowid、打开 store 时分批回填”改为：FTS 使用自身 rowid、以 `session_id`/`seq` 列定位；删除由 `AFTER DELETE ON sessions` 触发器按 `session_id` 清理；存量回填在迁移 SQL 中一次完成。原因：`entries` 为隐式 rowid 表，gc 的 VACUUM 不保证 rowid 不变；迁移内回填避免每次打开（ACP 每回合）的扫描与写库。用户可见行为不变。
 - 外置文件名不用 `<turn>-<call>`（call_id 来自模型、可含 `:`、`../`），改为 `sha256(turn_id+call_id)` 前 16 位十六进制；ref 为 `out:<session_id>:<hex>`。
 
-授权：本计划批准即授权按任务本地原子提交（SR1211），以及下列验证动作：经 `gofer job run -p my-tools-dev -a exec --runner local --cwd inhere-tools/suag --sync` 在主机跑 `go test ./...`、staticcheck、`make install` 与 `go run ./scripts/eval`（真实模型，按 Q4 用 `opencode-go/deepseek-v4.1-flash`，评测使用隔离的临时 `SUAG_HOME`，只读复制主机 `~/.suag/config.yaml` 与 `.env`，临时配置强制 `memory.user.backend: files`、`memory.project.backend: files`）；`make install` 前在主机确认 `suag ps` 无运行中的进程后，把 `~/.suag/db/sessions.db` 连同 `-wal`、`-shm` 一起复制备份（新迁移会在主机库上执行）。不授权写入任何真实 gofer memory：评测与 T17 的记忆写入只落在临时目录的 files 后端，用后删除。push、发版不在授权内。
+授权：本计划批准即授权按任务本地原子提交（SR1211），以及下列验证动作：经 `gofer job run -p <project> -a exec --runner local --cwd inhere-tools/suag --sync` 在主机跑 `go test ./...`、staticcheck、`make install` 与 `go run ./scripts/eval`（真实模型，按 Q4 用 `opencode-go/deepseek-v4.1-flash`，评测使用隔离的临时 `SUAG_HOME`，只读复制主机 `~/.suag/config.yaml` 与 `.env`，临时配置强制 `memory.user.backend: files`、`memory.project.backend: files`）；`make install` 前在主机确认 `suag ps` 无运行中的进程后，把 `~/.suag/db/sessions.db` 连同 `-wal`、`-shm` 一起复制备份（新迁移会在主机库上执行）。不授权写入任何真实 gofer memory：评测与 T17 的记忆写入只落在临时目录的 files 后端，用后删除。push、发版不在授权内。
 
 - `host_or_non_offline_action=REQUIRED`
 

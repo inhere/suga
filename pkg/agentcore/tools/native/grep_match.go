@@ -78,7 +78,7 @@ func invalidGrepPattern(pattern string, err error) error {
 // grepExcludeHint is what a caller reads when an exclude value is neither a
 // regexp nor a file wildcard. It must not repeat the invalidGrepPattern advice:
 // literal only applies to pattern, so pointing exclude at it sends the model round
-// the same loop (sg_c26ak287eqpm: 24 calls, all the same wildcard).
+// the same loop (sg_<id>: 24 calls, all the same wildcard).
 const grepExcludeHint = "exclude leaves lines out by a regular expression (literal does not apply to it); " +
 	"to leave whole files out use glob: [\"!*_test.go\"]"
 

@@ -184,7 +184,7 @@
 - 进度：先建 gofer plan，再用 `add-todo ... --cwd inhere-tools/suga` 加 14 个 todo：
 
   ```text
-  gofer plan create --title "suga 可写子 agent worker" --project my-tools-dev --desc "仓库 inhere-tools/suga；计划 docs/plans/2026-12-02-writable-subagent-plan.md；issue suga-z23s"
+  gofer plan create --title "suga 可写子 agent worker" --project <project> --desc "仓库 inhere-tools/suga；计划 docs/plans/2026-12-02-writable-subagent-plan.md；issue suga-z23s"
   ```
 
 - 任务书约束（每个任务书都写明）：

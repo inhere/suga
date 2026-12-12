@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate commit `6f8e39e7`；subject `docs/plans/2026-11-26-trusted-memory-backend-plan.md`；document revision Draft 0.3。上轮 candidate 为 `428f7d2c`（Draft 0.2，本轴 BLOCKED：MS5）
+- 目标: Git root `<WP>/inhere-tools/suga`；candidate commit `6f8e39e7`；subject `docs/plans/2026-11-26-trusted-memory-backend-plan.md`；document revision Draft 0.3。上轮 candidate 为 `428f7d2c`（Draft 0.2，本轴 BLOCKED：MS5）
 - 修订版本: 0.3
 - 评审者: Standards/Governance 轴独立评审子 agent。不是计划作者；第 3 轮闭合确认，用户已同意开这一轮（“7s4v Q7 选 A”）
 - 日期: 2026-11-26

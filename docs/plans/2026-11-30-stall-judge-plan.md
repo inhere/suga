@@ -133,7 +133,7 @@ characterization：外部来源裁决声称等价。T1 在 `internal/originjudge
 - 进度：先建 gofer plan，命令如下，再用 `add-todo … --cwd inhere-tools/suga --after prev` 建 T1–T7：
 
   ```text
-  gofer plan create --title "suga stall 判定实施" --project my-tools-dev --desc "仓库 inhere-tools/suga；计划 docs/plans/2026-11-30-stall-judge-plan.md"
+  gofer plan create --title "suga stall 判定实施" --project <project> --desc "仓库 inhere-tools/suga；计划 docs/plans/2026-11-30-stall-judge-plan.md"
   ```
 - worktree：由主机 gofer exec job 直接执行下面的命令，保留完整输出，再用 `git worktree list` 核对。容器内不执行 `git worktree add/prune`。
 

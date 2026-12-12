@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: suga 仓库 `/d/work/inhere/my-tools-dev/inhere-tools/suga`，`docs/plans/2026-11-28-origin-confirm-remember-plan.md`，candidate commit `6bf852a6`
+- 目标: suga 仓库 `<WP>/inhere-tools/suga`，`docs/plans/2026-11-28-origin-confirm-remember-plan.md`，candidate commit `6bf852a6`
 - 修订版本: Draft 0.1（实现已批准设计 `docs/design/2026-11-28-origin-confirm-remember-design.md` 0.4）
 - 评审者: 独立 reviewer（Spec/Executability 轴），REPORT_ONLY，未修改仓库
 - 日期: 2026-11-28

@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate commit `9efb9d536322116baa5dae50d648c455ecb13e5b`；subject `docs/plans/2026-11-12-protected-config-keys-plan.md`
+- 目标: Git root `<WP>/inhere-tools/suga`；candidate commit `9efb9d536322116baa5dae50d648c455ecb13e5b`；subject `docs/plans/2026-11-12-protected-config-keys-plan.md`
 - 修订版本: Draft 0.3（上轮 `f8977380` / Draft 0.2，两轴 PASS）
 - 评审者: 独立评审子 agent（Spec/Executability 轴，第 3 轮，唯一一轮纠正确认轮，REPORT_ONLY）
 - 日期: 2026-11-12

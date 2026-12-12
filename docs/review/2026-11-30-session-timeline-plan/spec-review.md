@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate `bf4cba31`；subject `docs/plans/2026-11-30-session-timeline-plan.md`；消费已批准设计 `docs/design/2026-11-30-session-timeline-design.md` Draft 0.5（`375d1fd0`）；上轮 candidate `288ad8d2`，上轮报告提交 `a5861879`
+- 目标: Git root `<WP>/inhere-tools/suga`；candidate `bf4cba31`；subject `docs/plans/2026-11-30-session-timeline-plan.md`；消费已批准设计 `docs/design/2026-11-30-session-timeline-design.md` Draft 0.5（`375d1fd0`）；上轮 candidate `288ad8d2`，上轮报告提交 `a5861879`
 - 修订版本: Draft 0.2
 - 评审者: 独立子 agent（Spec/Executability 轴，RIGOROUS，REPORT_ONLY）。没有参与计划的编写或修订；没有读同目录的 standards-review.md（只看了计划里 PS1–PS8 的处理说明，用来判断其中影响可执行性的条目）
 - 日期: 2026-11-30

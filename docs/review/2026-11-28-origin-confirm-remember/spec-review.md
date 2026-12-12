@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`，candidate commit `7e75b6a9`，subject `docs/design/2026-11-28-origin-confirm-remember-design.md`
+- 目标: Git root `<WP>/inhere-tools/suga`，candidate commit `7e75b6a9`，subject `docs/design/2026-11-28-origin-confirm-remember-design.md`
 - 修订版本: Draft 0.3（上轮 candidate `0c2f444c`，Draft 0.2）
 - 评审者: 独立评审子 agent（Claude Opus 5.5），未参与本设计起草与 0.3 修订
 - 日期: 2026-11-28

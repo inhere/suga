@@ -26,7 +26,7 @@
 | 档 | 说明 |
 |---|---|
 | A（现状） | 只读、无 MCP、无 `tools.preferred`；`tools_count = 14` |
-| B（+图工具） | A + `mcp.servers: [{id: cbm, command: C:\Users\KZL\.local\bin\codebase-memory-mcp.exe}]` + `tools.preferred: [{name: cbm, kind: mcp, when: 查调用链、谁调用了谁、符号与代码结构}]` + 只放行只读检索工具；`tools_count = 31`（`tools_mcp = 17`），环境说明段 1124 字符 |
+| B（+图工具） | A + `mcp.servers: [{id: cbm, command: C:\Users\<user>\.local\bin\codebase-memory-mcp.exe}]` + `tools.preferred: [{name: cbm, kind: mcp, when: 查调用链、谁调用了谁、符号与代码结构}]` + 只放行只读检索工具；`tools_count = 31`（`tools_mcp = 17`），环境说明段 1124 字符 |
 
 `cbm` 是常驻（非延迟）工具，17 个工具 schema 每次请求都发送。索引为已有索引（项目名 `suga`，`index_status` 报 ready），**未重建**。
 
@@ -118,7 +118,7 @@
 
 1. **qn 命名与源码不一致（给空 + 报错）**：`trace_path(function_name="Runner.Run")` 与 `"suga.internal.personal.Runner.Run"` 都返回
    `{"error":"function not found","hint":"Use search_graph(name_pattern=...) to find the exact qualified name…"}`；索引里该方法的 qn 是 **`suga.internal.personal.Run`（receiver 被丢掉）**。T6-B-2 连试 3 次 `trace_path` 才走通；`search_graph(name_pattern=Runner\.Run)` 也不直接命中方法，而是回 `Runner` 结构体与字段。
-2. **索引指向另一个检出**：索引的 file 列指向主检出 `D:/work/inhere/my-tools-dev/inhere-tools/suga`（main，模型读到 commit 是 `f3a9cd1`），而本次运行的工作区是 `.worktrees/b16x`（`1501566e`）。图里的**行号不能直接当答案**。
+2. **索引指向另一个检出**：索引的 file 列指向主检出 `<WP>/inhere-tools/suga`（main，模型读到 commit 是 `f3a9cd1`），而本次运行的工作区是 `.worktrees/b16x`（`1501566e`）。图里的**行号不能直接当答案**。
 3. **漏报（静默少一条）**：严格过滤非测试文件的 `CALLS` 入边只回 5 行，**漏掉真实存在的** `internal/acpserver/server.go:286`；`trace_path` 能列出它，图与图之间也不完全一致。
 4. **假阳性**：`internal/chat/local_cmd.go:94` 的 `s.local.Run(ctx, command, s.source)` 不是 `personal.Runner.Run`，是本地命令执行器。
 5. **模型的处理方式（正面）**：T6-B-2 没有被误导——它在答案里单开一段“图查询的说明（避免误读）”，写明 qn 差异、索引指向主检出、`CALLS` 漏了 acpserver、以及假阳性的排除，并声明“上面的行号是我在本 worktree 里用 `file_grep` 逐个核对过的”。代价是：多次试错 + 1 次被拒的工具（`get_graph_schema`）+ 8 次输出转存（`spills=8`），最终 **18 步 / 33 次调用 / 551k 输入 token**，比 A 档的 12–13 步 / 18–26 次调用贵得多。

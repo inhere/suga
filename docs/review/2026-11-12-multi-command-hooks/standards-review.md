@@ -4,7 +4,7 @@
 ## 评审目标与范围
 
 - 目标: `docs/design/2026-11-12-multi-command-hooks-design.md`（issue `suga-5xmf`）
-- 候选身份: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate commit `c099198b7fdd17d3a3bbfbc6e787ab80c60f0f90`；subject path `docs/design/2026-11-12-multi-command-hooks-design.md`；document revision Draft 0.5（工作区 HEAD 即 `c099198b`，无未提交改动）
+- 候选身份: Git root `<WP>/inhere-tools/suga`；candidate commit `c099198b7fdd17d3a3bbfbc6e787ab80c60f0f90`；subject path `docs/design/2026-11-12-multi-command-hooks-design.md`；document revision Draft 0.5（工作区 HEAD 即 `c099198b`，无未提交改动）
 - 修订版本: Draft 0.5（上轮候选 `46272dc5` / 0.4，两轴 PASS）
 - 评审者: 独立 Standards/Governance 轴评审者（子 Agent，未参与撰写），REPORT_ONLY，未改仓库、未提交
 - 日期: 2026-11-12

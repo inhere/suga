@@ -24,11 +24,11 @@
 
 ## 范围、排除项与授权
 
-运行目录：除特别注明外均为 Git root `inhere-tools/suag`（容器路径 `/d/work/inhere/my-tools-dev/inhere-tools/suag`）。
+运行目录：除特别注明外均为 Git root `inhere-tools/suag`（容器路径 `<WP>/inhere-tools/suag`）。
 
 范围：设计 0.2 列出的文件与模块。排除：设计非目标（后台 shell、子 agent、向量检索、Claude 思考、gofer 配置改动、`tools.shell=cmd`、grep count/context、chat 完整 diff、会话明细改存 jsonl）。
 
-授权：按任务本地原子提交（SR1211）。本计划批准即同时批准下列验证动作：经 `gofer job run -p my-tools-dev -a exec --runner local` 在主机跑 `go test` 与 `make install`（安装到主机 `D:\env\gopath\bin`），以及每阶段一次在主机临时目录用已配置的 opencode-go provider 跑 `suag run --allow-write` 的真实验证（消耗少量 token）。push、发版、修改 gofer 配置不在本计划授权内。
+授权：按任务本地原子提交（SR1211）。本计划批准即同时批准下列验证动作：经 `gofer job run -p <project> -a exec --runner local` 在主机跑 `go test` 与 `make install`（安装到主机 `D:\env\gopath\bin`），以及每阶段一次在主机临时目录用已配置的 opencode-go provider 跑 `suag run --allow-write` 的真实验证（消耗少量 token）。push、发版、修改 gofer 配置不在本计划授权内。
 
 - `host_or_non_offline_action=REQUIRED`
 
@@ -96,7 +96,7 @@
 
 - 文件: `internal/platform/tools/native/code_exec.go`、`code_exec_unix.go`(新)、`code_exec_windows.go`(新)、`code_exec_test.go`(新)、`internal/wiring/capabilities.go`(超时与 shell 配置)
 - 动作: 按设计 W2：shell 选择（Windows pwsh→powershell，参数 `-NoLogo -NoProfile -NonInteractive -Command`，UTF-8 前缀与 `exit $LASTEXITCODE` 后缀；其他 `sh -c`；`tools.shell` 显式覆盖）；`timeout` 参数（默认 120，上限 `tools.shell_timeout_max` 600）；`cmd.Cancel` + `WaitDelay` 2s；Unix 进程组、Windows job object；超时/非零退出返回已有输出与退出码；GBK 兜底解码；环境 `GIT_TERMINAL_PROMPT=0`、`GIT_PAGER=cat`、`PAGER=cat`；输出经 T1 截断；工具描述写明当前 shell。
-- 验证: 容器 `go test -race ./internal/platform/tools/native/ -run Shell`；用例：退出码、超时返回部分输出、后台子进程持有管道时 3s 内返回、输出超限截断、超时上限钳制。主机 Windows：`gofer job run -p my-tools-dev -a exec --runner local --cwd inhere-tools/suag --sync -- go test ./internal/platform/tools/native/ -run Shell -v`，用例含中文输出不乱码、`cmd /c exit 3` 得到 3、`Start-Sleep` 超时终止、超时时 PowerShell 拉起的子进程（`ping -n 60 127.0.0.1`）一并被终止且 3s 内返回（主机不加 `-race`）。
+- 验证: 容器 `go test -race ./internal/platform/tools/native/ -run Shell`；用例：退出码、超时返回部分输出、后台子进程持有管道时 3s 内返回、输出超限截断、超时上限钳制。主机 Windows：`gofer job run -p <project> -a exec --runner local --cwd inhere-tools/suag --sync -- go test ./internal/platform/tools/native/ -run Shell -v`，用例含中文输出不乱码、`cmd /c exit 3` 得到 3、`Start-Sleep` 超时终止、超时时 PowerShell 拉起的子进程（`ping -n 60 127.0.0.1`）一并被终止且 3s 内返回（主机不加 `-race`）。
 - 完成标准: 两端测试通过；反向验证：去掉 `WaitDelay` 后“子进程持有管道”用例失败。
 - 依赖: T1
 
@@ -143,7 +143,7 @@
 ### T8 阶段一验证
 
 - 文件: `scripts/ptysmoke/chat_approval.py`（如需）、`README.md`、`docs/usage/gofer-personal-agent.md`
-- 动作: 全量 race 与冒烟；主机 `go test ./...` 与 `make install`；真实验证：经 `gofer job run -p my-tools-dev -a exec --runner local --sync -- suag run --allow-write --workspace <主机临时目录> "…"`，让模型执行一条含中文输出的 shell 命令、读一个大文件第二段、调用一次未启用工具（只读模式另跑一次）；文档写明只读 run 与 `--allow-write` 两种 gofer 用法、新配置项，以及 ACP 审批等待由 gofer `permission_policy` 决定。
+- 动作: 全量 race 与冒烟；主机 `go test ./...` 与 `make install`；真实验证：经 `gofer job run -p <project> -a exec --runner local --sync -- suag run --allow-write --workspace <主机临时目录> "…"`，让模型执行一条含中文输出的 shell 命令、读一个大文件第二段、调用一次未启用工具（只读模式另跑一次）；文档写明只读 run 与 `--allow-write` 两种 gofer 用法、新配置项，以及 ACP 审批等待由 gofer `permission_policy` 决定。
 - 验证: `go test -race ./...`；`make smoke-chat`；主机 job 输出；`suag trace <session>` 记录两次真实会话。
 - 完成标准: 全部通过；真实会话中 shell 输出中文正常、退出码正确、只读模式拒绝提示含正确开启方法；gofer plan 标记阶段一完成，可交 gofer 试用（提示 gofer 会话为 run 模板加 `--allow-write`，Q3）。
 - 依赖: T1–T7
@@ -183,7 +183,7 @@
 ### T13 阶段二验证与文档
 
 - 文件: `scripts/ptysmoke/chat_approval.py` 或新场景脚本、`README.md`、`docs/usage/`、`AGENTS.md`（入口文档指向本设计/计划）
-- 动作: 冒烟增加 grep→edit 场景；主机 `go test ./...`、`make install`；真实验证：经 `gofer job run -p my-tools-dev -a exec --runner local --cwd <主机临时小 Go 项目> --sync -- suag run --allow-write "…"` 完成“file_grep 定位 → file_read → file_edit → shell_exec 跑 go test”的小任务；若 gofer 已为 suag 模板加 `--allow-write`（Q3），再用 `-a suag` 跑一次作为可选验证；更新文档；完成时按 plan-closure 一次性询问是否写复盘。
+- 动作: 冒烟增加 grep→edit 场景；主机 `go test ./...`、`make install`；真实验证：经 `gofer job run -p <project> -a exec --runner local --cwd <主机临时小 Go 项目> --sync -- suag run --allow-write "…"` 完成“file_grep 定位 → file_read → file_edit → shell_exec 跑 go test”的小任务；若 gofer 已为 suag 模板加 `--allow-write`（Q3），再用 `-a suag` 跑一次作为可选验证；更新文档；完成时按 plan-closure 一次性询问是否写复盘。
 - 验证: `go test -race ./...`；`make smoke-chat`；gofer job 结果与 `suag trace`。
 - 完成标准: 全部通过；用户确认后再写复盘。
 - 依赖: T9–T12

@@ -4,7 +4,7 @@
 ## 评审目标与范围
 
 - 目标: 确认第 1 轮 `CORE_BLOCKING` BF1 已经闭合，BF2–BF9 的修订正确、可实现，本次修订没有引入新的 `CORE_BLOCKING` 或矛盾
-- 修订版本: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga` · candidate `58dbf9df` · subject `docs/design/2026-11-26-background-fork-design.md` · Draft 0.3（上轮 `dd7b5fd8` / Draft 0.2）
+- 修订版本: Git root `<WP>/inhere-tools/suga` · candidate `58dbf9df` · subject `docs/design/2026-11-26-background-fork-design.md` · Draft 0.3（上轮 `dd7b5fd8` / Draft 0.2）
 - 评审者: Spec/Executability 轴独立评审者（Claude 子 agent），没有参与该设计的撰写或修订
 - 日期: 2026-11-26
 - 排除项: D1–D5 本身；Standards/Governance 轴（暴露度、代码组织、GR 结构）；未改动的章节沿用上轮结论；相邻架构

@@ -1,7 +1,7 @@
 # 第 3 轮评审：Spec/Executability（纠正确认轮）
 
 ## 候选四元组
-- Git root：`/d/work/inhere/my-tools-dev/inhere-tools/suga`
+- Git root：`<WP>/inhere-tools/suga`
 - commit：`900536a6fa9b1cde86a4138a3a002eb3625e07eb`
 - subject：`docs/design/2026-11-10-trust-mode-origin-judge-read-deny-design.md`
 - revision：0.4（上轮候选 `d50f631f` / 0.3）

@@ -4,7 +4,7 @@
 ## 评审目标与范围
 
 - 目标：`docs/design/2026-11-11-protected-config-keys-design.md` 第 5 轮纠正项（F31–F35、S21、S22）是否已正确修订且可执行；0.7 修订是否引入新的 CORE_BLOCKING 或内部矛盾
-- 候选四元组：git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；commit `6ea0178466b92313c7ef3dc2d7b8649a56100902`；subject 为上述设计；revision Draft 0.7（上轮 `1832e465` / 0.6，两轴均 PASS）
+- 候选四元组：git root `<WP>/inhere-tools/suga`；commit `6ea0178466b92313c7ef3dc2d7b8649a56100902`；subject 为上述设计；revision Draft 0.7（上轮 `1832e465` / 0.6，两轴均 PASS）
 - 修订版本：Draft 0.7
 - 评审者：Spec/Executability 轴独立子 agent，第 6 轮（纠正确认轮），REPORT_ONLY
 - 日期：2026-11-11

@@ -169,7 +169,7 @@ func TestLoopGuardHookRules(t *testing.T) {
 
 // TestLoopGuardPrefixRule: a model that keeps failing with the same argument
 // prefix (it appends a suffix to the path and retries) is reminded to confirm
-// the value instead of guessing (session sg_31nv13n28jb8: 16 such file_read
+// the value instead of guessing (session sg_<id>: 16 such file_read
 // calls in one turn, none of them identical, so R1/R2 never fired).
 func TestLoopGuardPrefixRule(t *testing.T) {
 	step := func(suffix string, failed bool) loopStep {

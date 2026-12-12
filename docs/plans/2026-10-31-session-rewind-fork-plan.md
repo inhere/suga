@@ -219,7 +219,7 @@ var ErrRewindStale error // T5 声明
   - `pkg/sugasdk/engine.go:296`（SearchEntriesPage 调用方，须保持零值选项）。
 - **运行目录与环境**：
   - 容器内命令都在任务 worktree 根目录 `inhere-tools/suga/.worktrees/<任务>` 下执行；Go 1.26，`GOFLAGS=-buildvcs=false`。
-  - 主机命令写法：`gofer job run -p my-tools-dev -a exec --runner local --sync --cwd inhere-tools/suga/.worktrees/<任务> -- go test ...`。
+  - 主机命令写法：`gofer job run -p <project> -a exec --runner local --sync --cwd inhere-tools/suga/.worktrees/<任务> -- go test ...`。
   - 容器内 git 只对单条命令前缀 `GIT_DIR/GIT_WORK_TREE`；合并在主机执行，并以 `is_ancestor=0` 为收尾前提。
 - **fail-closed**：
   - 需要改 DDL、sugasdk 公开 API、CLI、ACP，或在**没有回退记录的会话**上改变任何行为（含 sugasdk），或改变设计以外的用户可见行为：属 Semantic Amendment，停止。
@@ -617,7 +617,7 @@ var ErrRewindStale error // T5 声明
 ## 完成 Gate 与剩余工作
 
 1. suga main（Git root 下运行）：`go vet ./...`、`go test -race -count=1 ./...`、`go test -race -count=2 ./internal/personal/... ./internal/chat/`、`make smoke-chat`、`make smoke-go`。
-2. Windows 主机：`gofer job run -p my-tools-dev -a exec --runner local --sync --cwd inhere-tools/suga -- go test -count=1 ./...`，以及同样方式运行 `go test -tags ptye2e -count=1 ./test/ptye2e/`。
+2. Windows 主机：`gofer job run -p <project> -a exec --runner local --sync --cwd inhere-tools/suga -- go test -count=1 ./...`，以及同样方式运行 `go test -tags ptye2e -count=1 ./test/ptye2e/`。
 3. `BenchmarkSessionCard` 及带屏蔽区间的变体，与基线相比回退不超过 20%。
 4. 真实环境（SR1402.1）：用真实模型跑一次 `:rewind 2 conversation`，检查 trace 中下一轮请求不含被回退的内容。做不到时记为 `UNVERIFIED_REAL_ENV: 真实 provider 的 rewind 后请求（复现：真实配置下三轮对话后 :rewind 2 conversation 再发一句，suga inspect trace --json 查看请求）`。
 5. 收尾：关闭 suga-4tnd；在 gofer plan 中标记 done；本计划状态改为“已完成”，写不超过 8 行的完成总结。

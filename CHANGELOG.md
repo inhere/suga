@@ -450,7 +450,7 @@
 - 写前变更守卫（`tools.protect_changed_files`）不再把 suga 自己的 `:undo` 回滚当成外部修改：回滚过的文件会从守卫记录中清除，下一次 `file_edit` / `file_write` 不会被误拒；用户或其他进程的修改仍然拒绝。
 - 危险删除识别新增“工作区外的路径”（递归删除，按路径字面判断），并把四类目标改为不可越过的拒绝：用户主目录、文件系统根（含盘符根）、工作区的上级目录、工作区外的路径。run / ACP / chat 一律拒绝，chat 里输入 `yes` 也不再放行，错误里写明目标路径与原因并建议用户自己在终端执行；删除整个工作区、路径以变量开头等其余危险删除保留原有的 `yes` 确认。
 - 修复模型或配置提供超大秒数时转换为负 `time.Duration`，导致命令、任务等待或重试立即结束的问题。
-- 文件工具的路径现在先自查：含 Windows 不允许的字符（`<>:"|?*`）、尾随点/空格或控制字符时，直接告诉模型是哪个字符、并指向 `file_list`/`file_find` 的确切路径（`*`/`?` 另提示是通配符），不再只返回 OS 的 “The filename, directory name, or volume label syntax is incorrect”（`sg_31nv13n28jb8`：模型把自我叙述拼进 path，靠改后缀重试 16 次）。
+- 文件工具的路径现在先自查：含 Windows 不允许的字符（`<>:"|?*`）、尾随点/空格或控制字符时，直接告诉模型是哪个字符、并指向 `file_list`/`file_find` 的确切路径（`*`/`?` 另提示是通配符），不再只返回 OS 的 “The filename, directory name, or volume label syntax is incorrect”（`sg_<id>`：模型把自我叙述拼进 path，靠改后缀重试 16 次）。
 - `file_grep` 的 `exclude` 写成文件通配符（`*_test.go`）时不再让整次搜索失败：它按文件排除处理（等同 `glob: ["!*_test.go"]`）并在结果里说明；既不是正则也不是通配符时，错误信息改为指向 `glob` 的 `!` 排除写法（原来提示的 `literal: true` 对 `exclude` 无效）。
 - Stop hook 等满 `hooks.stop_wait_sec` 或被取消时不再记为 error：trace 状态为 `cancelled`，日志降为 debug；真正失败的 hook 命令仍记 error。
 - 工具参数里混入模型推理通道原文（`to=functions.`、`(commentary)`、`<|channel|>`、`<|message|>`、`assistant,analysis`、连续 `#+#+`）时，provider 层判为上游输出损坏：这次响应的工具调用不执行，按 `retry.*` 重发（trace 里有“tool arguments carry reasoning-channel text”的重试事件），仍损坏则以 `provider_bad_response` 错误结束；不清洗参数。覆盖 Responses 与 OpenAI 兼容渠道。
@@ -1474,7 +1474,7 @@ OpenAI Responses API provider 与网关适配层、`suag trace --web` 时间线�
 ### 变更
 
 - 历史折叠默认开启（`context.fold_every: 10`、`context.fold_keep: 5`，`fold_every: 0` 关闭）：每次请求中，最近 5 步之前的步骤去掉思考内容、超过 1000 字符的字符串参数换成说明，折叠点每 10 步前移一次以保持缓存前缀；存储的会话不变。T9 对比中每次请求的上下文减半、prompt 总量 −59%、耗时 −35%（未命中输入 +48%）。折叠点前移记录为 `fold` 事件，`suag trace` 可见。设计见 docs/design/2026-10-12-history-folding-design.md。
-- 项目记忆的 key（作用域 `project:<key>` 与 `$SUAG_HOME/projects/<key>`）改为“仓库目录名 + 完整路径短哈希”，如 `suag-5cb0fa32`（原为整条路径的 slug，如 `d-work-inhere-my-tools-dev-inhere-tools-suag-5cb0fa32`，哈希不变）。用 SUAG_HOME 下文件存放的项目记忆在首次使用时自动从旧目录改名过来；改名失败时继续用旧目录并警告。
+- 项目记忆的 key（作用域 `project:<key>` 与 `$SUAG_HOME/projects/<key>`）改为“仓库目录名 + 完整路径短哈希”，如 `suag-5cb0fa32`（原为整条路径的 slug，如 `<wp-slug>-inhere-tools-suag-5cb0fa32`，哈希不变）。用 SUAG_HOME 下文件存放的项目记忆在首次使用时自动从旧目录改名过来；改名失败时继续用旧目录并警告。
 - 搜索与递归列目录按完整的 `.gitignore` 规则跳过路径：各级目录的 `.gitignore` 都生效，支持 `!` 取反、`**`、`/` 锚定与只匹配目录的 `name/`（原先只读工作区根的 `.gitignore`，不支持取反）；结果末尾一行注明跳过了哪些目录与多少文件。`file_list` 递归时不再进入 `.gitignore` 匹配的目录。
 
 ## [0.12.0] - 2026-10-12

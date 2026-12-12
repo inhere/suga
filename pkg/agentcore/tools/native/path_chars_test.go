@@ -8,7 +8,7 @@ import (
 
 // TestCheckPathChars: a path this platform cannot open is refused with the
 // offending character named and a way out, instead of the OS text
-// (session sg_31nv13n28jb8: a model retried an invented path 16 times because
+// (session sg_<id>: a model retried an invented path 16 times because
 // "The filename, directory name, or volume label syntax is incorrect" said
 // neither which character nor what to do).
 func TestCheckPathChars(t *testing.T) {
@@ -41,7 +41,7 @@ func TestCheckPathChars(t *testing.T) {
 		assert.ErrMsgContains(t, checkPathChars("docs/a.go "), "静默去掉")
 	})
 	t.Run("the volume colon stays legal", func(t *testing.T) {
-		assert.NoErr(t, checkPathChars(`D:\work\inhere\my-tools-dev\a.go`))
+		assert.NoErr(t, checkPathChars(`D:\work\proj\a.go`))
 	})
 }
 

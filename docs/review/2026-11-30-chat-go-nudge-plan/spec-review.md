@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate `960b72eb`；subject `docs/plans/2026-11-30-chat-go-nudge-plan.md`；上一轮 candidate `a3225c6a`（Draft 0.1）；依据设计 `docs/design/2026-11-30-chat-go-nudge-design.md` Draft 0.3；issue `suga-cx70`
+- 目标: Git root `<WP>/inhere-tools/suga`；candidate `960b72eb`；subject `docs/plans/2026-11-30-chat-go-nudge-plan.md`；上一轮 candidate `a3225c6a`（Draft 0.1）；依据设计 `docs/design/2026-11-30-chat-go-nudge-design.md` Draft 0.3；issue `suga-cx70`
 - 修订版本: Draft 0.2
 - 评审者: 独立子 agent（Spec/Executability 轴，RIGOROUS，REPORT_ONLY），与第 1 轮是同一评审者；没有参与计划编写或 0.2 修订；没有读 `standards-review.md`
 - 日期: 2026-11-30

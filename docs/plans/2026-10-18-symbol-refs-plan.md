@@ -93,7 +93,7 @@
 
 ### workspace baseline（实施开始时重新核对）
 
-- Git root：`D:/work/inhere/my-tools-dev/inhere-tools/suga/.worktrees/b16d`（suga 的 worktree，主仓库 `inhere-tools/suga`；不得改 worktree 外的文件，也不得改 `.gofer/tracker`）。
+- Git root：`<WP>/inhere-tools/suga/.worktrees/b16d`（suga 的 worktree，主仓库 `inhere-tools/suga`；不得改 worktree 外的文件，也不得改 `.gofer/tracker`）。
 - branch：`docs/refs-design`（基于 main = v0.32.0，HEAD `1501566e`，另含本批两份 docs 提交）。
 - status：本工作树在写本计划前 `git status --short` 为空（无 dirty、无 untracked）；实施开始时必须重新确认，dirty 归属不清则停止。
 - expected paths/symbols：见“范围、排除项与授权”的 7 组路径；新符号 `native.FileRefsTool`、`native.ScanGoRefs`、`native.ScanLineRefs`、`native.maskInline`（`maskInline` 为包内小写函数）。

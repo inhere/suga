@@ -31,7 +31,7 @@
 
 ### PM-2 CORE_CORRECTIVE（user_visible_effect: false）workspace baseline 与计划提交不一致且不完整
 
-证据：baseline 写“计划提交时，branch `main`：HEAD `1491367e`”。1491367e 是设计 0.4 的提交；计划所在提交是 11cc8c0b（其后还有 87825ef5），所以“计划提交时的 HEAD”写错。合同还要求 baseline 含 in-scope dirty/untracked 分类、preserved unrelated dirty paths、expected paths/symbols：现只有一句“`git status --short` 为空”，且没有说明工作区根（`my-tools-dev`）有别的未提交改动与本计划无关（Git root 是 suga，可明说“不受影响”）。
+证据：baseline 写“计划提交时，branch `main`：HEAD `1491367e`”。1491367e 是设计 0.4 的提交；计划所在提交是 11cc8c0b（其后还有 87825ef5），所以“计划提交时的 HEAD”写错。合同还要求 baseline 含 in-scope dirty/untracked 分类、preserved unrelated dirty paths、expected paths/symbols：现只有一句“`git status --short` 为空”，且没有说明工作区根（`<project>`）有别的未提交改动与本计划无关（Git root 是 suga，可明说“不受影响”）。
 
 改法：baseline 改为“Git root `inhere-tools/suga`，branch `main`，HEAD `11cc8c0b`（计划提交），`git status --short` 为空（可复核时重取），in-scope dirty：无；expected paths/symbols：`scripts/eval/{main.go(runTask:318, parseStats), trace.go, compare.go, task.go(loadTask), variant_test.go(TestVariantEndToEnd:241)}`”；保留“实施基线以建 worktree 时 main HEAD 为准”。
 

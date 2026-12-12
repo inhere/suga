@@ -4,7 +4,7 @@
 ## 评审目标与范围
 
 - 目标：`docs/design/2026-11-11-protected-config-keys-design.md`
-- 候选四元组：Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；commit `6ea0178466b92313c7ef3dc2d7b8649a56100902`；subject 同上；revision `0.7`（上轮候选 `1832e465` / 0.6，两轴均 PASS 附 `CORE_CORRECTIVE`）
+- 候选四元组：Git root `<WP>/inhere-tools/suga`；commit `6ea0178466b92313c7ef3dc2d7b8649a56100902`；subject 同上；revision `0.7`（上轮候选 `1832e465` / 0.6，两轴均 PASS 附 `CORE_CORRECTIVE`）
 - 修订版本：Draft 0.7
 - 评审者：Standards/Governance 轴独立子 agent（未参与本设计起草或修订）
 - 评审轴：Standards/Governance；第 6 轮，PASS 后唯一一轮纠正确认轮；`REPORT_ONLY`

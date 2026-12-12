@@ -4,7 +4,7 @@
 
 | 项 | 值 |
 |---|---|
-| Git root | /d/work/inhere/my-tools-dev/inhere-tools/suga |
+| Git root | <WP>/inhere-tools/suga |
 | commit | d51491a15f7420fd99d2da97e699a1b0e45ce4dc（HEAD 已核对一致） |
 | subject | docs/plans/2026-11-10-trust-mode-origin-judge-read-deny-plan.md |
 | revision | Draft 0.4（计划正文由 5c7bc582 修订，d51491a1 只加评审台账） |

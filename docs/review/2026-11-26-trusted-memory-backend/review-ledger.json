@@ -3,7 +3,7 @@
  "schema_version": "2.1.0",
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
-  "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+  "git_root": "<WP>/inhere-tools/suga",
   "commit": "8639724b30877db1d725b7f4d3a49a5a4f914fa7",
   "subject_path": "docs/design/2026-11-26-trusted-memory-backend-design.md",
   "document_revision": "0.3"
@@ -35,7 +35,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "d5dc67cefcd596f360d4ebfefef2948fe5f1e096",
     "subject_path": "docs/design/2026-11-26-trusted-memory-backend-design.md",
     "document_revision": "0.2"
@@ -125,7 +125,7 @@
   {
    "round": 1,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "d5dc67cefcd596f360d4ebfefef2948fe5f1e096",
     "subject_path": "docs/design/2026-11-26-trusted-memory-backend-design.md",
     "document_revision": "0.2"
@@ -243,7 +243,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "8639724b30877db1d725b7f4d3a49a5a4f914fa7",
     "subject_path": "docs/design/2026-11-26-trusted-memory-backend-design.md",
     "document_revision": "0.3"
@@ -333,7 +333,7 @@
   {
    "round": 2,
    "candidate": {
-    "git_root": "/d/work/inhere/my-tools-dev/inhere-tools/suga",
+    "git_root": "<WP>/inhere-tools/suga",
     "commit": "8639724b30877db1d725b7f4d3a49a5a4f914fa7",
     "subject_path": "docs/design/2026-11-26-trusted-memory-backend-design.md",
     "document_revision": "0.3"

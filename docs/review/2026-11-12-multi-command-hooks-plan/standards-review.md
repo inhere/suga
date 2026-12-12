@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate commit `147ad4a3`；subject path `docs/plans/2026-11-12-multi-command-hooks-plan.md`；上轮 candidate `3ef5f642`（Draft 0.2，两轴 PASS）
+- 目标: Git root `<WP>/inhere-tools/suga`；candidate commit `147ad4a3`；subject path `docs/plans/2026-11-12-multi-command-hooks-plan.md`；上轮 candidate `3ef5f642`（Draft 0.2，两轴 PASS）
 - 修订版本: Draft 0.3
 - 评审者: 独立 Standards/Governance 轴评审者（Claude 子 agent，未参与计划撰写）；模式 `REPORT_ONLY`；第 3 轮，唯一一轮纠正确认轮
 - 日期: 2026-11-12

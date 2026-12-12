@@ -3,7 +3,7 @@
 
 ## 评审目标与范围
 
-- 目标: Git root `/d/work/inhere/my-tools-dev/inhere-tools/suga`；candidate commit `58dbf9df`；subject path `docs/design/2026-11-26-background-fork-design.md`
+- 目标: Git root `<WP>/inhere-tools/suga`；candidate commit `58dbf9df`；subject path `docs/design/2026-11-26-background-fork-design.md`
 - 修订版本: Draft 0.3（上一轮为 `dd7b5fd8` / Draft 0.2，本轴结论 PASS，BS1、BS2 为 `CORE_CORRECTIVE`）
 - 评审者: 独立 Standards/Governance 轴评审者（Claude 子 agent，未参与撰写与修订）；REPORT_ONLY
 - 日期: 2026-11-26
