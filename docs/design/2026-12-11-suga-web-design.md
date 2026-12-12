@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # suga web 设计
 
-> 状态：Draft 0.5 / 待人工计划批准（先看原型）
+> 状态：Draft 0.6 / 待评审与人工计划批准
 
 ## 修订记录
 
@@ -12,6 +12,7 @@
 | 0.3 | 2026-12-11 | Claude | 第 2 轮 PASS 后按其 8 条 CORE_CORRECTIVE 修订（未另行评审，Gate 披露）：<br>- 环境视图补 MCP 服务器，对照表补后台任务与启动它的 shell_exec 双向跳转（N-1、N-2）；<br>- `EntriesPage` 补“之前只剩无回合条目”的行为，时序图改用新接口（N-3）；<br>- 投递错误按 `ResolveScan` 的 `ErrRecordUnreadable`、`ErrQueueFull`、`delivery failed: invalid_request` 字符串映射（N-4）；<br>- fixture 规范化规则（N-5）；<br>- 新标签看纯文本改走前端路由（N-6）；<br>- token 存储的残余风险（N-7）；<br>- 时间线补 `approval_rule_persist`、`memory_write`、`memory_denied`、`memory_judge`（N-8） |
 | 0.4 | 2026-12-11 | Claude | 按用户意见修订（未另行评审，Gate 披露）：<br>- 构建产物不进 git，照 gofer 忽略 `internal/webui/dist`、只放占位页，`make build`/`install` 与 release 先构建前端（更正：0.1 把“产物提交进仓库”记成用户决定，实为我的推荐项里的一条）；<br>- 只在进入具体会话时轮询，会话列表不轮询；<br>- 手机布局进 P1；<br>- Q1 全部项目、Q2 IBM Plex、Q3 其余后置；<br>- 加原型 [2026-12-11-suga-web-prototype.html](2026-12-11-suga-web-prototype.html) |
 | 0.5 | 2026-12-11 | Claude | 按用户意见（“可以”，同意改流式）修订，未另行评审：会话详情的实时更新由轮询改为服务端推送的流（`GET /api/sessions/{id}/stream`，SSE 文本格式、fetch 读取）；服务端按会话检查新增并推送增量，断线按游标续传；P2 在同一条流上加逐字输出与待答项事件 |
+| 0.6 | 2026-12-12 | Claude | 按用户意见（“不分 2 期了，第一期就把 chat 加上”“工具、模型调用错误重点标注或单列”）修订：<br>- 不再分期，一期交付网页对话：`suga web` 进程自己跑回合（原 P3 路线 C），新建、续接会话，逐字显示思考与正文，网页回答审批与记忆确认，停止回合（原 P2 的界面）；0.5 列的“提问”待答项经核实不存在，删除；<br>- 原 P2 的“chat 进程内起 HTTP”（路线 B）取消：终端已开着的会话，网页仍只投递消息，另可“接到网页”（经 v0.66.0 的 takeover 请求让终端 chat 退出）；<br>- 网页跑的会话照 chat 登记进程记录、起会话 socket，`suga send`、gofer 投递与终端 `--resume` 的唯一性检查照常生效；<br>- 新增“问题”视图与错误标注：工具失败、模型调用失败与重试、拒绝、中断单列，会话列表与时间线、分析视图重点标出；<br>- 一个 `suga web` 进程跑多个网页会话：登记文件放宽为 `<pid>.<n>.json`、共用 socket 按 `session_id` 分发（D10）；`claimSession` 下沉到 `internal/personal` 供两种宿主共用；<br>- 待答项回答沿用 chat 的 `tools.Asker` 回答行语义（D11）；<br>- 暴露度仍为 Full，范围扩大后重新评审 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -19,16 +20,16 @@
 
 - 思考模式：`RIGOROUS`。
 - 核心目标：
-  - 在浏览器里按项目浏览 suga 的历史会话；
-  - 能完整查看每个会话，长内容按需加载；
-  - 能看关键时间线；
-  - 能把消息投递给正在运行的 chat 会话。
-- 界面范围：用户 2026-12-11 原话“UI 设计按最全的来，落地可以先做一部分”。本文的界面一节覆盖三期（P1–P3）全部屏幕和组件。
-- 实施范围（scope freeze）：只有 P1。P2、P3 的界面在本文定稿，后端机制只写到能约束 P1 接口不走偏为止；实施前各自另出设计修订和计划。
+  - 在浏览器里按项目浏览 suga 的历史会话，完整查看每个会话，长内容按需加载；
+  - 能看关键时间线，工具与模型调用的错误单列、重点标出；
+  - 能在网页里对话：新建或续接会话、逐字看到思考与回复、回答审批与记忆确认、停止回合；
+  - 终端已开着的会话，能从网页投递消息，或把它接到网页上继续。
+- 界面范围：用户 2026-12-11 原话“UI 设计按最全的来，落地可以先做一部分”。本文界面一节覆盖全部屏幕和组件。
+- 实施范围（scope freeze）：用户 2026-12-12 原话“准备不分 2 期了，第一期就把 chat 加上，不然没多少使用价值”。一期交付浏览、查看、时间线与错误、网页对话、投递与接管；“落地与后置”表里列为后置的只定界面不实施。
 - 暴露度：Full。
-  - suga 是公开 GitHub 仓库，有 `release.yml` 发布流水线与 `v0.x` tag（最新 `v0.65.0`）。
-  - 本项新增本机 HTTP 监听，带一条写路径（向运行中的会话投递消息），改变安全边界（SR1409：改变安全边界的候选走 Full）。
-- review budget：两轴（spec、standards）评审，建 ledger。第 1 轮全 PASS 即止；有 `CORE_BLOCKING` 时修订后做第 2 轮闭合确认。
+  - suga 是公开 GitHub 仓库，有 `release.yml` 发布流水线与 `v0.x` tag（最新 `v0.66.0`）。
+  - 本项新增本机 HTTP 监听，网页能发起回合、执行工具并回答审批，改变安全边界（SR1409：改变安全边界的候选走 Full）。
+- review budget：0.6 范围变化后重新做两轴（spec、standards）评审，建新 ledger（scope-reset，从第 1 轮计）。第 1 轮全 PASS 即止；有 `CORE_BLOCKING` 时修订后做第 2 轮闭合确认。
 - 停止条件：第 2 轮仍有 `CORE_BLOCKING` 时停下交给用户，不自动进第 3 轮。
 
 ## 背景与目标
@@ -49,17 +50,25 @@ suga 目前有三种查看会话的方式，都不方便回看历史：
 
 12-11 用户恢复 `suga-lrqy` 并定了方向：
 
-- 第一期是会话浏览器加输入框；
+- 会话浏览器加输入框；
 - 前端用 Vue 3 + Vite + TypeScript；
 - 新增 `suga web` 子命令，`inspect trace --web` 的页面并进来。
 
-用户可见结果（P1 完成时）：
+12-12 用户改为不分期：网页对话一期就做；并要求 trace 分析把工具、模型调用的错误重点标注或单列。
 
-1. 运行 `suga web`，浏览器打开本机页面，左侧按项目列出全部会话，可以搜索。
-2. 点开一个会话，看到每轮的用户消息、回复、思考、工具调用。超过一屏的内容折叠，点“展开全文”再从服务端拉取。
-3. 切到“时间线”，看到回合、模型调用、工具、审批等待、子 agent、后台任务、压缩、空闲整理、hook、插话、错误，按时间排列。现有 `inspect trace --web` 页面的四个标签都能在新页面找到对应位置（见“旧页面对照”）。
-4. 会话有 chat 在运行时，页面底部出现输入框。发出的消息进入那个 chat，和 `suga send` 一样，以普通消息或插话的形式出现。审批仍在终端处理。
-5. `suga inspect trace --web <id>` 改为打开新页面的时间线。旧的单 HTML 页面删除。
+用户可见结果（一期完成时）：
+
+1. 运行 `suga web`，浏览器打开本机页面，左侧按项目列出全部会话，可以搜索；有错误的会话带错误数。
+2. 点开一个会话，看到每轮的用户消息、回复、思考、工具调用。超过一屏的内容折叠，点“展开全文”再从服务端拉取。失败的工具调用、模型调用在对话里标红并显示错误摘要。
+3. 切到“时间线”，看到回合、模型调用、工具、审批等待、子 agent、后台任务、压缩、空闲整理、hook、插话、错误，按时间排列。切到“问题”，按类别列出本会话的全部错误：工具失败、模型调用失败与重试、拒绝、中断，点一条定位到时间线与检查器。现有 `inspect trace --web` 页面的四个标签都能在新页面找到对应位置（见“旧页面对照”）。
+4. 在网页里对话：
+   - “新会话”选目录、模型、审批档位后发出第一条消息；
+   - 没有终端在跑的历史会话，直接在输入框续接；
+   - 回复与思考逐字出现，工具行实时变为完成；
+   - 需要审批或记忆确认时，输入框上方出现卡片，在网页上回答；
+   - 回合进行中可以插话或停止。
+5. 终端 chat 正开着的会话：输入框照 `suga send` 投递消息或插话，审批仍在终端；页面另有“接到网页”，让终端 chat 退出后由网页继续。
+6. `suga inspect trace --web <id>` 改为打开新页面的时间线。旧的单 HTML 页面删除。
 
 ## 名词
 
@@ -68,7 +77,11 @@ suga 目前有三种查看会话的方式，都不方便回看历史：
 - 检查器：页面右栏。选中一条工具调用或事件时显示参数、结果全文和原始记录。
 - 存根（stub）：库里只存前缀的长条目。正文在 `sessions/<id>/bodies.jsonl`，按 `body_ref` 读回。
 - 投递：经会话 socket 把一条消息交给正在运行的 chat 进程，即 `suga send` 的语义。
-- 待答项（P2）：审批、`AskUserQuestion` 提问、记忆写入确认这类需要人回答、回合会等着的事。
+- 网页会话：由 `suga web` 进程自己跑回合的会话。`suga web` 为它登记进程记录、起会话 socket，与 chat 一样占住这个会话。
+- 宿主（host）：驱动 Runner 跑回合、处理审批回调的前端。现有 chat、ACP server，本项新增 web。
+- 待答项：经 `tools.Asker` 发出、需要人回答、回合会等着的问题：写工具审批、目录外访问、子 agent 的审批、记忆写入确认。
+- 接到网页：请终端 chat 让出会话（v0.66.0 的 takeover 请求），由网页会话接着跑。
+- 问题：会话里的错误记录，包括 status 为 error 的工具与模型事件、模型请求重试、拒绝（denial）、工具中断。
 - 路线 A/B/C：见 `docs/research/2026-10-14-web-same-session-research.md`。
   - A：网页只做第二输入面；
   - B：同一进程里有终端和网页两个前端；
@@ -76,28 +89,29 @@ suga 目前有三种查看会话的方式，都不方便回看历史：
 
 ## 范围与非目标
 
-P1 实施范围：
+一期实施范围：
 
 - 新子命令 `suga web`；
 - 新包 `internal/web`：HTTP 服务、只读 API、投递 API、token 校验；
+- 新包 `internal/webhost`：网页会话的宿主，照 `internal/acpserver` 的结构驱动 Runner、把流事件与待答项交给 HTTP 层；
 - 新包 `internal/webui`：嵌入前端构建产物；
 - 前端工程 `web/`：Vue 3 + Vite + TypeScript；
 - `suga inspect trace --web` 改为启动同一服务并打开时间线；
 - 删除 `internal/personal/traceweb.html` 与它的 node DOM 测试，改为 Go 生成 fixture、vitest 渲染检查（见“测试”）；
 - store 加两个只读查询：`EntriesPage`（按回合定边界的分页）与存根正文长度访问器；
-- 时间线归类与摘要计算放在 `internal/personal`，与 `AnalyzeTrace` 同处；
+- 时间线归类、问题列表与摘要计算放在 `internal/personal`，与 `AnalyzeTrace` 同处；
+- store 加一个只读聚合：按会话统计错误数（会话列表用）；
 - Makefile 加 `web` 目标；README（中英）与 `docs/usage/` 加用法。
-
-P2、P3 的界面在本文定稿，实施另行设计（见“分期”）。
 
 非目标：
 
 - 不做多用户、远程访问、部署、反向代理。只绑回环地址。
 - 不恢复旧的自托管控制面（`suag-ha0z.6` 已删除归档），不做多节点控制台。
-- P1 不在网页上处理审批、提问，不流式显示模型输出，不在网页上跑回合，不新建会话。
+- 不在 chat 进程里起 HTTP（原路线 B 取消）：终端开着的会话，网页只投递或接过来，不与终端同时回答同一个待答项。
 - 不改会话存储结构，不加迁移。
-- 不改 `suga send` 与 socket 协议。
+- 不改 `suga send` 与 socket 请求格式；网页会话复用现有 deliver、status、ping、takeover 请求。进程登记目录只放宽文件名规则（D10），不改 Record 字段。
 - 不改 gofer web 和 xhen。
+- 不做 `suga web` 的守护进程或开机启动：它是前台进程，退出时停止其中的回合。
 
 受影响项目：只有 suga。xhen 经 `pkg/sugasdk` 嵌入 suga，本项不改公开包。
 
@@ -105,7 +119,7 @@ P2、P3 的界面在本文定稿，实施另行设计（见“分期”）。
 
 - 它不是 xhen“与你本人对话的通道”：xhen 的主题会话经 sugasdk 嵌入 suga，xhen 若要网页界面，在 xhen 侧做。
 - 它也不是 gofer 的注意力面：gofer 控制台管 job、工单与跟进，不读 suga 的会话内部。
-- P2 的网页审批、P3 的网页跑回合也只作用于 suga 会话本身，与 chat、ACP 是同一层的前端。
+- 网页对话、网页审批只作用于 suga 会话本身，与 chat、ACP 是同一层的宿主。
 
 ## 已确认事实与规范
 
@@ -147,14 +161,37 @@ P2、P3 的界面在本文定稿，实施另行设计（见“分期”）。
 - 只有 chat 会起 socket 服务（`internal/chat/session_name.go:73`）。投递进来的输入在 chat 里带 `injected:true`，永远当普通消息处理（`chat.go:657-661`）；from 只体现在 `[来自 <from>]` 前缀里（`chat_input.go:304-310`）。
 - 费用：model 事件的 `attrs.cost_usd` 已记录每次调用的费用，`inspect stats` 与 `AnalyzeTrace` 用同一口径（`analyze.go:450`）。
 
-事件总线：
+事件总线与宿主：
 
-- 不存在。模型增量输出只经 `RunRequest.Emit` 回调交给当次调用者，不落库。消费者有四个：
+- 没有进程间事件总线。模型增量输出只经 `RunRequest.Emit` 回调交给当次调用者，不落库。消费者有四个：
   - chat：`chat_turn.go:334`；
   - ACP：`acpserver/server.go:428`；
   - run：`cli/run.go:524` 等；
   - 子 agent 进度：`personal/subagent.go:147`。
-- 这是 P2 才要补的缺口，P1 不需要。
+- 网页会话由 `suga web` 自己调 `Runner.Run`，Emit 回调就在本进程内，逐字输出不需要跨进程。终端 chat 开着的会话，网页拿不到它的逐字输出（取消路线 B 的代价），只能看落库后的条目。
+- ACP server 是现成的非终端宿主：
+  - `acpserver/server.go:77-85` 的会话处理同时实现流事件接收与 `tools.Approver`；
+  - 写工具与 MCP 的审批经 `policy.go:119-152` 的 `permissionHook` 转成对客户端的 `RequestPermission`；
+  - 记忆写入确认在 `memory_confirm.go:40`，子 agent 的审批在 `worker_ask.go:91`。
+  
+  web 宿主照这套结构写，把“请求客户端回答”换成“发待答项事件、等 HTTP 回答”。
+- chat 的审批更直接可复用：`wiring.OpenCLI`（`runtime.go:254`）组装的 runtime 带一个 `tools.BindableAsker`，chat 启动后才绑定终端（`chat/chat.go:503`）。写工具审批（`wiring/chat_approver.go:136`）、目录外访问、子 agent 的审批（`chat_approver_ask.go:182`）、记忆写入确认（`memory_runtime.go:252`）都只经 `tools.Asker.Ask(Question) → 回答行`（`pkg/agentcore/tools/asker.go`）。网页会话绑定自己的 Asker，审批策略、规则持久化、会话级允许全部沿用 chat 的实现。
+- suga 没有向用户提问的工具（没有 `AskUserQuestion` 一类）。0.5 里列的“提问”待答项不存在，0.6 删除。
+- 思考增量：v0.66.0 的 provider 只累积思考内容、不发事件。`suga-dt57`（开发中，随 v0.66.1 发布）新增公开流事件 `reasoning_delta`，网页逐字显示思考依赖它。
+
+会话占用（v0.66.0，`suga-rp7p`）：
+
+- 交互 chat 整个生命周期持有会话锁（`personal/gate.go:221` 的 `HoldSessionLock`），并登记进程记录、起会话 socket。
+- 续开时 `internal/chat/session_claim.go:71` 的 `claimSession` 检查同一会话是否有存活进程：默认拒绝；`--takeover` 时经 socket 发 takeover 请求，等旧进程退出、会话锁释放后接手。旧进程正在跑回合时拒绝接管。
+- 进程存活判断读不到启动时间时探测 socket（`process.recordAlive`），不再把复用的 PID 当成存活。
+- `claimSession` 现在在 `internal/chat` 里，网页会话要复用，需要下沉到 `internal/personal`（见“代码组织”）。
+- 进程登记一个进程只有一份：文件固定为 `run/<pid>.json`、socket 为 `<pid>.sock`（`process.go:311,392`）；`Start` 发现本进程已登记即报错（`:396`）；`scanDirWith` 只接受文件名等于 `<pid>.json` 的记录，其他 `.json` 名字跳过、不删除（`:748`）。deliver 请求本身带 `session_id`。
+
+错误记录：
+
+- 工具：tool 事件 status 为 error，error 字段是错误文本；`AnalyzeTrace` 已按工具名统计 `ToolErrors`（`analyze.go:35,313`），shell 另有 `ShellFailures`（退出码非 0）。
+- 模型：每次 provider 尝试记一条 model 事件，attrs 带 `attempt`、`streamed`、`retries`、`retry_wait_ms`、`retry_reason`，pool 降级时带 `fallback`（`observe.go:151-195`）；失败的尝试 status 为 error。`AnalyzeTrace` 汇总 `Retries`、`RetryWaitMs`、`FailedAttempts`（`analyze.go:86-108`）。
+- 拒绝与中断：`denial`、`tool_interrupted` 两类事件。
 
 其他：
 
@@ -163,26 +200,32 @@ P2、P3 的界面在本文定稿，实施另行设计（见“分期”）。
 - 参照项目 gofer：前端源码在 `web/`（Vue 3 + Vite + TS + vue-router + marked + dompurify + lucide + @fontsource），构建到 `internal/webui/dist`，由 `internal/webui/embed.go` 的 `//go:embed all:dist` 嵌入。gofer 的 dist 被 git 忽略，仓库里只放 `placeholder.html`；`go install` 装出的 gofer 只有占位页（`gofer/README.md:86-89`）。
 - suga 根 `.gitignore` 第 9 行是 `dist/`，已经会忽略 `internal/webui/dist`，与 gofer 做法一致。
 - 适用规范：
-  - SR1403、SR1405 / SR1405.1、SR1410（最小充分，P2/P3 机制不提前实现）；
+  - SR1403、SR1405 / SR1405.1、SR1410（最小充分；不建跨进程事件总线）；
   - SR1409（暴露度）；
   - GR104（单文件 ≤1000 行）、GR107（入口薄）、GR108（装配只装配）、GR109（写路径不吞错误）、GR110（CLI 经真实分发测试）；
   - SR2002（测试断言）、SR2003（gcli 参数先声明再取值）、SR2004（CLI 结构参照 gofer/suga）。
 
 ## 总体方案
 
-分三期，P1 只读为主，加一条投递写路径：
+一期交付，`suga web` 一个进程同时做三件事：
 
-| 期 | 后端 | 用户能做的事 |
+| 能力 | 怎么做 | 用户能做的事 |
 |---|---|---|
-| P1（本次实施） | `suga web` 独立进程，用只读句柄读库，投递走会话 socket（路线 A） | 浏览、搜索、完整查看会话、时间线、上下文、分析、环境；向运行中的 chat 发消息或插话 |
-| P2 | `suga chat --web`：HTTP 服务起在 chat 进程内（路线 B）；会话级事件订阅，在 P1 的同一条流上加逐字输出与待答项事件 | 流式看思考和正文；在网页上回答审批、提问、记忆确认，终端和网页先到先得；网页上中止回合 |
-| P3 | `suga web` 对没有 chat 在运行的会话自己跑回合（路线 C，靠文件锁与终端互斥） | 在网页里新建、续接会话；选模型和模式；接管已退出的会话 |
+| 查看 | 只读句柄读库 | 浏览、搜索、完整查看会话、时间线、问题、上下文、分析、环境 |
+| 网页对话 | `internal/webhost` 在本进程里调 `Runner.Run`（原路线 C）；Emit 回调转成流事件，审批与记忆确认转成待答项 | 新建、续接会话，逐字看思考与回复，回答待答项，插话，停止 |
+| 投递与接管 | 会话 socket（原路线 A）；takeover 请求 | 终端开着的会话：投递消息或插话；接到网页继续 |
 
-P1 的接口按 P2/P3 会用到的形状设计，但不实现 P2/P3 的开关与机制：
+一个会话同一时刻只有一个宿主：终端 chat 或 `suga web`，由 v0.66.0 的会话锁与进程记录保证。网页打开一个会话时按它的宿主决定输入框的行为：
 
-- 会话、条目、事件的 DTO 和分页游标在三期里不变；
-- 投递接口的请求体带 `mode`，P3 跑回合时沿用；
-- 前端组件按“有没有流式、有没有待答项”留出位置，P2 只加数据源，不改布局。
+| 会话现状 | 输入框 | 逐字输出 | 待答项 |
+|---|---|---|---|
+| 没有宿主（历史会话） | “发送”即在 `suga web` 里开始跑，会话变成网页会话 | 有 | 网页回答 |
+| 网页会话（本 `suga web` 进程在跑） | 回合中可插话、排队或停止 | 有 | 网页回答 |
+| 终端 chat 开着 | 投递消息或插话；“接到网页” | 无，条目落库后推送 | 终端回答 |
+| 另一个 `suga web` 进程在跑 | 同“终端 chat 开着”，经 socket 投递 | 无 | 由那个进程的页面回答 |
+| 非交互进程（run、ACP）在跑 | 不可输入，只看 | 无 | 不适用 |
+
+接口按这张表设计：会话头的 `host` 字段说明宿主，前端据此切换输入框，不写死分期。
 
 ## 架构
 
@@ -191,15 +234,22 @@ P1 的接口按 P2/P3 会用到的形状设计，但不实现 P2/P3 的开关与
    │  GET /assets/*（无需 token）
    │  /api/*（Authorization: Bearer <token>）
    ▼
-suga web 进程 ── internal/web ──┬── store.OpenReadOnly（sessions.db、bodies.jsonl）
-                                ├── process.ScanDir / ResolveScan / Send（会话 socket）
-                                └── Deps.LoadEnv（由 wiring 注入，内部是 wiring.LoadLocalEnv）
-                                        │ deliver
-                                        ▼
-                              运行中的 suga chat 进程（跑回合、写库、终端审批）
+suga web 进程
+ ├─ internal/web（HTTP、DTO、流）
+ │    ├── store.OpenReadOnly ──────────────── 查看、时间线、问题
+ │    ├── process.ScanDir / Send ──────────── 投递、接管（对终端 chat）
+ │    └── webhost.Host ────────────────────── 网页会话
+ │          ├── Runner.Run（wiring 组装的 runtime，读写 store）
+ │          ├── Emit → 会话事件广播 → 流
+ │          ├── tools.Asker（审批、记忆确认） → 待答项 → 等 HTTP 回答
+ │          └── 每个网页会话：会话锁、进程记录、会话 socket（deliver/status/ping/takeover）
+ └─ Deps.LoadEnv（wiring 注入）
 ```
 
-P1 的写者只有 chat 进程。网页不直写 store（调研文档的约束：sessions/turns 没有 CAS，绕过 Runner 就绕过了三层锁）。“只读”指 store；`ScanDir` 照现有行为清理死进程的登记文件，与 `suga ps` 一致。
+- 读写分工：查看走只读句柄；网页会话的写入全部经 Runner（会话锁、回合锁、存储锁三层），网页不直写 store（调研文档的约束：sessions/turns 没有 CAS）。
+- 广播只在进程内：`webhost` 为每个网页会话维护订阅者列表，同一会话开多个标签都能收到；不跨进程。
+- 网页会话的 socket 服务与 chat 用同一套 `process.Start*`：`suga send`、gofer 投递、终端 `--resume` 的拒绝与 `--takeover` 对网页会话同样有效。被 takeover 时，网页会话结束空闲状态下的宿主身份，页面显示“这个会话已被 pid N 接管”。
+- 运行时组装：每个网页会话一套 runtime，由 `internal/wiring` 按会话的 cwd、模型、审批档位组装，做法同 ACP 的 `NewSession`/`LoadSession`。空闲超过 `web.idle_release`（默认 30 分钟，没有打开的页面且没有回合在跑）时释放 runtime、会话锁与进程记录，下次发送再组装。
 
 ### 代码组织
 
@@ -209,16 +259,20 @@ P1 的写者只有 chat 进程。网页不直写 store（调研文档的约束�
 |---|---|
 | `internal/cli/web.go` | `suga web` 命令：声明 `--addr`、`--no-open`、`[session]` 参数，调用装配后启动服务；文件保持薄 |
 | `internal/cli/trace.go` | `inspect trace --web` 改为调用同一个服务，打开 `#/s/<id>/timeline` |
-| `internal/wiring/web.go` | 组装 `web.Deps`：只读 store、进程目录、环境加载函数、版本信息 |
-| `internal/web/` | `server.go`（监听、token、Host/Origin 校验、静态资源）、`api_sessions.go`、`api_entries.go`、`api_events.go`、`api_deliver.go`、`dto.go`；只做 HTTP 与 DTO，不含归类逻辑 |
-| `internal/personal/` | 新增 `timeline.go`：事件归类与时间线摘要，与 `AnalyzeTrace` 同处，`inspect trace` 文本输出将来也可复用 |
-| `internal/personal/store/` | 新增只读查询 `EntriesPage` 与存根正文长度访问器，不改表结构 |
+| `internal/wiring/web.go` | 组装 `web.Deps`：只读 store、进程目录、环境加载函数、版本信息，以及按 cwd/模型/审批档位组装网页会话 runtime 的工厂（与 ACP 的组装共用 wiring 已有函数） |
+| `internal/web/` | `server.go`（监听、token、Host/Origin 校验、静态资源）、`api_sessions.go`、`api_entries.go`、`api_events.go`、`api_issues.go`、`api_deliver.go`、`api_chat.go`（发送、回答待答项、停止、接管）、`stream.go`、`dto.go`；只做 HTTP 与 DTO，不含归类与回合逻辑 |
+| `internal/webhost/` | 网页会话宿主：`host.go`（会话表、空闲释放）、`turn.go`（调 `Runner.Run`、Emit 转事件、停止）、`pending.go`（审批、记忆确认的待答项与取消）、`broadcast.go`（进程内订阅）。照 `internal/acpserver` 的分工，不依赖 `internal/chat` |
+| `internal/personal/` | 新增 `timeline.go`（事件归类与时间线摘要）、`issues.go`（问题列表：工具、模型、拒绝、中断），与 `AnalyzeTrace` 同处，`inspect trace` 文本输出也复用问题列表 |
+| `internal/personal/` | `claimSession` 从 `internal/chat/session_claim.go` 下沉为 `personal.ClaimSession`（存活检查、拒绝、takeover 等待），chat 与 webhost 共用；chat 侧行为不变 |
+| `internal/personal/store/` | 新增只读查询 `EntriesPage`、存根正文长度访问器、按会话的错误计数，不改表结构；`session_origin.go` 加 `web` 常量 |
+| `internal/personal/process/` | 一个进程登记多个会话：`<pid>.<n>.json` 的写入、扫描与清理，共用 socket 按 `session_id` 分发（D10） |
 | `internal/webui/` | `embed.go`（`//go:embed all:dist`）；`dist/` 被 git 忽略，仓库里只有 `dist/placeholder.html` |
 | `web/` | Vue 工程：`src/views`、`src/components`、`src/api`、`src/styles/tokens.css`、`src/i18n`，vitest 测试 |
 
-依赖方向：`cli → wiring → web → personal/store、personal/process`。
+依赖方向：`cli → wiring → web → webhost → personal、personal/store、personal/process`。
 
-- `internal/web` 不依赖 `internal/cli`、`internal/chat`、`internal/wiring`。新增 `internal/web/layering_test.go` 守住这一点（照 `internal/decide/layering_test.go` 的写法）。
+- `internal/web`、`internal/webhost` 不依赖 `internal/cli`、`internal/chat`、`internal/wiring`、`internal/acpserver`。新增两个包的 `layering_test.go` 守住这一点（照 `internal/decide/layering_test.go` 的写法）。
+- webhost 与 acpserver 都是宿主，结构相似但不共用代码：两者回答待答项的通道不同（HTTP 等待 vs ACP RequestPermission），抽公共层要等第三个宿主出现（SR1405.1）。审批决策本身都走 `tools.Approver` 与现有策略，不复制策略逻辑。
 - trace 页面的读层（`BuildTraceViewSince`、`AnalyzeTrace`）留在 `internal/personal`，`internal/web` 调用它，不复制。
 - 环境加载经 `web.Deps.LoadEnv` 注入，`internal/web` 不 import wiring。
 
@@ -229,29 +283,34 @@ P1 的写者只有 chat 进程。网页不直写 store（调研文档的约束�
 - `make web` 用 pnpm 构建前端到 `internal/webui/dist`；`make build`、`make install` 先执行 `make web`；
 - `release.yml` 在 Go 构建前先构建前端，release 包带完整页面；`go install` 装出的只有占位页（与 gofer 相同）。
 
-### 接口（P1）
+### 接口
 
 所有 `/api/*` 都要求 `Authorization: Bearer <token>`。响应是 JSON，错误为 `{error:{code,message}}`。
 
 | 方法与路径 | 说明 |
 |---|---|
-| `GET /api/info` | 版本、`SUGA_HOME`、启动目录、界面语言、`deliver:true`。P1 不返回 P2/P3 的能力开关 |
+| `GET /api/info` | 版本、`SUGA_HOME`、启动目录、界面语言、可选模型列表与默认模型、审批档位列表 |
 | `GET /api/projects` | 按 cwd 聚合（用 `SameDir` 归一，Windows 不区分大小写）：路径、会话数、最近更新、是否有运行中会话；默认不含子 agent 会话 |
-| `GET /api/sessions?cwd=&q=&status=&origin=&agents=&before=&limit=` | 会话列表，按 `updated_at` 倒序，`before` 是上一页最后一项的 (updated_at,id)；`q` 匹配标题、id 前缀与短名；每项带 `live` 与 `children` |
-| `GET /api/sessions/{id}` | 会话头：标题、cwd、状态、起止、回合数、用量与费用汇总、origin、父会话、`live`（pid、kind、state、是否可投递） |
+| `GET /api/sessions?cwd=&q=&status=&origin=&agents=&errors=&before=&limit=` | 会话列表，按 `updated_at` 倒序，`before` 是上一页最后一项的 (updated_at,id)；`q` 匹配标题、id 前缀与短名；`errors=1` 只列有问题的会话；每项带 `host`、`children`、`issue_count` |
+| `GET /api/sessions/{id}` | 会话头：标题、cwd、状态、起止、回合数、用量与费用汇总、origin、父会话、问题计数、`host`（`none`/`web_self`/`chat`/`web_other`/`batch`，及 pid、state、是否可投递、是否可接管、当前待答项） |
 | `GET /api/sessions/{id}/entries?before_seq=&turns=20` | 向前翻页：见“条目分页” |
 | `GET /api/sessions/{id}/entries?since_seq=` | 增量：seq 大于 since_seq 的全部条目 |
 | `GET /api/sessions/{id}/entries/{seq}/body` | 单条全文，上限 4MB，超出时返回前 4MB 并标 `truncated` |
 | `GET /api/sessions/{id}/events?after_id=&with_agents=` | 事件增量 |
-| `GET /api/sessions/{id}/timeline` | 归类后的时间线行与摘要（`personal` 计算） |
+| `GET /api/sessions/{id}/timeline` | 归类后的时间线行与摘要（`personal` 计算），行带 `issue` 标记 |
+| `GET /api/sessions/{id}/issues?with_agents=` | 问题列表与按类别的计数，见“问题与错误” |
 | `GET /api/sessions/{id}/trace` | 旧 `/api/session` 的 `TraceView`（上下文、分析两个视图用），支持 `since_seq`、`since_event` |
 | `GET /api/sessions/{id}/env` | 等同现有 `/api/env` |
 | `GET /api/sessions/{id}/stream?since_seq=&after_id=` | 实时更新的流，见“实时更新” |
-| `POST /api/sessions/{id}/messages` | `{text, mode:"follow_up"\|"steer"}`，见“投递” |
+| `POST /api/sessions` | 新建网页会话：`{cwd, model?, approval?, text}`，返回会话 id，随即开始第一回合 |
+| `POST /api/sessions/{id}/messages` | `{text, mode:"follow_up"\|"steer"}`。按 `host` 分流：`none` 时由本进程接管并开始回合，`web_self` 时交给本进程的会话，`chat`/`web_other` 时经 socket 投递。见“网页对话”“投递” |
+| `POST /api/sessions/{id}/pending/{pid}` | 回答待答项：`{answer}`，与终端输入的回答行同一语法；已被回答或已取消返回 409 |
+| `POST /api/sessions/{id}/stop` | 停止本进程正在跑的回合，等同 chat 的 Ctrl-C；其他宿主返回 409 |
+| `POST /api/sessions/{id}/takeover` | 接到网页：经 socket 请终端 chat 让出会话，成功后 `host` 变为 `web_self` |
 
 条目里的长文本截到 4KB 并带 `truncated:true`；存根带 `full_len`（来自新访问器）。
 
-实时更新用服务端推送的流，见“实时更新”。会话列表不推送，只在窗口重新获得焦点和手动刷新时重新加载。
+实时更新用服务端推送的流，见“实时更新”。会话列表不推送，只在窗口重新获得焦点和手动刷新时重新加载；例外是有待答项的网页会话，会话列表每 5s 查一次本进程的待答项计数（只读内存，不读库）以亮琥珀点。
 
 ## 关键流程
 
@@ -298,7 +357,7 @@ sequenceDiagram
   3. 同时返回下界作为下一页的 `before_seq`，为 0 表示到头；
   4. `before_seq` 之前已没有带 turn_id 的条目、只剩无回合条目（例如会话开头的 handoff）时，下界取 1，一次返回剩余全部条目并标记到头。
 
-  按回合定边界、按 seq 区间取，一个回合不会被截断，无回合条目也不会漏。游标在三期内不变。
+  按回合定边界、按 seq 区间取，一个回合不会被截断，无回合条目也不会漏。游标此后不变。
 - 子 agent：父会话里的 `agent` 工具行显示子会话标题和结论摘要，点开进入子会话详情；子会话头部有“返回父会话”。
 
 ### 实时更新
@@ -310,16 +369,23 @@ sequenceDiagram
 3. 推送的事件：
    - `entries`：新增条目，与 entries 接口同一 DTO，长文本同样截断；
    - `events`：新增事件，以及受影响的时间线行；
-   - `session`：会话头变化（状态、回合数、用量、`live`）；
+   - `session`：会话头变化（状态、回合数、用量、`host`、问题计数）；
    - `ping`：每 15s 一次，保持连接。
 
    每个事件带 `id: <seq>.<event id>`，就是续传游标。
+
+   会话由本进程跑（`host=web_self`）时，同一条流再加三类内存事件，来自 webhost 的进程内广播：
+   - `delta`：`{turn, kind:"text"|"reasoning", text}`，逐字的正文与思考，每 50ms 合并一次；
+   - `tool`：工具开始与结束（名称、参数摘要、状态、耗时），用于工具行实时变化；
+   - `pending`：待答项出现与结束（见“待答项”）。
+
+   这三类不带续传游标：断线重连后不补发历史增量，靠落库后的 `entries` 补齐最终内容；未结束的待答项在重连时由服务端重发一次当前状态。
 4. 断线、页面切到后台（`document.hidden`）时关闭连接。重连时带上最后收到的游标，服务端从游标之后补发，保证不漏不重。重连退避为 1s、2s、5s，最多 30s。
 5. 同一会话被多个标签页打开时，每条连接各自检查。本机单用户场景下连接数很少，不做共享。
 6. 会话头的“自动刷新”开关关掉时，页面断开流，只能手动刷新。
 7. 写超时：流式响应不设 `WriteTimeout`，靠 ping 写失败发现断线；服务退出时关闭全部流。
 
-P1 的流只能做到“一条记录写完就推”。模型的逐字输出不落库，`suga web` 与 chat 是两个进程，拿不到。P2 把服务放进 chat 进程后，在同一条流上增加两类事件：`delta`（思考与正文的增量）和 `pending`（待答项出现与结束）。页面的连接、解析与续传逻辑不变。
+终端 chat 开着的会话，流只能做到“一条记录写完就推”：逐字输出不落库，`suga web` 拿不到另一个进程的 Emit。页面在这种会话上不显示逐字区，会话头提示“这个会话由终端运行，回复写完后显示；接到网页可逐字查看”。
 
 ### 时间线归类
 
@@ -348,7 +414,7 @@ P1 的流只能做到“一条记录写完就推”。模型的逐字输出不�
 
 时间线摘要（回合数、模型调用数、工具调用数、审批等待总时长、错误数、最慢的工具、总费用）在 `timeline.go` 里计算：`AnalyzeTrace` 已有的字段直接取，没有的另算。费用一律取 model 事件的 `attrs.cost_usd`，与 `inspect stats` 口径一致，不按价格配置重算。
 
-### 旧页面对照（P1 验收）
+### 旧页面对照（验收项）
 
 | 旧 `inspect trace --web` | 新位置 |
 |---|---|
@@ -360,9 +426,9 @@ P1 的流只能做到“一条记录写完就推”。模型的逐字输出不�
 | 自动刷新开关与状态 | 会话头的自动刷新开关（控制实时更新的流） |
 | 深链 `#tab=`、`#ev=` | 路由 `#/s/<id>/<view>`，时间线支持 `?ev=<事件 id>` 定位并打开检查器 |
 
-### 投递（P1 唯一的写路径）
+### 投递（终端 chat 开着的会话）
 
-1. 页面在会话头的 `live.deliverable` 为真时显示输入框。
+1. 会话头 `host` 为 `chat` 或 `web_other` 且可投递时，输入框走本节；`none`、`web_self` 走“网页对话”。
 2. `POST /api/sessions/{id}/messages {text, mode}`：
    - mode 只接受 `follow_up`、`steer`，其他返回 400；
    - text 为空、或超过 900KB（给 socket 端 1MB 的请求上限留出 JSON 包装余量）时返回 400；
@@ -372,7 +438,7 @@ P1 的流只能做到“一条记录写完就推”。模型的逐字输出不�
    | 情况 | HTTP | 页面提示 |
    |---|---|---|
    | `ok` | 200，带 `queued`、`steered`、`message_id` | 无 |
-   | 找不到进程、`ErrNotOnline` | 409 `not_online` | “这个会话没有正在运行的 chat。在终端运行 suga chat --resume <短名> 后再发送” |
+   | 找不到进程、`ErrNotOnline`（宿主刚退出） | 409 `host_changed` | 页面刷新会话头；`host` 变为 `none` 后再点发送即在网页里续接 |
    | `ScanDir` 出错，或 `ResolveScan` 返回 `ErrRecordUnreadable`（登记文件暂时读不到） | 503 `registry_unavailable` | “暂时读不到运行中的会话列表，请稍后重试” |
    | `errors.Is(err, ErrQueueFull)` | 429 `queue_full` | “这个会话的待处理消息已满，等当前回合结束后再发” |
    | 错误文本为 `delivery failed: invalid_request`（`Send` 未类型化，按字符串判断） | 400 | 原样显示对端错误 |
@@ -380,9 +446,106 @@ P1 的流只能做到“一条记录写完就推”。模型的逐字输出不�
 
    所有错误都返回给页面并写进服务端日志，不丢（GR109）。
 4. 发送后输入框清空，对话末尾先显示一条“已送达，等待回合”的占位消息。之后流里收到新的 user 条目，且其正文以 `[来自 web]` 开头、去掉前缀后与发出的文本相同时，用它替换占位。120 秒内没等到就把占位标成“已送达，未在记录中出现”，不自动重发。
-5. “来自 web”的判定：P1 不改 chat，不新增字段，只认正文里的 `[来自 web]` 前缀与 injected 元数据。用户在终端自己敲出同样前缀的消息也会被标成来自 web，这一点可以接受。
+5. “来自 web”的判定：不改 chat，不新增字段，只认正文里的 `[来自 web]` 前缀与 injected 元数据。用户在终端自己敲出同样前缀的消息也会被标成来自 web，这一点可以接受。
 
-## 界面设计（三期完整版）
+### 网页对话
+
+```mermaid
+sequenceDiagram
+  participant B as 浏览器
+  participant W as internal/web
+  participant H as webhost
+  participant R as Runner
+  B->>W: POST /api/sessions/{id}/messages {text}
+  W->>H: Send(id, text, mode)
+  alt 会话没有宿主
+    H->>H: ClaimSession（存活检查）→ HoldSessionLock → 登记进程记录、起 socket
+    H->>H: wiring 工厂组装 runtime，绑定网页 Asker
+  end
+  H->>R: Run(RunRequest{Emit})（回合进行中则按 mode 排队或插话）
+  R-->>H: Emit（文本、思考、工具）
+  H-->>B: 流事件 delta / tool
+  R->>H: Asker.Ask(Question)
+  H-->>B: 流事件 pending
+  B->>W: POST pending/{pid} {answer}
+  W->>H: 回答 → Ask 返回回答行
+  R-->>H: 回合结束，条目落库
+  H-->>B: 流事件 entries / session
+```
+
+1. 新建：`POST /api/sessions {cwd, model?, approval?, text}`。
+   - cwd 必须是已存在的目录，并且是已知项目之一或用户在对话框里明确输入的绝对路径；
+   - model 取 `/api/info` 列出的模型之一，省略时用配置默认值；
+   - approval 取 chat 现有的审批档位（与 `suga chat` 启动参数同一组取值），省略时用配置默认值；
+   - 服务端照 `suga chat` 的方式建会话（origin 记为 `web`，见下文“来源”），然后同 3。
+2. 续接：会话 `host=none` 时，“发送”先接管会话（`personal.ClaimSession`，不带 takeover；有存活宿主即返回 409 `host_changed`，页面刷新会话头），再同 3。
+3. 跑回合：webhost 为会话维护一个回合队列，语义与 chat 的输入队列一致：
+   - 空闲时立即开始回合；
+   - 回合进行中，`follow_up` 排到回合后，`steer` 作为插话进入当前回合（与 chat 的插话同一实现：`Runner` 的 steer 入口）；
+   - 队列上限沿用 socket 投递的 `ErrQueueFull` 上限，超出返回 429。
+4. 停止：`POST /stop` 取消当前回合的 context，等同 chat 的 Ctrl-C；回合记为 cancelled，队列里的消息保留。
+5. 宿主身份的释放：
+   - 网页会话空闲（没有回合在跑、没有待答项、没有打开它的流）超过 `web.idle_release` 后，释放 runtime、会话锁、进程记录与 socket，`host` 回到 `none`；
+   - `suga web` 退出（Ctrl-C）时：取消所有进行中的回合，等它们落库（最多 10s），再释放；页面上的流随之断开；
+   - 收到另一个进程的 takeover 请求时：有回合在跑就拒绝（与 chat 一致），否则释放并让出。
+6. 进程记录：一个 `suga web` 进程可能同时跑多个网页会话，而现有登记一进程一份。做法（D10）：
+   - 进程启动第一个网页会话时起一个共用 socket `<pid>.sock`；
+   - 每个网页会话写一份 `run/<pid>.<n>.json`（n 为进程内递增序号），字段与 chat 的 Record 相同，kind 为 `web`，Socket 指向共用 socket；
+   - socket 收到的 deliver、status、takeover 请求按 `session_id` 分到对应网页会话，找不到返回 `not_online`；
+   - `scanDirWith` 的文件名检查放宽为 `<pid>.json` 或 `<pid>.<n>.json`，socket 信任检查不变（仍是 `<pid>.sock`）；死进程清理时删除该 pid 的全部登记文件；
+   - 老版本 suga 扫描时跳过新文件名，不删除、不报错，只是看不到网页会话。
+   这样 `suga ps` 能看到网页会话，`suga send`、gofer 的投递、`suga chat --resume` 的“已在别处运行”与 `--takeover` 都按现有逻辑生效。
+7. 来源：`store/session_origin.go` 增加常量 `web`，只用于网页新建的会话；续接的历史会话保留原 origin。会话列表的来源筛选随之多一项。
+
+### 待答项
+
+1. 网页 Asker 收到 `Question` 时生成待答项 `{pid, kind, tool, details, source, diff?, options}`：
+   - kind 由问题来源决定：`approval`（写工具）、`outside_dir`（目录外访问）、`worker_approval`（子 agent，带 source）、`memory`（记忆写入确认）；
+   - diff 用 `internal/diffview` 对 `Question.Args` 生成统一 diff，与终端显示同一份；
+   - options 是该类问题在终端可输入的回答，例如审批的“允许一次 / 本会话允许 / 总是允许 / 拒绝并说明”，每项带对应的回答行。
+2. 待答项经流的 `pending` 事件推给所有打开该会话的页面；页面回答后由 `POST pending/{pid}` 交回，Ask 返回该回答行，后续解析与终端完全相同（`chatreply`），网页不重新实现审批语义。
+3. 先到先得：同一会话多个标签同时回答时，第一个生效，其余收到 409，页面卡片变为“已在另一个标签回答”。
+4. 没有页面在看：待答项一直等，不超时自动拒绝（与终端一致）；会话列表上该会话亮琥珀点。用户关掉所有页面后，待答项仍在，下次打开时流重发当前状态。
+5. 停止回合或 `suga web` 退出时，未回答的待答项以取消结束，Ask 返回与 chat 的 Ctrl-C 相同的取消错误（`ErrAskCancelled` 语义），回合记为 cancelled。
+6. 子 agent 的审批经主会话的 Asker 发出（与 chat 相同），卡片上显示 source。
+
+### 接到网页
+
+1. 会话头在 `host=chat` 且 chat 空闲时显示“接到网页”。点击确认后 `POST /takeover`。
+2. 服务端调用 `personal.ClaimSession(takeover=true)`：经 socket 发 takeover 请求，等旧进程退出、会话锁释放（与 `suga chat --resume --takeover` 同一实现，超时 10s）。
+3. 终端 chat 收到请求后显示“这个会话已被 pid N 接管”并退出（v0.66.0 已有行为）。
+4. 成功后 webhost 按“续接”组装 runtime，`host` 变为 `web_self`。chat 正在跑回合时，对端拒绝，页面显示“终端正在运行回合，结束后再接”。
+5. 反方向：终端 `suga chat --resume <id> --takeover` 接走网页会话，网页会话释放，页面显示“这个会话已由终端 pid N 接管”，输入框切回投递模式。
+
+### 问题与错误
+
+目的：打开一个会话就能看到哪里出了错，不用在时间线里逐行找。
+
+1. 问题来源（`internal/personal/issues.go`，输入是会话的事件，可选包含子 agent 会话的事件）：
+
+   | 类别 | 来源 | 显示 |
+   |---|---|---|
+   | 工具失败 | tool 事件 status=error，或 shell 的退出码非 0（`attrs.exit_code`） | 工具名、参数摘要、错误首行、耗时、所在回合 |
+   | 模型调用失败 | model 事件 status=error（每次 provider 尝试一条） | 模型名、尝试序号、错误首行、HTTP 状态或错误类别、是否降级（`fallback`） |
+   | 模型重试 | model 事件 `attrs.retries>0` | 重试次数、等待时长、`retry_reason` |
+   | 拒绝 | `denial` 事件 | 被拒的工具与原因（策略拒绝、用户拒绝、注入防护） |
+   | 中断 | `tool_interrupted` 事件，回合 status 为 cancelled/error | 工具名或回合、原因 |
+   | 其他事件错误 | 其余事件 status=error 或 error 非空（hook、压缩、记忆等） | kind、name、错误首行 |
+
+   同一工具同一错误首行在一个回合内重复多次时合并为一行并显示次数，展开看每一次。错误文本按存储原样显示，不截断到首行以外的部分靠检查器看全文。
+
+2. 计数口径：工具失败、模型调用失败与 `AnalyzeTrace` 的 `ToolErrors`、`FailedAttempts` 同一来源，问题视图顶部的计数与分析视图一致；新增测试固定这一点。
+3. 显示位置：
+   - 会话列表：会话项右侧显示问题数（红色数字加图标），筛选里有“只看有问题的会话”。计数由 store 的只读聚合按会话统计 status=error 的事件，不展开 attrs，走 `events` 的现有索引；
+   - 会话头：问题计数徽标，点击切到问题视图；
+   - 问题视图（新增）：按类别分组的列表，默认按时间；可按类别筛选；每行点“在时间线中查看”跳到对应行并打开检查器；
+   - 对话视图：失败的工具行标红，行内显示错误首行；回合内有模型调用失败或重试时，回合脊线节点旁出现红色或琥珀色标记，悬停显示次数；
+   - 时间线：错误行红色底条，重试行琥珀色；“只看错误”筛选保留，新增“只看重试”；摘要里的错误数拆成工具、模型两项；
+   - 分析视图：工具一组把 `ToolErrors` 与每个工具的调用数并排显示失败率；模型一组显示失败尝试、重试次数与等待时长。
+4. 运行中的会话：问题列表随流的 `events` 更新，新问题出现时会话头徽标闪一次（`prefers-reduced-motion` 时不闪）。
+5. `suga inspect trace` 文本输出末尾增加“问题”一节，复用 `issues.go`，`--json` 增加 `issues` 字段。
+
+## 界面设计
 
 ### 视觉方向
 
@@ -443,29 +606,29 @@ P1 的流只能做到“一条记录写完就推”。模型的逐字输出不�
 
 中等宽度（768–1199px）：左栏变为抽屉，检查器变为覆盖层。手机（<768px）单列，层级导航为项目 → 会话 → 详情，检查器变为底部面板。
 
-### P1 落地与后置
+### 落地与后置
 
-界面在本文一次定稿，P1 只实施其中一部分（用户原话“落地可以先做一部分”）：
+界面在本文一次定稿，一期实施下表左列（用户 12-11“落地可以先做一部分”，12-12“第一期就把 chat 加上”）：
 
-| 部分 | P1 实施 | 界面已定、实施后置 |
+| 部分 | 一期实施 | 界面已定、实施后置 |
 |---|---|---|
-| 视图 | 会话浏览器、会话头、对话、时间线（含脊线耗时条）、上下文、分析、环境、检查器、输入框 | 用量视图 |
+| 视图 | 会话浏览器、会话头、对话（含逐字输出）、时间线（含脊线耗时条）、问题、上下文、分析、环境、检查器、输入框、待答项卡片、新会话对话框 | 用量视图 |
 | 主题 | 深色 | 浅色 |
 | 尺寸 | 桌面三栏、中等宽度抽屉、手机单列（用户 12-11 要求） | — |
 | 语言 | 中文；文案集中在 i18n 字典里 | 英文 |
-| 键盘 | `/` 聚焦搜索、`Esc` 关闭检查器、Tab 顺序与焦点环 | `j`/`k`、`[`/`]`、`g s` |
+| 键盘 | `/` 聚焦搜索、`Esc` 关闭检查器、Tab 顺序与焦点环、回车发送 | `j`/`k`、`[`/`]`、`g s` |
 | 长内容 | 4KB 截断、展开全文、检查器里按 64KB 分块追加 | 虚拟滚动 |
-| P2、P3 | 不做 | 流式、待答项、停止、新建、接管 |
+| 对话 | 新建、续接、插话、停止、待答项、接到网页 | 图片附件、斜杠命令（`/compact` 等本地命令）、切换模型 |
 
 上下文、分析两个视图是旧页面已有的功能，删除旧页面就必须迁过来，不算扩大范围。
 
-视觉 token（含浅色值）P1 一次写进 `tokens.css`，组件只用变量。后置项实施时不改组件。
+视觉 token（含浅色值）一期一次写进 `tokens.css`，组件只用变量。后置项实施时不改组件。
 
 ```text
 ┌────────────┬──────────────────────────────────────────┬───────────────┐
 │ ⌕ 搜索会话 │ 修复 config list 输出         ● 运行中    │ 检查器         │
-│            │ ~/work/suga · 32 回合 · 1.2M tok · 3h12m  │ shell_exec    │
-│ ▾ suga  12 │ [对话] [时间线] [用量] [环境]             │ ✓ 2.1s        │
+│            │ ~/work/suga · 32 回合 · 1.2M tok · ⚠ 3    │ shell_exec    │
+│ ▾ suga  12 │ [对话] [时间线] [问题 3] [上下文] [分析]… │ ✓ 2.1s        │
 │  ● 修复 co…│ ─────────────────────────────────────────│ 参数           │
 │    3 分钟前│ ○ 回合 31                       14:02     │ go test ./... │
 │  ○ 评测 pre│ │ 你：把 source 放到每行末尾…              │ 输出（前 4KB）│
@@ -475,89 +638,99 @@ P1 的流只能做到“一条记录写完就推”。模型的逐字输出不�
 │            │ │ 回复：已改为 key = value (source)…       │               │
 │            │ ● 回合 32（进行中）▮▮▮░░                  │               │
 │            │ ─────────────────────────────────────────│               │
-│            │ [发送给运行中的会话…            ] [插话▾] │               │
+│            │ [继续对话…                ] [发送▾] [停止]│               │
 └────────────┴──────────────────────────────────────────┴───────────────┘
 ```
 
 ### 屏幕与组件
 
-1. 会话浏览器（P1）：
+1. 会话浏览器：
    - 顶部是搜索框，匹配标题、id 前缀与短名，`/` 键聚焦；
    - 下方是项目分组：显示目录的最后两级，悬停显示完整路径；按最近更新排序，组内显示会话数，有运行中会话的组带一个“运行中”点；
-   - 会话项：标题、相对时间、状态图标（运行中 / 空闲 / 已归档）、来源标记（chat / run / acp / agent / sdk，取 `SessionOrigin`）、子 agent 数；
-   - 筛选：状态、来源、显示子 agent 会话；
-   - 空状态：“这个目录还没有 suga 会话。在终端运行 suga chat 开始第一个会话。”
+   - 顶部“新会话”按钮，见 14；
+   - 会话项：标题、相对时间、状态图标（运行中 / 空闲 / 已归档）、来源标记（chat / run / acp / agent / sdk / web，取 `SessionOrigin`）、子 agent 数、问题数（有问题时红色）、待答项琥珀点；
+   - 筛选：状态、来源、显示子 agent 会话、只看有问题的会话；
+   - 空状态：“这个目录还没有 suga 会话。点“新会话”开始，或在终端运行 suga chat。”
 
-2. 会话头（P1）：
-   - 标题、完整 cwd（可复制）、回合数、总 token、总费用、总耗时、模型；
-   - 视图切换：对话、时间线、上下文、分析、环境（P1 后置项实施后加用量）；
+2. 会话头：
+   - 标题、完整 cwd（可复制）、回合数、总 token、总费用、总耗时、模型、问题计数徽标；
+   - 视图切换：对话、时间线、问题、上下文、分析、环境（后置项实施后加用量）；
    - 自动刷新开关；
-   - 状态：运行中时显示进程类型与 pid；
-   - 操作：复制 id、复制“在终端续接”的命令（`suga chat --resume <短名>`）、刷新；
+   - 宿主：网页（本页）/ 终端 chat（pid）/ 另一个 suga web（pid）/ 后台 run、ACP（只读）/ 无；当前阶段：等待模型 / 思考中 / 执行工具 / 等你回答；
+   - 操作：复制 id、复制“在终端续接”的命令（`suga chat --resume <短名>`）、刷新；宿主是终端 chat 时有“接到网页”；
    - 子会话额外显示“返回父会话”。
 
-3. 对话视图（P1）：
+3. 对话视图：
    - 按回合分块，左侧是回合脊线；
    - 用户消息：投递和插话来的消息标出来源（“来自 web”“插话”“来自会话 xxx”）；
    - 思考默认折叠，显示时长；
-   - 工具行一行显示：图标、名称、参数摘要（Mono 字体，截断）、状态、耗时。点击在检查器里打开；行内可展开前 4KB；
+   - 工具行一行显示：图标、名称、参数摘要（Mono 字体，截断）、状态、耗时。点击在检查器里打开；行内可展开前 4KB；失败的工具行红色左边线，行内显示错误首行；
+   - 回合内有模型调用失败或重试时，脊线节点旁出现红色或琥珀色小标，悬停显示“模型调用失败 1 次，重试 2 次，等待 8.4s”；
    - `agent` 工具行显示子会话标题与结论摘要，带“打开子会话”；
    - 回复用 markdown 渲染（marked 加 DOMPurify），代码块有复制按钮；
    - 压缩、分段交接、计划、rewind 显示为横贯的分隔标记，可展开看摘要；
    - 长内容：超过 4KB 或存根的条目显示截断标记与“展开全文（共 N KB）”。全文超过 200KB 时在检查器里按 64KB 分块追加显示（虚拟滚动后置）。
 
-4. 时间线视图（P1）：
+4. 时间线视图：
    - 横轴是会话时间。每行一个事件：左侧是行类型图标与名称，右侧是按比例的耗时条；模型调用条上用浅色段表示 TTFT；
    - 审批等待在工具条前用琥珀色段画出；
-   - 顶部是时间线摘要：回合数、模型调用数、工具调用数、审批等待总时长、错误数、最慢的工具、总费用；
-   - 筛选：按行类型多选、“只看错误”、“只看慢调用”、“只看等待”、文本搜索；
+   - 顶部是时间线摘要：回合数、模型调用数、工具调用数、审批等待总时长、工具错误数、模型错误与重试数、最慢的工具、总费用；错误数可点，切到问题视图；
+   - 错误行红色底条，重试行琥珀色底条；
+   - 筛选：按行类型多选、“只看错误”、“只看重试”、“只看慢调用”、“只看等待”、文本搜索；
    - 子 agent 行可展开，内嵌子会话的事件，缩进一级；
    - 点击一行在检查器里显示事件 attrs 与关联条目。
 
-5. 上下文视图（P1）：旧页面“上下文”标签原样迁移。
+5. 上下文视图：旧页面“上下文”标签原样迁移。
    - 每回合一条上下文组成条，分段颜色沿用旧页面的分类：系统提示、工具定义、环境、规则、记忆索引、skills、追加提示、延迟工具、交接摘要、历史、hook 注入、本轮输入；
    - 每次模型调用的输入、缓存、输出柱；
    - 回合输入与分段原文可展开。
 
-6. 分析视图（P1）：完整列出 `TraceAnalysis` 的全部字段，分组为回合、模型、工具、等待、子 agent、费用。
+6. 分析视图：完整列出 `TraceAnalysis` 的全部字段，分组为回合、模型、工具、等待、子 agent、费用；工具一组按工具列出调用数、失败数、失败率，失败数非 0 标红；模型一组单列失败尝试、重试次数、重试等待。
 
 7. 用量视图（后置）：
    - 按回合列出输入、输出、缓存读、缓存写的 token 与费用（`attrs.cost_usd`）；
    - 按模型汇总；
    - 不另做图表库，用表格加行内比例条。
 
-8. 环境视图（P1）：旧页面“本机环境”标签原样迁移：与会话记录的核对结果、主模型、工具与参数 schema、skills、规则文件、hooks、MCP 服务器、记忆后端。
+8. 环境视图：旧页面“本机环境”标签原样迁移：与会话记录的核对结果、主模型、工具与参数 schema、skills、规则文件、hooks、MCP 服务器、记忆后端。
 
-9. 检查器（P1）：
+9. 检查器：
    - 标签页：参数、结果、原始 JSON；
    - 结果按需拉全文，可复制，可在新标签打开纯文本：新标签打开前端路由 `#/s/<id>/body/<seq>`，由页面带 Bearer 头取全文后显示，不直接链到 API；
    - 工具结果里的路径与行号显示为可复制文本，不做跳转。
 
-10. 输入框（P1）：
-   - 只在会话有 chat 在运行时出现；
-   - 回车发送，Shift+回车换行；
-   - 发送方式：“发送”时消息排在当前回合之后；“插话”时消息插入当前回合，仅在回合进行中可用；
-   - 发送中按钮置灰；失败时消息留在输入框，下方显示错误原因；
-   - 没有 chat 在运行时，输入框位置显示“这个会话没有正在运行的 chat。在终端运行 `suga chat --resume <短名>` 后可以从这里发消息。”，后面带复制按钮。P3 起这里换成“在这里续接”。
+10. 输入框（按会话头的宿主切换）：
+    - 宿主是本页或无宿主：“发送”在网页里跑回合（无宿主时先接过来）；回合进行中，“发送”排队、“插话”进入当前回合，右侧出现“停止”；
+    - 宿主是终端 chat 或另一个 suga web：“发送给运行中的会话”，语义同 `suga send`；下方一行提示“审批在那边处理；接到网页可在这里回答”；
+    - 宿主是后台 run、ACP：不显示输入框，显示“这个会话由 <kind> 运行，结束后可以在这里续接”；
+    - 回车发送，Shift+回车换行；发送中按钮置灰；失败时消息留在输入框，下方显示错误原因。
 
-11. 流式回复（P2）：
-   - 正在生成的回复显示在当前回合末尾，有闪烁光标；思考流显示在可折叠区；
-   - 工具行状态从“运行中”实时变为完成，带计时；
-   - 会话头显示当前阶段：等待模型 / 执行工具 / 等你回答。
+11. 逐字回复（宿主是本页时）：
+    - 正在生成的回复显示在当前回合末尾，有光标；思考在可折叠区逐字显示，折叠时只显示“思考中 · N tokens”；
+    - 工具行状态从“运行中”实时变为完成或失败，带计时；
+    - 回合结束、条目落库后，逐字区替换为落库的条目，内容以落库为准。
 
-12. 待答项（P2）：
-    - 出现时，输入框上方固定显示一张琥珀色卡片，会话浏览器里对应会话也显示琥珀点；
-    - 写工具审批：工具名、参数摘要、命令全文、diff 预览（复用 `internal/diffview` 的统一 diff 输出）。选项与终端一致：允许一次 / 本会话允许 / 总是允许 / 拒绝并说明；
-    - 提问：问题与选项（单选、多选、其他输入）；
-    - 记忆写入确认：内容预览，允许或拒绝；
-    - 终端先回答时，卡片变为“已在终端回答：允许一次”，2 秒后收起。
+12. 待答项卡片：
+    - 出现时，输入框上方固定显示一张琥珀色卡片，会话浏览器里对应会话亮琥珀点，浏览器标签标题前加“●”；
+    - 写工具审批与目录外访问：工具名、参数全文、diff 预览（`internal/diffview` 的统一 diff）；按钮与终端可输入的回答一一对应：允许一次 / 本会话允许 / 总是允许 / 拒绝并说明（展开说明输入框）；
+    - 子 agent 的审批：同上，卡片标题带来源（“子 agent：修复解析器”）；
+    - 记忆写入确认：作用域与内容预览，允许、总是允许、拒绝；
+    - 被别的标签先回答时，卡片变为“已在另一个标签回答”，2 秒后收起；回合停止时卡片变为“已取消”。
 
-13. 中止与结束（P2）：回合进行中，输入框右侧出现“停止”，等同 Ctrl-C 中止当前回合；需要确认。
+13. 停止：回合进行中，输入框右侧“停止”，需要确认，等同 Ctrl-C。
 
-14. 新建与接管（P3）：
-    - 会话浏览器顶部加“新会话”：选择目录（从已知项目里选或输入路径）、模型、模式（只读 / 可写），然后发出第一条消息；
-    - 没有 chat 在运行的会话，输入框可直接续接，回合在 `suga web` 进程里跑；
-    - 终端随后打开同一会话时，按现有文件锁规则拒绝或等待，页面显示“这个会话正在由网页运行”。
+14. 新会话对话框：
+    - 目录：从已知项目里选，或输入绝对路径（必须已存在）；默认是当前浏览的项目；
+    - 模型：`/api/info` 列出的模型，默认配置默认值；
+    - 审批档位：与 `suga chat` 同一组取值，默认配置默认值；
+    - 第一条消息：发出即创建会话并开始回合，页面跳到该会话。
+
+15. 问题视图：
+    - 顶部按类别的计数：工具失败、模型调用失败、模型重试、拒绝、中断、其他；点击类别筛选；
+    - 列表每行：时间、回合号、类别图标、对象（工具名或模型名）、错误首行、次数（合并时）；展开显示每一次与全文；
+    - 每行操作：“在时间线中查看”（跳到时间线并打开检查器）、“在对话中查看”（滚到对应回合）；
+    - 含子 agent：开关打开时并入子会话的问题，行首标子会话标题；
+    - 空状态：“这个会话没有记录到错误。”
 
 ### 键盘与可访问性
 
@@ -580,23 +753,32 @@ P1 的流只能做到“一条记录写完就推”。模型的逐字输出不�
 - token 不写进 suga 的任何文件，不进日志；打印的地址里带 token 是为了打开页面，与 Jupyter 的做法相同。
 - 浏览器把 token 存在该 origin 的 localStorage 里，会留在浏览器配置目录。残余风险：同一端口上之后起的其他本机服务能读到旧 token，但它已随 suga web 进程退出失效；本机其他用户读不到当前用户的浏览器配置。可以接受。
 - 渲染：模型输出与工具结果经 DOMPurify，markdown 不允许原始 HTML 里的脚本、事件属性与外部图片。工具输出按纯文本显示。
-- 唯一的写路径是投递，它的权限与本机 `suga send` 相同：能访问本机回环和 token 的人，本来就能在终端运行 `suga send`。审批仍在终端，网页发来的消息不能绕过审批。
+- 写路径有四条：投递、网页对话（新建、续接、插话、停止）、回答待答项、接到网页。
+  - 能力上限与本机终端相同：拿到 token 的人等价于能在本机终端运行 `suga chat`、`suga send`。token 只在打印的地址里出现，只绑回环，防线是 token、Host、Origin 三项，与 0.5 相同。
+  - 网页对话的工具审批与 chat 同一套策略（`chatApprover`），审批档位只能取 chat 已有的值，网页不新增放宽审批的开关；“总是允许”写入的规则文件与终端相同。
+  - 网页会话的 runtime 与 chat 同一组装（受保护配置、沙箱、目录边界、注入防护都相同）。新建会话的 cwd 必须是已存在的目录，不在网页上创建目录。
+  - 待答项只能由持 token 的页面回答；回答内容按终端回答行解析，非法回答与终端一样按拒绝处理。
+  - 接到网页只对 chat 空闲时有效，复用 `--takeover` 的检查。
+- 浏览器关闭不等于会话停止：网页会话的回合在 `suga web` 进程里继续，待答项一直等。页面关闭后再打开能看到原状态；要停就点“停止”或退出 `suga web`。
 - `inspect trace --web` 现在没有 token，改造后加上，属于收紧。
 
 数据：
 
-- store 只用只读句柄，不建库、不迁移、不写库。投递经 chat 进程，由 Runner 落库。`ScanDir` 清理死进程登记文件是现有行为。
+- 查看用只读句柄。网页会话的读写都经 `wiring` 组装的 runtime 与 Runner，与 chat 相同，三层锁照常；`suga web` 本身不直写 store。
+- 不改表结构、不迁移。新增的 origin 常量 `web` 只是取值，老版本读到未知 origin 按现有逻辑显示原值。
+- 进程登记目录新增 `<pid>.<n>.json` 文件名（D10）。老版本跳过不删；新版本清理死进程时删除同 pid 的全部登记。
 - 读到存根时按需读 `bodies.jsonl`，不复制，不缓存到磁盘。
 
 运维：
 
 - `suga web` 是前台进程，Ctrl-C 退出，不做守护进程。
-- 日志：启动地址（不含 token）、投递结果、5xx 错误。
+- 日志：启动地址（不含 token）、投递结果、网页会话的接管与释放、5xx 错误。
+- `suga web` 退出时停止其中所有回合（落库后退出，最多等 10s）；退出前若有回合在跑，终端提示“还有 N 个会话在运行，再按一次 Ctrl-C 停止并退出”。
 
 回滚：
 
-- 回退到上一版 suga 即可：本项不改存储与协议，不迁移数据。
-- `inspect trace --web` 的旧页面在 P1 删除。回退版本时它随旧版本回来。
+- 回退到上一版 suga 即可：本项不改表结构与 socket 请求格式，不迁移数据。网页新建的会话 origin 为 `web`，老版本照常能 `suga chat --resume`。
+- `inspect trace --web` 的旧页面在一期删除。回退版本时它随旧版本回来。
 
 构建：
 
@@ -610,7 +792,10 @@ P1 的流只能做到“一条记录写完就推”。模型的逐字输出不�
   - `internal/web` 的 HTTP 测试覆盖 token、Host、Origin、各接口与投递错误映射（投递用假 socket 服务）；
   - `internal/personal/store` 的 `EntriesPage` 覆盖跨回合边界、无 turn_id 条目、到头；
   - 流：新增条目与事件按序推送、游标续传不漏不重、ping、客户端断开后检查循环退出（不泄漏 goroutine）、服务退出时流关闭；
-  - `internal/personal` 的时间线归类覆盖每个行类型与未知 kind；
+  - `internal/personal` 的时间线归类覆盖每个行类型与未知 kind；问题列表覆盖六个类别、合并计数、含子 agent，且计数与 `AnalyzeTrace` 的 `ToolErrors`、`FailedAttempts` 一致；
+  - `internal/personal/process`：一个进程登记多个会话、按 `session_id` 分发、死进程清理删除同 pid 全部登记、老格式记录照常识别；
+  - `personal.ClaimSession` 下沉后，chat 现有的 resume/takeover 测试全部照旧通过；
+  - `internal/webhost`：回合队列（排队、插话、队列满）、停止、待答项（回答、先到先得、取消、重连重发）、空闲释放、被 takeover、退出时停回合；用假模型与假 Asker 问题驱动，不经 HTTP；
   - CLI 至少一个测试经 `app.Run([]string{"web", ...})` 真实分发（GR110），另测 `inspect trace --web` 的分发；
   - `internal/web/layering_test.go` 守依赖方向。
 - 契约 fixture：Go 测试用 `BuildTraceView`、各 API handler 生成 JSON fixture 写到 `web/src/__fixtures__/`，并比对仓库里的版本，不一致即失败（`-update` 重写）。vitest 用这些 fixture 渲染各视图。这样“Go 数据 → 页面渲染”的契约检查保留下来。
@@ -618,27 +803,42 @@ P1 的流只能做到“一条记录写完就推”。模型的逐字输出不�
   - 输出前规范化：时间戳换成固定值、临时路径换成 `<TMP>`、版本换成 `<VERSION>`、map 键排序、路径分隔符统一为 `/`；
   - 环境视图的 fixture 由构造的 env 结构生成，不调用 `LoadLocalEnv`。
 - 迁移用例：`traceweb_render_test.go` 现有的检查（各标签渲染不出现 `[object ...]`、空数据、长文本截断）逐条改写为 vitest 用例。
-- 端到端：`suga web` 启动后用 HTTP 客户端走一遍 info → projects → sessions → entries → body → messages，投递对端是真实 `suga chat`（ptye2e 假模型），确认消息进入会话记录。
-- 反向验证：去掉 token 校验、去掉 `EntriesPage` 的下界计算、去掉流的游标续传，对应测试必须失败。
+- 端到端（`test/ptye2e`，假模型，两平台）：
+  - 查看与投递：`suga web` 启动后用 HTTP 客户端走一遍 info → projects → sessions → entries → body → messages，投递对端是真实 `suga chat`，确认消息进入会话记录；
+  - 网页对话：新建会话 → 流里收到 delta 与 tool → 写工具触发待答项 → 回答“允许一次” → 回合结束，trace 里有审批事件且来源为网页；
+  - 接管两个方向：网页接走空闲的终端 chat（终端显示被接管并退出）；终端 `--resume --takeover` 接走网页会话；
+  - `suga send` 投递到网页会话；`suga ps` 列出网页会话；
+  - 问题：假模型返回一次 5xx 后成功、一个工具失败，问题接口列出两条且类别正确。
+- 反向验证：去掉 token 校验、去掉 `EntriesPage` 的下界计算、去掉流的游标续传、去掉 socket 的 `session_id` 分发、去掉待答项的先到先得，对应测试必须失败。
+- 前端：vitest 覆盖输入框按 `host` 切换、待答项卡片的按钮与回答行对应、逐字区被落库条目替换、问题视图的分组与跳转。
 
 ## 决策
 
 - D1 入口：新子命令 `suga web`，`inspect trace --web` 改为复用它（用户 12-11）。
 - D2 前端栈：Vue 3 + Vite + TS，与 gofer 同栈；构建产物不进 git，与 gofer 相同（用户 12-11）。
-- D3 P1 范围：浏览、详情、时间线、投递，审批仍在终端（用户 12-11）；加上从旧页面迁移的上下文、分析、环境三个视图（删除旧页面的必要条件）。其余按“P1 落地与后置”。
-- D4 界面：本文一次定稿三期全部屏幕。P2/P3 实施时只补数据源和后端机制，不重做布局（用户 12-11“UI 设计按最全的来”）。
+- D3 范围：不分期，一期交付浏览、详情、时间线、问题、上下文、分析、环境、网页对话、投递与接管（用户 12-12“不分 2 期了，第一期就把 chat 加上”）；其余按“落地与后置”。
+- D4 界面：本文一次定稿全部屏幕（用户 12-11“UI 设计按最全的来”）。
 - D5 鉴权：回环、每次启动的随机 token、Host 校验、Origin 校验（沿用 10-14 调研结论）。
-- D6 旧页面：P1 删除 `traceweb.html` 与 node DOM 测试，前提是“旧页面对照”逐项通过；`BuildTraceViewSince`、`AnalyzeTrace` 等读层保留并复用；契约检查改为 Go fixture + vitest。
-- D7 实时：P1 用服务端推送的流（用户 12-11 同意），只为打开详情的会话建立；服务端按会话检查库内新增（运行中 1s，否则 5s）并推增量，断线按游标续传；会话列表不推送。P2 在同一条流上加逐字输出与待答项；不提前建进程内事件总线（SR1405）。
+- D6 旧页面：一期删除 `traceweb.html` 与 node DOM 测试，前提是“旧页面对照”逐项通过；`BuildTraceViewSince`、`AnalyzeTrace` 等读层保留并复用；契约检查改为 Go fixture + vitest。
+- D7 实时：服务端推送的流（用户 12-11 同意），只为打开详情的会话建立；库内新增按游标续传；网页会话另推 delta、tool、pending 三类进程内事件，不续传。不建跨进程事件总线（SR1405）。
 - D8 视觉：状态色语义与 gofer 一致，底色与强调色不同；最有辨识度的元素是回合脊线。
+- D9 网页对话的宿主（0.6 新增）：`suga web` 进程自己跑回合（原路线 C）；取消“chat 进程内起 HTTP”（原路线 B）。理由：
+  - 路线 C 只新增一个宿主包，不改 chat；路线 B 要在 chat 里同时服务终端与网页两个回答面，改动集中在最复杂的交互代码上；
+  - 终端开着的会话可以“接到网页”，覆盖了路线 B 的主要用途；代价是终端开着时网页看不到逐字输出、不能在网页回答审批。
+- D10 进程登记（0.6 新增）：一个 `suga web` 进程共用一个 socket，每个网页会话一份 `<pid>.<n>.json`，socket 按 `session_id` 分发。备选是每个网页会话起一个子进程（各自一份 `<pid>.json`），隔离更好但要进程间转发流事件与待答项，复杂度高，不选。
+- D11 待答项回答语义（0.6 新增）：网页绑定自己的 `tools.Asker`，回答即终端的回答行，审批与记忆确认的解析、规则持久化全部沿用 chat 的实现；网页不另写审批策略。
+- D12 问题与错误（0.6 新增，用户 12-12）：问题列表在 `internal/personal/issues.go` 计算，网页的问题视图、会话列表计数与 `inspect trace` 文本输出共用；计数与 `AnalyzeTrace` 同源。
 
 ## 待确认事项
 
 - Q1（已定，用户 12-11）：默认列出全部项目，启动目录所在项目展开在最上面。
 - Q2（已定）：IBM Plex Sans 加 Plex Mono。
-- Q3（已定）：手机布局进 P1；用量视图、浅色主题、英文界面后置。
-- 原型：`docs/design/2026-12-11-suga-web-prototype.html`（静态假数据，单文件），用户看过原型后再批准设计。
+- Q3（已定）：手机布局进一期；用量视图、浅色主题、英文界面后置。
+- Q4（0.6，推荐已写入，待用户确认）：D10 的进程登记方案——放宽 `run/` 下登记文件名规则，老版本 suga 看不到网页会话（不误删）。
+- Q5（0.6，推荐已写入，待用户确认）：终端开着的会话，网页只投递或“接到网页”，不在网页上同时回答该会话的审批（D9 的代价）。
+- Q6（0.6，推荐已写入，待用户确认）：网页对话一期不做图片附件、斜杠命令、会话中切换模型，界面留位置后置。
+- 原型：`docs/design/2026-12-11-suga-web-prototype.html`（静态假数据，单文件），0.6 补问题视图、待答项卡片、新会话对话框与输入框的宿主切换。
 
 ## 结论与人工计划 Gate
 
-本设计确定 suga web 的三期界面与 P1 的后端方案。评审通过后请求用户批准；批准只授权编写 P1 实施计划，不授权实施。P2、P3 实施前各自另出设计修订与计划。
+本设计确定 suga web 的全部界面与一期（含网页对话与问题视图）的后端方案。0.6 范围变化后重新评审；评审通过后请求用户批准，批准只授权编写实施计划，不授权实施。
