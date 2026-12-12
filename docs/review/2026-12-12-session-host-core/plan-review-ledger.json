@@ -1,0 +1,612 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "<WP>/inhere-tools/suga",
+  "commit": "f60eaa397cada14a66a87e99f090ffc47d9534f9",
+  "subject_path": "docs/plans/2026-12-12-session-host-core-plan.md",
+  "document_revision": "0.2"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1,
+  2
+ ],
+ "required_sections": [
+  "目标与完成定义",
+  "范围、排除项与授权",
+  "输入与批准证据",
+  "Capability Discovery",
+  "前置检查与 fail-closed 条件",
+  "波次与依赖",
+  "任务",
+  "回滚与恢复",
+  "人工 Gate",
+  "可追溯性",
+  "完成 Gate 与剩余工作"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "48b715180998790ff0f3548a3fef3bbf0ff8c06c",
+    "subject_path": "docs/plans/2026-12-12-session-host-core-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-12-session-host-core-plan.md",
+    "docs/review/2026-12-12-session-host-core/plan-standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-12-session-host-core/plan-standards-review.md",
+    "source_report_commit_oid": "f60eaa397cada14a66a87e99f090ffc47d9534f9",
+    "source_report_blob_oid": "1f3a6b96496731b1a0ca718b534a01b46dbacb5c",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-12-session-host-core-plan.md",
+     "docs/review/2026-12-12-session-host-core/plan-standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "波次与依赖",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    }
+   ],
+   "global_invariants": [
+    "终端 chat 的用户可见行为不变",
+    "计划批准不授权实施",
+    "不改表结构与 socket 请求格式"
+   ],
+   "findings": [
+    {
+     "finding_id": "HP-1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "ErrAskCancelled 丢失 context.Canceled 包装",
+     "impact": "[SAFETY_OR_FEASIBILITY] ErrAskCancelled 丢失 context.Canceled 包装",
+     "recommendation": "按报告建议修订计划",
+     "core_acceptance": "chat 行为不变",
+     "necessary_causal_chain": [
+      "不修→ErrAskCancelled 丢失 context.Canceled 包装"
+     ],
+     "minimal_owner": [
+      "修订对应任务"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "HP-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HP-2",
+     "impact": "HP-2",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HP-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HP-3",
+     "impact": "HP-3",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HP-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HP-4",
+     "impact": "HP-4",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HP-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "HP-5",
+     "impact": "HP-5",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HP-6",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "HP-7",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "HP-8",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "48b715180998790ff0f3548a3fef3bbf0ff8c06c",
+    "subject_path": "docs/plans/2026-12-12-session-host-core-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-12-session-host-core-plan.md",
+    "docs/review/2026-12-12-session-host-core/plan-spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-12-session-host-core/plan-spec-review.md",
+    "source_report_commit_oid": "f60eaa397cada14a66a87e99f090ffc47d9534f9",
+    "source_report_blob_oid": "a29d84f0a1978aca5400f619d84a1c1c91017d10",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-12-session-host-core-plan.md",
+     "docs/review/2026-12-12-session-host-core/plan-spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "波次与依赖",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    }
+   ],
+   "global_invariants": [
+    "终端 chat 的用户可见行为不变",
+    "计划批准不授权实施",
+    "不改表结构与 socket 请求格式"
+   ],
+   "findings": [
+    {
+     "finding_id": "PL-1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "ErrAskCancelled 丢失 context.Canceled 包装",
+     "impact": "[SAFETY_OR_FEASIBILITY] ErrAskCancelled 丢失 context.Canceled 包装",
+     "recommendation": "按报告建议修订计划",
+     "core_acceptance": "chat 行为不变",
+     "necessary_causal_chain": [
+      "不修→ErrAskCancelled 丢失 context.Canceled 包装"
+     ],
+     "minimal_owner": [
+      "修订对应任务"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "PL-2",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "波次 B 中间态 chat 行为改变",
+     "impact": "[SAFETY_OR_FEASIBILITY] 波次 B 中间态 chat 行为改变",
+     "recommendation": "按报告建议修订计划",
+     "core_acceptance": "chat 行为不变",
+     "necessary_causal_chain": [
+      "不修→波次 B 中间态 chat 行为改变"
+     ],
+     "minimal_owner": [
+      "修订对应任务"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "PL-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PL-3",
+     "impact": "PL-3",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PL-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PL-4",
+     "impact": "PL-4",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PL-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PL-5",
+     "impact": "PL-5",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PL-6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PL-6",
+     "impact": "PL-6",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PL-7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PL-7",
+     "impact": "PL-7",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PL-8",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PL-8",
+     "impact": "PL-8",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PL-9",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PL-9",
+     "impact": "PL-9",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PL-10",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PL-10",
+     "impact": "PL-10",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PL-11",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PL-11",
+     "impact": "PL-11",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PL-12",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PL-12",
+     "impact": "PL-12",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PL-13",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PL-13",
+     "impact": "PL-13",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PL-14",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PL-14",
+     "impact": "PL-14",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PL-15",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "f60eaa397cada14a66a87e99f090ffc47d9534f9",
+    "subject_path": "docs/plans/2026-12-12-session-host-core-plan.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-12-session-host-core-plan.md",
+    "docs/review/2026-12-12-session-host-core/plan-standards-review-r2.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-12-session-host-core/plan-standards-review-r2.md",
+    "source_report_commit_oid": "6497abb932bd561512f1f4a989a7bc70c0443cb7",
+    "source_report_blob_oid": "4a7fb21e6eec7002632b2fcab5ce6a67b469a4a1",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-12-session-host-core-plan.md",
+     "docs/review/2026-12-12-session-host-core/plan-standards-review-r2.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "波次与依赖",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    }
+   ],
+   "global_invariants": [
+    "终端 chat 的用户可见行为不变",
+    "计划批准不授权实施",
+    "不改表结构与 socket 请求格式"
+   ],
+   "findings": [
+    {
+     "finding_id": "HG-R2-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "delivery_images.go 无 owner",
+     "impact": "delivery_images.go 无 owner",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HG-R2-2",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "HG-R2-3",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "HG-R2-4",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "f60eaa397cada14a66a87e99f090ffc47d9534f9",
+    "subject_path": "docs/plans/2026-12-12-session-host-core-plan.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-12-session-host-core-plan.md",
+    "docs/review/2026-12-12-session-host-core/plan-spec-review-r2.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-12-session-host-core/plan-spec-review-r2.md",
+    "source_report_commit_oid": "6497abb932bd561512f1f4a989a7bc70c0443cb7",
+    "source_report_blob_oid": "7ce2f964c136965b644532c69195cbb7d25900cb",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-12-session-host-core-plan.md",
+     "docs/review/2026-12-12-session-host-core/plan-spec-review-r2.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "任务",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "波次与依赖",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    }
+   ],
+   "global_invariants": [
+    "终端 chat 的用户可见行为不变",
+    "计划批准不授权实施",
+    "不改表结构与 socket 请求格式"
+   ],
+   "findings": [
+    {
+     "finding_id": "PR2-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PR2-1",
+     "impact": "PR2-1",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PR2-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PR2-2",
+     "impact": "PR2-2",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PR2-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PR2-3",
+     "impact": "PR2-3",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PR2-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PR2-4",
+     "impact": "PR2-4",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PR2-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "PR2-5",
+     "impact": "PR2-5",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "PR2-6",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "波次与依赖",
+   "to": "任务"
+  },
+  {
+   "from": "任务",
+   "to": "可追溯性"
+  }
+ ],
+ "global_invariants": [
+  "终端 chat 的用户可见行为不变",
+  "计划批准不授权实施",
+  "不改表结构与 socket 请求格式"
+ ],
+ "open_core_blockers": [],
+ "status": "PASS"
+}
