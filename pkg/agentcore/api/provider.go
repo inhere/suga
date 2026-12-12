@@ -14,6 +14,11 @@ type StreamEventKind string
 const (
 	StreamEventTextDelta   StreamEventKind = "text_delta"
 	StreamEventMessageStop StreamEventKind = "message_stop"
+	// StreamEventReasoningDelta carries an increment of the model's thinking
+	// text (Delta). It is a progress hint for a frontend only: the thinking is
+	// still accumulated into GenerateResult.Reasoning, and consumers must not
+	// treat it as answer text or persist it.
+	StreamEventReasoningDelta StreamEventKind = "reasoning_delta"
 	// StreamEventRetry announces that the request failed for a transient
 	// reason and is retried after a wait: Delta is the reason, Metadata has
 	// "attempt", "wait_ms" and "restart" (true when text of the failed

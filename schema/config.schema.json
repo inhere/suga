@@ -231,6 +231,13 @@
           ],
           "type": "string"
         },
+        "thinking_preview": {
+          "description": "等待行是否显示最新一段思考文字（开关）",
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
         "undo_confirm": {
           "description": "/undo 改文件前是否确认（开关）",
           "type": [

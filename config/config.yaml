@@ -197,6 +197,9 @@ providers:
 #                       # context is folded, running background tasks). An item
 #                       # without data is left out. Needs a terminal with colors,
 #                       # like markdown: a pipe or NO_COLOR keeps the old output.
+#   thinking_preview: true # while the model thinks, the waiting line shows the
+#                       # newest part of its thinking text after the token count
+#                       # (one line, never in the scrollback); false shows tokens only.
 #   terminal_title: true # name the terminal's window/tab after the session:
 #                       # "suga · <short name> · <session title>" (the session title,
 #                       # its first message or the one a resumed session stores, cut
@@ -213,6 +216,7 @@ providers:
 #   highlight_input: true
 #   terminal_title: true
 #   status_metrics: true
+#   thinking_preview: true
 #   steering: true
 #   paste_max_lines: 6      # larger bracketed pastes go to workspace/tmp
 #   paste_max_chars: 1280   # Unicode characters; either threshold triggers it

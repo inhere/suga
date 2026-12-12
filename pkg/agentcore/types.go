@@ -63,9 +63,10 @@ type Provider = api.Provider
 type StreamEventKind = api.StreamEventKind
 
 const (
-	StreamEventTextDelta   = api.StreamEventTextDelta
-	StreamEventMessageStop = api.StreamEventMessageStop
-	StreamEventRetry       = api.StreamEventRetry
+	StreamEventTextDelta      = api.StreamEventTextDelta
+	StreamEventMessageStop    = api.StreamEventMessageStop
+	StreamEventReasoningDelta = api.StreamEventReasoningDelta
+	StreamEventRetry          = api.StreamEventRetry
 )
 
 type StreamEvent = api.StreamEvent

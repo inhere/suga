@@ -121,6 +121,9 @@ type rendererOptions struct {
 	// StatusMetrics adds the compact background-task line under the end-of-turn status
 	// line. Context and cache percentages are already part of the primary line.
 	StatusMetrics bool
+	// ThinkingPreview shows the newest part of the thinking text on the waiting
+	// line (config chat.thinking_preview); off keeps only the token count.
+	ThinkingPreview bool
 	// FoldThreshold returns the input size (tokens) at which the context is folded
 	// (nil or 0: the headroom item stays out of the metrics line).
 	FoldThreshold func() int
@@ -172,6 +175,9 @@ type Renderer struct {
 	budget *personal.BudgetSnapshot
 	// streamedOutputTokens is the live output estimate shown by the waiting spinner.
 	streamedOutputTokens int
+	// thinking is the newest part of the thinking text shown on the waiting line
+	// (render_thinking.go); it never reaches the scrollback.
+	thinking thinkingTail
 	// budgetNoticed prevents repeated threshold reminders within one turn.
 	budgetNoticed bool
 	// agentProgress tracks the running agent tool calls of this chat by call ID
@@ -231,6 +237,7 @@ func newRenderer(opts rendererOptions) *Renderer {
 		Now:        opts.spinnerNow,
 		Ticks:      opts.spinnerTicks,
 		Translator: opts.Translator,
+		TailWidth:  r.highlightWidth,
 	})
 	r.resetLive()
 	return r
@@ -325,6 +332,7 @@ func (r *Renderer) resetLive() {
 	}
 	r.memory = nil
 	r.streamedOutputTokens = 0
+	r.thinking.reset()
 }
 
 // startThinking shows the waiting state: the model is working on its next
@@ -365,7 +373,10 @@ func (r *Renderer) stopThinking() {
 
 // endThinking ends the turn's waiting state for good: the line of its own is
 // erased, and the status line above the input line goes away.
-func (r *Renderer) endThinking() { r.spin.Stop() }
+func (r *Renderer) endThinking() {
+	r.thinking.reset()
+	r.spin.Stop()
+}
 
 // suspendStatus takes the status line off screen while another part of chat owns
 // the input line (an approval question asks on it) and resumeStatus brings it
@@ -387,6 +398,13 @@ func (r *Renderer) Handle(event personal.Event) {
 			r.streamedOutputTokens = n
 			r.spin.SetOutputTokens(n)
 		}
+	}
+	if isReasoningDelta(event) {
+		r.noteThinking(event) // only the waiting line shows it; nothing is written
+		return
+	}
+	if stopsWaiting(event) {
+		r.endThinkingText() // the model moved on: the thinking text goes away
 	}
 	if event.Kind == string(agentcore.StreamEventTextDelta) && event.Text != "" {
 		r.streamedOutputTokens += estimateStreamTokens(event.Text)

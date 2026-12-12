@@ -228,6 +228,12 @@ func (p *ClaudeProvider) readStream(ctx context.Context, r io.Reader, emit agent
 				}
 			case "thinking_delta":
 				reasoning.WriteString(ev.Delta.Thinking)
+				if ev.Delta.Thinking != "" && emit != nil {
+					// Progress hint only; the text is also accumulated above.
+					if err := emit(ctx, agentcoreapi.StreamEvent{Kind: agentcoreapi.StreamEventReasoningDelta, Delta: ev.Delta.Thinking}); err != nil {
+						return nil, err
+					}
+				}
 				if b := thinking[ev.Index]; b != nil {
 					b["thinking"] = b["thinking"].(string) + ev.Delta.Thinking
 				}

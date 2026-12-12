@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+### 新增
+
+- chat 思考阶段的转圈/状态行实时显示思考用掉的 tokens（粗估）和最新一段思考文字（`⠋ 思考中… 12s · 850 tokens · …最新思考`，单行按终端宽度截断，不进滚动区，思考结束即清掉）。provider 流新增公开事件 `reasoning_delta`（openai reasoning_content、claude thinking_delta、responses 思考摘要/文本增量），不写 store/trace、不改请求与缓存；配置 `chat.thinking_preview`（默认 true，关闭后只显示 tokens）。未经真实模型验证（suga-dt57）。
+
 ### 修复
 
 - chat 等待模型时转圈提示恢复显示 token 数（0 也显示，如「思考中… 3s · 0 tokens」）；只有执行工具时的提示行不显示。v0.66.0 把 0 一律隐藏，思考阶段也看不到了（suga-kai2 回归）。

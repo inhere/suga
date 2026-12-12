@@ -121,6 +121,15 @@ func (p *ResponsesProvider) readResponsesStream(ctx context.Context, r io.Reader
 				return nil, err
 			}
 			emitted = true
+		case "response.reasoning_summary_text.delta", "response.reasoning_text.delta":
+			// Thinking progress hint only: the final reasoning items come with
+			// output_item.done / the completed response as before.
+			if ev.Delta == "" || emit == nil {
+				continue
+			}
+			if err := emit(ctx, agentcoreapi.StreamEvent{Kind: agentcoreapi.StreamEventReasoningDelta, Delta: ev.Delta}); err != nil {
+				return nil, err
+			}
 		case "response.output_item.added":
 			added[ev.OutputIndex] = true
 		case "response.output_item.done":

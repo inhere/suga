@@ -180,6 +180,26 @@ func TestResponsesStream(t *testing.T) {
 		assert.Eq(t, "Reading.", res.Content)
 		assert.Eq(t, 1, len(res.ToolCalls))
 	})
+	t.Run("reasoning deltas are emitted as reasoning_delta, not as text", func(t *testing.T) {
+		var got []agentcoreapi.StreamEvent
+		stream := strings.Join([]string{
+			`data: {"type":"response.reasoning_summary_text.delta","output_index":0,"delta":"plan "}`,
+			`data: {"type":"response.reasoning_text.delta","output_index":0,"delta":"it"}`,
+			`data: {"type":"response.output_text.delta","output_index":1,"delta":"ok"}`,
+			`data: {"type":"response.completed","response":{"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}]}}`,
+		}, "\n")
+		res, err := p.readResponsesStream(context.Background(), strings.NewReader(stream), func(_ context.Context, ev agentcoreapi.StreamEvent) error {
+			got = append(got, ev)
+			return nil
+		})
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, "ok", res.Content)
+		assert.Eq(t, 4, len(got)) // 2 reasoning, 1 text, message_stop
+		assert.Eq(t, agentcoreapi.StreamEventReasoningDelta, got[0].Kind)
+		assert.Eq(t, "plan ", got[0].Delta)
+		assert.Eq(t, agentcoreapi.StreamEventReasoningDelta, got[1].Kind)
+		assert.Eq(t, agentcoreapi.StreamEventTextDelta, got[2].Kind)
+	})
 	t.Run("a terminal event without output uses the done items", func(t *testing.T) {
 		stream := strings.Join([]string{
 			item(1, `{"type":"function_call","call_id":"c2","name":"x","arguments":"{}"}`),

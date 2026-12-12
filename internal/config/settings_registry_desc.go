@@ -63,6 +63,7 @@ var configKeyDescriptions = map[string]string{
 	"chat.highlight_input":                      "是否高亮输入行中的命令与引用（开关）",
 	"chat.steering":                             "回合进行中是否允许键盘插话（开关）",
 	"chat.terminal_title":                       "是否设置终端标题（开关）",
+	"chat.thinking_preview":                     "等待行是否显示最新一段思考文字（开关）",
 	"chat.status_metrics":                       "回合结束状态行是否显示用量指标（开关）",
 	"chat.diff":                                 "是否显示文件改动 diff（开关）",
 	"chat.diff_lines":                           "改动预览最多显示的行数",

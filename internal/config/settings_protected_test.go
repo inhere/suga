@@ -23,6 +23,7 @@ var protectedClassification = map[string]string{
 	"chat.steering":         "display",
 	"chat.terminal_title":   "display",
 	"chat.status_metrics":   "display",
+	"chat.thinking_preview": "display",
 	"chat.diff":             "display",
 	"chat.diff_lines":       "display",
 	"chat.code_highlight":   "display",

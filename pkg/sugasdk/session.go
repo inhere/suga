@@ -299,7 +299,9 @@ func (s *Session) Send(ctx context.Context, prompt Prompt, emit func(Event)) (re
 				turnMu.Unlock()
 			}
 		}
-		if emit != nil {
+		// reasoning_delta is a terminal progress hint (chat shows it on its waiting
+		// line); the SDK keeps its stable event set and does not forward it.
+		if emit != nil && ev.Kind != string(agentcore.StreamEventReasoningDelta) {
 			emit(convertEvent(ev))
 		}
 		return nil

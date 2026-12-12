@@ -108,6 +108,9 @@ type Options struct {
 	// percentages are included in the primary status line. Like Markdown it needs a
 	// terminal: a pipe, a redirected output or NO_COLOR keeps the old output.
 	StatusMetrics bool
+	// ThinkingPreview shows the newest part of the model's thinking text on the
+	// waiting line (config chat.thinking_preview, on by default).
+	ThinkingPreview bool
 	// Diff shows what a file tool call changed (config chat.diff, on by default):
 	// the unified diff under the tool result, the pending one before an approval
 	// question, and the :diff command. DiffLines caps how many lines one preview
@@ -478,7 +481,7 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		Diff:          opts.Diff, DiffLines: opts.DiffLines,
 		CodeHighlight: opts.CodeHighlight, CodeMaxLines: opts.CodeMaxLines,
 		// The metrics line under the turn status (chat.status_metrics).
-		StatusMetrics: opts.StatusMetrics, FoldThreshold: runner.ContextThreshold,
+		StatusMetrics: opts.StatusMetrics, ThinkingPreview: opts.ThinkingPreview, FoldThreshold: runner.ContextThreshold,
 		Theme:          opts.Theme,
 		Palette:        pal,
 		HighlightInput: opts.HighlightInput, HighlightWidth: inputSource.highlightWidth,

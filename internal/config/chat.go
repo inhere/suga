@@ -94,6 +94,14 @@ func ChatTerminalTitleEnabled() bool {
 	return chatSwitch("chat.terminal_title")
 }
 
+// ChatThinkingPreviewEnabled reports whether the waiting line shows the newest
+// part of the model's thinking text beside the token count
+// (chat.thinking_preview, on by default). It takes the same values as
+// chat.markdown; off keeps only the token count.
+func ChatThinkingPreviewEnabled() bool {
+	return chatSwitch("chat.thinking_preview")
+}
+
 // ChatStatusMetricsEnabled reports whether chat adds the compact metrics line
 // (cache hit rate, context share, folding headroom, running background tasks)
 // under the status line at the end of a turn (chat.status_metrics, on by

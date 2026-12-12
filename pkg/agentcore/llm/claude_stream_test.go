@@ -71,11 +71,13 @@ func TestClaudeProviderStreamSSE(t *testing.T) {
 		assert.Eq(t, 23, res.Usage.TotalTokens)
 		assert.Eq(t, 4, res.Usage.CacheReadTokens)
 		assert.Eq(t, 2, res.Usage.CacheWriteTokens)
-		// Two text deltas then message_stop; thinking is not emitted.
-		assert.Eq(t, 3, len(events))
-		assert.Eq(t, "Hel", events[0].Delta)
-		assert.Eq(t, "lo", events[1].Delta)
-		assert.Eq(t, agentcoreapi.StreamEventMessageStop, events[2].Kind)
+		// The thinking increment, two text deltas, then message_stop.
+		assert.Eq(t, 4, len(events))
+		assert.Eq(t, agentcoreapi.StreamEventReasoningDelta, events[0].Kind)
+		assert.Eq(t, "hmm", events[0].Delta)
+		assert.Eq(t, "Hel", events[1].Delta)
+		assert.Eq(t, "lo", events[2].Delta)
+		assert.Eq(t, agentcoreapi.StreamEventMessageStop, events[3].Kind)
 		// The request really asked for a stream (Stream does not call Generate).
 		assert.Eq(t, true, body["stream"])
 		assert.Eq(t, "text/event-stream", hdr.Get("Accept"))

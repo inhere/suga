@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gookit/cliui/progress"
+	"github.com/gookit/goutil/strutil"
 )
 
 const (
@@ -82,6 +83,11 @@ type Spinner struct {
 	started      time.Time  // the line appeared at; the elapsed timer counts from it
 	outputTokens int        // estimated output tokens shown beside the elapsed time
 	hideTokens   bool       // a tool runs (SetToolLabel): no token count on the line
+	// thinkTail is the newest part of the model's thinking text (one line,
+	// already cleaned) shown after the token count; "" shows none. tailWidth
+	// reports the terminal width the line must fit in (nil or 0: no tail).
+	thinkTail string
+	tailWidth func() int
 	// suspended is set by Suspend while something else owns the input line (an
 	// approval question asks on it): no frame is drawn until Resume.
 	suspended bool
@@ -102,6 +108,9 @@ type SpinnerConfig struct {
 	// Translator renders the line's text; nil takes the built-in Chinese fallback
 	// (spinnerText), like every other unwired chat text.
 	Translator Translator
+	// TailWidth reports the terminal width in columns, used to cut the thinking
+	// tail (SetThinking) so the line never wraps; nil or 0 shows no tail.
+	TailWidth func() int
 }
 
 // NewSpinner builds a spinner; its first label is the catalog's thinking
@@ -111,7 +120,7 @@ func NewSpinner(cfg SpinnerConfig) *Spinner {
 	s := &Spinner{
 		enabled: cfg.Enabled, out: cfg.Out, status: cfg.Status, paint: cfg.Paint, speed: cfg.Speed,
 		now: cfg.Now, ticks: cfg.Ticks, frame: progress.LoadingWidget(SpinnerChars),
-		label: label,
+		label: label, tailWidth: cfg.TailWidth,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -162,6 +171,7 @@ func (s *Spinner) setLabel(label string, hideTokens bool) {
 	s.label = label
 	s.hideTokens = hideTokens
 	s.outputTokens = 0
+	s.thinkTail = ""
 	s.started = s.now()
 	if s.active {
 		s.drawLocked()
@@ -220,6 +230,33 @@ func (s *Spinner) Resume() {
 	}
 }
 
+// SetThinking updates the token estimate and the newest thinking text of the
+// waiting line. Unlike SetOutputTokens it does not redraw: thinking deltas are
+// dense, so the change shows with the next frame tick (at most one redraw per
+// SpinnerSpeed). tail is one cleaned line; "" shows only the tokens.
+func (s *Spinner) SetThinking(tokens int, tail string) {
+	if !s.enabled {
+		return
+	}
+	if tokens < 0 {
+		tokens = 0
+	}
+	s.mu.Lock()
+	s.outputTokens, s.thinkTail = tokens, tail
+	s.mu.Unlock()
+}
+
+// ClearThinking drops the thinking text from the line (the model started its
+// answer, a tool runs or the request is retried); the token count stays.
+func (s *Spinner) ClearThinking() {
+	if !s.enabled {
+		return
+	}
+	s.mu.Lock()
+	s.thinkTail = ""
+	s.mu.Unlock()
+}
+
 // Start shows the waiting line. It does nothing while the spinner is off (not a
 // terminal, NO_COLOR or chat.spinner: false) or the line is already shown, so
 // it may be called again after every tool result.
@@ -233,6 +270,7 @@ func (s *Spinner) Start() {
 		return
 	}
 	s.active, s.drew, s.started, s.outputTokens = true, false, s.now(), 0
+	s.thinkTail = ""
 	s.suspended = false
 	s.stopCh, s.done = make(chan struct{}), make(chan struct{})
 	tick, cancel := s.ticks(s.speed)
@@ -327,6 +365,7 @@ func (s *Spinner) line() string {
 		// The waiting line always counts the model's output, 0 before the first
 		// token; a running tool's line (SetToolLabel) shows none.
 		text += fmt.Sprintf(" · %d tokens", s.outputTokens)
+		text += s.tailSuffix(text)
 	}
 	if s.paint != nil {
 		text = s.paint(text)
@@ -387,4 +426,40 @@ func spinnerText(t Translator) Translator {
 		return spinnerFallback{}
 	}
 	return t
+}
+
+// tailSuffix is " · <newest thinking>" cut so that prefix + suffix is at most
+// one column shorter than the terminal (a full row would wrap on some
+// terminals). The newest text is kept: a cut tail starts with "…". It is empty
+// without a tail, without a known width or when less than a few columns are
+// left for it.
+func (s *Spinner) tailSuffix(prefix string) string {
+	if s.thinkTail == "" || s.tailWidth == nil {
+		return ""
+	}
+	width := s.tailWidth()
+	const sep, minRoom = " · ", 4
+	room := width - 1 - strutil.TextWidth(prefix) - strutil.TextWidth(sep)
+	if width <= 0 || room < minRoom {
+		return ""
+	}
+	return sep + TailFit(s.thinkTail, room)
+}
+
+// TailFit returns the newest part of text that fits in room display columns
+// (CJK characters are two wide); a cut text starts with "…".
+func TailFit(text string, room int) string {
+	if strutil.TextWidth(text) <= room {
+		return text
+	}
+	runes, used, i := []rune(text), 1, len([]rune(text)) // 1: the "…"
+	for i > 0 {
+		w := strutil.TextWidth(string(runes[i-1]))
+		if used+w > room {
+			break
+		}
+		used += w
+		i--
+	}
+	return "…" + string(runes[i:])
 }

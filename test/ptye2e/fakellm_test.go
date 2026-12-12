@@ -85,6 +85,15 @@ type fakeLLM struct {
 	Chunk      int
 	ChunkDelay time.Duration
 
+	// Reasoning streams this thinking text (reasoning_content deltas of
+	// ReasoningChunk characters, 6 by default, ReasoningGap apart) before the
+	// reply, then waits ReasoningHold with the thinking on screen (streamed
+	// replies only; empty: no thinking).
+	Reasoning      string
+	ReasoningChunk int
+	ReasoningGap   time.Duration
+	ReasoningHold  time.Duration
+
 	// FailFirst answers the first N requests with HTTP 503, then OverloadFirst
 	// requests answer 200 with only a temporary API error, then BreakFirst
 	// streams hang up after half the reply.
@@ -739,6 +748,28 @@ func (f *fakeLLM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"content": string(half[:max(1, len(half)/2)]),
 		}}}})
 		panic(http.ErrAbortHandler)
+	}
+	if f.Reasoning != "" {
+		step := f.ReasoningChunk
+		if step <= 0 {
+			step = 6
+		}
+		runes := []rune(f.Reasoning)
+		for i := 0; i < len(runes); i += step {
+			send(map[string]any{"choices": []any{map[string]any{"delta": map[string]any{
+				"reasoning_content": string(runes[i:min(i+step, len(runes))]),
+			}}}})
+			select {
+			case <-time.After(f.ReasoningGap):
+			case <-r.Context().Done():
+				return
+			}
+		}
+		select {
+		case <-time.After(f.ReasoningHold):
+		case <-r.Context().Done():
+			return
+		}
 	}
 	for _, piece := range f.deltas(delta) {
 		if f.Chunk > 0 && f.ChunkDelay > 0 {

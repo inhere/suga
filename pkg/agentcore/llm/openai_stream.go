@@ -205,6 +205,12 @@ func (p *OpenAIProvider) readStream(ctx context.Context, r io.Reader, emit agent
 			}
 			d := choice.Delta
 			reasoning.WriteString(d.ReasoningContent)
+			if d.ReasoningContent != "" && emit != nil {
+				// Progress hint only; the text is also accumulated above.
+				if err := emit(ctx, agentcoreapi.StreamEvent{Kind: agentcoreapi.StreamEventReasoningDelta, Delta: d.ReasoningContent}); err != nil {
+					return nil, err
+				}
+			}
 			if d.Content != "" {
 				content.WriteString(d.Content)
 				if emit != nil {
