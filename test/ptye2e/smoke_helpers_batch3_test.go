@@ -56,7 +56,9 @@ const promptGap = `(?:\r|\a|\x1b\][^\a\x1b]*(?:\a|\x1b\\))*`
 
 // freshPrompt is a prompt drawn on a row of its own: after a line break, or after
 // the steer prompt of a turn that just ended (promptReady).
-const freshPrompt = `(?:\n|↳ )` + promptGap + `❯`
+// ConPTY may also leave out the steer prompt's trailing space when the prompt
+// is repainted at once ("↳\r❯", windows-latest runner, v0.66.0 CI).
+const freshPrompt = `(?:\n|↳ ?)` + promptGap + `❯`
 
 // TestFreshPromptPattern keeps promptReady's pattern honest against the byte orders
 // a repaint produces: the tail below is the one recorded on a windows-latest runner
@@ -70,6 +72,7 @@ func TestFreshPromptPattern(t *testing.T) {
 		{"a prompt on a fresh line", "❯ 你好\r\n▣ 完成\r\nfake/m1 · in 10 / out 2 tokens · ctx 0% · 326ms · 11:16\r\n❯ ", true},
 		{"a prompt drawn over the steer prompt", "你好\r\n↳ ❯ ", true},
 		{"a prompt after a repaint's carriage return (suga-itjl)", "你好\r\n↳ \r❯", true},
+		{"a repaint without the steer prompt's trailing space (v0.66.0 CI)", "SMOKE_RESUME_TAIL\r\n↳fake/m1 · in 10 / out 2 tokens · ctx 0% · 1.0s · 03:46\r\n↳\r❯", true},
 		{"a carriage return before the line break's prompt", "tokens · 1s\r\n\r❯ ", true},
 		{"a console title between the break and the prompt", "tokens · 1s\r\n\x1b]0;Administrator: pwsh\x07❯ ", true},
 		{"the completion bell before the prompt", "tokens · 2s\r\n↳ \a❯ ", true},
