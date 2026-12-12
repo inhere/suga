@@ -18,6 +18,45 @@ var ErrCannotAsk = errors.New("no interactive terminal to ask for approval")
 // aborting the main turn.
 var ErrAskCancelled = fmt.Errorf("确认被取消: %w", context.Canceled)
 
+// QuestionKind identifies the category of a question, so a front end can pick
+// how to present it.
+type QuestionKind string
+
+const (
+	QuestionToolApproval   QuestionKind = "tool_approval"   // write tool approval
+	QuestionRulePersist    QuestionKind = "rule_persist"    // which rule file an "always allow" is written to
+	QuestionOutsideDir     QuestionKind = "outside_dir"     // access outside the workspace directories
+	QuestionDanger         QuestionKind = "danger"          // dangerous delete
+	QuestionExternalOrigin QuestionKind = "external_origin" // external-origin injection guard
+	QuestionTrashOverflow  QuestionKind = "trash_overflow"  // permanent delete when the trash is full
+	QuestionMemoryWrite    QuestionKind = "memory_write"    // memory write confirmation
+)
+
+// OptionCategory is the semantic category of an option, for non-terminal front
+// ends to map (for example the four ACP option kinds).
+type OptionCategory string
+
+const (
+	OptionAllowOnce    OptionCategory = "allow_once"
+	OptionAllowAlways  OptionCategory = "allow_always"
+	OptionRejectOnce   OptionCategory = "reject_once"
+	OptionRejectAlways OptionCategory = "reject_always"
+	OptionChoice       OptionCategory = "choice" // neither allow nor reject (rule scope, read-only or read-write)
+)
+
+// Option is one possible answer. Reply is the answer line typed at a terminal;
+// it goes back to the source and is parsed by its original grammar.
+type Option struct {
+	// Reply is the answer line, e.g. "y", "a", "d", "yes", "u", "r"; an empty
+	// string means a bare Enter.
+	Reply string
+	// Label is an opaque i18n key resolved by the front end.
+	Label    string
+	Category OptionCategory
+	// Default marks the option taken when the person just presses Enter.
+	Default bool
+}
+
 // Question is one approval prompt for the person at the terminal.
 type Question struct {
 	// Tool is the name of the tool to approve.
@@ -37,6 +76,16 @@ type Question struct {
 	// Args are the call's arguments (paths already absolute for a worker), so
 	// the asker can show the change the call would make.
 	Args map[string]any
+	// ID uniquely identifies the question; the host fills it before Ask (a
+	// source does not).
+	ID string
+	// CallID is the tool call the question is about; empty when none.
+	CallID string
+	// Kind is the question category.
+	Kind QuestionKind
+	// Options are the answers a non-terminal front end may offer; a terminal
+	// asker ignores them and reads one line.
+	Options []Option
 }
 
 // Asker asks the person a question and returns the typed answer line.

@@ -96,7 +96,10 @@ func (g *dangerGuard) confirm(ctx context.Context, call agentcore.ToolCall, reas
 			t.T("host.danger.command", map[string]any{"command": displaySafe(redact.Secrets(command))}),
 			t.T("host.danger.detail", map[string]any{"reason": displaySafe(reason)}),
 		},
-		Prompt: t.T("host.danger.prompt", map[string]any{"tool": call.Name}),
+		Prompt:  t.T("host.danger.prompt", map[string]any{"tool": call.Name}),
+		CallID:  call.CallID,
+		Kind:    tools.QuestionDanger,
+		Options: dangerOptions(),
 	})
 	if errors.Is(err, tools.ErrCannotAsk) {
 		return tools.Denied("已拒绝危险删除（无法向用户确认）：" + reason)

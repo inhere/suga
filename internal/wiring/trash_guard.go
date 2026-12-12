@@ -71,7 +71,7 @@ func (g *dangerGuard) trashOverflow(ctx context.Context, call agentcore.ToolCall
 	detail, prompt := trashQuestionText(approvalTr(a.translator), o)
 	asked := time.Now()
 	answer, err := a.asker.Ask(ctx, tools.Question{Tool: call.Name, Details: []string{detail}, Prompt: prompt,
-		Args: call.Arguments})
+		Args: call.Arguments, CallID: call.CallID, Kind: tools.QuestionTrashOverflow, Options: trashOptions()})
 	if errors.Is(err, tools.ErrCannotAsk) {
 		return tools.Denied(o.Refusal())
 	}
@@ -99,7 +99,7 @@ func (a *chatApprover) askWorkerTrash(ctx context.Context, q tools.WorkerQuestio
 	defer a.mu.Unlock()
 	detail, prompt := trashQuestionText(approvalTr(a.translator), o)
 	asked := time.Now()
-	answer, err := a.asker.Ask(ctx, workerQuestion(q, []string{detail}, prompt))
+	answer, err := a.asker.Ask(ctx, workerQuestion(q, []string{detail}, prompt, tools.QuestionTrashOverflow, trashOptions()))
 	if refused, reply, askErr := workerAskFailure(err, q.Call.Name, "trash"); refused || askErr != nil {
 		return reply, askErr
 	}
