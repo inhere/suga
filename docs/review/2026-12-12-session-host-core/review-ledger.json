@@ -4,14 +4,15 @@
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
   "git_root": "<WP>/inhere-tools/suga",
-  "commit": "479dcd7ba12b2b995119e6a61bf3754a5bfd0bf0",
+  "commit": "5afe0263f56ce42c502a91d618c625db58dc44f1",
   "subject_path": "docs/design/2026-12-12-session-host-core-design.md",
-  "document_revision": "0.2"
+  "document_revision": "0.3"
  },
  "author_id": "author-main",
  "required_rounds": [
   1,
-  2
+  2,
+  3
  ],
  "required_sections": [
   "修订记录",
@@ -708,6 +709,182 @@
     }
    ],
    "verdict": "BLOCKED"
+  },
+  {
+   "round": 3,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "5afe0263f56ce42c502a91d618c625db58dc44f1",
+    "subject_path": "docs/design/2026-12-12-session-host-core-design.md",
+    "document_revision": "0.3"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-12-session-host-core-design.md",
+    "docs/review/2026-12-12-session-host-core/standards-review-r3.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-12-session-host-core/standards-review-r3.md",
+    "source_report_commit_oid": "8fcd3f964ec390da967d61ba88fde540027ef0d5",
+    "source_report_blob_oid": "196cc052751f5c59e0184b8a3398cf1859cf80b4",
+    "direct_repo_paths": [
+     "docs/design/2026-12-12-session-host-core-design.md",
+     "docs/review/2026-12-12-session-host-core/standards-review-r3.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "终端 chat 的用户可见行为不变",
+    "ACP 审批策略不变，危险类守卫在 ACP 维持拒绝",
+    "不改表结构与 socket 请求格式"
+   ],
+   "findings": [
+    {
+     "finding_id": "HG3-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "后台任务 ctx 位置与写入层",
+     "impact": "后台任务 ctx 位置与写入层",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HG3-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "MessageID 无测试",
+     "impact": "MessageID 无测试",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HG3-3",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 3,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "5afe0263f56ce42c502a91d618c625db58dc44f1",
+    "subject_path": "docs/design/2026-12-12-session-host-core-design.md",
+    "document_revision": "0.3"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-12-session-host-core-design.md",
+    "docs/review/2026-12-12-session-host-core/spec-review-r3.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-12-session-host-core/spec-review-r3.md",
+    "source_report_commit_oid": "8fcd3f964ec390da967d61ba88fde540027ef0d5",
+    "source_report_blob_oid": "e7edca803d9b29081d7a346527e020c3e7b7c6fe",
+    "direct_repo_paths": [
+     "docs/design/2026-12-12-session-host-core-design.md",
+     "docs/review/2026-12-12-session-host-core/spec-review-r3.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "终端 chat 的用户可见行为不变",
+    "ACP 审批策略不变，危险类守卫在 ACP 维持拒绝",
+    "不改表结构与 socket 请求格式"
+   ],
+   "findings": [
+    {
+     "finding_id": "HS3-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "退出序列执行时机与 exiting 期间 Submit",
+     "impact": "退出序列执行时机与 exiting 期间 Submit",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "HS3-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "后台子 agent 托管会话 id 带入点",
+     "impact": "后台子 agent 托管会话 id 带入点",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    }
+   ],
+   "verdict": "PASS"
   }
  ],
  "dependency_edges": [
@@ -729,8 +906,12 @@
   "ACP 审批策略不变，危险类守卫在 ACP 维持拒绝",
   "不改表结构与 socket 请求格式"
  ],
- "open_core_blockers": [
-  "HS2-1"
- ],
- "status": "BLOCKED"
+ "open_core_blockers": [],
+ "status": "PASS",
+ "continuation_approvals": [
+  {
+   "round": 3,
+   "evidence": "用户 2026-12-12 在会话中回复“评审选 1”（第 2 轮后再评一轮闭合确认）"
+  }
+ ]
 }

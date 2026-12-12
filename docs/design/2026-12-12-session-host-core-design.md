@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # suga 宿主核心抽取设计
 
-> 状态：Draft 0.3 / 第 3 轮闭合确认中（用户 2026-12-12 选择再评一轮），Q1–Q3 已确认
+> 状态：Draft 0.4 / 第 3 轮两轴 PASS 后纠正修订，待人工计划 Gate；Q1–Q3 已确认
 
 ## 修订记录
 
@@ -10,6 +10,7 @@
 | 0.1 | 2026-12-12 | Claude | 初稿：chat 的非界面宿主职责下沉为 `internal/host`；`tools.Question` 加类别与可选回答；进程登记支持一个进程托管多个会话；chat、ACP、run 接入，web 在其上实施 |
 | 0.2 | 2026-12-12 | Claude | 第 1 轮两轴均 BLOCKED 后修订，并吸收调研 [2026-12-12-agent-host-architecture-survey.md](../research/2026-12-12-agent-host-architecture-survey.md)：<br>- 会话锁改为进程内持有表 + ctx 携带持有凭据，ACP 每回合新开 runtime 不再自锁（HS-1、HG-1）；<br>- ACP 本期不执行 hooks（含 PreToolUse），危险类守卫在 ACP 维持拒绝，删去原 D6、Q1、Q2（HS-2、HS-3、HS-12、HG-2、HG-7）；<br>- 前端接口重定：`Activity`（任意按键）、`Cancel` 只取消回合、`Submit` 同步返回是否被接受、`State` 为整份快照、`Ask` 的 `Question` 带 ID 与 CallID，回合必以 `turn_end` 收尾，新增 `turn_input`，事件带 `MessageID`（HS-4、调研 §5.1）；<br>- `Option` 改为类别枚举，按调用生成；undo/rewind 确认留在前端；宿主命令只下沉“回合中禁止”规则（HS-9、HS-10、HG-3、HG-4）；<br>- 多槽补槽号、临时文件、分配互斥、Kind；身份按托管会话而非子会话（HS-7、HS-8）；<br>- ACP 生命周期补 resume/close、同连接重复 load、接管；空闲投递回执与 hops；ACP 统一从前端接口出事件（推理、工具结果）（HS-5、HS-6、HS-11、调研 §5.1-7）；<br>- S2 事实更正、守卫清单、GR109 写路径、S5 前补 characterization、runner.go 拆分、run 只换 Open（HG-5、HG-6、HG-8–HG-10、HS-13–HS-16） |
 | 0.3 | 2026-12-12 | Claude | 第 2 轮（spec BLOCKED、standards PASS）后修订，未另行评审：<br>- 回合中退出改为 `Close` 先标记 exiting、Inbox 停止取输入、再取消回合，回合结束按“退出”处理（HS2-1）；<br>- 托管会话标记的 ctx 键定义在 personal，后台任务启动时显式带入（HS2-2）；<br>- 持有凭据检查列全四处取锁点（HS2-3、HG2-1）；<br>- gc 维护窗口按实际行为描述：有任何登记即整体拒绝（HS2-4）；<br>- ACP 工具事件出口的字段、时序、worker、脱敏截断与现状一致（HS2-5）；<br>- `State` 不映射到 ACP（后置），Q2 列全 ACP 新增出站内容；`MessageID` 不经 sugasdk 转发（HG2-3、HG2-4、HG2-6）；<br>- GR109 表更正：会话锁随进程退出释放；断开客户端记 Warn（HG2-2）；<br>- `Activity` 不刷新空闲计时；ACP load 先 Open 再回放；补反向验证与兼容说明（HS2-6） |
+| 0.4 | 2026-12-12 | Claude | 第 3 轮（用户批准的续评轮，两轴 PASS）后的纠正修订，不另评：<br>- 退出序列在回合收尾结束后、于会话所属 goroutine 上执行；exiting 期间 `Submit` 一律不接受，已插入的 send steer 由退出序列按 discarded 结算（HS3-1）；<br>- 后台任务的 ctx 位置更正为 `pkg/agentcore/tasks/tasks.go:316`；托管会话 id 由 wiring 的子 agent 执行器补写，agentcore 不改（HS3-2、HG3-1）；<br>- `MessageID` 补测试（HG3-2）；<br>- Gate 一节写明第 3 轮由用户批准（HG3-3） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -197,7 +198,7 @@ host.Frontend（前端实现）
 - `Submit` 返回 `SubmitResult{Accepted, Disposition, ID}`。回合中 steer：内部调 `Runner.Steer`，同步返回是否被当前回合接受；未被接受时 `Disposition=returned` 并附原文，chat 前端据此把文字放回输入行（与现在一致）。空闲时 follow_up：`Disposition=started`。
 - `Activity` 对应 chat 现在“第一个按键就 Interrupt Stop 等待”的行为（`chat.go:917-923`）；Stop 的 `lostReply` 仍并入下一回合。`Activity` 不刷新空闲整理计时，计时仍只由整行输入（`Submit`）刷新，与现在一致。
 - `Cancel` 只取消回合（chat 的回合中 Ctrl-C）。
-- `Close(reason)` 在回合进行中被调用时：先把会话标为 exiting，Inbox 从此不再取新输入（排队投递留到退出序列按 discarded 结算），再取消当前回合；回合结束路径看到 exiting，按“退出”处理（对应现在的 `turnEnd.exited`：不打印 go 链停止提示、插话不放回输入行而计入退出警告）。chat 的“回合中退出键”“提示符处第二次 Ctrl-C”都直接调用 `Close`，不先调 `Cancel`。
+- `Close(reason)` 在回合进行中被调用时：先把会话标为 exiting，Inbox 从此不再取新输入（排队投递留到退出序列按 discarded 结算），再取消当前回合；回合结束路径看到 exiting，按“退出”处理（对应现在的 `turnEnd.exited`：不打印 go 链停止提示、插话不放回输入行而计入退出警告）。退出序列在回合收尾（含 Stop 判定、投递结算）全部结束后，于会话所属的 goroutine 上执行，保证它们不会晚于 SessionEnd 与锁释放；exiting 期间 `Submit` 一律返回不接受，已插入当前回合的 send steer 由退出序列按 discarded 结算。chat 的“回合中退出键”“提示符处第二次 Ctrl-C”都直接调用 `Close`，不先调 `Cancel`。
 - `turn_input`（调研 #14）：Inbox 合流后、回合开始前发出，内容为实际进入回合的输入（文本、来源 keyboard/send/task/followup/stop_hook、是否注入、合并条数）。chat 前端照旧本地回显，忽略它；ACP 映射为 `user_message_chunk`（仅非 Prompt 来源的输入）；web 用它显示消息。
 - `turn_end`（调研 #10）：每个回合（正常、取消、出错、被接管）都以它结束，带 `Status`、错误类别与摘要。宿主在 `Runner.Run` 返回后发出，不依赖 Runner 是否发了 `run_finished`。
 - `MessageID`（调研 #1）：`personal.Event` 增加 `MessageID` 字段，Runner 对 `text_delta`、`reasoning_delta`、`message_stop` 填 `<turnID>-<模型调用序号>`。chat 不用；ACP 填到 chunk 的 `messageId`。`pkg/sugasdk.Event` 是独立结构体、逐字段转换（`sugasdk/types.go:130,354`），本期不转发 `MessageID`，SDK 公开类型不变。
@@ -302,7 +303,7 @@ type Question struct {
 3. 分配：进程内一把互斥锁保护槽表，`Start` 取最小空闲槽号；chat 恒用槽 0。槽号只在本进程内唯一，不需要跨进程互斥（文件名含 pid）。
 4. `Start` 只删本槽自己的 socket 路径；`Close` 只删本槽的记录与 socket。
 5. 扫描：接受 `<pid>.json` 与 `<pid>.<n>.json`；`trustedSocket` 按 (pid, 槽) 推导校验。判死（pid 不存在、ProcStart 不符、socket 探测失败）时只删除该记录自己命名且可信的 socket 与记录本身；同 pid 的其他槽各自判定。PID 复用时，旧进程的残留记录因 ProcStart 不符被单独清理，新进程的槽不受影响（R6S-4）。
-6. 按托管会话识别自己：托管会话 id 的 ctx 键定义在 `internal/personal`（`personal.WithHostedSession`/`HostedSessionFrom`，host 与 wiring 都可用），宿主在每个回合的 ctx 里写入；子 agent 的前台回合继承回合 ctx；后台任务在新的 `context.Background()` 里运行（`personal/tasks.go:316`），启动时从发起回合的 ctx 取出托管会话 id 显式写入任务 ctx：
+6. 按托管会话识别自己：托管会话 id 的 ctx 键定义在 `internal/personal`（`personal.WithHostedSession`/`HostedSessionFrom`，host 与 wiring 都可用），宿主在每个回合的 ctx 里写入；子 agent 的前台回合继承回合 ctx。后台任务由 `pkg/agentcore/tasks` 在新的 `context.Background()` 里运行（`pkg/agentcore/tasks/tasks.go:316`，启动点 `native/agent.go:439`），agentcore 不能 import personal，本期也不改它：由 wiring 的子 agent 执行器（`internal/wiring/subagent.go`）在调用 `personal.RunChild` 前补写——ctx 里已有托管会话 id 则沿用，没有（后台任务）则沿 `ParentSession` 链在会话存储中向上找到根会话，以它作为托管会话 id：
    - `FindLive`、`WaitGone` 排除“同 pid 且同槽”；同进程其他槽的同会话记录视为冲突；
    - `TakenNames` 只排除本槽；
    - `Peers` 排除当前托管会话，`senderOf` 按托管会话找本进程对应的槽，禁止发给自己按托管会话判断。子 agent 发出的会话消息，来源记为其托管会话（与现在 chat 中的行为一致）。
@@ -396,7 +397,7 @@ GR109 写路径：
 - S3：每个提问出处的单测断言 `Kind`、`CallID`、`Options` 随调用的变化（不安全命令无 `allow_always`、只读会话只有 `r`、规则落盘的默认项），且每个 `Option.Reply` 经原解析得到与 `Category` 一致的结果；终端 ptye2e 审批全类不变。
 - S4：多槽登记、扫描、ping、deliver、Close 只删本槽、临时文件按槽、PID 复用（ProcStart 不同的旧记录与新进程多槽并存）、同进程重复认领、`TakenNames`、`Peers`/`senderOf` 按托管会话（含子 agent 回合）、老格式记录照常识别。
 - S5：characterization 先行（另补：回合中第二次 Ctrl-C 退出时的屏幕与投递结算、`:compact`/`:clear`/`:undo` 在持锁期间不自锁）；`internal/host` 无终端单测（假 Frontend、假模型）：合流、投递去重与回执、held 与释放、插话同步结果与两类退回、Activity 打断 Stop、任务唤醒、空闲整理、被接管只结束该会话、Close 顺序、`turn_end` 在出错与取消路径都发出、`turn_input` 内容；持有表：凭据放行、无凭据被挡、同进程重复持有失败；chat 全量 ptye2e 两平台。
-- S6：ACP 单测：Open 持锁与登记、同连接重复 load、跨连接冲突、ResumeSession/close、空闲 takeover 与回合中拒绝、空闲投递 queued 并入下次 Prompt、`--wait` 回执、held 不释放、事件出口（思考、工具结果内容、Notice 映射、`tool_call` 字段与现状一致、`tool_call` 先于 `request_permission`）、load 冲突不回放、`RequestPermission` 选项映射与取消；`scripts/acpprobe` 真实模型跑一轮带工具调用；gofer 主机端到端：派一个 `-a suga` 的 ACP job，期间 `suga ps` 能看到、`suga send` 投递成功，job 结束后登记与锁释放。
+- S6：ACP 单测：Open 持锁与登记、同连接重复 load、跨连接冲突、ResumeSession/close、空闲 takeover 与回合中拒绝、空闲投递 queued 并入下次 Prompt、`--wait` 回执、held 不释放、事件出口（思考、工具结果内容、Notice 映射、`tool_call` 字段与现状一致、`tool_call` 先于 `request_permission`）、load 冲突不回放、`MessageID`（同一次模型调用的各 chunk 带相同 `messageId`，下一次模型调用换新值）、`RequestPermission` 选项映射与取消；`scripts/acpprobe` 真实模型跑一轮带工具调用；gofer 主机端到端：派一个 `-a suga` 的 ACP job，期间 `suga ps` 能看到、`suga send` 投递成功，job 结束后登记与锁释放。
 - S7：run 单测与 ptye2e run 类不变。
 - 反向验证（每项去掉后对应测试必须失败）：Close 只删本槽、按托管会话识别自己（含后台子 agent）、ctx 凭据放行（四处取锁点）、回合中 Close 不再取新输入、Activity 打断 Stop、ACP Open 持锁、空闲投递并入下次 Prompt、`--wait` 回执结算、被接管只结束该会话、`turn_end` 出错路径、某类问题的 `Options`。
 
@@ -421,4 +422,4 @@ GR109 写路径：
 
 ## 结论与人工计划 Gate
 
-本设计确定宿主核心的边界、前端接口、审批问题结构化、会话锁持有方式、进程登记多槽与 chat、ACP、run 的接入方式，作为 web 对话功能的前提。第 2 轮评审通过后请求用户批准；批准只授权编写实施计划，不授权实施。web 设计在本期完成后按本设计修订。
+本设计确定宿主核心的边界、前端接口、审批问题结构化、会话锁持有方式、进程登记多槽与 chat、ACP、run 的接入方式，作为 web 对话功能的前提。评审共三轮：第 1 轮两轴 BLOCKED；第 2 轮 standards PASS、spec BLOCKED（HS2-1）；用户 2026-12-12 批准续评第 3 轮，两轴 PASS，其 `CORE_CORRECTIVE` 已在 0.4 纠正。现请求用户批准；批准只授权编写实施计划，不授权实施。web 设计在本期完成后按本设计修订。
