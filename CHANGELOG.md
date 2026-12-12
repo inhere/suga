@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+## [0.66.0] - 2026-12-12
+
+本版：chat 体验修复（Ctrl+R、插话残留与颜色、转圈提示、启动横线、`/` 命令前缀）、同一会话只允许一个存活 chat（`--takeover` 接管）与 Windows PID 复用误判、外部来源守卫不再误拦用户给的链接、未知工具名提示最可能的工具。
+
 ### 新增
 
 - 交互式 chat 的 `--resume`（`suga -r auto`）给的不是会话 ID 时，打开可搜索的会话选择器，而不是报 `session not found`：候选是所有目录里与该词匹配的会话，无匹配则列当前目录最近的会话，回车恢复，Esc 取消（`suga-vy40`）。
@@ -1671,7 +1675,8 @@ OpenAI Responses API provider 与网关适配层、`suag trace --web` 时间线�
 
 - 首个标记版本（旧控制面，代码保留在此 tag）。
 
-[未发布]: https://github.com/inhere/suga/compare/v0.65.0...HEAD
+[未发布]: https://github.com/inhere/suga/compare/v0.66.0...HEAD
+[0.66.0]: https://github.com/inhere/suga/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/inhere/suga/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/inhere/suga/compare/v0.63.0...v0.64.0
 [0.63.0]: https://github.com/inhere/suga/compare/v0.62.1...v0.63.0
