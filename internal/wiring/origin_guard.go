@@ -277,6 +277,9 @@ func (g *originGuard) confirm(ctx context.Context, call agentcore.ToolCall, tool
 		Tool:    call.Name,
 		Details: details,
 		Prompt:  t.T("host.origin.prompt", map[string]any{"tool": call.Name}),
+		CallID:  call.CallID,
+		Kind:    tools.QuestionExternalOrigin,
+		Options: originOptions(),
 	})
 	if errors.Is(err, tools.ErrCannotAsk) {
 		return tools.Denied("已拒绝（无法向用户确认）：" + call.Name + "：" + reason)

@@ -302,5 +302,6 @@ func memoryQuestion(tr i18n.Translator, s memory.Scope, op memory.Op) tools.Ques
 	for i, d := range details {
 		details[i] = displaySafe(d)
 	}
-	return tools.Question{Tool: "memory", Details: details, Prompt: t.T("host.memory.prompt")}
+	return tools.Question{Tool: "memory", Details: details, Prompt: t.T("host.memory.prompt"),
+		Kind: tools.QuestionMemoryWrite, Options: memoryOptions()}
 }

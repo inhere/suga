@@ -482,7 +482,8 @@ func (a *chatApprover) outsideQuestion(call agentcore.ToolCall, pending native.O
 	for i, detail := range details {
 		details[i] = displaySafe(redact.Secrets(detail))
 	}
-	return tools.Question{Tool: call.Name, Details: details, Prompt: displaySafe(redact.Secrets(prompt))}
+	return tools.Question{Tool: call.Name, Details: details, Prompt: displaySafe(redact.Secrets(prompt)),
+		CallID: call.CallID, Kind: tools.QuestionOutsideDir, Options: outsideOptions(a.readOnly)}
 }
 
 // question shows the full key arguments of the call: redacted, never truncated.
@@ -546,11 +547,16 @@ func (a *chatApprover) questionFor(call agentcore.ToolCall, _ agentcore.Tool, sc
 	for i, detail := range details {
 		details[i] = displaySafe(redact.Secrets(detail))
 	}
+	allowAlways, description := true, ""
 	prompt := chatui.ApprovalPromptWithTranslator(a.translator, call.Name, "", true)
 	if scope.rule.Tool != "" || scope.key != "" {
+		allowAlways, description = scope.allowAlways, scope.description
 		prompt = chatui.ApprovalPromptWithTranslator(a.translator, call.Name, scope.description, scope.allowAlways)
 	}
-	return tools.Question{Tool: call.Name, Details: details, Prompt: displaySafe(prompt)}
+	// The options follow the prompt: "d" is shown unless the prompt is the plain
+	// allow form, "a" only when the scope may be allowed for the session.
+	return tools.Question{Tool: call.Name, Details: details, Prompt: displaySafe(prompt), Args: call.Arguments,
+		CallID: call.CallID, Kind: tools.QuestionToolApproval, Options: approvalOptions(allowAlways, !allowAlways || description != "")}
 }
 
 // editPreviewLines bounds each side of a file_edit preview.

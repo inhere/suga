@@ -107,7 +107,8 @@ func (a *chatApprover) askAndApply(ctx context.Context, call agentcore.ToolCall,
 			tools.ReportApproval(ctx, tools.AskedAndDenied, wait)
 		}
 		if a.policy.PersistAsk {
-			persistAnswer, persistErr := a.asker.Ask(ctx, tools.Question{Tool: "approval_rule", Prompt: chatui.PersistPromptWithTranslator(a.translator, string(decision))})
+			persistAnswer, persistErr := a.asker.Ask(ctx, tools.Question{Tool: "approval_rule", Prompt: chatui.PersistPromptWithTranslator(a.translator, string(decision)),
+				CallID: call.CallID, Kind: tools.QuestionRulePersist, Options: persistOptions(decision == approvalrules.Deny)})
 			if persistErr != nil {
 				// The session rule is already active. A failed follow-up must not
 				// turn a successful approval into a failed tool call.
@@ -235,7 +236,8 @@ func (a *chatApprover) askWorkerOrigin(ctx context.Context, q tools.WorkerQuesti
 		details = append(details, t.T("host.origin.snippet", map[string]any{"snippet": q.Detail}))
 	}
 	asked := time.Now()
-	answer, err := a.asker.Ask(ctx, workerQuestion(q, details, t.T("host.origin.prompt", map[string]any{"tool": q.Call.Name})))
+	answer, err := a.asker.Ask(ctx, workerQuestion(q, details, t.T("host.origin.prompt", map[string]any{"tool": q.Call.Name}),
+		tools.QuestionExternalOrigin, originOptions()))
 	if refused, reply, askErr := workerAskFailure(err, q.Call.Name, "origin"); refused || askErr != nil {
 		return reply, askErr
 	}
@@ -284,7 +286,8 @@ func (a *chatApprover) askWorkerDanger(ctx context.Context, q tools.WorkerQuesti
 		t.T("host.danger.detail", map[string]any{"reason": q.Detail}),
 	}
 	asked := time.Now()
-	answer, err := a.asker.Ask(ctx, workerQuestion(q, details, t.T("host.danger.prompt", map[string]any{"tool": q.Call.Name})))
+	answer, err := a.asker.Ask(ctx, workerQuestion(q, details, t.T("host.danger.prompt", map[string]any{"tool": q.Call.Name}),
+		tools.QuestionDanger, dangerOptions()))
 	if refused, reply, askErr := workerAskFailure(err, q.Call.Name, "danger"); refused || askErr != nil {
 		return reply, askErr
 	}
@@ -376,7 +379,7 @@ func (a *chatApprover) askWorkerPolicy(ctx context.Context, q tools.WorkerQuesti
 	scope := a.workerScope(q.Call, q.Tool)
 	a.mu.Unlock()
 	base := a.questionFor(q.Call, q.Tool, scope)
-	err := a.askAndApply(ctx, q.Call, q.Tool, scope, workerQuestion(q, base.Details, base.Prompt))
+	err := a.askAndApply(ctx, q.Call, q.Tool, scope, workerQuestion(q, base.Details, base.Prompt, base.Kind, base.Options))
 	switch {
 	case err == nil:
 		return tools.WorkerReplyAllow, nil
@@ -442,9 +445,10 @@ func workerSource(q tools.WorkerQuestion) string {
 // workerQuestion builds one layer's question: the details the layer shows, its
 // prompt, the worker source and the call's own arguments, so the chat asker can
 // label the question and render the diff that call would make.
-func workerQuestion(q tools.WorkerQuestion, details []string, prompt string) tools.Question {
+func workerQuestion(q tools.WorkerQuestion, details []string, prompt string, kind tools.QuestionKind, options []tools.Option) tools.Question {
 	return tools.Question{Tool: q.Call.Name, Details: details, Prompt: prompt,
-		Source: workerSource(q), Workspace: q.Cwd, Args: q.Call.Arguments}
+		Source: workerSource(q), Workspace: q.Cwd, Args: q.Call.Arguments,
+		CallID: q.Call.CallID, Kind: kind, Options: options}
 }
 
 // workerAskFailure maps an asker error to the worker's answer: Ctrl-C is a
