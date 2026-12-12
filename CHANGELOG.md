@@ -10,6 +10,7 @@
 
 ### 变更
 
+- chat 启动时在全局提示下面加一条暗色横线（终端宽度减一列），把提示和之后的会话内容隔开；输出不是终端时不加（`suga-dbvu`）。
 - chat 命令前缀同时接受 `/` 与 `:`（`/quit` 等价于 `:quit`）：帮助、提示、补全与文档改为显示 `/`，`:` 写法继续可用；两种前缀都只认命令表里的名字，`/d/work/a.go 看看` 这类不在命令表的输入仍是发给模型的普通消息（`suga-5hbe`）。
 - `suga config list` 改为紧凑输出：首行 `# config file: <路径>`，每个配置项一行 `key = value  (来源)`（来源为 `config` / `default` / `env:NAME`）；配置文件里 suga 不认识的键、读取失败的值、旧版 `llm:` 段用 `! ` 前缀标出（终端里着色，`NO_COLOR` 关闭），末行 `# problems: N`，单个值出错不再中断整个列表，退出码仍为 0；`config get` 输出不变（`suga-h0rs`）。
 - 内置 skill `suga-guide`（`SKILL.md` 与 `references/*.md`）全文改为英文（issue `suga-ijdu`）：skill 是给 AI 读的；程序实际输出的中文（如 `[收工检查]`）保持原文，README 的链接锚点与 `(Chinese)` 标注同步；升级时按释放标记的文件哈希替换未改过的旧文件。

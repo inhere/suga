@@ -862,7 +862,25 @@ func (r *Renderer) Banner() {
 	})
 	// A changed protected configuration is shown with the banner, so it is seen
 	// before the first turn (protected_banner.go).
-	printLayout(r.opts.Out, r.opts.Color, append(lines, protectedBannerLines(r.tr(), r.opts.ProtectedChange, r.opts.ProtectedPath)...))
+	lines = append(lines, protectedBannerLines(r.tr(), r.opts.ProtectedChange, r.opts.ProtectedPath)...)
+	// A dim rule across the terminal closes the header, so the session's own
+	// output (a continued session's last reply, the first turn) starts below a
+	// visible break. Only on a terminal: a pipe or a redirected output has no
+	// width and keeps the plain header.
+	if rule := bannerRule(r.highlightWidth()); rule != "" {
+		lines = append(lines, LayoutLine{Text: rule, Color: color.Gray})
+	}
+	printLayout(r.opts.Out, r.opts.Color, lines)
+}
+
+// bannerRule is the line of "─" under the chat header: one column short of the
+// terminal width, so the terminal does not wrap it at the last column (Windows
+// consoles do); "" without a known width.
+func bannerRule(width int) string {
+	if width <= 1 {
+		return ""
+	}
+	return strings.Repeat("─", width-1)
 }
 
 // clockTime renders the end-of-turn time as a 24 hour local HH:MM.

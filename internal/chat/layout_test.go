@@ -65,6 +65,18 @@ func TestLayoutBanner(t *testing.T) {
 		assert.StrNotContains(t, out.String(), " · \n")
 	})
 
+	t.Run("terminal: a rule one column short of the width closes the header", func(t *testing.T) {
+		var out bytes.Buffer
+		newRenderer(rendererOptions{Out: &out, WriteTools: true, HighlightWidth: func() int { return 20 }}).Banner()
+		assert.Eq(t, "Suga chat\n"+help+"\n"+writeOK+"\n"+strings.Repeat("─", 19)+"\n", out.String())
+	})
+
+	t.Run("bannerRule: nothing without a usable width", func(t *testing.T) {
+		assert.Eq(t, "", bannerRule(0))
+		assert.Eq(t, "", bannerRule(1))
+		assert.Eq(t, "──", bannerRule(3))
+	})
+
 	t.Run("colored: the head is cyan, the help and tool lines grey", func(t *testing.T) {
 		color.ForceColor()
 		t.Cleanup(func() { color.RevertColorLevel() })
