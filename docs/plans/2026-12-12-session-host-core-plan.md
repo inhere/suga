@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # suga 宿主核心抽取 实施计划
 
-> 状态：Draft 0.1 / 待人工计划批准
+> 状态：Draft 0.2 / 第 2 轮评审中，待人工计划批准
 >
 > 跟踪：issue `suga-5ih1`
 
@@ -10,6 +10,7 @@
 | 版本 | 日期 | 作者 | 摘要 |
 |---|---|---|---|
 | 0.1 | 2026-12-12 | Claude | 初稿：按设计 0.4 的 S1–S7 拆为三个波次 24 个任务，对应三次发版 |
+| 0.2 | 2026-12-12 | Claude | 第 1 轮两轴 BLOCKED 后修订：<br>- `ErrAskCancelled` 保留 `%w context.Canceled` 包装并加 characterization（HP-1、PL-1）；<br>- 波次 B 重排：chat 前端适配与 Notice 文案提前到 T13，回合中 Close 的 exiting 语义移到 T16，每步中间态 chat 不变（PL-2）；<br>- 持有表过渡期语义、undo 持锁闭包改签名、T17 的 ctx 凭据清单（PL-3）；<br>- `host.Open` 完整选项与按回合 Runner 工厂、run 与 ACP 的差异参数（HP-4、PL-8、PL-10）；<br>- 波次 A 的等价声明补 characterization 与基线回放，T21 `tool_call` 基线快照录制方式（HP-5）；<br>- GR109 写路径逐行分到任务并有 Warn 断言（HP-2）；<br>- ptye2e 过滤按实际测试名、关键步骤跑全量；修正行号、文件位置、`-a suga-acp`、行数目标；补 ACP `MessageID`、登记失败 Notice、PromptResponse 映射回归（HP-3、PL-4–PL-14）；<br>- 统一运行目录与环境、纯移动判定、acpprobe 凭据说明（HP-6–HP-8） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -31,7 +32,7 @@ review budget：两轴（spec、standards）独立评审，ledger 2.2.0；第 2 
 
 ## 范围、排除项与授权
 
-范围：suga 仓库（Git root `inhere-tools/suga`）内设计 S1–S7 所列代码、测试与文档（CHANGELOG、README 中 ACP 行为说明）。
+范围：suga 仓库（Git root `inhere-tools/suga`）内设计 S1–S7 所列代码、测试与文档（`CHANGELOG.md`、`docs/usage/gofer-personal-agent.md` 中 ACP 行为说明）。
 
 排除：设计的全部非目标；gofer、xhen 代码；会话存储结构与迁移；socket 请求 JSON 格式（Record 只加可选字段 `slot`）。
 
@@ -41,6 +42,7 @@ review budget：两轴（spec、standards）独立评审，ledger 2.2.0；第 2 
 - 本地按任务提交为默认授权；push、打 tag、发版、上传内网镜像属于外部动作，每个波次的发版各需一次明确授权。
 - 实施由 sonnet 子 agent 在 `.worktrees/` 下的分支完成（主机建 worktree），监督会话审查与验收；子 agent 不 push、不发版、不改 tracker 以外的仓库外文件。
 - 主机 job 只用于 Windows 测试、ptye2e、acpprobe、gofer 端到端，均只写 WP `tmp/`。
+- `scripts/acpprobe` 读本机已有的 `config.yaml` 与 `.env`（不复制、不打印），本计划不新增或改变 Secret、凭据的处理，不触发真实 Secret 动作 Gate。
 
 - `host_or_non_offline_action=REQUIRED`
 
@@ -80,22 +82,31 @@ review budget：两轴（spec、standards）独立评审，ledger 2.2.0；第 2 
 
 workspace baseline（2026-12-12）：
 
-- Git root：`inhere-tools/suga`；branch `main`；HEAD `3ca87b03`；`git status --short` 仅 ` M .gofer/tracker/issues.jsonl`（本会话的 tracker 评论，随下一次提交带上）；无 untracked。
-- 本地领先 origin 的提交：设计、评审、调研文档（未推送），不影响实施。
-- 依赖：Go 1.25（容器）/主机 Go；`github.com/coder/acp-go-sdk v0.20.0`（已有可选接口 `ResumeSession`、`CloseSession`）；`gopty/ptytest`；无新增依赖。
+- Git root：`inhere-tools/suga`；branch `main`；HEAD `3ca87b03`（计划编写时）；`git status --short` 仅 ` M .gofer/tracker/issues.jsonl`（本会话的 tracker 评论，随下一次提交带上）；无 untracked。
+- 本地领先 origin 的提交：设计、评审、调研、计划文档（未推送），不影响实施。
+- 依赖：Go 1.25（容器）/主机 Go；`github.com/coder/acp-go-sdk v0.20.0`（`ResumeSession`、`CloseSession` 已由 `internal/acpserver/session_list.go` 实现）；`gopty/ptytest`；无新增依赖。
 - expected paths/symbols：见各任务“文件”；它们是 planning evidence，实施发现按 implementation-discovery 四类处理。
+
+统一约定（所有任务的“验证”都按此执行）：
+
+- 运行目录：Git root `inhere-tools/suga`（容器内即 `<WP>/inhere-tools/suga` 对应的 worktree 目录）。
+- 环境：`TMPDIR=/tmp/sgotmp GOWORK=off`；不 export `GIT_DIR`/`GIT_WORK_TREE`；不 `git stash`。
+- ptye2e：`go test -tags ptye2e ./test/ptye2e/ -run '<正则>' -timeout 30m`；“全量 ptye2e”指不带 `-run`、`-timeout 60m`；Windows 主机用 gofer exec job 跑同一命令。
+- 纯移动判定（T01–T04）：`git diff --color-moved=zebra --stat` 无非移动的增删（只允许 package/import 头）；改动前后 `go doc -all <pkg>` 输出相同。
+- 包级测试：纯移动与跨文件迁移任务用包级测试（改动面是整个包）；其余任务以列出的 focused 用例为准，包级与全量放在波次 Gate。
+- 基线回放：characterization 用例先在该任务的基线提交上运行：`git archive <基线> | tar -x -C <WP>/tmp/suga-host-base-<任务>`，拷入新用例后 focused 运行通过，再在改动后运行通过。基线不可回放的用例列入进度并给替代证据。
 
 每个任务开始前：
 
-1. 在主机建 worktree：`git worktree add .worktrees/host-<任务> -b host/<任务> <上一个任务的提交>`（gofer exec job，容器里不 add/prune）。
-2. 子 agent 只在该 worktree 内改动；测试用 `TMPDIR=/tmp/sgotmp GOWORK=off`，不 export `GIT_DIR`/`GIT_WORK_TREE`，不 `git stash`。
+1. 在主机建 worktree：`git worktree add .worktrees/host-<任务> -b host/<任务> <上一个任务的合并提交>`（gofer exec job，容器里不 add/prune）。
+2. 子 agent 只在该 worktree 内改动。
 3. 合并由监督会话在主机做（`host-merge.ps1`），确认 `merge_rc=0`、`is_ancestor=0` 后再清理 worktree。
 
 fail-closed：
 
 - 任一 characterization 用例在基线上不通过：停，修用例，不改实现。
-- 任一“纯移动”任务出现非移动 diff（`git diff --stat` 删除行与新增行不一致或 `go doc` 导出符号变化）：退回。
-- 全量 ptye2e 任一平台失败且非已知抖动（重跑一次仍失败）：停在该任务，不进入下一任务。
+- 任一纯移动任务出现非移动 diff 或导出符号变化：退回。
+- ptye2e 任一平台失败且重跑一次仍失败：停在该任务。
 - 出现设计未覆盖的用户可见变化：`Semantic Amendment`，停并回到计划评审。
 
 ## 波次与依赖
@@ -108,54 +119,59 @@ fail-closed：
 
 依赖：任务按编号串行（每个任务基于上一个任务的合并结果）；T01–T04 之间无代码依赖，可并行派发但按编号合并。波次 B 依赖波次 A 发版完成（或用户批准不发版直接继续）；波次 C 依赖波次 B。
 
+波次 B 的中间态约定：T13–T16 每步结束时 chat 仍由 `chat.Run` 驱动、屏幕输出不变；host 组件逐步接入 chat，T17 才切换主循环。每步都跑全量 ptye2e（容器），T17 另加 Windows。
+
 ## 任务
 
 ### T01 拆分 chat_input.go（纯移动）
 
-- 文件: `internal/chat/chat_input.go`（923 行）→ 新增 `internal/chat/chat_input_delivery_api.go`（`Deliver`、`DeliverWait`、`DeliverImages`、`DeliverMessage`、`deliveryLine`、`sessionDeliveryLine`、`deliveryLineFor`、`safeSender`）与 `internal/chat/chat_input_raw.go`（`enterRaw*`、`leaveRaw*`、`outputProcessingForRawLocked`、`setBracketedPasteLocked`、`setWin32InputLocked`、`win32*`、`chatTerminalIO`、`lockedWriter`）。
-- 动作: 只移动函数与类型，不改签名、不改注释、不改逻辑。
-- 验证: 在 `inhere-tools/suga` 运行 `TMPDIR=/tmp/sgotmp GOWORK=off go test ./internal/chat/`；`git diff --stat` 中删除行数与新增行数之差只来自文件头（package/import）。
-- 完成标准: 三个文件各 ≤600 行，`go vet ./internal/chat/` 通过。
+- 文件: `internal/chat/chat_input.go`（923 行）→ 新增 `internal/chat/chat_input_delivery_api.go`（`Deliver`、`DeliverWait`、`DeliverImages`、`DeliverMessage`、`deliveryLine`、`sessionDeliveryLine`、`deliveryLineFor`、`safeSender`）与 `internal/chat/chat_input_raw.go`（`enterRaw`、`enterRawLocked`、`leaveRaw`、`leaveRawLocked`、`outputProcessingForRawLocked`、`setBracketedPasteLocked`、`setWin32InputLocked`、`win32InputModeWanted`、`SetWin32InputMode`、`PauseWin32Input`、`ResumeWin32Input`、`win32Records`、`chatTerminalIO`、`lockedWriter`）。
+- 动作: 只移动函数与类型，不改签名、注释与逻辑。
+- 验证: 纯移动判定；`go test ./internal/chat/`。
+- 完成标准: `chat_input.go` ≤700 行，新文件各 ≤400 行；`go vet ./internal/chat/` 通过。
 - 依赖: 无。
 
 ### T02 拆分 process.go（纯移动）
 
 - 文件: `internal/personal/process/process.go`（990 行）→ 新增 `process_paths.go`（`preferredSocketPath`、`socketHash`、`fallbackSocketPath`、`sessionSocketPath`、`trustedSocketPaths`、`trustedSocket`、`SecureDir`）与 `process_client.go`（`readFileWith`、`List`、`ScanDir`、`scanDirWith`、`Send`、`Status`、`processAlive`、`recordAlive`、`probeRecordSocket`、`probeOnce`、`Resolve`、`ResolveScan`）。
-- 动作: 同 T01，只移动。
-- 验证: `go test ./internal/personal/process/`。
-- 完成标准: 三个文件各 ≤600 行。
+- 动作: 只移动。
+- 验证: 纯移动判定；`go test ./internal/personal/process/`。
+- 完成标准: `process.go` ≤700 行。
 - 依赖: 无。
 
 ### T03 拆分 runtime.go（纯移动）
 
-- 文件: `internal/wiring/runtime.go`（997 行）→ 新增 `runtime_options.go`（`ModelOption` 与 `Options` 等类型声明、`OpenCLI`、`toolsAllowWrite`、`AssembleTranslator`、`assembleTranslator`）与 `runtime_helpers.go`（`bindFileReadImage`、`forgetRestoredFiles`、`mergeTaintTools`）。`Open` 留在 `runtime.go`。
-- 动作: 只移动；`Open` 函数体不拆（约 550 行，文件拆后 ≤700 行）。
-- 验证: `go test ./internal/wiring/`。
+- 文件: `internal/wiring/runtime.go`（997 行）→ 新增 `runtime_options.go`（`ModelOption`、`Options` 等类型声明、`OpenCLI`、`toolsAllowWrite`、`AssembleTranslator`、`assembleTranslator`）与 `runtime_helpers.go`（`bindFileReadImage`、`forgetRestoredFiles`、`mergeTaintTools`）。`Open` 留在 `runtime.go`，函数体不拆。
+- 动作: 只移动。
+- 验证: 纯移动判定；`go test ./internal/wiring/`。
 - 完成标准: `runtime.go` ≤700 行。
 - 依赖: 无。
 
 ### T04 拆分 runner.go（纯移动）
 
-- 文件: `internal/personal/runner.go`（1000 行）→ 新增 `runner_types.go`（第 1–471 行的类型、常量与 `Config`/`RunRequest`/`Event` 等声明）与 `runner_util.go`（`appendTurnInput`、`clock`、`markRunning`、`openTranscript`、`findSession`、`validateSessionID`、`validateNewSessionID`、`emit`）。`New`、`Run`、`turnHooks` 留在 `runner.go`。
-- 动作: 只移动。
-- 验证: `go test ./internal/personal/`。
+- 文件: `internal/personal/runner.go`（1000 行）→ 新增 `runner_types.go`（`New` 之前的类型、常量与 `Config`、`RunRequest`、`Event` 等声明）与 `runner_util.go`（`appendTurnInput`、`clock`、`markRunning`、`openTranscript`、`findSession`、`validateSessionID`、`validateNewSessionID`、`emit`）。`New`、`Run`、`turnHooks` 留在 `runner.go`。
+- 动作: 只移动。之后的任务引用 Runner 代码一律用函数名，不用行号。
+- 验证: 纯移动判定；`go test ./internal/personal/`。
 - 完成标准: `runner.go` ≤450 行。
 - 依赖: 无。
 
 ### T05 S2：切断 wiring → chat，加分层守卫
 
-- 文件: `pkg/agentcore/tools/asker.go`；`internal/chat/ask.go`；`internal/chat/approval_reply.go`（删除）；`internal/wiring/chat_approver.go`、`chat_approver_ask.go`、`origin_guard.go` 及其测试；新增 `internal/wiring/layering_test.go`（若已有则扩充）。
+- 文件: `pkg/agentcore/tools/asker.go`、`asker_test.go`；`internal/chat/ask.go`；`internal/chat/approval_reply.go`（删除）；`internal/wiring/chat_approver.go`、`chat_approver_ask.go`、`origin_guard.go` 及 `chat_approver_worker_test.go`、`worker_judge_test.go`；新增 `internal/wiring/layering_test.go`（若已有则扩充）。
 - 动作:
-  1. `tools.ErrAskCancelled = errors.New("确认被取消")` 放到 `pkg/agentcore/tools`，文案不变；删除 `internal/chat/ask.go` 中的定义，chat、wiring 与测试全部改用 `tools.ErrAskCancelled`，不留别名。
-  2. wiring 中对回答解析与 `ApprovalPromptWithTranslator` 的引用改为直接 import `pkg/chatui`；删除 `internal/chat/approval_reply.go` 的转发函数并修正 chat 内引用。
-  3. 守卫测试：用 `go list -deps` 断言 `internal/wiring`、`internal/acpserver`、`pkg/sugasdk` 的传递依赖不含 `internal/chat`；`internal/chat` 与 `internal/acpserver` 互不 import。写法照 `internal/decide/layering_test.go`。
-- 验证: `go test ./internal/wiring/ ./internal/chat/ ./pkg/agentcore/...`；反向验证：在 wiring 临时加回 `import _ ".../internal/chat"`，守卫测试必须失败。
+  1. 照原样迁移：`tools.ErrAskCancelled = fmt.Errorf("确认被取消: %w", context.Canceled)`（与 `internal/chat/ask.go` 现有定义逐字相同，注释一并迁移）；删除 chat 中的定义，chat、wiring 与测试全部改用 `tools.ErrAskCancelled`，不留别名。
+  2. wiring 中回答解析与 `ApprovalPromptWithTranslator` 的引用改为直接 import `pkg/chatui`；删除 `internal/chat/approval_reply.go` 的转发并修正 chat 内引用。
+  3. 守卫测试：`go list -deps` 断言 `internal/wiring`、`internal/acpserver`、`pkg/sugasdk` 的传递依赖不含 `internal/chat`；`internal/chat` 与 `internal/acpserver` 互不 import。写法照 `internal/decide/layering_test.go`。
+- 验证:
+  - characterization（基线回放，基线为 T04 合并提交）：`errors.Is(ErrAskCancelled, context.Canceled)` 为真、`ErrAskCancelled.Error()` 为“确认被取消: context canceled”；基线上用 `chat.ErrAskCancelled`，改动后用 `tools.ErrAskCancelled`。
+  - `go test ./pkg/agentcore/tools/ ./internal/wiring/ ./internal/chat/`；ptye2e `-run 'TestChatApproval|TestChatInterrupt|TestChatToolCtrlC'`（审批中 Ctrl-C 回合记为取消）。
+  - 反向验证：去掉 `%w` 包装，characterization 用例失败；wiring 临时加回 `import _ ".../internal/chat"`，守卫失败。
 - 完成标准: `go list -deps ./pkg/sugasdk | grep internal/chat` 为空；`ModelLabel`、`FormatElapsed` 不动。
 - 依赖: T01–T04。
 
 ### T06 S3a：`tools.Question` 加字段与类型
 
-- 文件: `pkg/agentcore/tools/asker.go`；`pkg/agentcore/tools/asker_test.go`。
+- 文件: `pkg/agentcore/tools/asker.go`、`asker_test.go`。
 - 动作: 按设计 S3 代码块新增 `QuestionKind`（7 个常量）、`OptionCategory`（5 个常量）、`Option{Reply, Label, Category, Default}`，`Question` 增加 `ID`、`CallID`、`Kind`、`Options`；原字段不变。只用标准库。
 - 验证: `go test ./pkg/agentcore/...`（含 agentcore 分层守卫）。
 - 完成标准: 现有 Question 构造点无需修改即可编译。
@@ -163,197 +179,231 @@ fail-closed：
 
 ### T07 S3b：12 类提问出处填写 Kind、CallID、Options
 
-- 文件: `internal/wiring/chat_approver.go`（:485 写审批、:553 目录外访问）、`chat_approver_ask.go`（:110 规则落盘追问、:446 worker 提问）、`danger_guard.go`（:93）、`trash_guard.go`（:73）、`origin_guard.go`（:276）、`memory_runtime.go`（:305）及对应 `_test.go`；12 类与回答语法以 inventory“审批”一节为准。
+- 文件: `internal/wiring/chat_approver.go`（`:485` 目录外访问、`:553` 写审批）、`chat_approver_ask.go`（`:110` 规则落盘追问、`:446` `workerQuestion`）、`danger_guard.go`（`:93`）、`trash_guard.go`（`:73` 主链、`:102` worker）、`origin_guard.go`（`:276`）、`memory_runtime.go`（`:305`）及对应 `_test.go`；12 类与回答语法以 inventory“审批”一节为准。
 - 动作:
   1. 每个出处按本次调用生成 `Kind`、`CallID`（有工具调用时）与 `Options`：不安全命令的写审批不含 `allow_always`；只读会话的目录外访问只含 `r` 与拒绝；危险删除只含 `yes`（allow_once）与拒绝；规则落盘追问含 `u`、`p`（`choice`）与默认项（`Reply` 为空串、`Default=true`）。
-  2. 主链写审批补带 `Args`。
-  3. 解析函数不变；终端 Asker 不读 `Options`。
-  4. undo/rewind/undo worker 确认不改。
-- 验证: 每个出处一个单测，断言 `Kind`、`Options` 随调用变化，且每个 `Option.Reply` 经该出处原解析函数得到与 `Category` 一致的结果（allow_* → 允许，reject_* → 拒绝）；`go test ./internal/wiring/`；ptye2e 审批类：`go test -tags ptye2e ./test/ptye2e/ -run 'Approv|Danger|Trash|Origin|Memory'`。反向验证：去掉不安全命令的 `allow_always` 过滤，对应测试失败。
-- 完成标准: 12 类均有 `Kind`；终端审批 ptye2e 不变。
+  2. `workerQuestion` 增加 `kind QuestionKind, options []Option` 参数，worker 的五层（origin、danger、outside、trash、policy）各自传入。
+  3. 主链写审批补带 `Args`。
+  4. 解析函数不变；终端 Asker 不读 `Options`；undo/rewind/undo worker 确认不改。
+- 验证:
+  - 每个出处（含 worker 五层）一个单测：断言 `Kind`、`Options` 随调用变化，且每个 `Option.Reply` 经该出处原解析函数得到与 `Category` 一致的结果。
+  - 终端等价：ptye2e `-run 'TestChatApproval|TestChatDanger|TestChatTrashLimit|TestChatOriginJudge|TestChatOriginRemember|TestChatMemory|TestChatRules|TestChatWorker|TestChatAddDir'`（基线已有用例，覆盖终端提示文字）。
+  - 反向验证：去掉不安全命令的 `allow_always` 过滤，对应单测失败。
+- 完成标准: 12 类均有 `Kind`；上述 ptye2e 通过。
 - 依赖: T06。
 
 ### T08 S4a：进程登记多槽
 
-- 文件: `internal/personal/process/process.go`、`process_paths.go`、`process_client.go`；新增 `internal/personal/process/slots.go` 与 `slots_test.go`。
+- 文件: `internal/personal/process/process.go`、`process_paths.go`、`process_client.go`；新增 `slots.go`、`slots_test.go`。
 - 动作:
   1. 槽命名：槽 0 为 `<pid>.json`/`<pid>.sock`/`<hash>-<pid>.sock`；槽 n≥1 为 `<pid>.<n>.json`/`<pid>.<n>.sock`/`<hash>-<pid>.<n>.sock`；临时文件 `<pid>[.<n>].json.tmp`。
-  2. `Record` 加 `Slot int \`json:"slot,omitempty"\``；`Kind` 改为由调用方传入（新增 `StartOptions{Kind, Slot}` 形式的参数，原 `Start*` 函数保持签名并传 `Kind="chat"`、槽 0）。
-  3. 进程内 `sync.Mutex` 保护的槽表，`AllocSlot()` 取最小空闲槽号，`Close` 归还。
+  2. `Record` 加 `Slot int \`json:"slot,omitempty"\``；新增 `StartWith(root string, opts StartOptions) (*Server, error)`，`StartOptions{SessionID, Name, Cwd, Kind, Slot, Features, Deliver...}`；原 `Start*` 函数签名不变，内部传 `Kind="chat"`、槽 0。
+  3. 进程内 `sync.Mutex` 保护的槽表：`AllocSlot() int` 取最小空闲槽号，`Close` 归还。
   4. `Start` 只删本槽 socket；`Close` 只删本槽记录与 socket。
-  5. 扫描接受两种文件名；`trustedSocket(socket, root, pid, slot)`；判死只删本记录自己的 socket 与记录。
-- 验证: `go test ./internal/personal/process/`；新增用例：同进程两槽登记/扫描/ping/deliver、Close 只删本槽、临时文件按槽、PID 复用（ProcStart 不同的旧 `<pid>.json` 与新进程 `<pid>.1.json` 并存，只清旧的）、老格式记录照常识别。反向验证：Close 改为删 pid 全部文件，“Close 只删本槽”测试失败。
-- 完成标准: chat 仍只用槽 0，文件名不变；ptye2e 进程类（`-run 'Send|Ps|Takeover|Session'`）通过。
+  5. 扫描接受两种文件名，并校验文件名中的槽号等于 `record.Slot`（不等视为不可信记录跳过）；`trustedSocket(socket, root, pid, slot)`；判死只删本记录自己的 socket 与记录，删除失败写 Warn 日志（GR109）。
+- 验证:
+  - `go test ./internal/personal/process/`；新增用例：同进程两槽登记/扫描/ping/deliver、Close 只删本槽、临时文件按槽、PID 复用（ProcStart 不同的旧 `<pid>.json` 与新进程 `<pid>.1.json` 并存，只清旧的）、文件名槽号与记录不符时跳过、老格式记录照常识别、判死删除失败写 Warn（注入失败的删除函数，断言日志）。
+  - 反向验证：Close 改为删 pid 全部文件，“Close 只删本槽”失败。
+  - 全量 ptye2e（容器）。
+- 完成标准: chat 仍只用槽 0，文件名不变。
 - 依赖: T07。
 
 ### T09 S4b：按托管会话识别自己
 
-- 文件: `internal/personal/process/takeover.go`（`FindLive`、`WaitGone`）、`shortname.go`（`TakenNames`）；新增 `internal/personal/hosted.go`（`WithHostedSession(ctx, id)`、`HostedSessionFrom(ctx) (string, bool)`）；`internal/wiring/session_message.go`（`Peers`、`senderOf`、禁止发给自己）；`internal/wiring/subagent.go`（补写托管会话 id）；`internal/chat/chat_turn.go`（回合 ctx 写入托管会话 id）。
+- 文件: `internal/personal/process/takeover.go`（`FindLive`、`WaitGone`）、`shortname.go`（`TakenNames`）；新增 `internal/personal/hosted.go`（`WithHostedSession(ctx, id) context.Context`、`HostedSessionFrom(ctx) (string, bool)`）；`internal/wiring/session_message.go`（`Peers`、`senderOf`、禁止发给自己）；`internal/wiring/subagent.go`；`internal/chat/chat_turn.go`。
 - 动作:
   1. `FindLive`、`WaitGone` 的排除条件由 `selfPID` 改为 `(pid, slot)`；同进程其他槽的同会话记录视为冲突。
   2. `TakenNames` 只排除本槽。
   3. `Peers` 排除当前托管会话，`senderOf` 按托管会话在本进程找槽，禁止发给自己按托管会话判断。
   4. `subagent.go` 调用 `personal.RunChild` 前：ctx 已有托管会话 id 则沿用；否则沿 `ParentSession` 链在会话存储中向上找到根会话，写入 ctx。`pkg/agentcore` 不改。
   5. chat 每个回合 ctx 写入当前会话 id。
-- 验证: `go test ./internal/personal/... ./internal/wiring/`；新增用例：`TakenNames` 只排除本槽、`Peers`/`senderOf` 按托管会话（含前台子 agent 与后台子 agent：用 `context.Background()` 启动的子 agent 仍能识别其托管会话）；ptye2e `-run 'SessionMessage|Send'`。反向验证：`subagent.go` 不补写时，后台子 agent 用例失败。
-- 完成标准: 行为与现在一致（chat 单槽）；新用例通过。
+- 验证:
+  - characterization（基线回放，基线为 T08 合并提交）：单槽下 `FindLive` 排除自己、`TakenNames` 排除自己、`Peers` 不含自己、发给自己被拒的现有行为用例。
+  - 新用例：`TakenNames` 只排除本槽；`Peers`/`senderOf` 按托管会话（前台子 agent 与后台子 agent：以 `context.Background()` 启动的子 agent 仍识别其托管会话）。
+  - `go test ./internal/personal/... ./internal/wiring/`；ptye2e `-run 'TestChatSessionMessage|TestChatShortName|TestChatResumeLive|TestChatAgent|TestChatHeldSessionMessageStoredInjected'`。
+  - 反向验证：`subagent.go` 不补写时后台子 agent 用例失败。
+- 完成标准: 单槽行为与基线一致。
 - 依赖: T08。
 
 ### T10 波次 A Gate
 
 - 文件: `CHANGELOG.md`（Unreleased：内部重构、`tools.Question` 新字段、登记 `slot` 字段）。
 - 动作: 合并 T01–T09 后在 main 上运行全量检查；整理 CHANGELOG。
-- 验证: 容器 `TMPDIR=/tmp/sgotmp GOWORK=off go test -race ./...`；`gofer wf run --template suga-verify -p my-tools-dev --var commit=<sha>`（linux-ci-sim、race、fmt-vet-staticcheck、windows、smoke-chat）；主机 Windows 全量 ptye2e。
-- 完成标准: 全部通过；`wc -l` 检查所有改动的 Go 文件 ≤1000 行。发版 v0.67.0 需用户授权后按 `suag-release-flow` 执行。
+- 验证: 容器 `go test -race ./...`；`gofer wf run --template suga-verify -p my-tools-dev --var commit=<sha>`（linux-ci-sim、race、fmt-vet-staticcheck、windows、smoke-chat）；主机 Windows 全量 ptye2e。
+- 完成标准: 全部通过；改动的 Go 文件 `wc -l` ≤1000。发版 v0.67.0 需用户授权后按 `suag-release-flow` 执行。
 - 依赖: T09。
 
 ### T11 S5 前置：characterization 与基线回放
 
-- 文件: 新增 `test/ptye2e/chat_host_char_test.go`（ptye2e）与 `internal/chat/host_char_test.go`（单测，仅经基线已有入口 `chat.Run` 调用）。
-- 动作: 新增用例（只经基线已有入口）：
+- 文件: 新增 `test/ptye2e/chat_host_char_test.go`（ptye2e）与 `internal/personal/hold_char_test.go`（单测）。用例只经基线已有入口（`suga chat` 二进制、`personal.Runner` 导出方法）调用。
+- 动作: 新增用例：
   1. 后台任务结束唤醒空闲 chat 开新回合；
   2. 续开被占用会话被拒绝的文案，`--takeover` 后旧进程打印被接管并退出；
-  3. 退出序列输出顺序：思考行收起 → 丢弃投递警告 → held 会话消息警告 → follow-up 警告 → 插话丢弃警告 → `!!` 结果警告 → hook 回复未送达 → SessionEnd hook → 用量汇总（即 `chat.go` 现有 defer 的 LIFO 顺序，见下方清单）；
-  4. 续开时调用 `MarkSessionUsedInteractively`（trace 或会话元数据可见）；
+  3. 退出序列输出顺序（下方清单）；
+  4. 续开时会话被标为交互使用（会话元数据可见）；
   5. Stop 等待中按任意键打断，`lostReply` 并入下一回合；
   6. 回合中键盘插话未被接受时文字放回输入行；
-  7. 回合中第二次 Ctrl-C 退出：不打印 go 链停止提示，排队投递按 discarded 结算（`send --wait` 退出码 3）；
-  8. 持锁期间 `:compact`、`:clear`、`:undo` 不自锁（30 秒内完成）。
-- 退出序列 defer 清单（`chat.go`，LIFO 执行顺序）：`render.endThinking`（:622）→ 退出警告与 SessionEnd（:565）→ `opts.Asker.Bind(nil)`（:504）→ `idle.Close`（:501）→ `title.Restore`（:496）→ `inputSource.Close`（:416）→ `releaseClaim`（:333）→ `processServer.Close` 与 `releaseSessionLock`（:321）→ `stats.print`（:318）→ `cancelRun`（:239）。
-- 验证: 基线回放：`git archive 3ca87b03 | tar -x -C <WP>/tmp/suga-host-base`，拷入新用例，在基线上 focused 运行全部通过（Linux 容器 + Windows 主机）；改动后同样通过。无法在基线回放的用例列入进度并给替代证据。
+  7. 回合中第二次 Ctrl-C 退出：不打印 go 链停止提示，排队投递按 discarded 结算（`send --wait` 退出码 3），插话计入退出警告；
+  8. 持锁期间 `:compact` 与 `:undo` 在 30 秒内完成（不自锁）；`ClearContext` 在 chat 中无入口，改由单测覆盖：持有会话锁的 Runner 调 `ClearContext` 不自锁。
+- 退出序列 defer 清单（`chat.go`，LIFO 执行顺序）：`render.endThinking` → 退出警告（丢弃投递、held 会话消息、follow-up、插话丢弃、`!!` 结果、hook 回复未送达）与 SessionEnd hook → `opts.Asker.Bind(nil)` → `idle.Close` → `title.Restore` → `inputSource.Close` → `releaseClaim` → `processServer.Close` 与 `releaseSessionLock` → `stats.print` → `cancelRun`。
+- 验证: 基线回放（基线为 T10 合并提交），Linux 容器与 Windows 主机均通过；改动后（T12–T17 每步）同样通过。
 - 完成标准: 8 组用例在基线两平台通过并提交。
 - 依赖: T10。
 
 ### T12 S5：会话锁持有表与四处取锁点
 
-- 文件: 新增 `internal/personal/hold.go`、`hold_test.go`；修改 `internal/personal/gate.go`（`HoldSessionLock` 基于持有表）、`runner.go`（:569-582）、`compact.go`（:816）、`segment_clear.go`（:61）、`undo_runner.go`（:72-78）。
+- 文件: 新增 `internal/personal/hold.go`、`hold_test.go`；修改 `gate.go`（`HoldSessionLock`）、`runner.go`（`Run` 取锁处）、`compact.go`（`breakSegment`）、`segment_clear.go`（`ClearContext` 取锁处）、`undo.go`（`UndoCore.HeldLock` 改签名为 `func(ctx context.Context, sessionID string) bool`，调用点 `:219`、`:245` 传 ctx）、`undo_runner.go`（`heldLockForUndo`）。
 - 动作:
   1. `AcquireHold(root, sessionID string) (HoldToken, func() error, error)`：取 OS 会话锁并登记到进程级表（`sync.Mutex` + map）；同进程重复持有返回 `ErrSessionHeldInProcess`。
-  2. `WithHold(ctx, token) context.Context`、`holdFrom(ctx)`；`heldIn(ctx, sessionID) bool` 判断 ctx 凭据是否为本进程对该会话的有效持有。
-  3. 四处取锁点由 `r.heldLocks[...]` 改为 `heldIn(ctx, id) || r.heldLocks[...]`（过渡期两者都认），`HoldSessionLock` 改为调用 `AcquireHold` 并把 token 存入 Runner，Runner 自己的 Run 自动带上 token；`heldLocks` 在 T17 结束时删除。
-- 验证: `go test ./internal/personal/`；新用例：凭据放行、无凭据被挡（30 秒超时用可注入的短超时）、同进程重复持有失败、新 Runner 带 token 不自锁；T11 第 8 组通过。反向验证：去掉 `compact.go` 的凭据检查，持锁 `:compact` 用例失败。
-- 完成标准: chat 行为不变（ptye2e `-run 'Compact|Clear|Undo|Resume'`）。
+  2. `WithHold(ctx, token) context.Context`；`HeldIn(ctx, sessionID) bool`：ctx 凭据是本进程对该会话的有效持有。
+  3. 过渡期：`HoldSessionLock` 改为调用 `AcquireHold`，把 token 存入 Runner 的 `holdTokens` 映射（取代 `heldLocks`，不再另存 `*SessionLock`）；四处取锁点的判断统一为 `HeldIn(ctx, id) || r.ownsHold(id)`，`ownsHold` 只认本 Runner 存的 token。
+- 验证:
+  - 新用例：凭据放行、无凭据被挡（可注入短超时）、同进程重复持有失败、另一个 Runner 仅凭 ctx 凭据不自锁（`Run`、`breakSegment`、`ClearContext`、undo 各一）。
+  - T11 第 8 组与单测；全量 ptye2e（容器）。
+  - 反向验证：去掉 `compact.go` 的 `HeldIn` 判断，“另一个 Runner 仅凭 ctx 凭据压缩”用例失败（该用例的 Runner 不持有 token，`ownsHold` 为假）。
+- 完成标准: chat 行为不变。
 - 依赖: T11。
 
-### T13 S5：`internal/host` 骨架与前端接口
+### T13 S5：`internal/host` 类型、守卫、`MessageID` 与 chat 前端适配
 
-- 文件: 新增 `internal/host/frontend.go`（`Frontend` 接口、`Event`、`Notice`、`NoticeKind`、`State`、`Phase`、`SubmitResult`、`Disposition`、`Input`）、`internal/host/layering_test.go`；修改 `internal/personal/runner.go`（`Event.MessageID`）。
+- 文件: 新增 `internal/host/frontend.go`（`Frontend` 接口、`Event`、`Notice`、`NoticeKind`、`State`、`Phase`、`SubmitResult`、`Disposition`、`Input`、`InputSource`）、`internal/host/layering_test.go`；新增 `internal/chat/frontend.go`（`termFrontend` 实现 `host.Frontend`，内部调用现有 `Renderer`、标题、通知器）、`internal/chat/render_notice.go`（Notice → 原文案）；修改 `internal/personal/runner_types.go`、`runner.go`（`Event.MessageID`）。
 - 动作:
-  1. 按设计“托管会话与前端接口”定义类型；`Notice{Kind, Args map[string]any}`，Kind 至少含 `delivery_arrived`、`steer_returned`、`hook_notice`、`idle_status`、`task_finished`、`compaction`、`taken_over`、`register_failed`、`exit_warning`；文字不在 host 生成。
-  2. `State` 本期只含 chat 读取的字段（Phase、Waiting{ID, CallID}、Queue{Steer, FollowUp, Held}、Tasks{Running}、Session{ID, Model, Mode}）。
-  3. `personal.Event` 加 `MessageID string`，Runner 对 `text_delta`、`reasoning_delta`、`message_stop` 填 `<turnID>-<模型调用序号>`；`pkg/sugasdk.convertEvent` 不转发。
-  4. 守卫：`internal/host` 不 import `internal/chat`、`internal/acpserver`、`internal/cli`、`internal/wiring`、`pkg/chatui/lineedit`、`pkg/chatui/lineedit/pump`、`pkg/chatui/termtext`、`internal/clipboardimage`；`internal/host` 传递依赖不含 `internal/chat`。
-- 验证: `go test ./internal/host/ ./internal/personal/`；`MessageID` 用例：同一次模型调用的各 chunk 相同、下一次调用换新值；反向验证：host 临时 import termtext，守卫失败。
-- 完成标准: 包可编译，chat 未改动。
+  1. 按设计“托管会话与前端接口”定义类型；`Notice{Kind, Args map[string]any}`，Kind：`delivery_arrived`、`steer_returned`、`hook_notice`、`idle_status`、`task_finished`、`compaction`、`taken_over`、`register_failed`、`exit_warning`（`Args["what"]` 区分六类退出警告）；文字不在 host 生成。
+  2. `Input{Text, Images, Mode(follow_up|steer), Source(keyboard|send|task|followup|stop_hook), Injected, Hops, Deliveries}`；`InputSource` 接口：`Lines() <-chan Input`、`Activity() <-chan struct{}`（前端把键盘事件转换成 host 类型，host 不 import chat）。
+  3. `State` 只含 chat 读取的字段：Phase、Waiting{ID, CallID}、Queue{Steer, FollowUp, Held}、Tasks{Running}、Session{ID, Model, Mode}。
+  4. `personal.Event` 加 `MessageID`，Runner 对 `text_delta`、`reasoning_delta`、`message_stop` 填 `<turnID>-<模型调用序号>`；`sugasdk.convertEvent` 不转发。
+  5. `render_notice.go` 的每个 Notice 格式化输出与 chat 现有输出逐字一致（文案从现有调用处搬来，原调用处改为构造 Notice 再经 `termFrontend.Notice` 输出，屏幕不变）。
+  6. 守卫：`internal/host` 不 import `internal/chat`、`internal/acpserver`、`internal/cli`、`internal/wiring`、`pkg/chatui/lineedit`、`pkg/chatui/lineedit/pump`、`pkg/chatui/termtext`、`internal/clipboardimage`；传递依赖不含 `internal/chat`。
+- 验证: `go test ./internal/host/ ./internal/chat/ ./internal/personal/`；`render_notice` 单测逐类断言文案；`MessageID` 用例：同一次模型调用的各 chunk 相同、下一次调用换新值；全量 ptye2e（容器）；反向验证：host 临时 import termtext，守卫失败。
+- 完成标准: chat 屏幕输出不变（T11 全部通过）。
 - 依赖: T12。
 
 ### T14 S5：Inbox（输入合流与投递状态机）迁入 host
 
-- 文件: 新增 `internal/host/inbox.go`、`internal/host/delivery.go`、`inbox_test.go`；修改 `internal/chat/chat_input.go`、`chat_input_delivery.go`、`chat_input_delivery_api.go`、`chat_delivery.go`、`chat.go`（`nextChatInput`）。
+- 文件: 新增 `internal/host/inbox.go`、`internal/host/delivery.go`、`inbox_test.go`；修改 `internal/chat/chat_input.go`、`chat_input_delivery.go`、`chat_input_delivery_api.go`、`chat_delivery.go`、`chat.go`（`nextChatInput`、`processChatInputEvent`）。
 - 动作:
-  1. `chatInputSource` 中的 `deliveries`、`deliveryStates`、`deliverySeen`、`deliveryWaiters`、`taskWake`、`taskNotice`、`taskPending` 及其方法迁入 `host.Inbox`（自己的锁）；`busy` 由 Inbox 持有并经 `State.Phase` 对外；键盘、历史、行编辑留在 chat。
-  2. `nextChatInput` 的两段 select 迁入 `Inbox.Next(ctx, keyboard <-chan)`，语义不变：第一段在已就绪的人输入、投递、唤醒间按 Go select 选择，第二段阻塞；投递合并上限 10 条；注入文本不当命令。
-  3. 新增 exiting 标记：`Inbox.BeginExit()` 后 `Next` 不再返回投递与唤醒，`DiscardQueued()` 按 discarded 结算。
-- 验证: `go test ./internal/host/ ./internal/chat/`；Inbox 单测（假键盘通道）：合流、去重、回执、held 与释放、hops 合并取最大值、BeginExit 后不再取投递；ptye2e `-run 'Send|Deliver|Queue|Steer'`；T11 第 1、7 组。反向验证：去掉 BeginExit 检查，“回合中 Close 不再取新输入”用例失败。
+  1. `chatInputSource` 中的 `deliveries`、`deliveryStates`、`deliverySeen`、`deliveryWaiters`、`taskWake`、`taskNotice`、`taskPending` 及其方法迁入 `host.Inbox`（自己的锁）；`busy` 由 Inbox 持有；键盘、历史、行编辑留在 chat。
+  2. `Inbox.Next(ctx, src InputSource, stop StopWait) (Input, error)`：沿用 `nextChatInput` 两段 select 语义（第一段在已就绪的人输入、投递、唤醒间按 Go select 选择，第二段阻塞）；Stop 等待以 `StopWait` 接口传入（`Done() <-chan string`、`Interrupt() string`），`src.Activity()` 触发 `Interrupt`；终端调用（提示符、状态行）由 chat 在调用前后自己做。投递合并上限 10 条；注入文本不当命令。
+  3. `Inbox.BeginExit()`：之后 `Next` 不再返回投递与唤醒；`DiscardQueued()` 按 discarded 结算。本任务 chat 尚不调用 `BeginExit`（T16 接入）。
+- 验证: Inbox 单测（假 InputSource）：合流、去重、回执、held 与释放、hops 合并取最大值、Activity 打断 Stop、BeginExit 后不再返回投递（反向验证只针对该单测：去掉 BeginExit 检查即失败）；全量 ptye2e（容器）；T11 第 1、5 组。
 - 完成标准: chat 行为不变。
 - 依赖: T13。
 
 ### T15 S5：Session 打开、登记、续开检查、后台服务、退出序列
 
-- 文件: 新增 `internal/host/session.go`（`Open`、`Close`）、`register.go`（自 `session_name.go`、`session_claim.go` 与 `session_message.go` 接收侧）、`hooks.go`（自 `chat_hooks*.go`、`stop_background.go`）、`idle.go`（自 `chat_idle.go`）、`tasks.go`（唤醒）、`guard.go`；对应 chat 文件删减。
+- 文件: 新增 `internal/host/session.go`（`Open`、`Close`）、`open_options.go`、`register.go`（自 `session_name.go`、`session_claim.go` 与 `session_message.go` 接收侧）、`hooks.go`（自 `chat_hooks*.go`、`stop_background.go`）、`idle.go`（自 `chat_idle.go`）、`tasks.go`、`guard.go`；对应 chat 文件删减，`chat.Run` 改为调用 `host.Open` 与 `Session.Close`（主循环与回合仍在 chat）。
 - 动作:
-  1. `host.Open(ctx, OpenOptions{Runner, SessionID/From/New, Kind, Interactive, Takeover, Register bool, HoldLock bool, Hooks, Tasks, Idle...}) (*Session, error)`：打开/新建/handoff、origin 与交互打标（续开且 `Interactive`）、续开检查与接管、`AcquireHold`、登记槽、SessionStart hook。错误类型：`ErrSessionLive`（文案与 chat 现有拒绝一致，由前端格式化）。
-  2. `Session.Close(reason)`：按 T11 清单的 LIFO 顺序迁移；回合进行中先 `Inbox.BeginExit()`、再取消回合，等回合收尾（Stop 判定、投递结算）结束后在会话 goroutine 上执行退出序列；每条警告以 `Notice{exit_warning}` 发给前端；exiting 期间 `Submit` 返回不接受，已插入回合的 send steer 按 discarded 结算。
+  1. `host.Open(ctx, OpenOptions) (*Session, error)`，选项：
+
+     | 字段 | 类型 | 含义 |
+     |---|---|---|
+     | `Runner` | `*personal.Runner` | 会话级操作（打开、查找、标题、claim、交互打标）用的 Runner |
+     | `TurnRunner` | `func(ctx) (*personal.Runner, func() error, error)` | 每回合取 Runner 的工厂；nil 时每回合用 `Runner`（chat、run）；ACP 传按回合开 runtime 的工厂 |
+     | `Origin` | `string` | `personal.OriginChat`/`OriginRun`/`OriginACP` |
+     | `SessionID`、`From` | `string` | 续开 / handoff 源；都空则新建 |
+     | `NewTitle` | `string` | 新会话标题（run 传 prompt 前缀，chat 传空走现有启动标题） |
+     | `Kind` | `string` | 登记 Kind：`chat`/`acp` |
+     | `Register`、`HoldLock`、`Claim` | `bool` | 登记槽 / `AcquireHold` / 续开唯一性检查 |
+     | `Takeover`、`Interactive` | `bool` | 接管占用者 / 续开时交互打标 |
+     | `Hooks` | 现有 hooks 运行器类型 | nil 不执行 |
+     | `Tasks` | `*tasks.Manager` | nil 不唤醒 |
+     | `Idle` | `IdleOptions` | 零值不做空闲整理 |
+     | `Frontend` | `Frontend` | 当前前端 |
+
+     返回的 `*Session` 提供 `ID()`、`Existed() bool`（会话在打开前已存在，供 run `--clear-ctx`）、`Context() context.Context`（带 `WithHold` 与 `WithHostedSession` 的会话 ctx）。错误：`ErrSessionLive`（包装 `process.LiveSessionError`，文案由前端格式化，与 chat 现有拒绝一致）、`ErrSessionHeldInProcess`、`ErrTakenOver`。
+  2. `Session.Close(reason)`（本任务只处理空闲时退出）：按 T11 清单的 LIFO 顺序迁移，每条警告发 `Notice{exit_warning}`，由 T13 的 `render_notice` 输出原文案。
   3. takeover 回调经 Session 互斥锁串行化：取消回合 ctx、标记 closing，发 `Notice{taken_over, By}`。
   4. `Session.Guard(cmd)`：回合中禁止 undo/rewind/fork/bg。
-- 验证: `go test ./internal/host/`（假 Frontend、假模型）：被接管只结束该会话、Close 顺序、回合中 Close 的 exiting 语义、空闲整理、任务唤醒；ptye2e T11 第 2、3、4 组。反向验证：Close 顺序调换两步，T11 第 3 组失败。
-- 完成标准: 所有新文件 ≤1000 行。
+  5. GR109：Close 释放槽或锁失败写 Warn；交互打标失败照旧以 warning 输出（Notice）。
+- 验证: host 单测（假 Frontend、假模型）：被接管只结束该会话、空闲 Close 顺序、空闲整理、任务唤醒、释放失败 Warn 断言、交互打标失败 Notice；全量 ptye2e（容器）；T11 第 2、3、4 组；反向验证：Close 顺序调换两步，T11 第 3 组失败。
+- 完成标准: 新文件各 ≤1000 行；chat 行为不变。
 - 依赖: T14。
 
-### T16 S5：回合编排、插话、turn_input/turn_end
+### T16 S5：回合编排、插话、回合中退出、turn_input/turn_end
 
-- 文件: 新增 `internal/host/turn.go`、`internal/host/steer.go`；修改 `internal/chat/chat_turn.go`、`steering.go`、`steer_send.go`。
+- 文件: 新增 `internal/host/turn.go`、`internal/host/steer.go`；修改 `internal/chat/chat_turn.go`、`steering.go`、`steer_send.go`、`chat.go`。
 - 动作:
-  1. `runOneTurn` 的非渲染逻辑迁入 `host.Turn`；`render.*`、`source.SetBusy`、`title.Set`、notifier 改为 Frontend 回调或 `State` 推送。
-  2. `Submit(Input) SubmitResult`：回合中 steer 调 `Runner.Steer`，同步返回 `Accepted`；未接受时 `Disposition=returned` 附原文；空闲 follow_up 返回 `started`。
-  3. Inbox 合流后发 `turn_input`（文本、来源 keyboard/send/task/followup/stop_hook、是否注入、合并条数）；`Runner.Run` 返回后无论成败发 `turn_end{Status, ErrorKind, Summary}`。
-  4. `Activity()` 打断 Stop 等待，不刷新空闲计时。
-- 验证: host 单测：插话同步结果与两类退回、`turn_end` 在出错与取消路径都发出、`turn_input` 内容、Activity 打断 Stop；ptye2e T11 第 5、6 组与 `-run 'Steer|Stop|Hook'`。反向验证：出错路径不发 `turn_end`，对应用例失败；Activity 不打断，T11 第 5 组失败。
+  1. `runOneTurn` 的非渲染逻辑迁入 `host.Turn`；`render.*`、`source.SetBusy`、`title.Set`、notifier 改为 Frontend 回调或 `State` 推送；回合用 `OpenOptions.TurnRunner` 取 Runner，回合 ctx 由 `Session.Context()` 派生。
+  2. `Submit(Input) SubmitResult`：回合中 steer 调当前回合 Runner 的 `Steer`，同步返回 `Accepted`；未接受时 `Disposition=returned` 附原文；空闲 follow_up 返回 `started`；exiting 期间一律不接受。
+  3. 回合中 `Close`：`Inbox.BeginExit()` → 标记 exiting → 取消回合；回合收尾（Stop 判定、投递结算）结束后在会话 goroutine 上执行退出序列；已插入回合的 send steer 按 discarded 结算；收尾按“退出”处理（对应现在的 `turnEnd.exited`）。chat 的退出键与回合中第二次 Ctrl-C 改为调用 `Close`。
+  4. 合流后发 `turn_input`；`Run` 返回后无论成败发 `turn_end{Status, ErrorKind, Summary}`。
+  5. `Activity()` 打断 Stop 等待，不刷新空闲计时。
+- 验证: host 单测：插话同步结果与两类退回、`turn_end` 在出错与取消路径都发出、`turn_input` 内容、回合中 Close 不再取新输入且 send steer 按 discarded 结算；全量 ptye2e（容器）；T11 第 5、6、7 组。反向验证：出错路径不发 `turn_end`，对应单测失败；回合中 Close 不调 `BeginExit`，T11 第 7 组失败。
 - 完成标准: chat 行为不变。
 - 依赖: T15。
 
-### T17 S5：chat 改为终端前端
+### T17 S5：chat 主循环切换、拆分 chat.go、删除 Runner 自持 token
 
-- 文件: `internal/chat/chat.go`（拆分，见下）、新增 `internal/chat/frontend.go`（实现 `host.Frontend`）、`internal/chat/render_notice.go`（Notice 格式化）、`internal/chat/chat_loop.go`（主循环）；`internal/personal/runner.go`、`gate.go`（删除 `heldLocks`）。
+- 文件: `internal/chat/chat.go`、新增 `internal/chat/chat_loop.go`；`internal/chat/chat_idle.go` 残留、`chat_commands.go`（命令执行用 `Session.Context()`）；`internal/personal/runner.go`、`gate.go`、`undo_runner.go`（删除 `holdTokens` 与 `ownsHold`）。
 - 动作:
-  1. `chat.Run` 改为：组装终端对象 → `host.Open` → 主循环（键盘行 → 命令解析或 `Submit`；Ctrl-C 回合中 → `Cancel`；退出键/第二次 Ctrl-C → `Close`）。
-  2. Notice 的文字在 `render_notice.go` 用原文案格式化，屏幕输出与现在逐字一致。
-  3. 命令解析与执行留在 chat（含 undo/rewind 的终端确认），执行前调 `Session.Guard`。
-  4. `chat.go` 拆为 `chat.go`（Run 与装配）与 `chat_loop.go`，各 ≤600 行。
-  5. 删除 Runner 的 `heldLocks`，四处取锁点只认 ctx 凭据。
-- 验证: `go test ./internal/chat/ ./internal/host/ ./internal/personal/`；容器全量 ptye2e `go test -tags ptye2e ./test/ptye2e/ -timeout 60m`；主机 Windows 全量 ptye2e；T11 全部 8 组。
-- 完成标准: 全量 ptye2e 两平台通过；守卫通过；`internal/chat` 中不再有投递状态机、登记、hooks 调用代码（`grep -n "personalprocess\.\|hooks.Call" internal/chat/*.go` 只剩前端呈现相关）。
+  1. `chat.Run` 改为：组装终端对象 → `host.Open` → 主循环（`Inbox.Next` → 命令解析或 `Submit`；回合中 Ctrl-C → `Cancel`；退出键/第二次 Ctrl-C → `Close`）。
+  2. 命令解析与执行留在 chat（含 undo/rewind 的终端确认），执行前调 `Session.Guard`，执行时用 `Session.Context()`。
+  3. `chat.go` 拆为 `chat.go`（Run 与装配）与 `chat_loop.go`，各 ≤600 行。
+  4. 删除 Runner 自持 token：四处取锁点只认 `HeldIn(ctx, id)`。所有经过取锁点的 chat 调用必须带 `Session.Context()`：回合、空闲整理（`host/idle.go`）、`:compact`、`:undo`/`:rewind`、后台 Stop 续跑、会话标题更新。
+- 验证: `go test ./internal/chat/ ./internal/host/ ./internal/personal/`；容器全量 ptye2e；主机 Windows 全量 ptye2e；T11 全部 8 组两平台。
+- 完成标准: `go list -f '{{join .Imports "\n"}}' ./internal/chat | grep -E 'internal/personal/process$'` 为空（登记与投递只在 host）；`grep -n 'holdTokens\|heldLocks' internal/personal/*.go` 为空；全量 ptye2e 两平台通过。
 - 依赖: T16。
 
 ### T18 波次 B Gate
 
 - 文件: `CHANGELOG.md`。
 - 动作: 同 T10。
-- 验证: 同 T10，另加 T11 的 characterization 在 main 上两平台通过。
+- 验证: 同 T10，另加 T11 在 main 上两平台通过。
 - 完成标准: 全部通过；发版 v0.68.0 需用户授权。
 - 依赖: T17。
 
 ### T19 S6：ACP 生命周期接入 host.Open
 
-- 文件: `internal/acpserver/server.go`、`session_state.go`、新增 `internal/acpserver/session_host.go`（`ResumeSession`、`CloseSession` 可选接口实现）、`usage_test.go`、`server_test.go`；`internal/cli/acp.go`（按回合 runtime 工厂带上凭据）。
+- 文件: `internal/acpserver/server.go`（`NewSession`、`LoadSession`、`Prompt`）、`session_list.go`（已有的 `ResumeSession`、`CloseSession`）、`session_state.go`、`usage_test.go`、`server_test.go`；`internal/cli/acp.go`（`TurnRunner` 工厂）。
 - 动作:
-  1. `NewSession`/`LoadSession`/`ResumeSession` → `host.Open(Kind="acp", Register=true, HoldLock=true, Interactive=false, Hooks=nil)`；load 先 Open 成功再回放，冲突时不回放；`CloseSession` 与连接断开 → `Session.Close`。
-  2. 每个 Prompt 仍新开 runtime，回合 ctx 带 `WithHold(token)` 与 `WithHostedSession`。
-  3. 同一连接对已打开会话再次 load/resume 返回同一托管会话；同进程另一连接或其他进程打开同一会话返回 ACP 错误（文案与 chat 拒绝一致）；改写 `usage_test` 中“第二个连接打开同一会话”用例（先关闭前一个）。
-  4. 空闲时接受 takeover：结束托管会话、释放锁与登记，之后的 Prompt 返回“会话已被 pid N 接管”；回合中拒绝。
-- 验证: `go test ./internal/acpserver/ ./internal/cli/`；新用例：Open 持锁与登记、同连接重复 load、跨连接冲突、ResumeSession/CloseSession、load 冲突不回放、空闲 takeover 与回合中拒绝。反向验证：ACP Open 不持锁，“跨进程 run 被挡”用例失败。
-- 完成标准: ACP 会话出现在 `suga ps`（单测里用临时 SUGA_HOME 扫描）。
+  1. `NewSession`/`LoadSession`/`ResumeSession` → `host.Open(Origin=OriginACP, Kind="acp", Register=true, HoldLock=true, Claim=true, Interactive=false, Hooks=nil, TurnRunner=按回合开 runtime 的工厂)`；load 先 Open 成功再回放，冲突时不回放；`CloseSession` 与连接断开 → `Session.Close`。打开会话时用于读取元数据的 runtime 用完即关（现状），回合用 `TurnRunner`。
+  2. 同一连接对已打开会话再次 load/resume 返回同一托管会话；同进程另一连接或其他进程打开同一会话返回 ACP 错误（文案与 chat 拒绝一致）；改写 `usage_test` 中“第二个连接打开同一会话”用例（先关闭前一个）。
+  3. 空闲时接受 takeover：结束托管会话、释放锁与登记，之后的 Prompt 返回“会话已被 pid N 接管”；回合中拒绝。
+  4. 登记失败：会话照常打开（不可投递），发 `Notice{register_failed}` 并写 Warn（GR109）。
+- 验证: 新用例：Open 持锁与登记（临时 SUGA_HOME 扫描可见 Kind=acp）、同连接重复 load、跨连接冲突、ResumeSession/CloseSession、load 冲突不回放、空闲 takeover 与回合中拒绝、登记失败 Notice 与 Warn；`go test ./internal/acpserver/ ./internal/cli/`。反向验证：ACP Open 不持锁，“同会话 `Runner.Run` 无凭据被挡”用例失败。
+- 完成标准: 现有 `internal/acpserver` 用例除改写的一条外不变。
 - 依赖: T18。
 
-### T20 S6：ACP 投递、插话与空闲投递
+### T20 S6：ACP Prompt、投递与插话
 
-- 文件: `internal/acpserver/server.go`（Prompt）、新增 `internal/acpserver/inbox.go`（若需要）、测试。
+- 文件: `internal/acpserver/server.go`（`Prompt`、`promptError`、`sendUsage`）、测试。
 - 动作:
-  1. Prompt → `Submit(follow_up)`，等 `turn_end` 返回 `PromptResponse`；回合中再来 Prompt 仍拒绝。
-  2. 回合中经 socket 的 `send --steer` 进入当前回合。
-  3. 空闲时到达的投递：进 Inbox，状态 queued，并入下一个 Prompt 的回合，回合结束结算回执；关闭时排队投递按 discarded、held 按 held 结算；ACP Prompt 不释放 held；合并回合 hops 取最大值。
-- 验证: 新用例：空闲投递 queued 并入下次 Prompt、`--wait` 回执、held 不释放、关闭时结算。反向验证：空闲投递直接丢弃，对应用例失败；回执不结算，`--wait` 用例失败。
+  1. Prompt → `Submit(follow_up)`，等 `turn_end` 返回 `PromptResponse`；回合中再来 Prompt 仍拒绝。`turn_end` 到 `PromptResponse` 的映射保持现有 stop reason（refusal、max_turn_requests、cancelled、end_turn）、取消时补发用量、`promptError` 的 `error_kind`/`reset_at`。
+  2. 回合中经 socket 的 `send --steer` 进入当前回合 Runner。
+  3. 空闲投递：进 Inbox，状态 queued，并入下一个 Prompt 的回合，回合结束结算回执（回执发送失败写 Warn）；关闭时排队投递按 discarded、held 按 held 结算；ACP Prompt 不释放 held；合并回合 hops 取最大值。
+- 验证: 回归门槛：`TestACPPromptErrorCarriesErrorKind`、`TestPromptErrorCarriesQuotaReset`、`TestPersonalACPCancelEndsActivePrompt`、`TestPersonalACPEmitsUsagePlanAndEditDetails` 及 `compat_test.go`、`denial_test.go` 全部不改即通过；新用例：空闲投递 queued 并入下次 Prompt、`--wait` 回执、held 不释放、关闭时结算、回执失败 Warn。反向验证：空闲投递直接丢弃，对应用例失败。
 - 完成标准: `go test ./internal/acpserver/` 通过。
 - 依赖: T19。
 
 ### T21 S6：ACP 事件统一出口与审批选项映射
 
-- 文件: `internal/acpserver/server.go`、`policy.go`、`rawinput.go`、新增 `internal/acpserver/frontend.go`（实现 `host.Frontend`）、测试。
+- 文件: `internal/acpserver/server.go`、`policy.go`、`rawinput.go`、新增 `internal/acpserver/frontend.go`（实现 `host.Frontend`）、`testdata/tool_call_baseline.json`、测试。
 - 动作:
-  1. 主链 `tool_call`/`tool_call_update` 从权限 hook 移到 `Frontend.Event`：`tool_call` 字段（kind、title、locations、diff、rawInput）用原函数生成，状态 pending；`request_permission` 在其后；执行开始 in_progress；`tool_result` → completed/failed 并带 content（经现有脱敏与截断）。worker 路径（`worker_ask.go`）不变。
-  2. `reasoning_delta` → `agent_thought_chunk`（带 `messageId`）；`text_delta` 带 `messageId`；`turn_input` 中非 Prompt 来源 → `user_message_chunk`；Notice → 客户端声明 `session.notices` 时 `notice`，否则 `agent_thought_chunk`；`State` 不映射。
-  3. `Frontend.Ask` → `RequestPermission`：按 `Option.Category` 映射为 ACP 选项，所选项的 `Reply` 交回出处；客户端取消 → `tools.ErrAskCancelled`。危险删除、回收站、外部来源守卫在 ACP 仍拒绝。
-  4. 发送到断开客户端：每会话首次失败 Warn，之后计数，关闭时汇总一条 Warn。
-- 验证: 新用例：`tool_call` 字段与改动前快照逐字段一致（先在基线录快照）、`tool_call` 先于 `request_permission`、工具结果 content、思考增量、Notice 映射、选项映射与取消。反向验证：`tool_call` 改由 Event 发出时漏掉 locations，快照用例失败。
+  1. 基线快照：在 T18 合并提交上（基线回放方式）运行新的快照用例，驱动 Agent 用假模型触发写、读、执行三类工具调用，把发给客户端的 `tool_call`/`tool_call_update` 序列写入 `testdata/tool_call_baseline.json`；改动后同一用例断言除新增 content 外逐字段相同。
+  2. 主链 `tool_call`/`tool_call_update` 从权限 hook 移到 `Frontend.Event`：`tool_call` 字段（kind、title、locations、diff、rawInput）用原函数生成，状态 pending；`request_permission` 在其后；执行开始 in_progress；`tool_result` → completed/failed 并带 content（经现有脱敏与截断）。worker 路径（`worker_ask.go`）不变。
+  3. `text_delta`、`reasoning_delta` 带 `messageId`；`reasoning_delta` → `agent_thought_chunk`；`turn_input` 中非 Prompt 来源 → `user_message_chunk`；Notice → 客户端声明 `session.notices` 时为 `notice`（填必填的 Title 与 Severity），否则为 `agent_thought_chunk`；`State` 不映射。
+  4. `Frontend.Ask` → `RequestPermission`：按 `Option.Category` 映射为 ACP 选项，所选项的 `Reply` 交回出处；客户端取消 → `tools.ErrAskCancelled`。危险删除、回收站、外部来源守卫在 ACP 仍拒绝。
+  5. 发送到断开客户端：每会话首次失败 Warn，之后计数，关闭时汇总一条 Warn。
+- 验证: 快照用例；新用例：`tool_call` 先于 `request_permission`、工具结果 content、思考增量与 `messageId`（同一次模型调用相同、下一次不同）、Notice 映射、选项映射与取消（`errors.Is(err, context.Canceled)`）、断开客户端 Warn 汇总。反向验证：`tool_call` 漏掉 locations，快照用例失败。
 - 完成标准: gofer 按 kind 自动批准所依赖的字段不变。
 - 依赖: T20。
 
 ### T22 S7：run 的会话打开改用 host.Open
 
-- 文件: `internal/cli/run.go`（`openRequestedSession` :649）、测试。
-- 动作: `openRequestedSession` 换为 `host.Open(Register=false, HoldLock=false, Claim=false)`；回合仍直接调 `runner.Run`；`finishBackgroundTasks`、会话标题、`runSummary` 不变。
-- 验证: `go test ./internal/cli/`；ptye2e `-run 'Run'`；含一个经 `app.Run` 分发的 run 命令测试（GR110，已有则复用）。
+- 文件: `internal/cli/run.go`（`openRequestedSession`）、`internal/cli/run_test.go`。
+- 动作: `openRequestedSession` 换为 `host.Open(Origin=OriginRun, NewTitle=<prompt 前缀>, Register=false, HoldLock=false, Claim=false)`，`--clear-ctx` 用 `Session.Existed()`；回合仍直接调 `runner.Run`；`finishBackgroundTasks`、`runSummary` 不变。
+- 验证: `go test ./internal/cli/ -run 'Run'`（含经 `app.Run` 分发的 run 命令用例，GR110；无则新增一条 `suga run --clear-ctx` 的分发测试）；`smoke-run` 若存在于 Makefile 则运行，否则以 T10 suga-verify 的 linux-ci-sim 覆盖。
 - 完成标准: run 行为不变。
 - 依赖: T21。
 
 ### T23 波次 C 真实环境验证
 
-- 文件: 无代码改动；证据写入 WP `tmp/suga-host-c/`。
+- 文件: 无代码改动；证据写入 `<WP>/tmp/suga-host-c/`。
 - 动作:
   1. `scripts/acpprobe/acp_probe.py` 真实模型跑一轮带工具调用，确认 `agent_thought_chunk`、工具结果 content 出现，trace 正常。
-  2. gofer 主机端到端：派一个 `-a suga` 的 ACP job（--sync），job 运行中 `suga ps` 看到该会话（Kind=acp）、`suga send` 投递成功并在下一回合出现；job 结束后登记文件与锁释放。
+  2. gofer 主机端到端：提交常驻 ACP job `gofer job run -a suga-acp ...`（不 --sync），运行中 `suga ps` 看到该会话（Kind=acp）；`suga send <会话> "..."` 返回 queued；再用 `gofer job say <job> "..."` 发下一条 Prompt，确认投递内容并入该回合（job 日志出现 `user_message_chunk`）；job 结束后登记文件与锁释放（`suga ps` 不再列出、`suga run --session <id>` 可立即取锁）。
   3. Windows 主机跑 `go test ./internal/acpserver/ ./internal/host/ ./internal/personal/process/`。
-- 验证: 上述三项输出文件与退出码。
+- 验证: 上述三项的输出文件与退出码。
 - 完成标准: 三项通过；做不到真实模型时在交付说明写明 UNVERIFIED_REAL_ENV。
 - 依赖: T22。
 
@@ -383,18 +433,21 @@ fail-closed：
 
 | 设计条目 / 验收 | 任务 | 验证 |
 |---|---|---|
-| 用户可见结果 1（chat 不变） | T01–T04、T11、T14–T17 | 全量 ptye2e 两平台、characterization 基线回放 |
-| 用户可见结果 2（ACP 登记、投递、持锁、续开、思考与工具结果） | T08、T09、T12、T19–T21、T23 | ACP 单测、acpprobe、gofer 端到端 |
+| 用户可见结果 1（chat 不变） | T01–T05、T07、T09、T11–T17 | characterization 基线回放、全量 ptye2e 两平台 |
+| 用户可见结果 2（ACP 登记、投递、持锁、续开、思考与工具结果） | T08、T09、T12、T19–T21、T23 | ACP 单测、快照、acpprobe、gofer 端到端 |
 | 用户可见结果 3（一进程多会话） | T08、T09、T19 | 多槽单测、跨连接用例 |
 | 用户可见结果 4（问题结构化） | T06、T07、T21 | 出处单测、选项映射用例 |
-| S2 依赖切断与守卫 | T05、T13 | 守卫测试与反向验证 |
+| S2 依赖切断与守卫、`ErrAskCancelled` 语义 | T05、T13 | 守卫测试、`errors.Is` characterization |
 | D8 持有表与四处取锁点 | T12、T17 | 持有表单测、T11 第 8 组 |
-| HS2-1 回合中 Close 的 exiting 语义 | T14、T15 | T11 第 7 组、Inbox 反向验证 |
-| `turn_input`、`turn_end`、`MessageID`、`State` | T13、T16 | host 单测 |
+| HS2-1/HS3-1 回合中 Close 的 exiting 语义 | T14、T16 | Inbox 单测、T11 第 7 组 |
+| HS3-2 后台子 agent 托管会话 | T09 | 后台子 agent 用例 |
+| `turn_input`、`turn_end`、`MessageID`、`State` | T13、T16、T21 | host 单测、ACP `messageId` 用例 |
 | D6 危险类守卫 ACP 拒绝、D7 ACP 无 hooks | T19、T21 | ACP 用例 |
-| S7 run 共用 Open | T22 | run 单测与 ptye2e |
-| GR104 | 全部 | 波次 Gate 行数检查 |
-| GR109 写路径 | T08、T15、T21 | 对应失败路径单测（Warn 日志断言） |
+| S7 run 共用 Open | T22 | run 分发测试 |
+| GR104 | 全部 | 各任务行数完成标准、波次 Gate |
+| GR109 写路径 | T08（判死删除）、T15（释放、交互打标）、T19（ACP 登记失败）、T20（回执失败）、T21（断开客户端） | 各任务的 Warn 断言用例 |
+| GR108 装配只装配 | T19（工厂放 `cli/acp.go`）、T05 守卫 | 守卫测试、审查 |
+| GR110 | T22 | `app.Run` 分发测试 |
 
 ## 完成 Gate 与剩余工作
 

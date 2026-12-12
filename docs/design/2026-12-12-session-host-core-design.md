@@ -399,7 +399,7 @@ GR109 写路径：
 - S3：每个提问出处的单测断言 `Kind`、`CallID`、`Options` 随调用的变化（不安全命令无 `allow_always`、只读会话只有 `r`、规则落盘的默认项），且每个 `Option.Reply` 经原解析得到与 `Category` 一致的结果；终端 ptye2e 审批全类不变。
 - S4：多槽登记、扫描、ping、deliver、Close 只删本槽、临时文件按槽、PID 复用（ProcStart 不同的旧记录与新进程多槽并存）、同进程重复认领、`TakenNames`、`Peers`/`senderOf` 按托管会话（含子 agent 回合）、老格式记录照常识别。
 - S5：characterization 先行（另补：回合中第二次 Ctrl-C 退出时的屏幕与投递结算、`:compact`/`:clear`/`:undo` 在持锁期间不自锁）；`internal/host` 无终端单测（假 Frontend、假模型）：合流、投递去重与回执、held 与释放、插话同步结果与两类退回、Activity 打断 Stop、任务唤醒、空闲整理、被接管只结束该会话、Close 顺序、`turn_end` 在出错与取消路径都发出、`turn_input` 内容；持有表：凭据放行、无凭据被挡、同进程重复持有失败；chat 全量 ptye2e 两平台。
-- S6：ACP 单测：Open 持锁与登记、同连接重复 load、跨连接冲突、ResumeSession/close、空闲 takeover 与回合中拒绝、空闲投递 queued 并入下次 Prompt、`--wait` 回执、held 不释放、事件出口（思考、工具结果内容、Notice 映射、`tool_call` 字段与现状一致、`tool_call` 先于 `request_permission`）、load 冲突不回放、`MessageID`（同一次模型调用的各 chunk 带相同 `messageId`，下一次模型调用换新值）、`RequestPermission` 选项映射与取消；`scripts/acpprobe` 真实模型跑一轮带工具调用；gofer 主机端到端：派一个 `-a suga` 的 ACP job，期间 `suga ps` 能看到、`suga send` 投递成功，job 结束后登记与锁释放。
+- S6：ACP 单测：Open 持锁与登记、同连接重复 load、跨连接冲突、ResumeSession/close、空闲 takeover 与回合中拒绝、空闲投递 queued 并入下次 Prompt、`--wait` 回执、held 不释放、事件出口（思考、工具结果内容、Notice 映射、`tool_call` 字段与现状一致、`tool_call` 先于 `request_permission`）、load 冲突不回放、`MessageID`（同一次模型调用的各 chunk 带相同 `messageId`，下一次模型调用换新值）、`RequestPermission` 选项映射与取消；`scripts/acpprobe` 真实模型跑一轮带工具调用；gofer 主机端到端：派一个 `-a suga-acp` 的常驻 ACP job（下一条 Prompt 用 `gofer job say`），期间 `suga ps` 能看到、`suga send` 投递成功，job 结束后登记与锁释放。
 - S7：run 单测与 ptye2e run 类不变。
 - 反向验证（每项去掉后对应测试必须失败）：Close 只删本槽、按托管会话识别自己（含后台子 agent）、ctx 凭据放行（四处取锁点）、回合中 Close 不再取新输入、Activity 打断 Stop、ACP Open 持锁、空闲投递并入下次 Prompt、`--wait` 回执结算、被接管只结束该会话、`turn_end` 出错路径、某类问题的 `Options`。
 
