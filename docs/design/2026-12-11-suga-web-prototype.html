@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>suga web 原型</title>
 <!--
-  suga web 界面原型（设计 docs/design/2026-12-11-suga-web-design.md 0.5）。
+  suga web 界面原型（设计 docs/design/2026-12-11-suga-web-design.md 0.6）。
   静态假数据、单文件、无外部依赖；只用来看布局、配色、信息层级与交互。
   字体：实现时经 @fontsource 打包 IBM Plex Sans / Mono；原型里本机没装时回退到系统字体。
 -->
@@ -260,6 +260,69 @@ details.think div { border-left:2px solid var(--line); padding:4px 0 4px 12px; m
 .insp-body pre.code { white-space:pre-wrap; word-break:break-all; }
 .grabber { display:none; }
 
+/* ---------- problems, pending cards, new-session dialog (design 0.6) ---------- */
+[hidden] { display:none !important; }
+.btn:disabled { opacity:.45; cursor:not-allowed; }
+.newbtn { margin:0 12px 10px; width:calc(100% - 24px); justify-content:center; }
+.sess .meta .iss { color:var(--fail); font-family:var(--font-mono); }
+.sess .meta .pdot { width:8px; height:8px; border-radius:50%; background:var(--need); box-shadow:0 0 0 3px var(--need-soft); align-self:center; }
+.origin.web { color:var(--accent); border-color:color-mix(in srgb, var(--accent) 45%, transparent); }
+.issue-badge { background:var(--fail-soft); color:var(--fail); border:0; border-radius:999px; padding:0 10px; font-size:var(--fs-xs); }
+.issue-badge:hover { filter:brightness(1.15); }
+.tabs .cnt { font:11px var(--font-mono); background:var(--fail-soft); color:var(--fail); border-radius:999px; padding:0 6px; margin-left:4px; }
+.tool.fail { border-left:3px solid var(--fail); border-radius:0 var(--r-ctl) var(--r-ctl) 0; }
+.toolerr { margin:0 0 4px 34px; max-width:72ch; font:12px var(--font-mono); color:var(--fail); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tmark { position:absolute; left:28px; top:13px; width:16px; height:16px; border-radius:50%; font:700 10px/14px var(--font-mono); text-align:center; cursor:help; border:1px solid; }
+.tmark.fail { background:var(--fail-soft); color:var(--fail); }
+.tmark.retry { background:var(--need-soft); color:var(--need); }
+.turn.flash .tbody { background:var(--accent-soft); }
+.tl-row.err { background:var(--fail-soft); box-shadow:inset 3px 0 0 var(--fail); }
+.tl-row.retry { background:var(--need-soft); box-shadow:inset 3px 0 0 var(--need); }
+.tl-row.err.sel, .tl-row.retry.sel { outline:2px solid var(--accent); outline-offset:-2px; }
+.summary .go { cursor:pointer; }
+.summary .go:hover b { color:var(--accent); }
+.icats { display:grid; grid-template-columns:repeat(auto-fill, minmax(130px,1fr)); gap:8px; margin:12px 0; }
+.icat { text-align:left; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-panel); padding:8px 12px; }
+.icat b { display:block; font:600 var(--fs-lg) var(--font-mono); }
+.icat.bad b { color:var(--fail); } .icat.warn b { color:var(--need); } .icat.zero b { color:var(--ink-3); }
+.icat.on { border-color:var(--accent); background:var(--accent-soft); }
+.ibar { display:flex; gap:12px; align-items:center; margin:4px 0 8px; flex-wrap:wrap; }
+.ilist { border:1px solid var(--line); border-radius:var(--r-panel); overflow:hidden; }
+.issue { padding:8px 12px; border-bottom:1px solid color-mix(in srgb, var(--line) 55%, transparent); border-left:3px solid var(--fail); font-size:var(--fs-sm); }
+.issue:last-child { border-bottom:0; }
+.issue.retry, .issue.deny { border-left-color:var(--need); }
+.issue.intr { border-left-color:var(--mark); }
+.issue .l1 { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
+.issue .l1 .args { max-width:46ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-xs); }
+.issue .first { display:block; max-width:100%; text-align:left; background:none; border:0; padding:2px 0; font:12.5px var(--font-mono); color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.issue .first:hover { color:var(--ink); }
+.issue .idetail { margin:4px 0 4px 14px; border-left:2px solid var(--line); padding-left:12px; }
+.issue .idetail pre.code { white-space:pre-wrap; word-break:break-all; margin:6px 0; }
+.badge-cat { font-size:11px; border-radius:4px; padding:0 6px; background:var(--fail-soft); color:var(--fail); }
+.badge-cat.retry, .badge-cat.deny { background:var(--need-soft); color:var(--need); }
+.badge-cat.intr { background:var(--surface-2); color:var(--ink-2); }
+.times { font:var(--fs-xs) var(--font-mono); color:var(--fail); }
+.tbl { width:100%; border-collapse:collapse; font-size:var(--fs-sm); margin:8px 0; }
+.tbl th, .tbl td { padding:4px 8px; border-bottom:1px solid color-mix(in srgb, var(--line) 55%, transparent); text-align:left; }
+.tbl th { color:var(--ink-3); font-weight:400; font-size:var(--fs-xs); }
+.tbl .num { text-align:right; font-family:var(--font-mono); font-size:var(--fs-xs); }
+.tbl .bad { color:var(--fail); font-weight:600; }
+.df-add { color:var(--done); } .df-del { color:var(--fail); }
+.ask-card .kv { margin:8px 0 4px; }
+.ask-card .kv dd { white-space:pre-wrap; word-break:break-all; }
+.ask-card .note { display:flex; gap:8px; margin-top:8px; }
+.ask-card .note input { flex:1; background:var(--sunken); border:1px solid var(--line); border-radius:var(--r-ctl); padding:5px 10px; font-size:var(--fs-sm); }
+.ask-card.answered { background:var(--surface); border-style:dashed; color:var(--ink-2); }
+dialog.dlg { background:var(--surface); color:var(--ink); border:1px solid var(--line-strong); border-radius:var(--r-panel); padding:0; width:min(520px, 92vw); }
+dialog.dlg::backdrop { background:rgba(5,6,10,.55); }
+.dlg form { padding:16px 18px; }
+.dlg label { display:block; margin:10px 0 4px; font-size:var(--fs-sm); color:var(--ink-2); }
+.dlg input, .dlg select, .dlg textarea { width:100%; background:var(--sunken); border:1px solid var(--line); border-radius:var(--r-ctl); padding:7px 10px; font-size:var(--fs-sm); }
+.dlg textarea { resize:vertical; }
+.dlg .help { font-size:var(--fs-xs); color:var(--ink-3); margin-top:4px; }
+.dlg .acts { display:flex; justify-content:flex-end; gap:8px; margin-top:14px; }
+@media (max-width:767px) { .tmark { left:20px; } }
+
 /* ---------- prototype-only state switcher ---------- */
 .proto { position:fixed; left:14px; bottom:14px; z-index:50; background:var(--surface-2); border:1px solid var(--line-strong); border-radius:var(--r-panel); padding:8px 10px; font-size:var(--fs-xs); color:var(--ink-2); box-shadow:0 8px 30px rgba(0,0,0,.35); max-width:260px; }
 .proto summary { cursor:pointer; font-weight:600; color:var(--ink); }
@@ -323,6 +386,7 @@ details.think div { border-left:2px solid var(--line); padding:4px 0 4px 12px; m
       <span class="mark" aria-hidden="true"></span><b>suga</b><span class="ver mono">0.66.0</span>
       <button class="icon-btn collapse-left" id="collapseLeft" title="收起会话列表" aria-label="收起会话列表"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
     </div>
+    <button class="btn primary newbtn" id="newSess" title="选目录、模型、审批档位，发出第一条消息">＋ 新会话</button>
     <div class="search">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" placeholder="搜索标题、id 或短名" aria-label="搜索会话"><kbd>/</kbd>
@@ -331,6 +395,7 @@ details.think div { border-left:2px solid var(--line); padding:4px 0 4px 12px; m
       <button class="chip on" data-f="all">全部</button>
       <button class="chip" data-f="running">运行中</button>
       <button class="chip" data-f="agents">含子 agent 会话</button>
+      <button class="chip" data-f="issues">只看有问题的会话</button>
     </div>
     <nav class="projects" id="projects"></nav>
   </aside>
@@ -347,12 +412,14 @@ details.think div { border-left:2px solid var(--line); padding:4px 0 4px 12px; m
         <nav class="tabs" id="tabs" role="tablist">
           <button class="on" data-v="chat" role="tab">对话</button>
           <button data-v="timeline" role="tab">时间线</button>
+          <button data-v="issues" role="tab">问题 <span class="cnt" id="tabIssueCnt"></span></button>
           <button data-v="context" role="tab">上下文</button>
           <button data-v="analysis" role="tab">分析</button>
           <button data-v="env" role="tab">环境</button>
         </nav>
         <div class="tools">
           <label class="toggle hide-sm" title="打开会话时由服务端推送新内容；页面不可见时断开，回来后续传"><input type="checkbox" id="auto" checked> 实时更新 <span class="mute" id="autoState">已连接</span></label>
+          <button class="btn hide-sm" id="takeover" hidden>接到网页</button>
           <button class="btn hide-sm" id="copyResume" title="复制在终端续接这个会话的命令"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>复制续接命令</button>
         </div>
       </div>
@@ -371,12 +438,30 @@ details.think div { border-left:2px solid var(--line); padding:4px 0 4px 12px; m
   <div class="scrim" id="scrim"></div>
 </div>
 
+<dialog class="dlg" id="newDlg" aria-labelledby="newDlgTitle">
+  <form method="dialog" id="newForm">
+    <h2 id="newDlgTitle" style="margin:0;font-size:var(--fs-lg)">新会话</h2>
+    <label for="nDir">目录</label>
+    <input id="nDir" list="nDirs" autocomplete="off" placeholder="已知项目，或已存在的绝对路径，如 ~/work/demo">
+    <datalist id="nDirs"></datalist>
+    <div class="help">默认是当前浏览的项目；输入的路径必须已存在。</div>
+    <label for="nModel">模型</label>
+    <select id="nModel"><option>默认（gpt-6.2-sol）</option><option>gpt-6.2-sol</option><option>deepseek-v4.1-flash</option></select>
+    <label for="nAppr">审批档位</label>
+    <select id="nAppr"><option value="">默认（ask）</option><option value="ask">ask：写工具逐次询问</option><option value="auto">auto：按规则自动放行</option><option value="trust">trust：全部放行</option></select>
+    <label for="nText">第一条消息</label>
+    <textarea id="nText" rows="4" placeholder="发出即创建会话并开始回合，页面随后跳到该会话"></textarea>
+    <div class="acts"><button type="button" class="btn" id="nCancel">取消</button><button type="submit" class="btn primary">创建并开始</button></div>
+  </form>
+</dialog>
+
 <details class="proto" open>
   <summary>原型状态（实现里没有这个面板）</summary>
-  <label><input type="radio" name="st" value="live" checked> P1：chat 在运行，可发消息</label>
-  <label><input type="radio" name="st" value="offline"> P1：没有 chat 在运行</label>
-  <label><input type="radio" name="st" value="stream"> P2：流式输出中</label>
-  <label><input type="radio" name="st" value="ask"> P2：等你审批</label>
+  <label><input type="radio" name="host" value="web" checked> 宿主：本页 / 无宿主</label>
+  <label><input type="radio" name="host" value="chat"> 宿主：终端 chat（pid 41872）</label>
+  <label><input type="radio" name="host" value="run"> 宿主：后台 run（只读）</label>
+  <label><input type="checkbox" id="busy" checked> 回合进行中</label>
+  <label><button class="btn" id="askCycle" type="button">切换待答项示例</button> <span id="askState">无</span></label>
   <label><input type="checkbox" id="light"> 浅色主题（后置，仅预览）</label>
   <p>缩窄窗口看中等宽度（&lt;1200）与手机（&lt;768）布局。</p>
 </details>
@@ -385,20 +470,21 @@ details.think div { border-left:2px solid var(--line); padding:4px 0 4px 12px; m
 "use strict";
 /* ---------------- mock data ---------------- */
 const PROJECTS = [
-  { path:"D:/work/inhere/my-tools-dev/inhere-tools/suga", short:"inhere-tools/suga", live:true, open:true, sessions:[
+  { path:"~/work/tools/suga", short:"tools/suga", live:true, open:true, sessions:[
     { id:"7f3a91c2", name:"cfg-list", title:"config list 改为每行 key = value (source)", status:"running", when:"3 分钟前", origin:"chat", kids:2 },
+    { id:"d2f60a19", name:"", title:"检查 inspect trace 的 JSON 字段", status:"open", when:"今天 09:30", origin:"web", kids:0 },
     { id:"5be0d417", name:"eval-pre3", title:"监督者评测预跑 pre3（主模型 503 超时）", status:"open", when:"昨天 21:40", origin:"run", kids:3 },
     { id:"a1c9e3f0", name:"slash-cmd", title:"chat 命令同时接受 / 与 :", status:"open", when:"昨天 15:02", origin:"acp", kids:1 },
     { id:"0d77b2aa", name:"", title:"settings 文档补 48 个缺失项", status:"archived", when:"12-09", origin:"acp", kids:0 },
   ]},
-  { path:"D:/work/inhere/my-tools-dev/inhere-tools/xhen", short:"inhere-tools/xhen", live:false, open:false, sessions:[
+  { path:"~/work/tools/xhen", short:"tools/xhen", live:false, open:false, sessions:[
     { id:"c4e81d20", name:"kyal", title:"对话命令只认命令表里的名字", status:"open", when:"今天 10:12", origin:"acp", kids:0 },
     { id:"9e2f0b11", name:"", title:"状态写入统一经服务（xhen-76m2）", status:"archived", when:"12-09", origin:"acp", kids:2 },
   ]},
-  { path:"D:/work/inhere/my-tools-dev/inhere-tools/gofer", short:"inhere-tools/gofer", live:false, open:false, sessions:[
+  { path:"~/work/tools/gofer", short:"tools/gofer", live:false, open:false, sessions:[
     { id:"e0aa1b52", name:"", title:"访客对话 T8 冒烟", status:"open", when:"12-08", origin:"run", kids:0 },
   ]},
-  { path:"D:/work/inhere/my-tools-dev", short:"my-tools-dev", live:false, open:false, sessions:[
+  { path:"~/work", short:"work", live:false, open:false, sessions:[
     { id:"44b1c0de", name:"", title:"整理工作空间索引", status:"archived", when:"11-30", origin:"chat", kids:0 },
   ]},
 ];
@@ -411,6 +497,7 @@ const KIND = {
 // t0-relative seconds; tools carry a kind used for color and an optional approval wait.
 const TURNS = [
   { n:30, at:"13:41", dur:"1m52s", state:"done",
+    extra:[{ k:"mark", name:"denial", label:"file_edit · 策略拒绝：.git/config", s:0.45, e:0.47, d:"—", key:"x30-deny" }, { k:"task", name:"tool_interrupted", label:"shell_exec · tail -f logs/dev.log", s:0.97, e:0.99, d:"—", key:"x30-intr" }],
     user:{ text:"config list 输出太长了，打了很多行 source = config: …，source 改到每行配置的最后，形如 key = value (source)。最开头打一行 # config file: 路径。有问题的配置加个前缀或颜色。" },
     think:{ s:"14s", text:"先看 internal/cli/config_list.go 怎么分组输出的；source 现在是每段落一行。改成每行尾部括号，问题项要按原因计数……" },
     items:[
@@ -418,10 +505,14 @@ const TURNS = [
       { k:"read", tool:"file_grep", args:"\"source =\" internal/", ms:"112ms", st:"ok", t:[0.3,0.4] },
       { k:"write", tool:"file_edit", args:"internal/cli/config_list.go  +46 −31", ms:"20ms", st:"ok", t:[0.5,0.55], appr:{src:"会话规则", wait:0} },
       { k:"shell", tool:"shell_exec", args:"go test ./internal/cli/ -run TestConfigList", ms:"6.8s", st:"ok", t:[0.6,0.9], long:true },
+      { k:"shell", tool:"shell_exec", args:"go vet ./internal/cli/", ms:"1.1s", st:"fail", t:[0.91,0.93], err:"internal/cli/config_list.go:97:3: result of fmt.Sprintf call not used\nexit status 2" },
+      { k:"shell", tool:"shell_exec", args:"go vet ./internal/cli/", ms:"1.1s", st:"fail", t:[0.94,0.96], err:"internal/cli/config_list.go:97:3: result of fmt.Sprintf call not used\nexit status 2" },
     ],
     reply:"<p>已改为每行 <code>key = value (source)</code>，开头加了 <code>#&nbsp;config file:</code> 一行；未知键与类型错误的配置加了 <code>!</code> 前缀并标红。</p>",
   },
   { n:31, at:"14:02", dur:"3m08s", state:"done",
+    mdl:{ errs:[["503 service unavailable","2.1s"],["timeout after 60s","60.0s"]], retry:2, wait:"8.4s" },
+    extra:[{ k:"hook", name:"hook", label:"Stop · stop-check.sh 退出码 1", s:0.97, e:0.99, d:"0.4s", key:"x31-hook" }],
     user:{ text:"顺便把 tools.origin_judge.* 两个配置项在 suga-guide 补一下", src:"web" },
     think:{ s:"6s", text:"suga-guide 在 skills/suga-guide；配置参考在 docs/usage/config.md……" },
     items:[
@@ -436,6 +527,7 @@ const TURNS = [
   },
   { divider:"压缩：上下文 172k → 31k，保留最近 4 回合与计划" },
   { n:32, at:"14:19", dur:"进行中", state:"running",
+    mdl:{ errs:[], retry:1, wait:"2.0s" },
     user:{ text:"改完后安装到 host", src:"steer" },
     think:{ s:"…", text:"需要提交 gofer exec job 到主机跑 make install……" },
     items:[
@@ -452,6 +544,10 @@ const TL = (() => {
     const len = i === 3 ? 140 : 160;
     rows.push({ k:"turn", name:"回合 " + t.n, s:base, e:base+len*(t.state==="running"?0.55:1), d:t.dur, turn:true, running:t.state==="running" });
     rows.push({ k:"model", name:"model", label:"gpt-6.2-sol · in 31.2k / out 1.1k", s:base+2, e:base+len*0.18, ttft:0.35, d:"14.2s", ind:1 });
+    if (t.mdl) {
+      (t.mdl.errs || []).forEach(([m, d], j) => rows.push({ k:"model", name:"model", label:`调用失败（尝试 ${j+1}）· ${m}`, s:base+1+j*4, e:base+2.5+j*4, d, ind:1, err:true, key:`m${t.n}-${j}` }));
+      if (t.mdl.retry) rows.push({ k:"model", name:"model", label:`重试 ${t.mdl.retry} 次 · 等待 ${t.mdl.wait}`, s:base+9, e:base+9+parseFloat(t.mdl.wait), d:t.mdl.wait, ind:1, retry:true, key:`m${t.n}-r` });
+    }
     t.items.forEach(it => {
       if (it.appr && it.appr.wait) rows.push({ k:"wait", name:"approval", label:"等待审批 · " + it.tool, s:base+len*it.t[0], e:base+len*it.t[0]+it.appr.wait, d:it.appr.wait+"s", ind:1, wait:true });
       rows.push({ k:it.k==="task"?"task":it.k, name:it.tool, label:it.args, s:base+len*it.t[0]+(it.appr&&it.appr.wait||0), e:base+len*it.t[1], d:it.ms, ind:1, err:it.st==="fail", tool:it });
@@ -462,6 +558,7 @@ const TL = (() => {
       }
     });
     if (t.reply) rows.push({ k:"model", name:"model", label:"gpt-6.2-sol · 收尾回复", s:base+len*0.95, e:base+len, ttft:0.5, d:"7.9s", ind:1 });
+    (t.extra || []).forEach(x => rows.push({ k:x.k, name:x.name, label:x.label, s:base+len*x.s, e:base+len*x.e, d:x.d, ind:1, err:true, key:x.key }));
     base += len + 20;
   });
   return { rows, total: base };
@@ -470,7 +567,39 @@ const TL = (() => {
 /* ---------------- helpers ---------------- */
 const $ = s => document.querySelector(s);
 const app = $("#app");
-let state = "live", view = "chat", current = PROJECTS[0].sessions[0], selected = null, inspTab = "args";
+// host: who runs the live session (web = this page, chat = terminal chat, run = background run); other sessions have no host.
+const LIVE = PROJECTS[0].sessions[0];
+let host = "web", busy = true, ask = "none", askTimer = 0, sessFilter = "all";
+let view = "chat", current = LIVE, selected = null, inspTab = "args";
+const isLive = s => s === LIVE;
+const hostOf = s => isLive(s) ? host : "none";
+const askActive = () => (ask === "tool" || ask === "memory") && host === "web";
+const ASKS = ["none","tool","memory","other"], ASK_TXT = { none:"无", tool:"工具审批", memory:"记忆确认", other:"已在另一个标签回答" };
+function setAsk(v) { ask = v; clearTimeout(askTimer); $("#askState").textContent = ASK_TXT[v]; if (v === "other") askTimer = setTimeout(() => setAsk("none"), 2000); renderAll(); }
+function setHost(v) { host = v; const r = document.querySelector(`input[name="host"][value="${v}"]`); if (r) r.checked = true; renderAll(); }
+// problems: one row per merged error; n = event count (same source as AnalyzeTrace ToolErrors / FailedAttempts)
+const CATS = [["tool","工具失败","bad"],["model","模型调用失败","bad"],["retry","模型重试","warn"],["deny","拒绝","warn"],["intr","中断",""],["other","其他","bad"]];
+const CAT_ICON = { tool:"✕", model:"✕", retry:"↻", deny:"⊘", intr:"■", other:"!" };
+const ISSUES = [
+  { cat:"tool", turn:30, at:"13:49", obj:"shell_exec", args:"go vet ./internal/cli/", first:"internal/cli/config_list.go:97:3: result of fmt.Sprintf call not used", full:"internal/cli/config_list.go:97:3: result of fmt.Sprintf call not used\nexit status 2", n:2, occ:["13:49:20 · 1.1s","13:50:02 · 1.1s"], ref:[0,5] },
+  { cat:"deny", turn:30, at:"13:52", obj:"file_edit", args:".git/config", first:"策略拒绝：路径 .git/config 不允许写入", n:1, key:"x30-deny" },
+  { cat:"intr", turn:30, at:"13:56", obj:"shell_exec · 后台任务", args:"tail -f logs/dev.log", first:"回合结束时被中断", n:1, key:"x30-intr" },
+  { cat:"model", turn:31, at:"14:03", obj:"gpt-6.2-sol", first:"503 service unavailable", full:"尝试 1 · HTTP 503 · 未降级\nservice unavailable", n:1, key:"m31-0" },
+  { cat:"model", turn:31, at:"14:04", obj:"gpt-6.2-sol", first:"timeout after 60s", full:"尝试 2 · timeout · 未降级\ncontext deadline exceeded", n:1, key:"m31-1" },
+  { cat:"retry", turn:31, at:"14:04", obj:"gpt-6.2-sol", first:"重试 2 次 · 等待 8.4s · retry_reason: http_503", n:1, key:"m31-r" },
+  { cat:"tool", turn:31, at:"14:05", sub:"explore：origin_judge 读取点", obj:"file_read", args:"internal/originjudge/judge_old.go", first:"open internal/originjudge/judge_old.go: no such file or directory", n:1 },
+  { cat:"tool", turn:31, at:"14:07", obj:"shell_exec", args:"go test ./internal/config/ -run TestEveryRegisteredKey", first:"--- FAIL: TestEveryRegisteredKeyIsInConfigReference: tools.origin_judge.timeout missing", full:"--- FAIL: TestEveryRegisteredKeyIsInConfigReference: tools.origin_judge.timeout missing\nFAIL\nexit status 1", n:1, occ:["14:07:11 · 4.1s"], ref:[1,3] },
+  { cat:"other", turn:31, at:"14:09", obj:"hook · Stop", first:"scripts/hooks/stop-check.sh 退出码 1：lint 有 2 条警告", n:1, key:"x31-hook" },
+  { cat:"retry", turn:32, at:"14:20", obj:"gpt-6.2-sol", first:"重试 1 次 · 等待 2.0s · retry_reason: stream_reset", n:1, key:"m32-r" },
+];
+const ISSUES_EVAL = [
+  { cat:"model", turn:3, at:"21:12", obj:"gpt-6.2-sol", first:"503 service unavailable（主模型超时）", n:3, occ:["21:12:03","21:12:41","21:13:20"], full:"HTTP 503 · 主模型超时，三次尝试均失败" },
+  { cat:"retry", turn:3, at:"21:12", obj:"gpt-6.2-sol", first:"重试 3 次 · 等待 14.0s · retry_reason: http_503", n:1 },
+];
+const issuesOf = s => isLive(s) ? ISSUES : s.id === "5be0d417" ? ISSUES_EVAL : [];
+const countIssues = list => { const c = {}; CATS.forEach(([k]) => c[k] = 0); list.forEach(i => c[i.cat] += i.n || 1); return c; };
+const issueTotal = s => issuesOf(s).filter(i => !i.sub).reduce((a, i) => a + (i.n || 1), 0);
+const sessMatch = s => sessFilter === "all" || (sessFilter === "running" ? s.status === "running" : sessFilter === "agents" ? s.kids > 0 : issueTotal(s) > 0);
 function h(tag, attrs, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -494,8 +623,8 @@ function renderProjects() {
   const q = $("#q").value.trim().toLowerCase();
   const box = $("#projects"); box.replaceChildren();
   PROJECTS.forEach(p => {
-    const ss = p.sessions.filter(s => !q || s.title.toLowerCase().includes(q) || s.id.startsWith(q) || (s.name && s.name.includes(q)));
-    if (q && !ss.length) return;
+    const ss = p.sessions.filter(s => !q || s.title.toLowerCase().includes(q) || s.id.startsWith(q) || (s.name && s.name.includes(q))).filter(sessMatch);
+    if ((q || sessFilter !== "all") && !ss.length) return;
     const parts = p.short.split("/"); const last = parts.pop();
     const wrap = h("div", { class:"proj" + (p.open || q ? " open" : "") },
       h("button", { title:p.path, "aria-expanded":String(p.open), onclick:() => { p.open = !p.open; renderProjects(); } },
@@ -504,11 +633,13 @@ function renderProjects() {
         p.live ? h("span",{class:"livedot",title:"有运行中的会话"}) : null,
         h("span",{class:"count"}, String(p.sessions.length))),
       h("div", { class:"sessions" }, ss.map(s => {
-        const st = (s === current && state === "ask") ? "need" : s.status;
+        const st = (isLive(s) && askActive()) ? "need" : s.status;
+        const nIss = issueTotal(s);
         return h("div", { class:"sess" + (s === current ? " sel" : ""), tabindex:0, role:"link", onclick:() => openSession(s), onkeydown:e => { if (e.key === "Enter") openSession(s); } },
           h("span",{class:"st " + st, title:{running:"运行中",open:"空闲",archived:"已归档",need:"等你回答"}[st]}),
           h("span",{class:"t"}, s.title), h("span",{class:"when"}, s.when),
-          h("span",{class:"meta"}, h("span",{class:"origin"}, s.origin), s.name ? h("span",{class:"mono"}, s.name) : h("span",{class:"mono"}, s.id.slice(0,6)), s.kids ? h("span",{}, s.kids + " 个子会话") : null));
+          h("span",{class:"meta"}, h("span",{class:"origin"}, s.origin), s.name ? h("span",{class:"mono"}, s.name) : h("span",{class:"mono"}, s.id.slice(0,6)), s.kids ? h("span",{}, s.kids + " 个子会话") : null,
+            nIss ? h("span",{class:"iss",title:nIss + " 个问题"}, "⚠ " + nIss) : null, (isLive(s) && askActive()) ? h("span",{class:"pdot",title:"有待答项"}) : null));
       })));
     box.append(wrap);
   });
@@ -518,23 +649,33 @@ function openSession(s) { current = s; app.classList.remove("drawer"); closeInsp
 /* ---------------- header ---------------- */
 function renderHead() {
   $("#title").textContent = current.title;
-  const live = current === PROJECTS[0].sessions[0];
+  const live = isLive(current), hst = hostOf(current), needing = live && askActive();
   const pill = $("#statusPill");
-  const st = live ? (state === "offline" ? "open" : state === "ask" ? "need" : "running") : current.status === "running" ? "running" : "open";
+  const st = needing ? "need" : live ? (busy ? "running" : "open") : current.status === "running" ? "running" : "open";
   pill.className = "status-pill " + st;
   pill.querySelector(".st").className = "st " + st;
-  $("#statusText").textContent = { running: state === "stream" && live ? "运行中：生成回复" : "运行中", open:"空闲", need:"等你审批" }[st];
+  $("#statusText").textContent = { running:"运行中", open:"空闲", need:"等你回答" }[st];
+  const nIss = issueTotal(current);
+  const hostTxt = { web:"网页（本页）", chat:"终端 chat · pid 41872", run:"后台 run · 只读", none:"无" }[hst];
+  const phase = live && busy ? (needing ? "等你回答" : { web:"思考中", chat:"执行工具", run:"等待模型" }[hst]) : null;
   const facts = $("#facts"); facts.replaceChildren(
     h("span",{class:"cwd",title:"点击复制完整路径"}, PROJECTS.find(p => p.sessions.includes(current)).path),
     h("span",{}, "32 回合"), h("span",{}, "1.24M tokens"), h("span",{}, "$0.84"), h("span",{class:"hide-sm"}, "用时 3h12m"),
     h("span",{class:"hide-sm mono"}, "gpt-6.2-sol"),
-    live && state !== "offline" ? h("span",{class:"hide-sm mute"}, "chat · pid 41872") : null);
+    nIss ? h("button",{class:"issue-badge", title:"查看问题", onclick:() => { view = "issues"; renderView(); }}, "⚠ " + nIss + " 个问题") : null,
+    h("span",{title:"当前由谁运行这个会话"}, "宿主：" + hostTxt),
+    phase ? h("span",{class:needing ? "wait" : "ink2", title:"当前阶段"}, "阶段：" + phase) : null);
+  $("#tabIssueCnt").textContent = nIss || "";
+  $("#tabIssueCnt").hidden = !nIss;
+  const tk = $("#takeover"); tk.hidden = !(live && hst === "chat"); tk.disabled = busy;
+  tk.title = busy ? "终端正在运行回合，结束后再接" : "把这个会话接到网页；终端 chat 会收到接管通知并退出";
+  document.title = (needing ? "● " : "") + "suga web 原型";
   $("#autoState").textContent = "已连接";
 }
 
 /* ---------------- conversation ---------------- */
 function toolRow(it) {
-  const row = h("div", { class:"tool" + (selected === it ? " sel" : ""), tabindex:0, role:"button",
+  const row = h("div", { class:"tool" + (selected === it ? " sel" : "") + (it.st === "fail" ? " fail" : ""), tabindex:0, role:"button",
       "aria-label":`工具 ${it.tool}，${it.st === "ok" ? "成功" : it.st === "fail" ? "失败" : "运行中"}，${it.ms}`,
       onclick:() => inspect(it), onkeydown:e => { if (e.key === "Enter") inspect(it); } },
     h("span",{style:`color:${KIND[it.k].c}`, html:icon[it.k] || icon.read}),
@@ -542,44 +683,55 @@ function toolRow(it) {
     h("span",{class:"args"}, it.args),
     it.appr ? h("span",{class:"appr", title:"审批来源"}, it.appr.wait ? `${it.appr.src} 等待 ${it.appr.wait}s` : it.appr.src) : h("span"),
     h("span",{class:"ms"}, stIcon(it.st), " ", it.ms));
-  return row;
+  return it.st === "fail" && it.err ? [row, h("div",{class:"toolerr", title:it.err}, it.err.split("\n")[0])] : row;
+}
+// turn-spine marker for model-call failures / retries (hover title carries the counts)
+function mdlMark(t) {
+  if (!t.mdl) return null;
+  const f = (t.mdl.errs || []).length, r = t.mdl.retry || 0;
+  const tip = [f ? `模型调用失败 ${f} 次` : null, r ? `重试 ${r} 次` : null, t.mdl.wait ? `等待 ${t.mdl.wait}` : null].filter(Boolean).join("，");
+  return h("span",{class:"tmark " + (f ? "fail" : "retry"), title:tip, role:"img", "aria-label":tip}, f ? "!" : "↻");
 }
 function renderChat() {
   const v = $("#view"); v.replaceChildren(h("button",{class:"btn load-earlier"}, "加载更早的 20 个回合"));
-  const live = current === PROJECTS[0].sessions[0];
+  const live = isLive(current), hst = hostOf(current);
   TURNS.forEach((t, idx) => {
     if (t.divider) { v.append(h("div",{class:"turn"}, h("div",{class:"spine"}), h("div",{class:"divider"}, t.divider, h("button",{class:"link"},"查看摘要")))); return; }
-    const running = t.state === "running" && live && state !== "offline";
+    const running = t.state === "running" && live && busy, liveWeb = running && hst === "web";
     const ticks = h("div",{class:"ticks","aria-hidden":"true"}, h("i",{style:"width:40%;background:var(--model)"}), t.items.map(it => h("i",{style:`width:${Math.max(10,(it.t[1]-it.t[0])*100)}%;background:${KIND[it.k].c}`})));
     const body = h("div",{class:"tbody"},
-      h("div",{class:"thead"}, h("b",{}, "回合 " + t.n), h("span",{}, t.at), h("span",{class:"dur"}, running ? "进行中 2m14s" : t.dur)),
+      h("div",{class:"thead"}, h("b",{}, "回合 " + t.n), h("span",{}, t.at), h("span",{class:"dur"}, running ? "进行中 2m14s" : t.state === "running" ? "已结束 2m31s" : t.dur)),
       h("div",{class:"msg user"}, h("div",{class:"who"}, "你", t.user.src === "web" ? h("span",{class:"src web"},"来自 web") : t.user.src === "steer" ? h("span",{class:"src steer"},"插话") : null), t.user.text),
-      h("details",{class:"think"}, h("summary",{}, h("span",{class:"tri"}), "思考 " + t.think.s), h("div",{}, t.think.text)),
+      liveWeb ? null : h("details",{class:"think"}, h("summary",{}, h("span",{class:"tri"}), "思考 " + t.think.s), h("div",{}, t.think.text)),
       t.items.map(it => it.agent
         ? h("div",{class:"agent-card"}, h("div",{class:"top"}, h("span",{style:"color:var(--agent)",html:icon.agent}), h("b",{}, it.agent.title), h("span",{class:"mute mono"}, it.ms), h("span",{style:"margin-left:auto"}, stIcon(it.st))),
             h("div",{class:"sum"}, it.agent.sum), h("div",{class:"more"}, h("button",{class:"link"}, "打开子会话"), h("button",{class:"link", onclick:() => inspect(it)}, "看派发参数")))
         : [toolRow(it), it.long ? h("div",{style:"margin:2px 0 6px 34px;max-width:72ch"},
             h("pre",{class:"code trunc"}, "=== RUN   TestConfigList\n=== RUN   TestConfigList/header_line\n=== RUN   TestConfigList/source_suffix\n=== RUN   TestConfigList/problem_prefix\n--- PASS: TestConfigList (0.02s)\n    --- PASS: TestConfigList/header_line (0.00s)\n    --- PASS: TestConfigList/source_suffix (0.00s)\nok  github.com/inhere/suga/internal/cli 6.214s"),
             h("div",{class:"more"}, "显示前 4KB", h("button",{class:"link", onclick:() => { inspect(it); setInspTab("result"); }}, "展开全文（共 38 KB）"))) : null]),
-      running && state === "stream" ? h("div",{class:"msg reply streaming"}, h("p",{}, "make install 已在主机完成，版本 0.65.0-43-g3b54833d；正在重载 gofer 配置")) : null,
+      // host = this page: the thinking streams into a collapsible block, the reply types out at the end of the turn
+      liveWeb ? h("details",{class:"think"}, h("summary",{}, h("span",{class:"tri"}), "思考中 · 412 tokens"), h("div",{}, t.think.text + "确认主机上的安装产物与版本号后再回复……")) : null,
+      liveWeb ? h("div",{class:"msg reply streaming"}, h("p",{}, "make install 已在主机完成，版本 0.65.0-43-g3b54833d；正在重载 gofer 配置")) : null,
       t.reply ? h("div",{class:"msg reply", html:t.reply}) : null);
-    v.append(h("div",{class:"turn"}, h("div",{class:"spine"}, h("span",{class:"node " + (running ? "running" : t.state === "done" ? "done" : "fail"), title:`回合 ${t.n}`}), ticks), body));
+    v.append(h("div",{class:"turn", id:"turn-" + t.n}, h("div",{class:"spine"}, h("span",{class:"node " + (running ? "running" : t.state === "failed" ? "fail" : "done"), title:`回合 ${t.n}`}), mdlMark(t), ticks), body));
   });
-  if (live && state !== "offline" && window.__pending) {
+  if (live && hst !== "run" && window.__pending) {
     v.append(h("div",{class:"turn"}, h("div",{class:"spine"}), h("div",{class:"tbody"}, h("div",{class:"msg user pending-msg"}, h("div",{class:"who"}, "你", h("span",{class:"src web"},"来自 web"), h("span",{class:"mute"},"已送达，等待回合")), window.__pending))));
   }
 }
 
 /* ---------------- timeline ---------------- */
-let tlFilter = new Set(Object.keys(KIND).concat("wait")), onlyErr = false;
+let tlFilter = new Set(Object.keys(KIND).concat("wait")), onlyErr = false, onlyRetry = false;
 function renderTimeline() {
   const v = $("#view"); v.replaceChildren();
+  const ic = countIssues(issuesOf(LIVE).filter(i => !i.sub));
   v.append(h("div",{class:"summary"},
-    [["32","回合"],["57","模型调用"],["214","工具调用"],["4m12s","审批等待"],["3","错误"],["38.2s","最慢工具 go test"],["$0.84","费用"]].map(([b,s]) => h("div",{}, h("b",{}, b), h("span",{}, s)))));
+    [["32","回合"],["57","模型调用"],["214","工具调用"],["4m12s","审批等待"],[String(ic.tool),"工具错误",1],[ic.model + " / " + ic.retry,"模型错误 / 重试",1],["38.2s","最慢工具 go test"],["$0.84","费用"]].map(([b,s,go]) => h("div", go ? { class:"go", role:"button", tabindex:0, title:"切到问题视图", onclick:() => { view = "issues"; renderView(); } } : {}, h("b",{}, b), h("span",{}, s)))));
   const f = h("div",{class:"tl-filters", role:"group", "aria-label":"筛选事件"});
   [["model","模型"],["read","读"],["write","写"],["shell","命令"],["agent","子 agent"],["task","后台任务"],["wait","审批等待"],["mark","压缩与上下文"]].forEach(([k,n]) =>
     f.append(h("button",{class:"chip" + (tlFilter.has(k) ? " on" : ""), onclick:() => { tlFilter.has(k) ? tlFilter.delete(k) : tlFilter.add(k); renderTimeline(); }}, h("span",{class:"kdot",style:`background:${k==="wait"?"var(--need)":KIND[k].c};display:inline-block;margin-right:6px`}), n)));
   f.append(h("button",{class:"chip" + (onlyErr ? " on" : ""), onclick:() => { onlyErr = !onlyErr; renderTimeline(); }}, "只看错误"));
+  f.append(h("button",{class:"chip" + (onlyRetry ? " on" : ""), onclick:() => { onlyRetry = !onlyRetry; renderTimeline(); }}, "只看重试"));
   f.append(h("button",{class:"chip"}, "只看慢调用"));
   f.append(h("input",{placeholder:"搜索名称或参数", "aria-label":"搜索事件"}));
   v.append(f);
@@ -589,22 +741,24 @@ function renderTimeline() {
   TL.rows.forEach(r => {
     if (!r.turn && !tlFilter.has(r.wait ? "wait" : r.k)) return;
     if (onlyErr && !r.err && !r.turn) return;
+    if (onlyRetry && !r.retry && !r.turn) return;
     const color = r.wait ? "var(--need)" : KIND[r.k].c;
     const bar = h("span",{class:"bar" + (r.wait ? " waitseg" : ""), style:`left:${pct(r.s)};width:${pct(Math.max(1, r.e - r.s))};background:${r.wait ? "" : r.turn ? "color-mix(in srgb, var(--accent) 35%, transparent)" : color}`},
       r.ttft ? h("span",{class:"ttft", style:`width:${r.ttft*100}%`, title:"首个 token 之前"}) : null);
     if (r.turn) bar.style.border = "1px solid var(--accent)";
-    const row = h("div",{class:"tl-row" + (r.turn ? " turnrow" : "") + (selected === r.tool && r.tool ? " sel" : ""), role:"listitem", tabindex:0,
+    const row = h("div",{class:"tl-row" + (r.turn ? " turnrow" : "") + (selected === r.tool && r.tool ? " sel" : "") + (r.err ? " err" : "") + (r.retry ? " retry" : ""), role:"listitem", tabindex:0, "data-k":r.key,
         onclick:() => r.tool && inspect(r.tool)},
       h("div",{class:"lbl" + (r.ind === 1 ? " ind" : r.ind === 2 ? " ind2" : "")},
         h("span",{class:"kdot", style:`background:${color}`}),
         h("span",{class:"n"}, r.turn ? r.name : h("span",{}, h("span",{class:"mono"}, r.name), " ", h("span",{class:"mute"}, r.label || ""))),
-        r.err ? h("span",{class:"errmark", title:"失败"}, "✕") : null),
+        r.err ? h("span",{class:"errmark", title:"失败"}, "✕") : null,
+        r.retry ? h("span",{class:"wait", title:"重试"}, "↻") : null),
       h("div",{class:"lane"}, bar),
       h("div",{class:"d"}, r.d || ""));
     tl.append(row);
   });
   v.append(tl);
-  v.append(h("p",{class:"mute", style:"font-size:12px"}, "浅色段表示首个 token 之前的等待；斜纹段是审批等待。子 agent 的事件缩进一级显示，点“打开子会话”看完整记录。"));
+  v.append(h("p",{class:"mute", style:"font-size:12px"}, "浅色段表示首个 token 之前的等待；斜纹段是审批等待。子 agent 的事件缩进一级显示，点“打开子会话”看完整记录。红底条是错误，琥珀底条是重试。"));
 }
 
 /* ---------------- context ---------------- */
@@ -623,13 +777,19 @@ function renderContext() {
 function renderAnalysis() {
   const groups = [
     ["回合", [["回合数","32"],["完成 / 中断 / 失败","30 / 1 / 1"],["平均回合时长","1m48s"],["最长回合","回合 31 · 3m08s"]]],
-    ["模型", [["调用次数","57"],["平均首 token","2.1s"],["输入 / 缓存读 / 输出","1.12M / 0.96M / 38.4k"],["缓存命中率","85.7%"]]],
-    ["工具", [["调用次数","214"],["失败","3"],["最慢","shell_exec go test · 38.2s"],["读 / 写 / 命令","131 / 46 / 37"]]],
+    ["模型", [["调用次数","57"],["平均首 token","2.1s"],["输入 / 缓存读 / 输出","1.12M / 0.96M / 38.4k"],["缓存命中率","85.7%"],["失败尝试 / 重试次数","2 / 3"],["重试等待合计","10.4s"]]],
+    ["工具", [["调用次数","214"],["失败 / 失败率","3 / 1.4%"],["最慢","shell_exec go test · 38.2s"],["读 / 写 / 命令","131 / 46 / 37"]]],
     ["等待", [["审批次数","9"],["审批等待合计","4m12s"],["最长一次","1m40s · file_edit"]]],
     ["子 agent", [["派发","6"],["子会话 token","212k"],["子会话费用","$0.06"]]],
     ["费用", [["主会话","$0.78"],["合计","$0.84"]]],
   ];
   const v = $("#view"); v.replaceChildren(h("div",{class:"cols"}, groups.map(([t, kv]) => h("section",{class:"panel"}, h("h3",{}, t), h("dl",{class:"kv"}, kv.map(([k,val]) => [h("dt",{}, k), h("dd",{}, val)]))))));
+  // failure rate per tool, and model failures / retries per model; failing rows are red
+  const tbl = (head, rows) => h("table",{class:"tbl"}, h("thead",{}, h("tr",{}, head.map((x,i) => h("th",{class:i ? "num" : ""}, x)))),
+    h("tbody",{}, rows.map(([r, bad]) => h("tr",{}, r.map((x,i) => h("td",{class:(i ? "num" : "") + (bad && i >= 2 ? " bad" : "")}, x))))));
+  v.append(h("div",{class:"cols"},
+    h("section",{class:"panel"}, h("h3",{}, "工具失败率"), tbl(["工具","调用","失败","失败率"], [[["file_read","98","0","0%"],false],[["file_grep","33","0","0%"],false],[["file_edit","46","0","0%"],false],[["shell_exec","37","3","8.1%"],true]])),
+    h("section",{class:"panel"}, h("h3",{}, "模型失败与重试"), tbl(["模型","调用","失败尝试","重试","重试等待"], [[["gpt-6.2-sol","55","2","3","10.4s"],true],[["deepseek-v4.1-flash","2","0","0","0s"],false]]))));
 }
 
 /* ---------------- env ---------------- */
@@ -646,31 +806,85 @@ function renderEnv() {
       h("section",{class:"panel"}, h("h3",{}, "记忆"), list([["后端","sqlite · ~/.suga/db"],["索引","项目 41 条 · 全局 9 条"]]))));
 }
 
+/* ---------------- problems ---------------- */
+let icat = null, withKids = false; const iopen = new Set();
+function gotoTimeline(i) {
+  view = "timeline"; renderView();
+  if (i.ref) inspect(TURNS[i.ref[0]].items[i.ref[1]]);
+  else if (i.key) { const el = document.querySelector(`[data-k="${i.key}"]`); if (el) el.classList.add("sel"); }
+  requestAnimationFrame(() => { const el = document.querySelector(".tl-row.sel"); if (el) el.scrollIntoView({ block:"center" }); });
+}
+function gotoChat(i) {
+  view = "chat"; renderView();
+  const el = document.getElementById("turn-" + i.turn);
+  if (el) { el.scrollIntoView({ block:"start" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600); }
+}
+function renderIssues() {
+  const v = $("#view"); v.replaceChildren();
+  const all = issuesOf(current).filter(i => withKids || !i.sub), cnt = countIssues(all);
+  v.append(h("div",{class:"icats", role:"group", "aria-label":"按类别筛选"}, CATS.map(([k, n, cls]) =>
+    h("button",{class:"icat " + cls + (cnt[k] ? "" : " zero") + (icat === k ? " on" : ""), "aria-pressed":String(icat === k), onclick:() => { icat = icat === k ? null : k; renderIssues(); }},
+      h("b",{}, String(cnt[k])), h("span",{class:"mute", style:"font-size:12px"}, n)))));
+  v.append(h("div",{class:"ibar"},
+    h("label",{class:"toggle"}, h("input",{type:"checkbox", checked:withKids ? "" : false, onchange:e => { withKids = e.target.checked; renderIssues(); }}), "含子 agent 的问题"),
+    h("span",{class:"mute", style:"font-size:12px"}, "默认按时间；同一工具同一错误在一个回合内重复时合并为一行")));
+  const list = all.filter(i => !icat || i.cat === icat).sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
+  if (!all.length) { v.append(h("div",{class:"offline"}, "这个会话没有记录到错误。")); return; }
+  if (!list.length) { v.append(h("div",{class:"offline"}, "这个类别没有记录。")); return; }
+  v.append(h("div",{class:"ilist"}, list.map(i => {
+    const open = iopen.has(i), catName = CATS.find(c => c[0] === i.cat)[1];
+    return h("div",{class:"issue " + i.cat},
+      h("div",{class:"l1"}, h("span",{class:"mono mute"}, i.at), h("span",{class:"mute"}, "回合 " + i.turn),
+        h("span",{class:"badge-cat " + i.cat}, CAT_ICON[i.cat] + " " + catName),
+        i.sub ? h("span",{class:"src sess", title:"来自子会话"}, "子 agent：" + i.sub) : null,
+        h("span",{class:"mono"}, i.obj), i.args ? h("span",{class:"mono mute args", title:i.args}, i.args) : null,
+        i.n > 1 ? h("span",{class:"times", title:"合并次数"}, "× " + i.n) : null),
+      h("button",{class:"first", "aria-expanded":String(open), title:"展开每一次与全文", onclick:() => { open ? iopen.delete(i) : iopen.add(i); renderIssues(); }}, (open ? "▾ " : "▸ ") + i.first),
+      open ? h("div",{class:"idetail"}, (i.occ || [i.at]).map((o, k) => h("div",{class:"mono mute", style:"font-size:12px"}, `第 ${k + 1} 次 · ${o}`)), h("pre",{class:"code"}, i.full || i.first)) : null,
+      h("div",{class:"more"}, h("button",{class:"link", onclick:() => gotoTimeline(i)}, "在时间线中查看"), h("button",{class:"link", onclick:() => gotoChat(i)}, "在对话中查看")));
+  })));
+}
+
 /* ---------------- composer ---------------- */
 let mode = "follow_up";
+const dfLine = l => h("div",{class:l[0] === "+" ? "df-add" : l[0] === "-" ? "df-del" : "mute"}, l);
+// pending-answer card above the composer: tool approval, memory confirmation, or "answered in another tab"
+function askCard() {
+  if (ask === "other") return h("div",{class:"ask-card answered", role:"status"}, "已在另一个标签回答，2 秒后收起。");
+  const answer = () => setAsk("none");
+  if (ask === "memory") return h("div",{class:"ask-card", role:"alertdialog", "aria-label":"记忆写入确认"},
+    h("div",{class:"q"}, h("span",{class:"st need"}), "记忆写入确认"),
+    h("dl",{class:"kv"}, h("dt",{}, "作用域"), h("dd",{}, "项目 · ~/work/demo"), h("dt",{}, "内容预览"), h("dd",{}, "tools.origin_judge.timeout 默认 20s；修改后需同步 suga-guide 的配置参考。")),
+    h("div",{class:"acts"}, h("button",{class:"btn warn", onclick:answer}, "允许"), h("button",{class:"btn", onclick:answer}, "总是允许"), h("button",{class:"btn", onclick:answer}, "拒绝")));
+  const note = h("div",{class:"note", hidden:""}, h("input",{placeholder:"告诉模型为什么拒绝（可选）", "aria-label":"拒绝说明"}), h("button",{class:"btn", onclick:answer}, "确认拒绝"));
+  return h("div",{class:"ask-card", role:"alertdialog", "aria-label":"等你审批"},
+    h("div",{class:"q"}, h("span",{class:"st need"}), "file_edit 想修改 1 个文件", h("span",{class:"mute", style:"font-weight:400;font-size:12px;margin-left:auto"}, "回合 32 · 已等待 0:12")),
+    h("dl",{class:"kv"}, h("dt",{}, "工具"), h("dd",{}, "file_edit"), h("dt",{}, "命令全文"), h("dd",{}, 'file_edit {"path":"internal/cli/config_list.go","old_string":"fmt.Fprintf(w, \\"%s = %v\\\\n\\", key, value)","new_string":"fmt.Fprintf(w, \\"%s = %v (%s)\\\\n\\", key, value, src)"}')),
+    h("pre",{class:"code"}, ["internal/cli/config_list.go","@@ -88,7 +88,9 @@","-\tfmt.Fprintf(w, \"%s = %v\\n\", key, value)","+\tfmt.Fprintf(w, \"%s = %v (%s)\\n\", key, value, src)"].map(dfLine)),
+    h("div",{class:"acts"}, h("button",{class:"btn warn", onclick:answer}, "允许一次"), h("button",{class:"btn", onclick:answer}, "本会话允许"), h("button",{class:"btn", onclick:answer}, "总是允许"), h("button",{class:"btn", onclick:() => { note.hidden = !note.hidden; }}, "拒绝并说明")),
+    note);
+}
 function renderComposer() {
   const c = $("#composer"); c.replaceChildren();
-  const live = current === PROJECTS[0].sessions[0];
-  if (live && state === "ask") {
-    c.append(h("div",{class:"ask-card", role:"alertdialog", "aria-label":"等你审批"},
-      h("div",{class:"q"}, h("span",{class:"st need"}), "file_edit 想修改 1 个文件"),
-      h("pre",{class:"code"}, "internal/cli/config_list.go\n@@ -88,7 +88,9 @@\n-\tfmt.Fprintf(w, \"%s = %v\\n\", key, value)\n+\tfmt.Fprintf(w, \"%s = %v (%s)\\n\", key, value, src)"),
-      h("div",{class:"acts"}, h("button",{class:"btn warn"}, "允许一次"), h("button",{class:"btn"}, "本会话允许"), h("button",{class:"btn"}, "总是允许"), h("button",{class:"btn"}, "拒绝并说明")),
-      h("div",{class:"mute", style:"font-size:12px;margin-top:6px"}, "终端里也在问同一件事，先回答的一方生效。")));
-  }
-  if (!live || state === "offline") {
-    c.append(h("div",{class:"offline"}, h("span",{}, "这个会话没有正在运行的 chat。在终端运行 ", h("code",{}, `suga chat --resume ${current.name || current.id.slice(0,6)}`), " 后可以从这里发消息。"), h("button",{class:"btn"}, "复制命令")));
+  const hst = hostOf(current);
+  if (hst === "run") {
+    c.append(h("div",{class:"offline"}, "这个会话由 后台 run 运行，结束后可以在这里续接。"));
     return;
   }
-  const ta = h("textarea",{rows:1, placeholder:"发消息给运行中的会话", "aria-label":"消息"});
+  const local = hst !== "chat", turnBusy = local && isLive(current) && busy;
+  if (hst === "web" && askActive() || (hst === "web" && ask === "other")) c.append(askCard());
+  const ta = h("textarea",{rows:1, placeholder:hst === "chat" ? "发送给运行中的会话" : hst === "none" ? "发送后先接管会话，再在网页里开始回合" : "继续对话…", "aria-label":"消息"});
   ta.addEventListener("input", () => { ta.style.height = "auto"; ta.style.height = Math.min(180, ta.scrollHeight) + "px"; });
   ta.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
   function send() { if (!ta.value.trim()) return; window.__pending = ta.value.trim(); ta.value = ""; if (view === "chat") renderChat(); $("#scroll").scrollTop = 1e9; }
   const seg = h("div",{class:"seg", role:"group", "aria-label":"发送方式"},
     h("button",{class:mode==="follow_up"?"on":"", title:"排在当前回合之后", onclick:() => { mode = "follow_up"; renderComposer(); }}, "排队"),
     h("button",{class:mode==="steer"?"on":"", title:"插入正在进行的回合", onclick:() => { mode = "steer"; renderComposer(); }}, "插话"));
-  c.append(h("div",{class:"box"}, ta, seg, h("button",{class:"btn primary", onclick:send}, mode === "steer" ? "插话" : "发送")),
-    h("div",{class:"hint"}, h("span",{}, state === "ask" ? "终端与网页都能回答审批" : "回车发送，Shift+回车换行；审批仍在终端处理"), h("span",{class:"kb"}, "Esc 关闭检查器 · / 搜索会话")));
+  const stop = () => { if (confirm("停止当前回合？等同终端 Ctrl-C，队列里的消息会保留。")) { busy = false; $("#busy").checked = false; setAsk("none"); } };
+  c.append(h("div",{class:"box"}, ta, turnBusy ? seg : null,
+    h("button",{class:"btn primary", onclick:send}, hst === "chat" ? "发送给运行中的会话" : turnBusy && mode === "steer" ? "插话" : "发送"),
+    turnBusy ? h("button",{class:"btn", style:"color:var(--fail)", onclick:stop}, "■ 停止") : null),
+    h("div",{class:"hint"}, h("span",{}, hst === "chat" ? "审批在那边处理；接到网页可在这里回答" : "回车发送，Shift+回车换行"), h("span",{class:"kb"}, "Esc 关闭检查器 · / 搜索会话")));
 }
 
 /* ---------------- inspector ---------------- */
@@ -694,7 +908,7 @@ function renderInspector() {
 /* ---------------- wiring ---------------- */
 function renderView() {
   document.querySelectorAll("#tabs button").forEach(b => { b.classList.toggle("on", b.dataset.v === view); b.setAttribute("aria-selected", b.dataset.v === view); });
-  ({ chat:renderChat, timeline:renderTimeline, context:renderContext, analysis:renderAnalysis, env:renderEnv })[view]();
+  ({ chat:renderChat, timeline:renderTimeline, context:renderContext, analysis:renderAnalysis, env:renderEnv, issues:renderIssues })[view]();
   $("#composer").style.display = view === "chat" ? "" : "none";
 }
 function renderAll() { renderProjects(); renderHead(); renderView(); renderComposer(); renderInspector(); }
@@ -705,19 +919,39 @@ $("#q").addEventListener("input", renderProjects);
 $("#openDrawer").onclick = () => app.classList.add("drawer");
 $("#scrim").onclick = () => { app.classList.remove("drawer"); closeInspector(); renderView(); };
 $("#collapseLeft").onclick = () => app.classList.toggle("left-collapsed");
-document.querySelectorAll(".filters .chip").forEach(c => c.onclick = () => { document.querySelectorAll(".filters .chip").forEach(x => x.classList.remove("on")); c.classList.add("on"); });
+document.querySelectorAll(".filters .chip").forEach(c => c.onclick = () => { document.querySelectorAll(".filters .chip").forEach(x => x.classList.remove("on")); c.classList.add("on"); sessFilter = c.dataset.f; renderProjects(); });
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") { if (app.classList.contains("inspecting")) { closeInspector(); renderView(); } else app.classList.remove("drawer"); }
   if (e.key === "/" && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); app.classList.add("drawer"); $("#q").focus(); }
 });
-document.querySelectorAll('input[name="st"]').forEach(r => r.onchange = () => { state = r.value; renderAll(); });
+document.querySelectorAll('input[name="host"]').forEach(r => r.onchange = () => { host = r.value; renderAll(); });
+$("#busy").onchange = e => { busy = e.target.checked; renderAll(); };
+$("#askCycle").onclick = () => setAsk(ASKS[(ASKS.indexOf(ask) + 1) % ASKS.length]);
+$("#takeover").onclick = () => { if (confirm("把这个会话接到网页？终端 chat 会显示“这个会话已被 pid 41872 接管”并退出。")) setHost("web"); };
+// new-session dialog: directory, model, approval tier, first message
+const dlg = $("#newDlg");
+$("#newSess").onclick = () => {
+  $("#nDirs").replaceChildren(...PROJECTS.map(p => h("option",{value:p.path})));
+  $("#nDir").value = PROJECTS.find(p => p.sessions.includes(current)).path; $("#nText").value = "";
+  dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
+};
+$("#nCancel").onclick = () => dlg.close();
+$("#newForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const text = $("#nText").value.trim(); if (!text) { $("#nText").focus(); return; }
+  const dir = $("#nDir").value.trim(), p = PROJECTS.find(x => x.path === dir) || PROJECTS[0];
+  const s = { id:"n" + Math.random().toString(16).slice(2, 9), name:"", title:text.slice(0, 40), status:"open", when:"刚刚", origin:"web", kids:0 };
+  p.sessions.unshift(s); p.open = true; dlg.close(); openSession(s);
+});
 $("#light").onchange = e => document.documentElement.dataset.theme = e.target.checked ? "light" : "dark";
 $("#copyResume").onclick = () => navigator.clipboard && navigator.clipboard.writeText(`suga chat --resume ${current.name || current.id}`);
 // phone: start on the session list, like the real app's project → session → detail flow
-// prototype-only URL params for screenshots: ?view=timeline&state=ask&insp=1&detail=1&light=1
+// prototype-only URL params for screenshots: ?view=issues&host=web&busy=1&ask=tool&insp=1&detail=1&light=1
 const P = new URLSearchParams(location.search);
 if (P.get("view")) view = P.get("view");
-if (P.get("state")) { state = P.get("state"); const r = document.querySelector(`input[name="st"][value="${state}"]`); if (r) r.checked = true; }
+if (P.get("host")) { host = P.get("host"); const r = document.querySelector(`input[name="host"][value="${host}"]`); if (r) r.checked = true; }
+if (P.get("busy") === "0") { busy = false; $("#busy").checked = false; }
+if (P.get("ask")) setAsk(P.get("ask"));
 if (P.get("light")) { $("#light").checked = true; document.documentElement.dataset.theme = "light"; }
 if (matchMedia("(max-width:767px)").matches) { document.querySelector(".proto").open = false; if (!P.get("detail")) app.classList.add("drawer"); }
 renderAll();
