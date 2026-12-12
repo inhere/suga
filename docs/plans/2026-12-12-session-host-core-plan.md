@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # suga 宿主核心抽取 实施计划
 
-> 状态：Draft 0.3 / 第 2 轮两轴 PASS 后纠正修订（未复核），待人工计划批准
+> 状态：Draft 0.3 / 已批准（用户 2026-12-12），待执行请求
 >
 > 跟踪：issue `suga-5ih1`
 
@@ -54,6 +54,7 @@ review budget：两轴（spec、standards）独立评审，ledger 2.2.0；第 2 
 - 事实盘点：`docs/research/2026-12-12-host-responsibility-inventory.md`（基于 `cd0c0431`）。
 - 调研：`docs/research/2026-12-12-agent-host-architecture-survey.md`。
 - 跟踪：issue `suga-5ih1`。
+- 计划批准：用户 2026-12-12 原话“批准 0.3：同时接受这次未复核的纠正修订”；批准对象 Draft 0.3（candidate commit 20216d66）。第 2 轮两轴 PASS，0.3 为未复核的纠正修订，用户点名接受。
 
 ## Capability Discovery
 
