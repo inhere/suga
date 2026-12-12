@@ -110,11 +110,14 @@ func scanDirWith(root string, read recordReader) (Scan, error) {
 			continue
 		}
 		if !recordAlive(record) {
-			// Only this record's own file and its (trusted) socket go: another
-			// slot of the same PID, or a live process that reuses the PID, is
+			// Only this record's own file and the trusted socket locations of its
+			// (pid, slot) go: whichever of them the record named, only its dead
+			// owner can have left either behind. Another slot of the same PID is
 			// judged on its own record.
 			removeOwnFile(path)
-			removeOwnFile(record.Socket)
+			for _, trusted := range trustedSocketPaths(root, record.PID, record.Slot) {
+				removeOwnFile(trusted)
+			}
 			continue
 		}
 		records = append(records, record)
