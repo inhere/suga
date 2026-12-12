@@ -132,7 +132,7 @@ characterization：改变行为，不声称等价，不做基线回放。未传 
   - 主机 Windows（gofer exec job，只写 `tmp/`）：worktree 根 `go test ./...`。
   - 复核 R1–R10（含 R4b）：抽查提交说明里的失败输出，亲自重跑 R4 与 R10。
   - 真实复现：不做（UNVERIFIED_REAL_ENV）。provider 协议路径不变（子 Runner 仍经 `buildMainProviderWithEstimate`），跨 provider 的端点、凭据与模型字段由 T1 ⑥⑦ 与 T2 GR110 接线测试覆盖。裸 fallback 不改绑由 ⑦/R4 单测覆盖，不做端到端（需要注入故障）：`assemble` 把 `childModels` 返回的 `rs.models` 整体交给 provider 与价格构建，重解析只可能发生在 `childModels`。
-  - 合并前核对（fail-closed）：主机 job `git -C inhere-tools/suga branch --show-current` 为 `main`、`status --short` 为空，记录合并前 `rev-parse HEAD`；不用 `host-merge.ps1`（吞 git 报错，memory `host-merge-script-silent-fail`），主机 job 直接 `git -C inhere-tools/suga -c user.name=inhere -c user.email=in.798@qq.com merge --no-ff -F <WP>/tmp/suga-kdv1/merge-msg.txt feat/agent-model-param`，`-F` 用绝对路径（`git -C` 改变相对路径基准），保留完整输出，再 `merge-base --is-ancestor feat/agent-model-param main` 退出码 0。
+  - 合并前核对（fail-closed）：主机 job `git -C inhere-tools/suga branch --show-current` 为 `main`、`status --short` 为空，记录合并前 `rev-parse HEAD`；不用 `host-merge.ps1`（吞 git 报错，memory `host-merge-script-silent-fail`），主机 job 直接 `git -C inhere-tools/suga -c user.name=inhere -c user.email=<email> merge --no-ff -F <WP>/tmp/suga-kdv1/merge-msg.txt feat/agent-model-param`，`-F` 用绝对路径（`git -C` 改变相对路径基准），保留完整输出，再 `merge-base --is-ancestor feat/agent-model-param main` 退出码 0。
 - 验证: 以上命令全部通过。
 - 完成标准: 全绿并合并到本地 main；issue `suga-kdv1` 评论附验证结果，并写明“未经真实模型验证（UNVERIFIED_REAL_ENV：协议路径不变，由接线测试覆盖）”。
 - 依赖: T2。

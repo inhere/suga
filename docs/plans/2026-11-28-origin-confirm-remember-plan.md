@@ -148,7 +148,7 @@ characterization：本设计改变行为（问句文案、片段长度），不�
   - 主机 Windows（gofer exec job，只写 `tmp/`）：worktree 根 `go test ./...` 与 `go test -tags ptye2e ./test/ptye2e -run 'TestChatOriginRemember|TestChatOriginJudge' -count=1 -v`。
   - 复核 R1–R10 各一次（抽查提交说明里的失败输出，任选 2 项亲自重跑）。
   - 真实复现：设计未要求；用户可见行为由 T2 真实回合与 T3 ptye2e 覆盖，无真实复现。
-  - 合并前核对（fail-closed）：主机 job `git -C inhere-tools/suga branch --show-current` 为 `main`、`status --short` 为空，记录合并前 `rev-parse HEAD`；不用 `tmp/xhen-p1/host-merge.ps1`（它只打印最后几行，会吞掉 git 报错，见 memory `host-merge-script-silent-fail`），主机 job 直接 `git -C inhere-tools/suga -c user.name=inhere -c user.email=in.798@qq.com merge --no-ff -F tmp/suga-ilko/merge-msg.txt feat/origin-remember` 并保留完整输出，再 `merge-base --is-ancestor feat/origin-remember main` 确认退出码 0。
+  - 合并前核对（fail-closed）：主机 job `git -C inhere-tools/suga branch --show-current` 为 `main`、`status --short` 为空，记录合并前 `rev-parse HEAD`；不用 `tmp/xhen-p1/host-merge.ps1`（它只打印最后几行，会吞掉 git 报错，见 memory `host-merge-script-silent-fail`），主机 job 直接 `git -C inhere-tools/suga -c user.name=inhere -c user.email=<email> merge --no-ff -F tmp/suga-ilko/merge-msg.txt feat/origin-remember` 并保留完整输出，再 `merge-base --is-ancestor feat/origin-remember main` 确认退出码 0。
 - 验证: 以上命令全部通过；Windows 输出含 `--- PASS: TestChatOriginRemember`。
 - 完成标准: 全绿并合并到本地 main；issue `suga-ilko` 评论附验证结果。
 - 依赖: T3。
