@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # suga 宿主核心抽取设计
 
-> 状态：Draft 0.3 / 第 2 轮后修订（未复核），待用户决定评审与人工计划批准
+> 状态：Draft 0.3 / 第 3 轮闭合确认中（用户 2026-12-12 选择再评一轮），Q1–Q3 已确认
 
 ## 修订记录
 
@@ -415,9 +415,9 @@ GR109 写路径：
 
 ## 待确认事项
 
-- Q1：分三次发版（S1–S4、S5、S6–S7）。推荐：接受。
-- Q2：S6 包含 ACP 事件统一出口（D9）。ACP 客户端（gofer、Zed 等）新收到的内容：`agent_thought_chunk` 形式的思考增量、`tool_call_update` 中的工具结果内容、投递与任务唤醒输入的 `user_message_chunk`、宿主通知（`notice` 或 thought）。工具 `tool_call` 的字段与审批时序不变。推荐：纳入。
-- Q3：ACP 会话打开期间持锁并登记（D8），同一会话在此期间不能交错 `suga run`，`data gc` 的维护窗口在 ACP 会话开着时被拒绝。推荐：接受。
+- Q1：分三次发版（S1–S4、S5、S6–S7）。已确认（用户 2026-12-12，按推荐）：接受。
+- Q2：S6 包含 ACP 事件统一出口（D9）。ACP 客户端（gofer、Zed 等）新收到的内容：`agent_thought_chunk` 形式的思考增量、`tool_call_update` 中的工具结果内容、投递与任务唤醒输入的 `user_message_chunk`、宿主通知（`notice` 或 thought）。工具 `tool_call` 的字段与审批时序不变。已确认（用户 2026-12-12，按推荐）：纳入。
+- Q3：ACP 会话打开期间持锁并登记（D8），同一会话在此期间不能交错 `suga run`，`data gc` 的维护窗口在 ACP 会话开着时被拒绝。已确认（用户 2026-12-12，按推荐）：接受。
 
 ## 结论与人工计划 Gate
 
