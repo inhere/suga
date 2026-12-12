@@ -17,7 +17,6 @@ import (
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
 
-	chatreply "github.com/inhere/suga/internal/chat"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/api"
@@ -300,7 +299,7 @@ func TestWorkerDenialClass(t *testing.T) {
 	t.Run("the person's no and Ctrl-C are denials", func(t *testing.T) {
 		e := newChatWorkerEnv(t, func(tools.Question) string { return "n" }, false)
 		assert.True(t, isHumanDenial(e.decide(writeCall("a.txt"), writeTool())))
-		e.cc.asker.err = chatreply.ErrAskCancelled
+		e.cc.asker.err = tools.ErrAskCancelled
 		err := e.decide(writeCall("a.txt"), writeTool())
 		assert.True(t, isHumanDenial(err), "Ctrl-C: %v", err)
 		assert.ErrIs(t, err, tools.ErrDenied)

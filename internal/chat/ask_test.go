@@ -262,7 +262,7 @@ func TestChatInputSource_AskAnswers(t *testing.T) {
 			h.waitPrompt(t)
 			h.kb.Type(key)
 			res := h.answer(t, done)
-			assert.ErrIs(t, res.err, errAskCancelled)
+			assert.ErrIs(t, res.err, tools.ErrAskCancelled)
 			assert.ErrIs(t, res.err, context.Canceled)
 			assert.False(t, errors.Is(res.err, tools.ErrDenied))
 			waitTTY(t, h.tty, false)

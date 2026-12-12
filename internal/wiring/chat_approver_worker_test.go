@@ -9,7 +9,6 @@ import (
 
 	"github.com/gookit/goutil/x/assert"
 
-	chatreply "github.com/inhere/suga/internal/chat"
 	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/api"
@@ -225,7 +224,7 @@ func TestAskWorkerInPlace(t *testing.T) {
 
 	t.Run("ctrl-c refuses the call without failing the turn", func(t *testing.T) {
 		c := newWorkerCase(t, nil, false)
-		c.asker.err = chatreply.ErrAskCancelled
+		c.asker.err = tools.ErrAskCancelled
 		for _, layer := range []string{"origin", "danger", "policy"} {
 			reply, err := c.askWorker(ctx, tools.WorkerQuestion{Call: c.write("a.txt"), Tool: writeTool(),
 				Cwd: filepath.Join(c.ws, "sub"), Layer: layer})

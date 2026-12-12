@@ -2,23 +2,12 @@ package chat
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/inhere/suga/internal/diffview"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 )
-
-// errAskCancelled is returned when the person ends an approval question with
-// Ctrl-C or Ctrl-D. It wraps context.Canceled so the runner records the turn as
-// cancelled; the approval layer wraps it in tools.ErrAborted.
-var errAskCancelled = fmt.Errorf("确认被取消: %w", context.Canceled)
-
-// ErrAskCancelled is errAskCancelled for the approval layers outside this
-// package: a worker sub-agent's approval path turns it into a refusal of that
-// call instead of aborting the main turn.
-var ErrAskCancelled = errAskCancelled
 
 // askPollInterval is how often Ask re-checks a pending read that is between
 // states (just starting, or its finished line not yet in events).
@@ -113,7 +102,7 @@ func (a chatAsker) workerDiff(q tools.Question) string {
 // before the question is taken out of either channel (settlePendingRead), and endAsk
 // gives the read its mode back.
 //
-// Ctrl-C/Ctrl-D returns errAskCancelled. Without a terminal it returns
+// Ctrl-C/Ctrl-D returns tools.ErrAskCancelled. Without a terminal it returns
 // tools.ErrCannotAsk.
 func (s *chatInputSource) Ask(ctx context.Context, detail, prompt string) (string, error) {
 	if s.terminal == nil {
@@ -234,7 +223,7 @@ func (s *chatInputSource) Ask(ctx context.Context, detail, prompt string) (strin
 		answerRead = false
 		if event.err != nil {
 			s.terminal.AbortLine()
-			return "", errAskCancelled
+			return "", tools.ErrAskCancelled
 		}
 		answered = true
 		return event.line, nil
