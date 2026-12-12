@@ -102,15 +102,21 @@ func scanDirWith(root string, read recordReader) (Scan, error) {
 			continue
 		}
 		var record Record
-		if json.Unmarshal(data, &record) != nil || record.PID <= 0 || filepath.Base(entry.Name()) != fmt.Sprintf("%d.json", record.PID) || !trustedSocket(record.Socket, root, record.PID) {
+		// The file name names a (pid, slot); a record whose own PID or slot differ
+		// from it, or whose socket is not the trusted one of that pair, is not
+		// trusted and is skipped untouched.
+		namePID, nameSlot, named := parseRecordFileName(entry.Name())
+		if json.Unmarshal(data, &record) != nil || record.PID <= 0 || !named || namePID != record.PID || nameSlot != record.Slot || !trustedSocket(record.Socket, root, record.PID, record.Slot) {
 			continue
 		}
 		if !recordAlive(record) {
-			// Both candidate locations are removed: whichever the record
-			// named, only a dead owner can have left either behind.
-			_ = os.Remove(path)
-			for _, trusted := range trustedSocketPaths(root, record.PID) {
-				_ = os.Remove(trusted)
+			// Only this record's own file and the trusted socket locations of its
+			// (pid, slot) go: whichever of them the record named, only its dead
+			// owner can have left either behind. Another slot of the same PID is
+			// judged on its own record.
+			removeOwnFile(path)
+			for _, trusted := range trustedSocketPaths(root, record.PID, record.Slot) {
+				removeOwnFile(trusted)
 			}
 			continue
 		}

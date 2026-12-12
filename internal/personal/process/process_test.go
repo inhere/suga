@@ -126,7 +126,7 @@ func TestListDoesNotRemoveSocketPathOutsideRunRoot(t *testing.T) {
 func fakeFallbackRecordFile(t *testing.T, root string, pid int) string {
 	t.Helper()
 	other := filepath.Join(t.TempDir(), "other-home")
-	socket := fallbackSocketPath(other, pid)
+	socket := fallbackSocketPath(other, pid, 0)
 	data, _ := json.Marshal(Record{PID: pid, SessionID: "foreign", Socket: socket, Host: "test"})
 	if err := os.WriteFile(filepath.Join(root, itoa(pid)+".json"), data, 0o600); err != nil {
 		t.Fatal(err)
@@ -290,8 +290,8 @@ func TestLongHomeUsesFallbackSocket(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = server.Close() })
 	record := server.Record()
-	if record.Socket != fallbackSocketPath(root, record.PID) {
-		t.Fatalf("record must name the fallback socket: got %q want %q", record.Socket, fallbackSocketPath(root, record.PID))
+	if record.Socket != fallbackSocketPath(root, record.PID, 0) {
+		t.Fatalf("record must name the fallback socket: got %q want %q", record.Socket, fallbackSocketPath(root, record.PID, 0))
 	}
 	listed, err := List(root)
 	if err != nil || len(listed) != 1 || listed[0].Socket != record.Socket {

@@ -66,7 +66,7 @@ func TestStartOverlongHomeFallsBack(t *testing.T) {
 	assert.Require(t, assert.NoErr(t, err))
 	t.Cleanup(func() { _ = server.Close() })
 	record := server.Record()
-	assert.Eq(t, fallbackSocketPath(root, record.PID), record.Socket)
+	assert.Eq(t, fallbackSocketPath(root, record.PID, 0), record.Socket)
 	entries, dirErr := os.ReadDir(root)
 	assert.Require(t, assert.NoErr(t, dirErr))
 	assert.Len(t, entries, 1)
