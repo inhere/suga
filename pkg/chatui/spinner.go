@@ -41,11 +41,11 @@ type StatusSetter interface{ SetStatus(s string) }
 var SpinnerChars = []rune("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
 
 // Spinner shows one self-updating line while chat waits for the model
-// ("⠋ 思考中… 3s · 120 tokens", dimmed on a colored terminal; no count before the
-// first token), or what the turn does right now while a tool runs ("⠋ 执行
-// shell_exec… 3s"). The elapsed time switches to minute/hour formatting for long
-// waits; the output token count is a live estimate from streamed text until
-// provider usage becomes available.
+// ("⠋ 思考中… 3s · 0 tokens", dimmed on a colored terminal), or what the turn
+// does right now while a tool runs ("⠋ 执行 shell_exec… 3s", no token count).
+// The elapsed time switches to minute/hour formatting for long waits; the output
+// token count is a live estimate from streamed text until provider usage becomes
+// available.
 //
 // Where the line goes depends on the input line: a terminal chat keeps one on
 // screen for the whole turn (chat.steering), so the frames go to the row above it
@@ -81,6 +81,7 @@ type Spinner struct {
 	drew         bool       // a frame was written: Stop must erase the line
 	started      time.Time  // the line appeared at; the elapsed timer counts from it
 	outputTokens int        // estimated output tokens shown beside the elapsed time
+	hideTokens   bool       // a tool runs (SetToolLabel): no token count on the line
 	// suspended is set by Suspend while something else owns the input line (an
 	// approval question asks on it): no frame is drawn until Resume.
 	suspended bool
@@ -142,16 +143,24 @@ func (s *Spinner) StatusRow() bool { return s.status != nil }
 // lasts), and a line that is already up changes in place. A no-op without a
 // status line (the line of its own only ever says 思考中…) and while the line is
 // not running.
-func (s *Spinner) SetLabel(label string) {
+func (s *Spinner) SetLabel(label string) { s.setLabel(label, false) }
+
+// SetToolLabel is SetLabel for a running tool: the line shows no token count
+// (the model writes nothing while the tool runs, "· 0 tokens" would only be
+// noise), while the waiting line of SetLabel always shows it, 0 included.
+func (s *Spinner) SetToolLabel(label string) { s.setLabel(label, true) }
+
+func (s *Spinner) setLabel(label string, hideTokens bool) {
 	if !s.enabled {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.label == label {
+	if s.label == label && s.hideTokens == hideTokens {
 		return
 	}
 	s.label = label
+	s.hideTokens = hideTokens
 	s.outputTokens = 0
 	s.started = s.now()
 	if s.active {
@@ -314,9 +323,9 @@ func (s *Spinner) line() string {
 		elapsed = 0
 	}
 	text := fmt.Sprintf("%s %s %s", s.frame(nil), s.label, formatSpinnerElapsed(elapsed))
-	if s.outputTokens > 0 {
-		// The count appears once the model writes; a tool run (SetLabel resets
-		// it) and the wait before the first token show no "· 0 tokens".
+	if !s.hideTokens {
+		// The waiting line always counts the model's output, 0 before the first
+		// token; a running tool's line (SetToolLabel) shows none.
 		text += fmt.Sprintf(" · %d tokens", s.outputTokens)
 	}
 	if s.paint != nil {

@@ -120,7 +120,7 @@ func TestSpinnerOwnLine(t *testing.T) {
 		s.Stop()
 		assert.False(t, s.Running())
 		assert.Eq(t, SpinnerSpeed, clock.interval())
-		assert.Eq(t, SpinnerClear+string(SpinnerChars[0])+" 思考中… 3s"+SpinnerClear, out.String())
+		assert.Eq(t, SpinnerClear+string(SpinnerChars[0])+" 思考中… 3s · 0 tokens"+SpinnerClear, out.String())
 		assert.False(t, s.StatusRow())
 	})
 
@@ -160,9 +160,12 @@ func TestSpinnerOwnLine(t *testing.T) {
 		})
 		s.Start()
 		clock.tick(5 * time.Second)
-		assert.Require(t, waitBuf(out, "思考中… 5s>"))
-		s.SetLabel(ToolLabel(nil, "shell_exec"))
+		assert.Require(t, waitBuf(out, "思考中… 5s · 0 tokens>"))
+		// A tool's line has no token count; back on the waiting line it returns.
+		s.SetToolLabel(ToolLabel(nil, "shell_exec"))
 		assert.Require(t, waitBuf(out, "执行 shell_exec… 0s>"))
+		s.SetLabel("思考中…")
+		assert.Require(t, waitBuf(out, " · 0 tokens>"))
 		s.Stop()
 	})
 }
@@ -178,7 +181,7 @@ func TestSpinnerStatusRow(t *testing.T) {
 		for time.Now().Before(deadline) && log.last() == "" {
 			time.Sleep(time.Millisecond)
 		}
-		assert.Eq(t, string(SpinnerChars[0])+" 思考中… 1s", log.last())
+		assert.Eq(t, string(SpinnerChars[0])+" 思考中… 1s · 0 tokens", log.last())
 		s.Stop()
 		assert.Eq(t, "", log.last())
 		assert.Eq(t, "", out.String())
@@ -199,7 +202,7 @@ func TestSpinnerStatusRow(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 		assert.Eq(t, n, len(log.all()))
 		s.Resume()
-		assert.StrContains(t, log.last(), "思考中… 2s")
+		assert.StrContains(t, log.last(), "思考中… 2s · 0 tokens")
 		s.Stop()
 	})
 }
@@ -210,7 +213,7 @@ func TestSpinnerTranslator(t *testing.T) {
 		s := NewSpinner(SpinnerConfig{Enabled: true, Out: out, Translator: upperTr{}, Now: clock.Now, Ticks: clock.ticks})
 		s.Start()
 		clock.tick(time.Second)
-		assert.Require(t, waitBuf(out, "T:status.spinner.thinking 1s"))
+		assert.Require(t, waitBuf(out, "T:status.spinner.thinking 1s · 0 tokens"))
 		s.Stop()
 		assert.Eq(t, "T:status.spinner.tool", ToolLabel(upperTr{}, "x"))
 	})

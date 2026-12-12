@@ -342,7 +342,7 @@ func (r *Renderer) toolRunning(name string) {
 		r.spin.Stop()
 		return
 	}
-	r.spin.SetLabel(chatui.ToolLabel(r.tr(), name))
+	r.spin.SetToolLabel(chatui.ToolLabel(r.tr(), name))
 }
 
 // toolCallArgs is the package's toolCallArgs (tool_summary.go) with the path
