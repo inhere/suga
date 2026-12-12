@@ -316,7 +316,9 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// The turn runs under a context of its own (design D9): Esc or a single
 	// Ctrl-C during it cancels this turn only, never the chat. With chat.steering
 	// on the input line stays available while the turn runs (steering.go).
-	turnCtx, cancelTurn := context.WithCancel(s.ctx)
+	// The hosted session of the turn: what tools running for it (and its sub-agents)
+	// take as "this session" instead of "this process".
+	turnCtx, cancelTurn := context.WithCancel(personal.WithHostedSession(s.ctx, s.sessionID))
 	turn := s.startTurnInput(cancelTurn)
 	result, runErr := s.runner.Run(turnCtx, personal.RunRequest{
 		SessionID: s.sessionID,

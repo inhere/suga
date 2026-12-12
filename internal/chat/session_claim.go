@@ -61,6 +61,10 @@ type claimRefusal struct {
 func (e *claimRefusal) Error() string { return e.msg }
 func (e *claimRefusal) Unwrap() error { return e.cause }
 
+// chatSlot is the registry slot of a chat process: it hosts one session, in
+// slot 0 (the file names of a single-session process stay as they were).
+const chatSlot = 0
+
 // claimSession serialises "no other live process has this session, register"
 // with a short-lived lock the caller holds until its own record is written
 // (release, idempotent), and refuses or takes over a session that is live
@@ -85,7 +89,7 @@ func claimSession(ctx context.Context, runner *personal.Runner, sessionID string
 		release()
 		return nil, err
 	}
-	others := personalprocess.FindLive(scan.Records, sessionID, os.Getpid())
+	others := personalprocess.FindLive(scan.Records, sessionID, os.Getpid(), chatSlot)
 	if len(others) == 0 {
 		return release, nil
 	}
@@ -110,7 +114,7 @@ func claimSession(ctx context.Context, runner *personal.Runner, sessionID string
 			return nil, reqErr
 		}
 	}
-	if err := personalprocess.WaitGone(ctx, root, sessionID, os.Getpid(), takeoverWait); err != nil {
+	if err := personalprocess.WaitGone(ctx, root, sessionID, os.Getpid(), chatSlot, takeoverWait); err != nil {
 		release()
 		if errors.Is(err, personalprocess.ErrSessionLive) {
 			return nil, &claimRefusal{msg: tr.T("status.session.takeover_timeout", params), cause: err}

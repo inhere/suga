@@ -35,12 +35,12 @@ func TestResolveAmbiguousListsCandidates(t *testing.T) {
 func TestFindLive(t *testing.T) {
 	records := []Record{{PID: 1, SessionID: "s"}, {PID: 2, SessionID: "s"}, {PID: 3, SessionID: "other"}}
 	t.Run("excludes self and other sessions", func(t *testing.T) {
-		got := FindLive(records, "s", 1)
+		got := FindLive(records, "s", 1, 0)
 		assert.Len(t, got, 1)
 		assert.Eq(t, 2, got[0].PID)
 	})
 	t.Run("none", func(t *testing.T) {
-		assert.Empty(t, FindLive(records, "zzz", 1))
+		assert.Empty(t, FindLive(records, "zzz", 1, 0))
 	})
 	t.Run("error matches ErrSessionLive", func(t *testing.T) {
 		err := &LiveSessionError{SessionID: "s", Others: records[:1]}
@@ -86,12 +86,12 @@ func TestWaitGone(t *testing.T) {
 		server := startTakeoverServer(t, root, "s1", nil)
 		// Our own pid is excluded as "self", so use a different self pid to see the record.
 		go func() { time.Sleep(150 * time.Millisecond); _ = server.Close() }()
-		assert.NoErr(t, WaitGone(context.Background(), root, "s1", os.Getpid()+1, 3*time.Second))
+		assert.NoErr(t, WaitGone(context.Background(), root, "s1", os.Getpid()+1, 0, 3*time.Second))
 	})
 	t.Run("times out with the live records", func(t *testing.T) {
 		root := t.TempDir()
 		startTakeoverServer(t, root, "s1", nil)
-		err := WaitGone(context.Background(), root, "s1", os.Getpid()+1, 150*time.Millisecond)
+		err := WaitGone(context.Background(), root, "s1", os.Getpid()+1, 0, 150*time.Millisecond)
 		assert.True(t, errors.Is(err, ErrSessionLive))
 	})
 }
