@@ -1,0 +1,277 @@
+{
+  "execute": [
+    {
+      "update": {
+        "kind": "execute",
+        "rawInput": {
+          "command": "echo hi"
+        },
+        "sessionUpdate": "tool_call",
+        "status": "pending",
+        "title": "shell_exec",
+        "toolCallId": "x-1"
+      }
+    },
+    {
+      "request_permission": {
+        "options": [
+          {
+            "kind": "allow_once",
+            "name": "Allow once",
+            "optionId": "allow"
+          },
+          {
+            "kind": "allow_always",
+            "name": "Allow always",
+            "optionId": "allow_always"
+          },
+          {
+            "kind": "reject_once",
+            "name": "Reject",
+            "optionId": "reject"
+          },
+          {
+            "kind": "reject_always",
+            "name": "Reject always",
+            "optionId": "reject_always"
+          }
+        ],
+        "toolCall": {
+          "kind": "execute",
+          "rawInput": {
+            "command": "echo hi"
+          },
+          "status": "pending",
+          "title": "shell_exec",
+          "toolCallId": "x-1"
+        }
+      }
+    },
+    {
+      "update": {
+        "sessionUpdate": "tool_call_update",
+        "status": "in_progress",
+        "toolCallId": "x-1"
+      }
+    },
+    {
+      "update": {
+        "sessionUpdate": "tool_call_update",
+        "status": "completed",
+        "toolCallId": "x-1"
+      }
+    }
+  ],
+  "read": [
+    {
+      "update": {
+        "kind": "read",
+        "locations": [
+          {
+            "path": "\u003ccwd\u003e/a.txt"
+          }
+        ],
+        "rawInput": {
+          "path": "a.txt"
+        },
+        "sessionUpdate": "tool_call",
+        "status": "pending",
+        "title": "file_read",
+        "toolCallId": "r-1"
+      }
+    },
+    {
+      "update": {
+        "sessionUpdate": "tool_call_update",
+        "status": "in_progress",
+        "toolCallId": "r-1"
+      }
+    },
+    {
+      "update": {
+        "sessionUpdate": "tool_call_update",
+        "status": "completed",
+        "toolCallId": "r-1"
+      }
+    }
+  ],
+  "refused": [
+    {
+      "update": {
+        "content": [
+          {
+            "newText": "new\n",
+            "oldText": "old\n",
+            "path": "\u003ccwd\u003e/a.txt",
+            "type": "diff"
+          }
+        ],
+        "kind": "edit",
+        "locations": [
+          {
+            "path": "\u003ccwd\u003e/a.txt"
+          }
+        ],
+        "rawInput": {
+          "content": "new\n",
+          "path": "a.txt"
+        },
+        "sessionUpdate": "tool_call",
+        "status": "pending",
+        "title": "file_write",
+        "toolCallId": "d-1"
+      }
+    },
+    {
+      "request_permission": {
+        "options": [
+          {
+            "kind": "allow_once",
+            "name": "Allow once",
+            "optionId": "allow"
+          },
+          {
+            "kind": "allow_always",
+            "name": "Allow always",
+            "optionId": "allow_always"
+          },
+          {
+            "kind": "reject_once",
+            "name": "Reject",
+            "optionId": "reject"
+          },
+          {
+            "kind": "reject_always",
+            "name": "Reject always",
+            "optionId": "reject_always"
+          }
+        ],
+        "toolCall": {
+          "content": [
+            {
+              "newText": "new\n",
+              "oldText": "old\n",
+              "path": "\u003ccwd\u003e/a.txt",
+              "type": "diff"
+            }
+          ],
+          "kind": "edit",
+          "locations": [
+            {
+              "path": "\u003ccwd\u003e/a.txt"
+            }
+          ],
+          "rawInput": {
+            "content": "new\n",
+            "path": "a.txt"
+          },
+          "status": "pending",
+          "title": "file_write",
+          "toolCallId": "d-1"
+        }
+      }
+    },
+    {
+      "update": {
+        "sessionUpdate": "tool_call_update",
+        "status": "failed",
+        "toolCallId": "d-1"
+      }
+    }
+  ],
+  "write": [
+    {
+      "update": {
+        "content": [
+          {
+            "newText": "new\n",
+            "oldText": "old\n",
+            "path": "\u003ccwd\u003e/a.txt",
+            "type": "diff"
+          }
+        ],
+        "kind": "edit",
+        "locations": [
+          {
+            "line": 3,
+            "path": "\u003ccwd\u003e/a.txt"
+          }
+        ],
+        "rawInput": {
+          "content": "new\n",
+          "line": 3,
+          "path": "a.txt"
+        },
+        "sessionUpdate": "tool_call",
+        "status": "pending",
+        "title": "file_write",
+        "toolCallId": "w-1"
+      }
+    },
+    {
+      "request_permission": {
+        "options": [
+          {
+            "kind": "allow_once",
+            "name": "Allow once",
+            "optionId": "allow"
+          },
+          {
+            "kind": "allow_always",
+            "name": "Allow always",
+            "optionId": "allow_always"
+          },
+          {
+            "kind": "reject_once",
+            "name": "Reject",
+            "optionId": "reject"
+          },
+          {
+            "kind": "reject_always",
+            "name": "Reject always",
+            "optionId": "reject_always"
+          }
+        ],
+        "toolCall": {
+          "content": [
+            {
+              "newText": "new\n",
+              "oldText": "old\n",
+              "path": "\u003ccwd\u003e/a.txt",
+              "type": "diff"
+            }
+          ],
+          "kind": "edit",
+          "locations": [
+            {
+              "line": 3,
+              "path": "\u003ccwd\u003e/a.txt"
+            }
+          ],
+          "rawInput": {
+            "content": "new\n",
+            "line": 3,
+            "path": "a.txt"
+          },
+          "status": "pending",
+          "title": "file_write",
+          "toolCallId": "w-1"
+        }
+      }
+    },
+    {
+      "update": {
+        "sessionUpdate": "tool_call_update",
+        "status": "in_progress",
+        "toolCallId": "w-1"
+      }
+    },
+    {
+      "update": {
+        "sessionUpdate": "tool_call_update",
+        "status": "completed",
+        "toolCallId": "w-1"
+      }
+    }
+  ]
+}

@@ -326,6 +326,7 @@ func TestPersonalACPRequiresPermissionBeforeToolExecution(t *testing.T) {
 	}
 }
 
+// The result text on the completed update was added by the T21 plan.
 func TestPersonalACPEmitsUsagePlanAndEditDetails(t *testing.T) {
 	cwd := t.TempDir()
 	path := filepath.Join(cwd, "test.txt")
@@ -376,9 +377,13 @@ func TestPersonalACPEmitsUsagePlanAndEditDetails(t *testing.T) {
 	assert.Eq(t, int64(2), *started.Locations[0].Line)
 	assert.Eq(t, "before\n", *started.Content[0].Diff.OldText)
 	assert.Eq(t, "after\n", started.Content[0].Diff.NewText)
-	// Later updates are status-only: the diff was already delivered by tool_call.
+	// Later updates carry no diff (it was delivered by tool_call): the completed
+	// one holds the tool's result text only.
 	assert.Empty(t, completed.Locations)
-	assert.Empty(t, completed.Content)
+	done := mustValue(completed.Content)
+	assert.Eq(t, 1, len(done))
+	assert.True(t, done[0].Diff == nil && done[0].Content != nil)
+	assert.True(t, strings.HasPrefix(done[0].Content.Content.Text.Text, "written")) // the approval note follows the tool text
 	// Provider input (14) includes the 4 cache-read tokens; reported input excludes them.
 	assert.Eq(t, float64(10), metaMap(usage.Meta)["input_tokens"])
 	assert.Eq(t, float64(6), metaMap(usage.Meta)["output_tokens"])

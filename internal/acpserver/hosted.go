@@ -4,67 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
-	"sync"
 
 	"github.com/coder/acp-go-sdk"
 	"github.com/inhere/suga/internal/agentdef"
 	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/personal"
 	personalprocess "github.com/inhere/suga/internal/personal/process"
-	"github.com/inhere/suga/pkg/agentcore/tools"
 	"github.com/inhere/suga/pkg/agentcore/tools/mcp"
 )
 
 // kindACP is the registry Kind of an ACP session (`suga ps`).
 const kindACP = "acp"
-
-// acpFrontend is the host.Frontend of one ACP session. The lifecycle part of the
-// host core needs only its notices; what the host sends about turns, questions
-// and state is not mapped to ACP here.
-type acpFrontend struct {
-	agent *Agent
-
-	mu sync.Mutex
-	id acp.SessionId
-}
-
-func (f *acpFrontend) setID(id string) {
-	f.mu.Lock()
-	f.id = acp.SessionId(id)
-	f.mu.Unlock()
-}
-
-func (f *acpFrontend) sessionID() acp.SessionId {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.id
-}
-
-func (f *acpFrontend) Event(host.Event) {}
-
-// Notice logs what an ACP client cannot be told yet: a session whose registration
-// failed works but cannot be delivered to (GR109: the failure is not swallowed).
-func (f *acpFrontend) Notice(n host.Notice) {
-	if n.Kind == host.NoticeRegisterFailed {
-		slog.Warn("acp: session registration failed, the session cannot be delivered to",
-			"session", string(f.sessionID()), "err", n.Args["error"])
-	}
-	if observe := f.agent.onNotice; observe != nil {
-		observe(f.sessionID(), n)
-	}
-}
-
-// Ask cannot reach a person yet: the question is refused like any other
-// unanswerable one (the permission hook asks the client itself).
-func (f *acpFrontend) Ask(context.Context, tools.Question) (string, error) {
-	return "", tools.ErrCannotAsk
-}
-
-func (f *acpFrontend) State(host.State) {}
-
-var _ host.Frontend = (*acpFrontend)(nil)
 
 // openHosted opens (mode OpenNew, id "") or continues (OpenResume) the ACP session
 // id through host.Open: the session lock is held and the session registered in
@@ -114,6 +65,14 @@ func watchTakeover(sess *host.Session) {
 			sess.Close(host.CloseTakenOver)
 		}
 	}()
+}
+
+// markReady lets a hosted session push to its client: the client knows the
+// session now.
+func markReady(hosted *host.Session) {
+	if fe, ok := hosted.Frontend().(*acpFrontend); ok {
+		fe.markReady()
+	}
 }
 
 // hostSession gives the hosted session of id: the one this connection already

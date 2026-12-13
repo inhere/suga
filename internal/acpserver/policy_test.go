@@ -146,6 +146,8 @@ func TestToolLocationsForReadPaths(t *testing.T) {
 	assert.Empty(t, toolLocations(cwd, map[string]any{"paths": "[not json"}))
 }
 
+// The result text on the closing update was added by the T21 plan; the diff
+// still travels only on the initial tool_call.
 func TestToolUpdatesDoNotRepeatDiff(t *testing.T) {
 	cwd := t.TempDir()
 	path := filepath.Join(cwd, "t.txt")
@@ -171,7 +173,12 @@ func TestToolUpdatesDoNotRepeatDiff(t *testing.T) {
 		}
 		if u := n.Update.ToolCallUpdate; u != nil {
 			statuses++
-			assert.Empty(t, u.Content)
+			// Only the result text of the closing update; never a diff.
+			for _, c := range mustValue(u.Content) {
+				assert.True(t, c.Diff == nil)
+				assert.True(t, c.Content != nil && c.Content.Content.Text != nil)
+				assert.True(t, strings.HasPrefix(c.Content.Content.Text.Text, "written")) // the approval note follows the tool text
+			}
 			assert.Empty(t, u.Locations)
 		}
 	}
