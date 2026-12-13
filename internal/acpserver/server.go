@@ -144,6 +144,9 @@ type Agent struct {
 	promptImage bool
 	// onNotice, when set (tests), sees every host notice of every session.
 	onNotice func(acp.SessionId, host.Notice)
+	// notices is true when the client declared session.notices in initialize: host
+	// notices then go out as notice updates, else as thoughts.
+	notices bool
 }
 
 var _ acp.Agent = (*Agent)(nil)
@@ -165,6 +168,13 @@ func (a *Agent) SetConnection(conn *acp.AgentSideConnection) {
 	a.mu.Lock()
 	a.conn = conn
 	a.mu.Unlock()
+}
+
+// clientNotices reports that the client can present notice updates.
+func (a *Agent) clientNotices() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.notices
 }
 
 func (a *Agent) connection() *acp.AgentSideConnection {
@@ -198,6 +208,9 @@ func (a *Agent) Initialize(_ context.Context, req acp.InitializeRequest) (acp.In
 	if req.ProtocolVersion != acp.ProtocolVersionNumber {
 		return acp.InitializeResponse{}, acp.NewInvalidParams(map[string]any{"protocolVersion": req.ProtocolVersion})
 	}
+	a.mu.Lock()
+	a.notices = req.ClientCapabilities.Session != nil && req.ClientCapabilities.Session.Notices != nil
+	a.mu.Unlock()
 	return acp.InitializeResponse{
 		ProtocolVersion: acp.ProtocolVersionNumber,
 		AgentCapabilities: acp.AgentCapabilities{
@@ -253,6 +266,7 @@ func (a *Agent) NewSession(ctx context.Context, req acp.NewSessionRequest) (acp.
 	if err := runtime.close(); err != nil {
 		return acp.NewSessionResponse{}, err
 	}
+	markReady(hosted)
 	return acp.NewSessionResponse{SessionId: id, Modes: sessionModes("default", false), ConfigOptions: configOptions}, nil
 }
 
@@ -325,6 +339,7 @@ func (a *Agent) LoadSession(ctx context.Context, req acp.LoadSessionRequest) (ac
 	a.sessions[req.SessionId] = &sessionState{cwd: cwd, servers: servers, mode: mode, always: always, agent: agent, agentRecorded: agent != nil, model: restoredModel(model.Meta), host: hosted}
 	a.sessions[req.SessionId].shared = a.newSessionShared(req.SessionId, a.sessions[req.SessionId])
 	a.mu.Unlock()
+	markReady(hosted)
 	return acp.LoadSessionResponse{Modes: sessionModes(mode, locked), ConfigOptions: configOptions}, nil
 }
 
@@ -428,6 +443,13 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 	// The host makes it (TurnRunner) under the prompt's own context, with this
 	// prompt's permission hook as its gate.
 	prompted := &promptTurn{hook: hook}
+	// The events of the turn (text, thoughts, tool calls and results) leave through
+	// the session's front end, under this prompt's context.
+	fe, _ := hosted.Frontend().(*acpFrontend)
+	if fe != nil {
+		fe.beginPrompt(turnCtx, prompted)
+		defer fe.endPrompt()
+	}
 	hostTurn, err := hosted.BeginTurnOn(withPromptTurn(turnCtx, prompted), host.Input{
 		Text: prompt, Images: images, Mode: host.ModeFollowUp, Source: host.SourcePrompt,
 		Hops: queued.Input.Hops, Deliveries: queued.Input.Deliveries,
@@ -460,7 +482,6 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 	if window <= 0 {
 		window = appconfig.DefaultContextWindow
 	}
-	textSent := false
 	// The pictures of the prompt always ride along: the store keeps them in the
 	// session's images directory even when this model cannot see, and the llm
 	// layer turns their bytes into a text note (design 0.3, vision fallback).
@@ -498,11 +519,8 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 			// A thought, so the notice never becomes part of the answer text.
 			return a.connection().SessionUpdate(ctx, acp.SessionNotification{SessionId: req.SessionId, Update: acp.UpdateAgentThoughtText(output.RetryNotice(runtime.Translator, event) + "\n")})
 		}
-		if event.Kind != string(agentcore.StreamEventTextDelta) || event.Text == "" {
-			return nil
-		}
-		textSent = true
-		return a.connection().SessionUpdate(ctx, acp.SessionNotification{SessionId: req.SessionId, Update: acp.UpdateAgentMessageText(event.Text)})
+		// Answer text, thoughts and tool calls are the front end's (acpFrontend.Event).
+		return nil
 	}
 	result, runErr := hostTurn.Run(personal.RunRequest{SessionID: string(req.SessionId), Prompt: prompt, Images: images,
 		PreInjected: deliverySteers(queued.Batch), Hops: queued.Input.Hops}, emit)
@@ -544,7 +562,7 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 	if err := errors.Join(runErr, closeErr); err != nil {
 		return acp.PromptResponse{}, promptError(err)
 	}
-	if !textSent && result.Output != "" {
+	if (fe == nil || !fe.answerSent()) && result.Output != "" {
 		if err := a.connection().SessionUpdate(ctx, acp.SessionNotification{SessionId: req.SessionId, Update: acp.UpdateAgentMessageText(result.Output)}); err != nil {
 			return acp.PromptResponse{}, err
 		}

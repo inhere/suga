@@ -12,7 +12,9 @@ import (
 	"github.com/coder/acp-go-sdk"
 	"github.com/inhere/suga/internal/diffview"
 	"github.com/inhere/suga/internal/i18n"
+	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/pkg/agentcore"
+	"github.com/inhere/suga/pkg/agentcore/redact"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 	"github.com/inhere/suga/pkg/agentcore/tools/mcp"
 	"github.com/inhere/suga/pkg/agentcore/tools/native"
@@ -94,7 +96,7 @@ type deniedError struct{ cause error }
 func (e *deniedError) Error() string   { return e.cause.Error() }
 func (e *deniedError) Unwrap() []error { return []error{tools.ErrDenied, e.cause} }
 
-// callState tracks one tool call between BeforeTool, Decide and AfterTool.
+// callState tracks one tool call between BeforeTool, Decide and finish.
 type callState int
 
 const (
@@ -114,8 +116,10 @@ type pendingCall struct {
 	rawInput  any
 }
 
-// permissionHook is the per-prompt ACP turn gate. As an agentcore.Hook it sends
-// the tool_call notifications (pending, in_progress, completed/failed); as a
+// permissionHook is the per-prompt ACP turn gate. As an agentcore.Hook it
+// prepares the tool_call (BeforeTool); the notifications themselves (pending,
+// then completed/failed with the result) go out through the front end's event
+// output (announce, finish), in_progress and a refusal's failed from Decide; as a
 // tools.Approver (Decide) it is the approval layer's policy: read_only
 // refusals and RequestPermission for MCP/write tools.
 type permissionHook struct {
@@ -173,9 +177,13 @@ func (h *permissionHook) WorkerPolicy() tools.WorkerPolicy {
 // The change itself is built by internal/diffview, which chat shows too.
 const maxDiffBytes = diffview.MaxBytes
 
-// BeforeTool announces the call (status pending, with locations and diff). The
-// permission decision happens later in Decide, inside the approval layer.
-func (h *permissionHook) BeforeTool(ctx context.Context, event *agentcore.ToolEvent, _ *agentcore.Control) error {
+// BeforeTool prepares the call for the notification and the permission request
+// (kind, locations, diff, rawInput; the call id when the model gave none). The
+// tool_call notification itself is sent from the front end's event output
+// (acpFrontend.Event -> announce), right after this hook, so it still comes
+// before the permission request Decide makes. The permission decision happens
+// later in Decide, inside the approval layer.
+func (h *permissionHook) BeforeTool(_ context.Context, event *agentcore.ToolEvent, _ *agentcore.Control) error {
 	if event == nil || event.Call == nil || h.conn == nil {
 		return ErrPermissionDenied
 	}
@@ -194,11 +202,27 @@ func (h *permissionHook) BeforeTool(ctx context.Context, event *agentcore.ToolEv
 	}
 	h.calls[id] = &pendingCall{kind: kind, readTool: readTool, locations: locations, content: content, rawInput: toolRawInput(call.Arguments)}
 	h.mu.Unlock()
-	// The diff is sent in the initial tool_call and once more in the permission
-	// request (so the approver sees it); later status updates carry status only.
+	return nil
+}
+
+// announce sends the tool_call notification (status pending, with locations and
+// diff) for a "tool_call" run event, from what BeforeTool prepared. The diff is
+// sent in the initial tool_call and once more in the permission request (so the
+// approver sees it); later status updates carry status only.
+func (h *permissionHook) announce(ctx context.Context, ev personal.Event) error {
+	if h.conn == nil {
+		return nil
+	}
+	id := acp.ToolCallId(ev.CallID)
+	h.mu.Lock()
+	pending := h.calls[id]
+	h.mu.Unlock()
+	if pending == nil {
+		return nil
+	}
 	if err := h.conn.SessionUpdate(ctx, acp.SessionNotification{
 		SessionId: h.sessionID,
-		Update:    acp.StartToolCall(id, callTitle(*call), acp.WithStartKind(kind), acp.WithStartStatus(acp.ToolCallStatusPending), acp.WithStartLocations(locations), acp.WithStartContent(content), acp.WithStartRawInput(toolRawInput(call.Arguments))),
+		Update:    acp.StartToolCall(id, callTitle(agentcore.ToolCall{Name: ev.ToolName, Arguments: ev.ToolArgs}), acp.WithStartKind(pending.kind), acp.WithStartStatus(acp.ToolCallStatusPending), acp.WithStartLocations(pending.locations), acp.WithStartContent(pending.content), acp.WithStartRawInput(pending.rawInput)),
 	}); err != nil {
 		return fmt.Errorf("send tool update: %w", err)
 	}
@@ -373,34 +397,58 @@ func (h *permissionHook) deny(ctx context.Context, id acp.ToolCallId, pending *p
 	return &deniedError{cause: cause}
 }
 
-// AfterTool closes the call: completed when it ran, nothing more when it was
-// refused (failed was already sent), failed when it never reached approval
-// (unknown tool, or an unloaded deferred tool answered by visibility).
-func (h *permissionHook) AfterTool(ctx context.Context, event *agentcore.ToolEvent, _ *agentcore.Control) error {
-	if event == nil || event.Call == nil || h.conn == nil {
+// finish closes the call for a "tool_result" run event: completed when it ran,
+// nothing more when it was refused (failed was already sent), failed when it
+// never reached approval (unknown tool, or an unloaded deferred tool answered by
+// visibility). The result text rides on the closing update as content (redacted
+// and cut like rawInput strings).
+func (h *permissionHook) finish(ctx context.Context, ev personal.Event) error {
+	if h.conn == nil {
 		return nil
 	}
-	id := acp.ToolCallId(event.Call.CallID)
+	id := acp.ToolCallId(ev.CallID)
 	h.mu.Lock()
 	pending := h.calls[id]
 	delete(h.calls, id)
 	h.mu.Unlock()
 	switch {
 	case pending == nil || pending.state == callInProgress:
-		return h.toolStatus(ctx, id, acp.ToolCallStatusCompleted)
+		return h.toolStatus(ctx, id, acp.ToolCallStatusCompleted, resultContent(ev.Text)...)
 	case pending.state == callDenied:
 		return nil
 	default:
-		return h.toolStatus(ctx, id, acp.ToolCallStatusFailed)
+		return h.toolStatus(ctx, id, acp.ToolCallStatusFailed, resultContent(ev.Text)...)
 	}
 }
 
-// toolStatus sends a status-only tool_call_update; all other fields are optional
-// in ACP and were already delivered by the initial tool_call.
-func (h *permissionHook) toolStatus(ctx context.Context, id acp.ToolCallId, status acp.ToolCallStatus) error {
+// maxToolResultRunes bounds the result content of a tool_call_update (in runes).
+const maxToolResultRunes = 8000
+
+// resultContent is the content of a tool result for the client: the text with
+// secrets masked by the same redact.Secrets the trace uses, cut at
+// maxToolResultRunes; none for an empty result.
+func resultContent(text string) []acp.ToolCallContent {
+	if text == "" {
+		return nil
+	}
+	text = redact.Secrets(text)
+	if r := []rune(text); len(r) > maxToolResultRunes {
+		text = string(r[:maxToolResultRunes]) + "…[truncated]"
+	}
+	return []acp.ToolCallContent{acp.ToolContent(acp.TextBlock(text))}
+}
+
+// toolStatus sends a tool_call_update with a status (and, for a closing update,
+// the result content); all other fields are optional in ACP and were already
+// delivered by the initial tool_call.
+func (h *permissionHook) toolStatus(ctx context.Context, id acp.ToolCallId, status acp.ToolCallStatus, content ...acp.ToolCallContent) error {
+	opts := []acp.ToolCallUpdateOpt{acp.WithUpdateStatus(status)}
+	if len(content) > 0 {
+		opts = append(opts, acp.WithUpdateContent(content))
+	}
 	return h.conn.SessionUpdate(ctx, acp.SessionNotification{
 		SessionId: h.sessionID,
-		Update:    acp.UpdateToolCall(id, acp.WithUpdateStatus(status)),
+		Update:    acp.UpdateToolCall(id, opts...),
 	})
 }
 
