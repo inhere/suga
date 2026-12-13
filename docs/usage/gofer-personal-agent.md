@@ -49,7 +49,7 @@ Suga 创建会话时从外层到内层读取项目规则，每一级只读一个
 
 ## 本机 chat 会话送话
 
-`suga chat` 会在 `SUGA_HOME/run` 登记当前进程并监听仅本机用户可访问的 socket，同时给会话取一个短名称 `<工作目录名>-<三位随机后缀>`（目录名转小写、只留 `[a-z0-9-]`、截到 20 字符，如 `suga-k7m`）：横幅、`/session`、退出摘要（在续接命令前）、`suga ps`（含 `--json` 的 `name` 字段）都会显示。名称在首次登记时写入会话元数据（`short_name`），`--resume` / `--session-id` 续接沿用；若该名称当前被另一个活着的会话进程占用，本进程临时另取一个并在终端说明，存储的名称不变。可用 `suga ps --json` 查看活跃会话，用 `suga send --session <会话 ID|ID 前缀|短名称> <文本>` 或 `suga send --session <会话 ID|ID 前缀|短名称> --text <文本>` 送话：匹配顺序是完整 ID > 短名称（忽略大小写）> ID 前缀，多个位置参数用单个空格拼接，两种文本写法不能同时给出（同时给出时报错并以退出码 1 结束，不发送）；都不给时从 stdin 读取（上限 1 MiB）。文本以 `-` 开头时用 `--` 分隔，例如 `suga send --session suga-k7m -- -hello`。没有匹配进程时退出码为 3，多个匹配项为 2，stdin 超限为 4，成功送达或排队为 0，其他错误为 1。加 `--wait` 时，排队的消息要等到真正开始一轮才返回 0；若 chat 在此之前退出，消息被丢弃并返回 3。不加时排队即返回，chat 退出时会在其终端提示丢弃的条数。`run` 与 ACP 不登记会话 socket，因此不会生成短名称。同一会话同时只允许一个存活的 chat 进程：`suga chat --resume <id>`（含会话选择器与指向已有会话的 `--session-id`）发现另一个存活进程已登记同一会话时会拒绝，并显示对方的 pid、短名称、启动时间与 cwd，提示切到那个窗口或先关掉它；加 `--takeover` 则经对方的会话 socket 请它优雅退出（对方打印“会话已被 pid N 接管”），确认其登记消失后在本进程继续；对方正在跑回合时拒绝接管（结束一个回合会丢掉进行中的工作，由人决定等待或在那边按 Esc），旧版本不支持被请求退出时也报错，不会按 pid 强杀。`run` 与 ACP 不登记进程，不受此限制。选择器匹配多个进程（退出码 2）时，报错列出每个候选的 pid、短名称、启动时间与 cwd，不会替你挑一个。
+`suga chat` 会在 `SUGA_HOME/run` 登记当前进程并监听仅本机用户可访问的 socket，同时给会话取一个短名称 `<工作目录名>-<三位随机后缀>`（目录名转小写、只留 `[a-z0-9-]`、截到 20 字符，如 `suga-k7m`）：横幅、`/session`、退出摘要（在续接命令前）、`suga ps`（含 `--json` 的 `name` 字段）都会显示。名称在首次登记时写入会话元数据（`short_name`），`--resume` / `--session-id` 续接沿用；若该名称当前被另一个活着的会话进程占用，本进程临时另取一个并在终端说明，存储的名称不变。可用 `suga ps --json` 查看活跃会话，用 `suga send --session <会话 ID|ID 前缀|短名称> <文本>` 或 `suga send --session <会话 ID|ID 前缀|短名称> --text <文本>` 送话：匹配顺序是完整 ID > 短名称（忽略大小写）> ID 前缀，多个位置参数用单个空格拼接，两种文本写法不能同时给出（同时给出时报错并以退出码 1 结束，不发送）；都不给时从 stdin 读取（上限 1 MiB）。文本以 `-` 开头时用 `--` 分隔，例如 `suga send --session suga-k7m -- -hello`。没有匹配进程时退出码为 3，多个匹配项为 2，stdin 超限为 4，成功送达或排队为 0，其他错误为 1。加 `--wait` 时，排队的消息要等到真正开始一轮才返回 0；若 chat 在此之前退出，消息被丢弃并返回 3。不加时排队即返回，chat 退出时会在其终端提示丢弃的条数。`run` 不登记会话 socket，因此不会生成短名称；ACP 会话的登记见下文“ACP 会话的登记、投递与持锁”。同一会话同时只允许一个存活的 chat 进程：`suga chat --resume <id>`（含会话选择器与指向已有会话的 `--session-id`）发现另一个存活进程已登记同一会话时会拒绝，并显示对方的 pid、短名称、启动时间与 cwd，提示切到那个窗口或先关掉它；加 `--takeover` 则经对方的会话 socket 请它优雅退出（对方打印“会话已被 pid N 接管”），确认其登记消失后在本进程继续；对方正在跑回合时拒绝接管（结束一个回合会丢掉进行中的工作，由人决定等待或在那边按 Esc），旧版本不支持被请求退出时也报错，不会按 pid 强杀。`run` 不登记进程，不受此限制；ACP 会话同样受此限制（见下文）。选择器匹配多个进程（退出码 2）时，报错列出每个候选的 pid、短名称、启动时间与 cwd，不会替你挑一个。
 
 `suga send --session <会话 ID|ID 前缀|短名称> --image <路径> 看看这张` 向运行中的会话投递图片（`--image` 可重复，最多 16 张）：发送端先用 `run --image` 同一套规则读取、校验、缩放（相对路径按**发送端**的工作目录解析），把图片写入**目标会话**的 `sessions/<sid>/images/`（内容寻址，同一张图不重写），请求里只带 `{ref, sha256, media_type, width, height}` 引用；接收端逐张校验文件存在且 sha256 一致，任一不符就整条拒绝（响应 `image_rejected`），通过的图片作为只带引用的图片部件随这条消息走：不带 `--steer` 时进下一回合的用户消息，`--steer` 时进当前回合。新旧版本混跑时不会静默丢图：进程记录新增能力声明 `features`（本版本写 `["images"]`），目标记录里没有 `images` 时发送端直接报错退出（退出码 5，错误里写明会话与 PID，并提示“请在新版本里重新打开该会话”），**连文字也不投递**。当前模型不支持看图时按第一期规则降级为文字说明，响应里带 `warning`，发送端打到 stderr、退出码仍为 0。不带 `--image` 时请求与旧版本逐字节一致。
 
@@ -57,7 +57,7 @@ Suga 创建会话时从外层到内层读取项目规则，每一级只读一个
 
 `--steer --wait` 的完成点：插话被某次模型请求带上（`steer_delivered`）→ 返回 0；没被取到而该回合正常结束、插话作为紧接着的下一回合运行 → 该回合开始时返回 0；没被取到而回合被取消或失败（插话退回输入行、不自动运行）→ 返回 3（响应 `discarded`）。若插话已送达、之后该回合才被取消，`--wait` 已经返回 0，之后的退回只记 trace（`steer_returned`，已知限制）。插话与普通投递同权限，文本永远不被当作命令（chat 按来源判定），旧客户端不带 `mode` 字段时行为不变（follow-up）。
 
-Gofer agent 可配置 `deliver_command: [send, --session, "{{session_id}}"]` 和 `deliver_stdin: true`，由 Gofer 在会话所在 worker 上调用 Suga；若要让投递插进正在进行的回合（gofer 的“插话”），在 `deliver_command` 里加上 `--steer`（再加 `--wait` 时，退出码 3 表示插话未送达、已退回）。Suga chat 忙时最多排队 8 条；空闲时送入下一轮。`send` 的 `--source <label>`（默认 `cli`）决定 chat 中的显示前缀 `[来自 <label>] `；文本首行已带 `[...] ` 标签时原样保留。送话作为注入输入记录。`UserPromptSubmit` 事件对这类输入（含 Stop block 注入的回复和 `[gofer job 完成]` 通知）带 `"injected": true`；终端手敲的输入不带该字段，其它事件也不带。`run` 和 ACP 续接同一会话时使用会话锁，避免与仍运行的 chat 同时写入；chat 退出后进程登记、socket 和锁会清理。
+Gofer agent 可配置 `deliver_command: [send, --session, "{{session_id}}"]` 和 `deliver_stdin: true`，由 Gofer 在会话所在 worker 上调用 Suga；若要让投递插进正在进行的回合（gofer 的“插话”），在 `deliver_command` 里加上 `--steer`（再加 `--wait` 时，退出码 3 表示插话未送达、已退回）。Suga chat 忙时最多排队 8 条；空闲时送入下一轮。`send` 的 `--source <label>`（默认 `cli`）决定 chat 中的显示前缀 `[来自 <label>] `；文本首行已带 `[...] ` 标签时原样保留。送话作为注入输入记录。`UserPromptSubmit` 事件对这类输入（含 Stop block 注入的回复和 `[gofer job 完成]` 通知）带 `"injected": true`；终端手敲的输入不带该字段，其它事件也不带。`run` 续接同一会话时按回合取会话锁，避免与仍运行的 chat 或 ACP 会话同时写入；chat 退出、ACP 会话关闭或连接断开后，进程登记、socket 和锁会清理。
 
 `interactive_args: [chat]` 允许 Gofer 在原进程退出后以交互终端启动 `suga chat --resume`；`session_resume_interactive` 给出续接参数。本机会话 socket `SUGA_HOME/run/<pid>.sock` 有路径长度上限：Windows 100 个 UTF-16 code units，Linux 107 字节，macOS 等 103 字节。超长时 chat 照常运行，但打印一行提示且不注册会话进程，该会话收不到 `suga send` 与 Gofer 投递；需要投递时把 `SUGA_HOME` 配置得更短。
 
@@ -379,7 +379,17 @@ ACP 每个 prompt 都重新加载 agent 定义（`<cwd>/.suga/agents/*.md` 与 `
 
 ACP 的 `tool_call` 通知与 `session/request_permission` 的 `toolCall` 带标准字段 `rawInput`（工具调用参数，如 `shell_exec` 的 `command`、`cwd`），先经与 trace 相同的脱敏（凭据样式的值与凭据样式的键对应的值显示为 `[REDACTED]`），每个字符串值最多 2000 个字符，审批卡可据此显示待批准的命令；后续状态更新不重复带它。
 
-### 工具拒绝语义
+### ACP 会话的登记、投递与持锁
+
+ACP 会话（`session/new`、`session/load`、`session/resume`）与 chat 走同一套宿主核心（`internal/host`）：
+
+- **登记与持锁**：打开即在 `SUGA_HOME/run` 登记（`suga ps` 可见，Kind 为 `acp`；同一 ACP 进程托管多个会话时各占一个登记槽），并持有会话锁直到 `session/close`、连接断开或被接管。登记失败时会话照常可用、只是不可投递，并写 Warn。
+- **唯一性**：会话已在另一个存活进程（chat 或别的 ACP 进程）或同进程另一连接里打开时，load/resume 返回错误（文案与 chat 的拒绝一致），且不回放历史；同一连接重复 load/resume 返回同一会话。会话空闲时接受 `suga chat --resume <id> --takeover` 的接管（之后的 prompt 返回“会话已被 pid N 接管”），回合进行中拒绝接管。
+- **投递**：`suga send --session <id> …` 对 ACP 会话不再报“不在线”。会话空闲时消息排队（响应 `queued`），并入下一个 prompt 的回合（多条合并，最多 10 条）；`--wait` 在被取走时返回，`--wait-processed` 在该回合结束时返回 processed 或 failed；会话关闭时仍在排队的消息按 discarded 结算（退出码 3）。达到 `tools.session_message.max_hops` 的会话消息保持 held，ACP prompt 不释放它们。回合进行中 `send --steer` 插入当前回合。
+- **数据维护**：ACP 会话开着时它登记在册，`suga data gc --vacuum` 与 spill 压缩这类维护窗口在有任何登记时整体拒绝（与 chat 开着时一样）；按年龄或保留期删除会话时跳过登记中的会话。
+- **出站内容**：`tool_call` 先于 `session/request_permission` 发出；工具结束的 `tool_call_update`（completed/failed）带结果文本 content（与 trace 相同脱敏，最多 8000 字符；被拒绝的调用不带）；`agent_message_chunk` 与 `agent_thought_chunk`（模型思考增量）带 `messageId`（同一次模型请求相同，下一次不同）；非 prompt 来源的回合输入发 `user_message_chunk`；宿主通知在客户端声明 `session.notices` 时发 `notice`，否则发 `agent_thought_chunk`。`tool_call` 的 kind、title、locations、rawInput 等字段与之前一致。
+- **审批**：审批问题按选项类别映射为 ACP 权限选项（allow_once / allow_always / reject_once / reject_always；范围类选项映射为 allow_once），客户端取消视为取消该次调用；危险删除、回收站溢出与外部来源守卫在 ACP 中仍直接拒绝，不询问客户端。
+
 
 审批在工具注册表的包装层完成（从外到内：observe → visibility → approval → 工具），CLI 与 ACP 共用同一套语义：
 

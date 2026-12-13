@@ -4,9 +4,23 @@
 
 ## [未发布]
 
-宿主核心抽取波次 A、B（suga-5ih1，计划 `docs/plans/2026-12-12-session-host-core-plan.md`）：内部重构，终端 chat 行为不变。
+宿主核心抽取（suga-5ih1，计划 `docs/plans/2026-12-12-session-host-core-plan.md`）：chat、ACP、run 共用宿主核心 `internal/host`；终端 chat 行为不变，ACP 会话获得登记、投递与持锁。
 
-### 变更
+### 变更（ACP，用法见 `docs/usage/gofer-personal-agent.md` 的“ACP 会话的登记、投递与持锁”）
+
+- ACP 会话打开即登记（`suga ps` 可见，Kind `acp`，同一进程多个会话各占一个登记槽）并持有会话锁直到关闭、断开或被接管；会话已在别处打开时 load/resume 报错且不回放；空闲时可被 `--takeover` 接管，回合中拒绝。
+- `suga send` 对 ACP 会话从“不在线”变为排队到下一个 prompt（`--wait`/`--wait-processed` 回执、关闭时 discarded 结算、held 不释放）；回合中 `--steer` 插入当前回合。
+- ACP 会话开着时 `suga data gc --vacuum` 与 spill 压缩这类维护窗口被拒绝（有任何登记即整体拒绝，与 chat 开着时一致）。
+- ACP 新增出站内容：工具结束更新带结果文本 content；消息与思考增量带 `messageId`；思考增量发 `agent_thought_chunk`；非 prompt 来源的回合输入发 `user_message_chunk`；宿主通知按客户端能力发 `notice` 或 `agent_thought_chunk`；`tool_call` 先于权限请求发出，其字段不变。
+- ACP 审批选项按类别映射（allow_once / allow_always / reject_once / reject_always），客户端取消按取消处理。
+- `suga run` 的会话打开改经宿主核心，行为不变。
+
+### 修复
+
+- Windows：进程登记文件被并发读取时删除失败，最多短暂重试 10 次，避免持续运行的进程（如托管多个会话的 ACP 服务）留下 PID 存活的残留登记。
+- 模型输出事件的 `MessageID` 按模型请求计数：只思考后调用工具的请求不发 message_stop，下一次请求原先会沿用其 ID。
+
+### 变更（内部）
 
 - 公开包 `pkg/agentcore/tools`：`Question` 新增 `ID`、`CallID`、`Kind`、`Options`（`QuestionKind`、`OptionCategory`、`Option`），各审批出处按本次调用填写类别与可选回答，终端提问不变；`ErrAskCancelled` 从 `internal/chat` 移到 `tools`（仍包装 `context.Canceled`），`internal/wiring` 与 `pkg/sugasdk` 不再依赖 `internal/chat`。
 - 进程登记支持一个进程登记多个会话（槽）：槽 0 沿用 `<pid>.json`/`<pid>.sock`，槽 n≥1 为 `<pid>.<n>.json`；记录新增可选字段 `slot`。chat 仍只用槽 0。续开检查、短名占用、会话消息的“自己”改按会话与槽判断；后台子 agent 经父会话链识别所属会话。
