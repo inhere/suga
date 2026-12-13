@@ -13,7 +13,6 @@ import (
 
 	sugahooks "github.com/inhere/suga/internal/hooks"
 	"github.com/inhere/suga/internal/personal"
-	personalprocess "github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/redact"
 	"github.com/inhere/suga/pkg/agentcore/tasks"
@@ -508,7 +507,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 		// input line and does not run it (design D4): ending the turn is meant to
 		// stop the agent, and the person decides what happens next. A `send --steer
 		// --wait` sender learns its message is discarded (design "--wait" 完成点).
-		s.sess.SettleSendSteers(steerIDs(backs), personalprocess.ErrDiscarded)
+		s.sess.SettleSendSteers(steerIDs(backs), host.ErrDiscarded)
 		s.putSteersBack(backs)
 		return nil, nil
 	}
