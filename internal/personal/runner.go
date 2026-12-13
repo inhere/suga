@@ -268,10 +268,13 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (RunResult, error) {
 		return r.finish(ctx, model, result, turnStart, usage, nil, err, req.Emit)
 	}
 
-	// modelCall numbers this turn's model calls from 1; a call's text_delta,
-	// reasoning_delta and message_stop events share MessageID <turnID>-<n>, and
-	// the message_stop closes the call (a retry streams the same message again).
-	modelCall := 1
+	// calls numbers this turn's model calls from 1 (modelCallHook counts each
+	// request before it is sent); a call's text_delta, reasoning_delta and
+	// message_stop events share MessageID <turnID>-<n>. Counting requests rather
+	// than message_stop events matters: a provider sends no message_stop for a
+	// call that only thought and then asked for a tool, and the next call must
+	// still get a new ID. A retry stays inside one request, so it keeps the ID.
+	calls := &modelCallHook{}
 	stream := func(ctx context.Context, update agentcore.StreamEvent) error {
 		ev := Event{
 			Kind:      string(update.Kind),
@@ -283,10 +286,7 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (RunResult, error) {
 		}
 		switch update.Kind {
 		case agentcore.StreamEventTextDelta, agentcore.StreamEventReasoningDelta, agentcore.StreamEventMessageStop:
-			ev.MessageID = fmt.Sprintf("%s-%d", result.TurnID, modelCall)
-			if update.Kind == agentcore.StreamEventMessageStop {
-				modelCall++
-			}
+			ev.MessageID = fmt.Sprintf("%s-%d", result.TurnID, calls.current())
 		}
 		return emit(ctx, req.Emit, ev)
 	}
@@ -331,6 +331,8 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (RunResult, error) {
 	contextBuilder.notices = notices
 	ctx = withTurnNotices(ctx, notices)
 	runtimeHooks := r.turnHooks(usage, meter, denials, req.Emit, result, req.Prompt)
+	// The model request counter of this turn's MessageIDs (see calls above).
+	runtimeHooks = append(runtimeHooks, calls)
 	runtime := agentcore.New(agentcore.Config{
 		Provider:        r.cfg.Provider,
 		Storage:         storage,
