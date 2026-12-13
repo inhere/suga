@@ -8,6 +8,7 @@ import (
 	"time"
 
 	sugahooks "github.com/inhere/suga/internal/hooks"
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/pkg/agentcore"
 	agentcoreapi "github.com/inhere/suga/pkg/agentcore/api"
@@ -25,7 +26,7 @@ import (
 // the new ones.
 type toolGate struct {
 	gate     sugahooks.ToolGate
-	recorder eventRecorder
+	recorder host.EventRecorder
 	// cwd is the directory the hook command runs for (Event.CWD).
 	cwd string
 	// translator renders the model-facing refusal (i18n phase 1b); nil is the
@@ -33,7 +34,7 @@ type toolGate struct {
 	translator i18n.Translator
 }
 
-func newToolGate(gate sugahooks.ToolGate, recorder eventRecorder, translator i18n.Translator) *toolGate {
+func newToolGate(gate sugahooks.ToolGate, recorder host.EventRecorder, translator i18n.Translator) *toolGate {
 	cwd, _ := os.Getwd()
 	return &toolGate{gate: gate, recorder: recorder, cwd: cwd, translator: translator}
 }
@@ -61,7 +62,7 @@ func (g *toolGate) Rewrite(ctx context.Context, call agentcore.ToolCall, _ agent
 		extra["entry"] = response.Runs[0].Entry
 		extra["program"] = response.Runs[0].Program
 	}
-	recordHookRun(g.recorder, event, sugahooks.Result{Response: response, Err: err}, time.Since(start), extra)
+	host.RecordHookRun(g.recorder, event, sugahooks.Result{Response: response, Err: err}, time.Since(start), extra)
 	if err != nil {
 		return call, tools.Denied(fmt.Sprintf(trOf(g.translator).T(modelHookPreToolError), call.Name, err))
 	}

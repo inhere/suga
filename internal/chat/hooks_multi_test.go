@@ -11,11 +11,9 @@ import (
 
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
-	appconfig "github.com/inhere/suga/internal/config"
 	sugahooks "github.com/inhere/suga/internal/hooks"
 	"github.com/inhere/suga/pkg/agentcore"
 	agentcoreapi "github.com/inhere/suga/pkg/agentcore/api"
-	"github.com/inhere/suga/pkg/agentcore/tasks"
 )
 
 // multiHookEvent is the part of the event JSON the fake hook command reads.
@@ -187,12 +185,6 @@ func newMultiHookClient(t *testing.T, prepare func(), compat *multiHookSpec, ent
 	return client, logPath
 }
 
-// recordInto is recordHooks with a test sink instead of the personal runner, so
-// a case can read the hook events of the trace.
-func recordInto(inner sugahooks.Client, sink eventRecorder) *recordingHooks {
-	return &recordingHooks{Client: inner, runner: sink}
-}
-
 // multiHookLogLines returns the lines the fake hook commands wrote so far; a
 // missing log means nothing has run yet.
 func multiHookLogLines(t *testing.T, path string) []string {
@@ -219,20 +211,6 @@ func multiHookLogHas(t *testing.T, path, line string) bool {
 	return false
 }
 
-// multiHookStarted returns the labels of the entries whose "<event> start" line
-// is in the log, in log order.
-func multiHookStarted(t *testing.T, path, eventName string) []string {
-	t.Helper()
-	suffix := " " + eventName + " start"
-	labels := make([]string, 0, len(multiHookLogLines(t, path)))
-	for _, line := range multiHookLogLines(t, path) {
-		if strings.HasSuffix(line, suffix) {
-			labels = append(labels, strings.TrimSuffix(line, suffix))
-		}
-	}
-	return labels
-}
-
 // waitMultiHookLine waits (10s) until the log holds the line, the deterministic
 // "the entry is running now" point every case uses instead of a fixed sleep.
 func waitMultiHookLine(t *testing.T, path, line string) {
@@ -245,54 +223,9 @@ func waitMultiHookLine(t *testing.T, path, line string) {
 	t.Fatalf("the hook log never got %q, it holds %v", line, multiHookLogLines(t, path))
 }
 
-// waitMultiHookEvents waits (10s) until the sink holds at least count events.
-func waitMultiHookEvents(t *testing.T, sink *eventSink, count int) {
-	t.Helper()
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-		if len(sink.all()) >= count {
-			return
-		}
-	}
-	t.Fatalf("the trace holds %d hook events, want %d", len(sink.all()), count)
-}
-
-// waitRecordedResult waits (10s) until the forwarding goroutine of the recording
-// wrapper took the pipeline result, which is what makes Interrupt see a finished
-// Stop.
-func waitRecordedResult(t *testing.T, w *recordingWait) {
-	t.Helper()
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-		if len(w.out) == 1 {
-			return
-		}
-	}
-	t.Fatal("the recording wrapper never took the result of the Stop wait")
-}
-
-// TestMultiHookTrace covers HF14: every hook entry run is a hook event of its own,
-// named with the entry and program that ran, and an Interrupt leaves no event.
-func TestMultiHookTrace(t *testing.T) {
-	t.Run("a compatible command names entry 0 and its program, a failure still shows ok", func(t *testing.T) {
-		client, _ := newMultiHookClient(t, nil, &multiHookSpec{label: "c0", mode: "fail"})
-		sink := &eventSink{}
-		h := recordInto(client, sink)
-
-		// Call swallows the command error (as before), so a failing SessionStart
-		// stays an ok event that still names its run.
-		h.Call(testCtx(t), sugahooks.Event{Name: "SessionStart", SessionID: "s1"})
-		h.Call(testCtx(t), sugahooks.Event{Name: "UserPromptSubmit", SessionID: "s1"})
-
-		events := sink.all()
-		assert.Require(t, assert.Len(t, events, 2))
-		assert.Eq(t, "SessionStart", events[0].Name)
-		assert.Eq(t, "UserPromptSubmit", events[1].Name)
-		for _, event := range events {
-			assert.Eq(t, "ok", event.Status)
-			assert.Eq(t, 0, event.Attrs["entry"])
-			assert.Eq(t, filepath.Base(os.Args[0]), event.Attrs["program"])
-		}
-	})
-
+// TestMultiHookGateTrace: a PreToolUse entry that fails is recorded under its
+// entry number by the tool gate (HF14).
+func TestMultiHookGateTrace(t *testing.T) {
 	t.Run("a failing PreToolUse entry names entry 0 and stays an error", func(t *testing.T) {
 		client, _ := newMultiHookClient(t, func() {
 			assert.Require(t, assert.NoErr(t, gkconfig.Set("hooks.pre_tool_use.tools", []string{"shell_*"})))
@@ -310,186 +243,5 @@ func TestMultiHookTrace(t *testing.T) {
 		assert.Eq(t, "error", events[0].Status)
 		assert.Eq(t, 0, events[0].Attrs["entry"])
 		assert.Eq(t, filepath.Base(os.Args[0]), events[0].Attrs["program"])
-	})
-
-	t.Run("two entries record two Stop events", func(t *testing.T) {
-		client, logPath := newMultiHookClient(t, nil, nil,
-			multiHookSpec{label: "A", mode: "silent"}, multiHookSpec{label: "B", mode: "silent"})
-		sink := &eventSink{}
-		h := recordInto(client, sink)
-
-		result := <-h.StartStop(testCtx(t), sugahooks.Event{Name: "Stop", SessionID: "s1"}).Done()
-		assert.Eq(t, "", result.Response.Decision)
-		assert.Eq(t, []string{"A", "B"}, multiHookStarted(t, logPath, "Stop"))
-
-		events := sink.all()
-		assert.Require(t, assert.Len(t, events, 2))
-		assert.Eq(t, "Stop", events[0].Name)
-		assert.Eq(t, 1, events[0].Attrs["entry"])
-		assert.Eq(t, 2, events[1].Attrs["entry"])
-		assert.Eq(t, filepath.Base(os.Args[0]), events[0].Attrs["program"])
-	})
-
-	t.Run("an interrupt records no hook event of its own", func(t *testing.T) {
-		client, logPath := newMultiHookClient(t, nil, nil,
-			multiHookSpec{label: "W", mode: "wait", timeoutMS: 30000})
-		sink := &eventSink{}
-		h := recordInto(client, sink)
-
-		w := h.StartStop(testCtx(t), sugahooks.Event{Name: "Stop", SessionID: "s1"})
-		waitMultiHookLine(t, logPath, "W Stop start")
-		w.Interrupt(testCtx(t))
-
-		waitMultiHookEvents(t, sink, 1)
-		events := sink.all()
-		assert.Require(t, assert.Len(t, events, 1))
-		assert.Eq(t, "Stop", events[0].Name) // the Interrupt event reached no trace
-		assert.Eq(t, 1, events[0].Attrs["entry"])
-	})
-}
-
-// TestMultiHookInterrupt covers HPF1 through the recording wrapper: an interrupt
-// reaches exactly the entry that has to stop and the reply of a finished pipeline
-// reaches its caller once.
-func TestMultiHookInterrupt(t *testing.T) {
-	t.Run("running: the interrupt reaches the waiting entry", func(t *testing.T) {
-		client, logPath := newMultiHookClient(t, nil, nil,
-			multiHookSpec{label: "A", mode: "block"},
-			multiHookSpec{label: "B", mode: "wait", timeoutMS: 30000})
-		h := recordInto(client, &eventSink{})
-
-		w := h.StartStop(testCtx(t), sugahooks.Event{Name: "Stop", SessionID: "s1"})
-		waitMultiHookLine(t, logPath, "B Stop start")
-
-		start := time.Now()
-		reason := w.Interrupt(testCtx(t))
-		// A's block was already received, so it is handed back (the interrupt never
-		// drops a reply); B was killed before it answered.
-		assert.Eq(t, "A-reason", reason)
-		assert.True(t, time.Since(start) < 5*time.Second, "the interrupt returns without hanging")
-		assert.True(t, multiHookLogHas(t, logPath, "B Interrupt start"), "the waiting entry got the interrupt")
-		assert.False(t, multiHookLogHas(t, logPath, "A Interrupt start"), "the entry that already ran got none")
-	})
-
-	t.Run("finished: the reply of a finished pipeline comes back once", func(t *testing.T) {
-		client, logPath := newMultiHookClient(t, nil, nil,
-			multiHookSpec{label: "A", mode: "block"}, multiHookSpec{label: "B", mode: "silent"})
-		sink := &eventSink{}
-		h := recordInto(client, sink)
-
-		w := h.StartStop(testCtx(t), sugahooks.Event{Name: "Stop", SessionID: "s1"})
-		recorded, ok := w.(*recordingWait)
-		assert.Require(t, assert.True(t, ok))
-		waitRecordedResult(t, recorded)
-
-		reason := recorded.Interrupt(testCtx(t))
-		assert.Eq(t, "A-reason", reason)
-		assert.Eq(t, 0, len(recorded.out), "the reply is not handed back a second time")
-		assert.True(t, multiHookLogHas(t, logPath, "B Interrupt start"), "the last entry that ran got the interrupt")
-		assert.False(t, multiHookLogHas(t, logPath, "A Interrupt start"))
-		select {
-		case _, open := <-recorded.Done():
-			assert.False(t, open, "Done is closed after the result was taken")
-		case <-time.After(5 * time.Second):
-			t.Fatal("the forwarding goroutine did not close Done")
-		}
-		// Both runs are in the trace, the interrupt itself is not.
-		assert.Eq(t, 2, len(sink.all()))
-	})
-}
-
-// newMultiHookBackgroundStop builds a background Stop over the fake pipeline and
-// a real task manager with the given limits.
-func newMultiHookBackgroundStop(t *testing.T, client sugahooks.Client, limits tasks.Limits) (*backgroundStop, *tasks.Manager) {
-	t.Helper()
-	dir := t.TempDir()
-	m := tasks.NewManager(tasks.Config{Limits: limits, Output: func(sid, id string) (string, string, error) {
-		return filepath.Join(dir, id+".txt"), "out:" + sid + ":" + id, nil
-	}})
-	t.Cleanup(m.Close)
-	return &backgroundStop{hooks: client, tasks: m, sessionID: "s1"}, m
-}
-
-// TestMultiHookBackgroundStop covers a Stop run as a background task: a block of
-// an entry becomes a notice, and a Stop ended by a newer Stop (HF13), by
-// tasks.max_duration or by Close (HF21) leaves none.
-func TestMultiHookBackgroundStop(t *testing.T) {
-	t.Run("a block of an entry is a notice of the Stop task", func(t *testing.T) {
-		client, logPath := newMultiHookClient(t, nil, nil,
-			multiHookSpec{label: "A", mode: "block", timeoutMS: 30000},
-			multiHookSpec{label: "B", mode: "silent"})
-		b, m := newMultiHookBackgroundStop(t, recordInto(client, &eventSink{}), tasks.Limits{})
-
-		assert.Require(t, assert.NoErr(t, b.start(testCtx(t), sugahooks.Event{Name: "Stop", SessionID: "s1"})))
-		info := waitStatus(t, m, b.current, tasks.Exited)
-		assert.Eq(t, []string{"A", "B"}, multiHookStarted(t, logPath, "Stop"))
-
-		notices := m.TakeNotices("s1")
-		assert.Require(t, assert.Len(t, notices, 1))
-		assert.Eq(t, info.ID, notices[0].ID)
-		assert.Eq(t, "Stop hook asks to continue: A-reason", notices[0].Notice)
-		assert.True(t, b.takeBlocked())
-		assert.False(t, b.takeBlocked())
-	})
-
-	t.Run("HF13: a newer Stop leaves no notice of the killed one", func(t *testing.T) {
-		// A block, B waits: the first Stop ends only by the kill. The waiting
-		// compatible entry is phase two, so it never starts either.
-		client, logPath := newMultiHookClient(t, func() {
-			assert.Require(t, assert.NoErr(t, gkconfig.Set("hooks.stop_background", true)))
-		}, &multiHookSpec{label: "C", mode: "wait", timeoutMS: 30000},
-			multiHookSpec{label: "A", mode: "block", timeoutMS: 30000},
-			multiHookSpec{label: "B", mode: "wait", timeoutMS: 30000})
-		b, m := newMultiHookBackgroundStop(t, recordInto(client, &eventSink{}), tasks.Limits{})
-
-		assert.Require(t, assert.NoErr(t, b.start(testCtx(t), sugahooks.Event{Name: "Stop", SessionID: "s1"})))
-		first := b.current
-		waitMultiHookLine(t, logPath, "B Stop start")
-		assert.Require(t, assert.NoErr(t, b.start(testCtx(t), sugahooks.Event{Name: "Stop", StopHookActive: true, SessionID: "s1"})))
-
-		// Kill waited for the old task before start returned, so its end is final.
-		info, err := m.Get("s1", first)
-		assert.Require(t, assert.NoErr(t, err))
-		assert.Eq(t, tasks.Killed, info.Status)
-		assert.Eq(t, -1, info.ExitCode)
-		assert.NotEq(t, first, b.current)
-		firstNotices := make([]tasks.Info, 0, 1)
-		for _, notice := range m.TakeNotices("s1") {
-			if notice.ID == first {
-				firstNotices = append(firstNotices, notice)
-			}
-		}
-		assert.Empty(t, firstNotices)
-		assert.False(t, b.takeBlocked())
-		assert.False(t, multiHookLogHas(t, logPath, "C Stop start"), "the waiting compatible entry never ran")
-	})
-
-	t.Run("HF21: a Stop ended by tasks.max_duration leaves no notice", func(t *testing.T) {
-		client, _ := newMultiHookClient(t, func() {
-			assert.Require(t, assert.NoErr(t, gkconfig.Set("tasks.max_duration", "200ms")))
-		}, nil,
-			multiHookSpec{label: "A", mode: "block", timeoutMS: 30000},
-			multiHookSpec{label: "B", mode: "wait", timeoutMS: 30000})
-		settings, err := appconfig.ReadTaskSettings()
-		assert.Require(t, assert.NoErr(t, err))
-		b, m := newMultiHookBackgroundStop(t, recordInto(client, &eventSink{}), settings.Limits)
-
-		assert.Require(t, assert.NoErr(t, b.start(testCtx(t), sugahooks.Event{Name: "Stop", SessionID: "s1"})))
-		waitStatus(t, m, b.current, tasks.TimedOut)
-		assert.Empty(t, m.TakeNotices("s1"))
-		assert.False(t, b.takeBlocked())
-	})
-
-	t.Run("HF21: closing the manager leaves no notice", func(t *testing.T) {
-		client, logPath := newMultiHookClient(t, nil, nil,
-			multiHookSpec{label: "A", mode: "block", timeoutMS: 30000},
-			multiHookSpec{label: "B", mode: "wait", timeoutMS: 30000})
-		b, m := newMultiHookBackgroundStop(t, recordInto(client, &eventSink{}), tasks.Limits{})
-
-		assert.Require(t, assert.NoErr(t, b.start(testCtx(t), sugahooks.Event{Name: "Stop", SessionID: "s1"})))
-		waitMultiHookLine(t, logPath, "B Stop start")
-		m.Close()
-		assert.Empty(t, m.TakeNotices("s1"))
-		assert.False(t, b.takeBlocked())
 	})
 }

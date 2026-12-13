@@ -7,7 +7,6 @@ import (
 	"github.com/inhere/suga/internal/host"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -218,25 +217,11 @@ type Options struct {
 	StartFork func(ctx context.Context, task string) (tasks.Info, error)
 }
 
-// markInteractivelyUsed records that this chat continued a session a
-// non-interactive entry point created, which moves that session into the
-// interactive retention class of `suga data gc --retention`. A failure is reported
-// and never fatal: the session is usable either way.
-func markInteractivelyUsed(stderr io.Writer, runner *personal.Runner, sessionID string) {
-	if err := runner.MarkSessionUsedInteractively(context.WithoutCancel(context.Background()), sessionID); err != nil {
-		fmt.Fprintf(stderr, "warning: record interactive use of %s: %v\n", sessionID, err)
-	}
-}
-
 // Run drives the interactive chat REPL on top of runner; hooks may be nil.
 func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Reader, stdout, stderr io.Writer, hooks sugahooks.Client) error {
 	if opts.Translator == nil {
 		opts.Translator = i18n.Fallback()
 	}
-	// A process that takes this session over (session_claim.go) ends the chat by
-	// cancelling this context with a takenOverError cause.
-	ctx, cancelRun := context.WithCancelCause(ctx)
-	defer cancelRun(nil)
 	// chat.colors: the styling of chat's own lines, resolved once for this terminal.
 	// A bad key, style, mode or color stops chat before it prints anything, instead
 	// of leaving the line it meant to paint as it was.
@@ -251,116 +236,89 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 	if gate := sugahooks.GateOf(hooks); gate != nil && opts.SetCallRewriter != nil {
 		opts.SetCallRewriter(newToolGate(gate, runner, opts.Translator))
 	}
-	hooks = recordHooks(hooks, runner)
+	// The terminal front end of the host session: it is built before the screen so
+	// that the notices of Open reach stderr, and bound to the renderer and the input
+	// once they exist.
+	front := &termFrontend{tr: opts.Translator, w: stderr}
 	sessionID := ""
-	// startupTitle is the stored title of a session this chat continues ("" for a
-	// new one, which gets its title from the first message); it names the terminal
-	// title from the start.
-	startupTitle := ""
-	source := "startup"
-	createdAtStartup := false
-	if opts.FromID != "" {
-		model, err := runner.Handoff(ctx, personal.HandoffRequest{SourceID: opts.FromID, NewID: opts.SessionID, Title: "New chat", Origin: runner.SessionOrigin(personal.OriginChat)})
-		if err != nil {
-			return personal.SessionNotFound(err, opts.FromID)
-		}
-		sessionID, createdAtStartup = model.ID, true
-	} else if opts.ResumeID != "" {
-		source = "resume"
-		model, err := runner.LoadSession(ctx, opts.ResumeID)
-		if err != nil {
-			return personal.SessionNotFound(err, opts.ResumeID)
-		}
-		sessionID, startupTitle = model.ID, model.Title
-		markInteractivelyUsed(stderr, runner, model.ID)
-	} else if opts.SessionID != "" {
-		model, err := runner.LoadSession(ctx, opts.SessionID)
-		if err == nil {
-			// Opening an existing session by --session-id continues it: report resume, like claude.
-			sessionID, startupTitle = model.ID, model.Title
-			source = "resume"
-			markInteractivelyUsed(stderr, runner, model.ID)
-		} else if errors.Is(err, personal.ErrSessionNotFound) {
-			model, err = runner.NewSessionFor(ctx, opts.SessionID, "New chat", runner.SessionOrigin(personal.OriginChat))
-			if err != nil {
-				return err
-			}
-			sessionID, createdAtStartup = model.ID, true
-		} else {
-			return err
-		}
-	} else {
-		model, err := runner.NewSessionFor(ctx, "", "New chat", runner.SessionOrigin(personal.OriginChat))
-		if err != nil {
-			return err
-		}
-		sessionID, createdAtStartup = model.ID, true
-	}
-	fmt.Fprintln(stderr, "session id:", sessionID)
-	// Resident context warnings (rules truncated, soft thresholds crossed,
-	// skipped or shadowed skills) are said once per session start. run and ACP
-	// only log them, so this stays off their stdout/ACP output.
-	for _, notice := range opts.ContextNotices {
-		fmt.Fprintln(stderr, notice)
-	}
-	if opts.SetupSession != nil {
-		if err := opts.SetupSession(ctx, sessionID); err != nil {
-			return err
-		}
-	}
 	// Registered first so it runs last, after the terminal is restored: how to
 	// continue this session and what this chat process used.
 	chatStart := time.Now()
 	stats := chatStats{translator: opts.Translator}
-	// sessionName is the short name the session registers under; it is known once
-	// the local session socket is registered, below.
-	var sessionName string
-	defer func() { stats.print(stderr, sessionID, sessionName, time.Since(chatStart)) }()
-	var releaseSessionLock func() error
-	var processServer *personalprocess.Server
+	statsOn := false
+	var sess *host.Session
 	defer func() {
-		if processServer != nil {
-			_ = processServer.Close()
-		}
-		if releaseSessionLock != nil {
-			_ = releaseSessionLock()
+		if statsOn {
+			name := ""
+			if sess != nil {
+				name = sess.Name()
+			}
+			stats.print(stderr, sessionID, name, time.Since(chatStart))
 		}
 	}()
-	// Continuing a session another live chat process has open is refused (or, with
-	// --takeover, that process is asked to leave); the claim lock stays held until
-	// this process has registered, so two simultaneous openers cannot both pass.
-	releaseClaim := func() {}
-	defer func() { releaseClaim() }()
-	if source == "resume" {
-		release, claimErr := claimSession(ctx, runner, sessionID, opts.Takeover, stderr, opts.Translator)
-		if claimErr != nil {
-			return claimErr
-		}
-		releaseClaim = release
+	// render is bound once the screen is built; the task notices of the session reach
+	// it through here.
+	var render *Renderer
+	openMode, openID, fromID := host.OpenNew, "", ""
+	switch {
+	case opts.FromID != "":
+		openMode, openID, fromID = host.OpenFrom, opts.SessionID, opts.FromID
+	case opts.ResumeID != "":
+		openMode, openID = host.OpenResume, opts.ResumeID
+	case opts.SessionID != "":
+		openMode, openID = host.OpenSessionID, opts.SessionID
 	}
-	if sessionID != "" {
-		var lockErr error
-		releaseSessionLock, lockErr = holdSessionLockAfterTakeover(ctx, runner, sessionID, opts.Takeover)
-		if lockErr != nil {
-			return lockErr
-		}
+	sess, err = host.Open(ctx, host.OpenOptions{
+		Runner: runner, Origin: personal.OriginChat, Mode: openMode, SessionID: openID, From: fromID, NewTitle: "New chat",
+		BeforeClaim: func(bctx context.Context, info host.OpenInfo) error {
+			sessionID = info.SessionID
+			fmt.Fprintln(stderr, "session id:", sessionID)
+			// Resident context warnings (rules truncated, soft thresholds crossed,
+			// skipped or shadowed skills) are said once per session start. run and ACP
+			// only log them, so this stays off their stdout/ACP output.
+			for _, notice := range opts.ContextNotices {
+				fmt.Fprintln(stderr, notice)
+			}
+			if opts.SetupSession != nil {
+				if err := opts.SetupSession(bctx, sessionID); err != nil {
+					return err
+				}
+			}
+			chatStart, statsOn = time.Now(), true
+			return nil
+		},
+		Kind: personalprocess.KindChat, Register: true, HoldLock: true, Claim: true,
+		Takeover: opts.Takeover, Interactive: true,
+		Hooks: hooks, StopBackground: opts.StopBackground,
+		Tasks: opts.Tasks, TaskWake: opts.TaskWake,
+		OnTaskNotices: func(infos []tasks.Info) {
+			if render != nil {
+				render.AgentTaskSummaries(infos)
+			}
+		},
+		Idle:     host.IdleOptions{After: opts.IdleAfter, MinRatio: opts.IdleMinRatio, ScheduleOptions: opts.scheduleOptions, Observer: opts.scheduleObserver},
+		Frontend: front,
+	})
+	if err != nil {
+		return claimRefusalOf(err, opts.Translator)
 	}
+	// The host closes the session on the way out (it runs before the usage summary
+	// above is printed): see host.Session.Close for the order of the exit sequence.
+	defer sess.Close(host.CloseExit)
+	// startupTitle is the stored title of a session this chat continues ("" for a
+	// new one, which gets its title from the first message); it names the terminal
+	// title from the start.
+	startupTitle, source, createdAtStartup := sess.Info().StartupTitle, sess.Info().Source, sess.Info().Created
+	// sessionName is the short name the session registered under (the host did it
+	// in Open); "" when registration failed.
+	sessionName := sess.Name()
+	hooks = sess.Hooks()
+	// A process that takes this session over ends the chat by cancelling the session
+	// context with a host.TakenOverError cause.
+	ctx = sess.Context()
 	cwd, _ := os.Getwd()
-	transcriptPath := func(id string) string {
-		// With transcripts disabled no file is written, so do not advertise a path.
-		if id == "" || !appconfig.TranscriptsEnabled() {
-			return ""
-		}
-		home, err := appconfig.ResolveSugaHome()
-		if err != nil {
-			return ""
-		}
-		return filepath.Join(home, "transcripts", id+".jsonl")
-	}
-	baseEvent := func(name string) sugahooks.Event {
-		return sugahooks.Event{Name: name, SessionID: sessionID, CWD: cwd, TranscriptPath: transcriptPath(sessionID)}
-	}
-	inputSource, err := newChatInputSource(ctx, stdin, stdout)
+	baseEvent := sess.BaseEvent
+	inputSource, err := newChatInputSourceWith(ctx, stdin, stdout, sess.Inbox())
 	var pasteMaxLines, pasteMaxChars int
 	if err == nil {
 		pasteMaxLines, err = appconfig.ChatPasteMaxLines()
@@ -393,27 +351,9 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		// hook/task messages must never become personal input history.
 		inputSource.history = inputHistory
 	}
-	var render *Renderer
-	if err == nil && opts.Tasks != nil {
-		var taskPending func() bool
-		if opts.TaskWake != nil {
-			taskPending = func() bool { return opts.Tasks.HasNotices(sessionID) }
-		}
-		inputSource.inbox.SetTasks(opts.TaskWake, func() string {
-			infos := opts.Tasks.TakeNotices(sessionID)
-			if len(infos) == 0 {
-				return ""
-			}
-			if render != nil {
-				render.AgentTaskSummaries(infos)
-			}
-			return personal.TaskNoticeText(infos)
-		}, taskPending)
-	}
 	if err != nil {
 		return err
 	}
-	defer inputSource.Close()
 	// The turn-time input line (chat.steering): a turn then reads it instead of
 	// letting the tty go cooked, so the person can steer or end the turn.
 	inputSource.SetSteering(opts.Steering)
@@ -493,15 +433,28 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 	// The terminal's window/tab title (chat.terminal_title): set below, once the
 	// session's short name and title are known, and given back on the way out.
 	title := newTerminalTitle(opts.terminalTitleWriter(inputSource), stdout, opts.terminalTitleEnabled(color))
-	defer title.Restore()
-	// Background idle consolidation; closed before the input source, so its
-	// last status line still goes through it.
-	idle := newIdleConsolidation(runner, sessionID, opts.IdleAfter, opts.IdleMinRatio, render, opts.scheduleOptions,
-		opts.scheduleObserver)
-	defer idle.Close()
+	// The host owns the background idle consolidation; the notices it shows go
+	// through the front end, which now has a screen.
+	front.bind(render, inputSource)
+	askerBound := false
 	if opts.Asker != nil && inputSource.terminal != nil {
 		opts.Asker.Bind(chatAsker{source: inputSource, render: render, notifier: newChatNotifier(opts.Notify, opts.NotifyAfter, stdout, inputSource.terminal != nil)})
-		defer opts.Asker.Bind(nil)
+		askerBound = true
+	}
+	// The steps of the exit sequence only chat can do (host.Session.Close runs them
+	// at their place in the order): give the asker back, restore the terminal title
+	// and close the input source.
+	front.exitStep = func(step string) {
+		switch step {
+		case host.StepUnbindAsker:
+			if askerBound {
+				opts.Asker.Bind(nil)
+			}
+		case host.StepRestoreTitle:
+			title.Restore()
+		case host.StepCloseInput:
+			inputSource.Close()
+		}
 	}
 	// state carries the wiring a turn needs and the state that outlives a turn; a
 	// turn runs as state.runTurn (chat_turn.go), so Run itself keeps the session
@@ -512,8 +465,8 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 	state := &chatState{
 		translator: opts.Translator,
 		ctx:        ctx, runner: runner, hooks: hooks, source: inputSource, render: render,
-		stderr: stderr, errOut: errOut, baseEvent: baseEvent, title: title, idle: idle,
-		stats: &stats, sessionID: sessionID, cancelRun: cancelRun,
+		stderr: stderr, errOut: errOut, baseEvent: baseEvent, title: title, idle: sess.Idle(),
+		stats: &stats, sessionID: sessionID, sess: sess, sessionName: sessionName,
 		createdAtStartup: createdAtStartup, dirs: opts.Dirs,
 		modelOptions: opts.ModelOptions, modelSwitch: opts.ModelSwitch,
 		skills: opts.Skills, contextParts: opts.ContextParts,
@@ -527,82 +480,18 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		// without a reader the key stays without meaning.
 		inputSource.terminal.SetPasteImageCallback(state.attachFromClipboard)
 	}
-	if runner.ProcessRoot() != "" {
-		// The delivery endpoint is the chat state's own method: `suga send --steer`
-		// inserts its message into the turn running right now, and the sender's
-		// message ID names the message in a receipt or a status query
-		// (steer_send.go, session-message-delivery).
-		processServer, sessionName, err = registerChatProcess(sessionID, runner, state.deliverRequested, inputSource.inbox.DeliveryState, stderr, state.tr())
-		if err != nil {
-			// Registration only adds the local session socket (`suga send`, gofer delivery);
-			// losing it must not end the chat. The common cause is a SUGA_HOME deep enough
-			// that <root>/<pid>.sock exceeds the platform's socket path limit.
-			processServer, sessionName = nil, ""
-			state.frontend(stderr).Notice(host.Notice{Kind: host.NoticeRegisterFailed, Args: map[string]any{"error": err.Error()}})
-		}
-		state.server, state.sessionName = processServer, sessionName
-		if processServer != nil {
-			processServer.SetTakeover(state.takeover)
-		}
-	}
-	releaseClaim() // registered: a later opener sees this process's record
+	// The host registered the session before the screen existed; its delivery
+	// endpoint reaches chat's running turn through the state (steer_send.go), and
+	// the exit sequence asks the state for what only chat knows.
+	front.bindState(state)
+	sess.SetTurnSteerer(state)
 	// The banner names the session; the short name is only known after registration.
 	render.SetSessionName(sessionName)
 	// The same two names label the terminal: a resumed session starts with its
 	// stored title, a new one gets the first message's title below.
 	title.Set(sessionName, startupTitle)
-	if hooks != nil && sessionID != "" {
-		ensureTranscriptFile(transcriptPath(sessionID), sessionID)
-		start := baseEvent("SessionStart")
-		start.Source = source
-		startResp := hooks.Call(ctx, start)
-		showHookNotice(stderr, startResp)
-		state.pendingContext = sugahooks.AdditionalContext(startResp)
-	}
-	if hooks != nil && opts.StopBackground && opts.Tasks != nil && sessionID != "" {
-		state.bgStop = &backgroundStop{hooks: hooks, tasks: opts.Tasks, sessionID: sessionID}
-	}
-	defer func() {
-		// Messages queued by `suga send` that never became a turn: fail their senders
-		// (exit 3 for `send --wait` style callers) and tell the person how many were dropped.
-		if n := inputSource.inbox.DiscardQueued(); n > 0 {
-			state.frontend(stderr).Notice(exitWarning(host.ExitDiscardedQueue, n))
-		}
-		// Session messages held at the automatic-reply limit never ran either: the
-		// person learns how many were still waiting when chat ends (design
-		// session_message).
-		if n := state.heldSessionCount(); n > 0 {
-			state.frontend(stderr).Notice(exitWarning(host.ExitHeldSession, n))
-		}
-		// Messages queued with Tab during a turn that never got their turn either
-		// (chat ended first): they are not persisted, so they go now (followup.go).
-		if n := len(state.followUps.pending()); n > 0 {
-			state.frontend(stderr).Notice(exitWarning(host.ExitFollowUps, n))
-		}
-		// Messages `suga send --steer` inserted into the last turn: they will not run
-		// either, and their senders are told here (steer_send.go) rather than by a
-		// dropped connection.
-		state.discardPendingSendSteers()
-		if n := state.steersDropped; n > 0 {
-			// Messages inserted into the last turn that chat did not run (it was
-			// leaving, or the turn was): the person sees how many are gone.
-			state.frontend(stderr).Notice(exitWarning(host.ExitSteersDropped, n))
-		}
-		if state.localContext != "" {
-			// "!!" results collected for the next message that chat never sent:
-			// they are dropped with the session (the commands themselves ran).
-			state.frontend(stderr).Notice(exitWarning(host.ExitLocalContext, 0))
-		}
-		if state.waiting != nil {
-			state.lostReply = appendContext(state.lostReply, state.waiting.Interrupt(context.Background()))
-		}
-		if state.lostReply != "" {
-			state.frontend(stderr).Notice(host.Notice{Kind: host.NoticeExitWarning, Args: map[string]any{"what": host.ExitLostReply, "text": sugahooks.TruncateOutput(state.lostReply, 200)}})
-		}
-		if hooks != nil && sessionID != "" {
-			hooks.Call(context.Background(), baseEvent("SessionEnd"))
-		}
-	}()
+	state.pendingContext = sess.Start()
+	state.bgStop = sess.BackgroundStop()
 
 	render.Banner()
 	// The banner is on screen: what it announced as unconfirmed is confirmed now
@@ -671,7 +560,7 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		// Any input (keyboard, delivery, Stop hook reply) is activity: the idle
 		// clock starts over. A running consolidation is preempted by the
 		// Run/Compact below through the session gate.
-		idle.Touch()
+		state.idle.Touch()
 		// The usage answer of the commands of chat_usage.go: a help ask (":queue -h")
 		// or an argument a command without options cannot take (":session foo").
 		// An injected line never reaches it (its case below runs first), and a "!"
@@ -713,15 +602,15 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 			continue
 		case line == ":compact":
 			// Compress the session context now; token figures are estimates.
-			idle.Pause()
+			state.idle.Pause()
 			if out, err := runner.Compact(ctx, sessionID); err != nil {
 				fmt.Fprintln(stderr, formatCommandError(state.tr(), "Compact", err))
 			} else {
-				idle.Compacted()
+				state.idle.Compacted()
 				state.clearNudgeEvidence() // the evidence described context that is gone
 				state.frontend(stderr).Notice(host.Notice{Kind: host.NoticeCompaction, Args: map[string]any{"before": int(out.TokensBefore), "after": int(out.TokensAfter)}})
 			}
-			idle.Resume()
+			state.idle.Resume()
 			continue
 		case isGoCommand(line):
 			// :go [文字]: ask the model to carry on (chat_go.go); a turn only
@@ -786,17 +675,6 @@ func showLastReply(ctx context.Context, runner *personal.Runner, render *Rendere
 		return
 	}
 	render.LastReply(text, sessionID, incomplete)
-}
-
-func ensureTranscriptFile(path, sessionID string) {
-	if path == "" || !appconfig.TranscriptsEnabled() {
-		return
-	}
-	transcript, err := personal.OpenTranscript(filepath.Dir(path), sessionID)
-	if err != nil {
-		return
-	}
-	_ = transcript.Close()
 }
 
 // chatInput is one result of nextChatInput: a line to run (hasLine), or the

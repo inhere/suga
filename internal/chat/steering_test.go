@@ -107,10 +107,10 @@ func newSteerHarness(t *testing.T, provider heldProvider) *steerHarness {
 	state := &chatState{
 		ctx: context.Background(), runner: runner, source: h.source, render: render,
 		stderr: h.out, sessionID: model.ID, stats: &chatStats{},
-		idle:     newIdleConsolidation(runner, model.ID, 0, 0, render, nil, nil),
+		sess:     newTestSession(t, runner, model.ID, h.source, render, h.out),
 		steering: true,
 	}
-	t.Cleanup(func() { state.idle.Close() })
+	attachTestState(state)
 	return &steerHarness{askHarness: h, state: state, cast: provider, repo: repo, sessID: model.ID}
 }
 

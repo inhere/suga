@@ -11,8 +11,8 @@ import (
 
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/personal"
-	personalprocess "github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/mock"
@@ -201,15 +201,9 @@ func TestChatENCommandError(t *testing.T) {
 }
 
 // TestChatENSessionNameNotice: the note about a stored short name another process
-// holds is English, through resolveChatShortName (registerChatProcess calls it).
+// holds is English, through the name_taken notice the host sends.
 func TestChatENSessionNameNotice(t *testing.T) {
-	constant := func(suffix string) personalprocess.SuffixSource {
-		return func() string { return suffix }
-	}
-	otherLive := []personalprocess.Record{{PID: 4242, SessionID: "sess-other", Name: "taken-aa"}}
-
-	name, save, notice := resolveChatShortName("taken-aa", otherLive, filepath.Join("tmp", "My Work"), constant("k7"), enTranslator(t))
-	assert.Eq(t, "mywork-k7", name)
-	assert.Eq(t, false, save)
-	assert.Eq(t, "Note: session short name taken-aa is used by another process; temporarily using mywork-k7 (stored session name remains taken-aa).\n", notice)
+	out := formatNotice(enTranslator(t), host.Notice{Kind: host.NoticeNameTaken, Args: map[string]any{"stored": "taken-aa", "name": "mywork-k7"}})
+	assert.Eq(t, sinkWriter, out.sink)
+	assert.Eq(t, "Note: session short name taken-aa is used by another process; temporarily using mywork-k7 (stored session name remains taken-aa).", out.text)
 }

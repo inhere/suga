@@ -1,12 +1,13 @@
 package chat
 
 import (
-	"github.com/inhere/suga/internal/host"
+	"context"
 	"testing"
 
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
 
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/personal/process"
 )
 
@@ -55,13 +56,13 @@ func TestSessionDeliveryCarriesSourceAndHops(t *testing.T) {
 func TestShouldHoldSessionMessage(t *testing.T) {
 	gkconfig.Reset()
 	t.Cleanup(gkconfig.Reset)
-	assert.False(t, shouldHoldSessionMessage(process.SessionFromPrefix+"ab12", 2))
-	assert.True(t, shouldHoldSessionMessage(process.SessionFromPrefix+"ab12", 3))
-	assert.True(t, shouldHoldSessionMessage(process.SessionFromPrefix+"ab12", 4))
+	assert.False(t, host.ShouldHoldSessionMessage(process.SessionFromPrefix+"ab12", 2))
+	assert.True(t, host.ShouldHoldSessionMessage(process.SessionFromPrefix+"ab12", 3))
+	assert.True(t, host.ShouldHoldSessionMessage(process.SessionFromPrefix+"ab12", 4))
 	// A person's own input and `suga send` are never held, however deep.
-	assert.False(t, shouldHoldSessionMessage("cli", 9))
+	assert.False(t, host.ShouldHoldSessionMessage("cli", 9))
 	assert.Require(t, assert.NoErr(t, gkconfig.Set("tools.session_message.max_hops", 1)))
-	assert.True(t, shouldHoldSessionMessage(process.SessionFromPrefix+"ab12", 1))
+	assert.True(t, host.ShouldHoldSessionMessage(process.SessionFromPrefix+"ab12", 1))
 }
 
 // TestSessionQueuedHint: the person is told why nothing ran and when the message
@@ -76,15 +77,15 @@ func TestSessionQueuedHint(t *testing.T) {
 // TestHeldSessionMessagesJoinTheNextTurn: a held session message waits in the
 // chat's own queue and is taken exactly once, as the context of the next turn.
 func TestHeldSessionMessagesJoinTheNextTurn(t *testing.T) {
-	state := &chatState{}
-	state.holdSessionMessage("[来自会话 suga-k7（ab12）的消息] 你好")
+	state := &chatState{sess: host.NewSession(context.Background(), nil, "s1", nil)}
+	state.sess.HoldSessionMessage("[来自会话 suga-k7（ab12）的消息] 你好")
 	assert.Eq(t, 1, state.heldSessionCount())
-	taken := state.takeHeldSessionMessages()
+	taken := state.sess.TakeHeldSessionMessages()
 	assert.Eq(t, 1, len(taken))
 	assert.StrContains(t, taken[0], "suga-k7")
 	// Taken once: the message must not run a second time.
 	assert.Eq(t, 0, state.heldSessionCount())
-	assert.Eq(t, 0, len(state.takeHeldSessionMessages()))
+	assert.Eq(t, 0, len(state.sess.TakeHeldSessionMessages()))
 }
 
 // TestDeliverSessionMessageHoldsAtTheLimit: a session message one hop short of
@@ -138,7 +139,7 @@ func TestHeldSessionMessageRunsWithTheNextTurnPath(t *testing.T) {
 	gkcResetForSessionMessage(t)
 	h := newSteerHarness(t, newGateProv())
 	held := "[来自会话 suga-k7（ab12）的消息] 工作目录里有什么？"
-	h.state.holdSessionMessage(held)
+	h.state.sess.HoldSessionMessage(held)
 
 	done := make(chan error, 1)
 	go func() { done <- h.state.runTurn("干活", false, nil) }()
@@ -161,7 +162,7 @@ func TestHeldSessionMessageOnInjectedTurnStaysJoined(t *testing.T) {
 	gkcResetForSessionMessage(t)
 	h := newSteerHarness(t, newGateProv())
 	held := "[来自会话 suga-k7（ab12）的消息] 你好"
-	h.state.holdSessionMessage(held)
+	h.state.sess.HoldSessionMessage(held)
 
 	done := make(chan error, 1)
 	go func() { done <- h.state.runTurn("[来自 gofer] 排队的", true, nil) }()

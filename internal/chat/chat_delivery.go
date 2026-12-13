@@ -43,7 +43,7 @@ func (s *chatState) settleTurnDeliveries(deliveries []host.Queued, heldIDs []str
 // instead of a retry loop with the sender. It returns how many were moved.
 func (s *chatState) holdQueuedDeliveries() int {
 	return s.source.inbox.HoldQueued(func(delivery host.Queued) {
-		s.holdSessionMessage(delivery.Line)
-		s.holdSessionMessageID(delivery.ID)
+		s.sess.HoldSessionMessage(delivery.Line)
+		s.sess.HoldSessionMessageID(delivery.ID)
 	})
 }

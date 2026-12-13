@@ -1,9 +1,8 @@
-package chat
+package host
 
 import (
 	"context"
 	"errors"
-	"github.com/inhere/suga/internal/host"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -16,12 +15,7 @@ import (
 // idleTaskName names the idle consolidation task (scheduler events, trace).
 const idleTaskName = "idle-consolidate"
 
-// idleMark prefixes every idle consolidation line, so they stand out from the
-// other chat hints (the Ctrl-C hint, the config notes). A single-width rune,
-// like the ❯ prompt and the ▣ answer prefix.
-const idleMark = "✦ "
-
-// idleConsolidation is the chat idle consolidation (design "空闲整理（chat）",
+// Idle is the idle consolidation (design "空闲整理（chat）",
 // D5/D6): an Idle task fires idle_after after the last activity and, when the
 // last request's context reached idle_min_ratio of the segment threshold,
 // starts a new segment in the background (reason idle).
@@ -33,12 +27,12 @@ const idleMark = "✦ "
 // cancels it before its commit point and waits), so chat itself only has to
 // keep its status lines tidy.
 //
-// A nil *idleConsolidation (idle_after 0) is valid and does nothing.
-type idleConsolidation struct {
+// A nil *Idle (idle_after 0) is valid and does nothing.
+type Idle struct {
 	runner   *personal.Runner
 	sid      string
 	minRatio float64
-	render   *Renderer
+	frontend Frontend
 	// onEvent, when set, sees each scheduler event synchronously (tests).
 	onEvent func(schedule.Event)
 	sched   schedule.Scheduler
@@ -60,15 +54,18 @@ type idleConsolidation struct {
 // dropped (events are best-effort).
 const idleEventBuffer = 256
 
-// newIdleConsolidation registers the idle task; nil when after <= 0.
+// NewIdle registers the idle task; nil when after <= 0.
 // extra scheduler options come first, so the observer here always wins
 // (tests pass a fake clock only, and onEvent to see events synchronously).
-func newIdleConsolidation(runner *personal.Runner, sid string, after time.Duration, minRatio float64,
-	render *Renderer, extra []schedule.Option, onEvent func(schedule.Event)) *idleConsolidation {
+func NewIdle(runner *personal.Runner, sid string, after time.Duration, minRatio float64,
+	frontend Frontend, extra []schedule.Option, onEvent func(schedule.Event)) *Idle {
 	if after <= 0 || sid == "" || runner == nil {
 		return nil
 	}
-	c := &idleConsolidation{runner: runner, sid: sid, minRatio: minRatio, render: render, onEvent: onEvent,
+	if frontend == nil {
+		frontend = discardFrontend{}
+	}
+	c := &Idle{runner: runner, sid: sid, minRatio: minRatio, frontend: frontend, onEvent: onEvent,
 		events: make(chan schedule.Event, idleEventBuffer), eventsDone: make(chan struct{})}
 	go c.writeEvents()
 	opts := append(append([]schedule.Option(nil), extra...), schedule.WithObserver(c.observe))
@@ -79,21 +76,21 @@ func newIdleConsolidation(runner *personal.Runner, sid string, after time.Durati
 
 // Touch records activity (keyboard input, a delivery, :compact): the quiet
 // time starts again.
-func (c *idleConsolidation) Touch() {
+func (c *Idle) Touch() {
 	if c != nil {
 		c.sched.Touch()
 	}
 }
 
 // Pause stops the clock while a turn or :compact runs.
-func (c *idleConsolidation) Pause() {
+func (c *Idle) Pause() {
 	if c != nil {
 		c.task.Pause()
 	}
 }
 
 // Resume restarts the clock from now (the end of a turn or :compact).
-func (c *idleConsolidation) Resume() {
+func (c *Idle) Resume() {
 	if c != nil {
 		c.task.Resume()
 	}
@@ -101,7 +98,7 @@ func (c *idleConsolidation) Resume() {
 
 // EndTurn remembers the turn's context size and restarts the clock; call it
 // after the Stop hook went out, right before waiting for input.
-func (c *idleConsolidation) EndTurn(result personal.RunResult) {
+func (c *Idle) EndTurn(result personal.RunResult) {
 	if c == nil {
 		return
 	}
@@ -113,7 +110,7 @@ func (c *idleConsolidation) EndTurn(result personal.RunResult) {
 
 // Compacted notes a segment break by :compact: the old context size no
 // longer applies.
-func (c *idleConsolidation) Compacted() {
+func (c *Idle) Compacted() {
 	if c != nil {
 		c.lastInput.Store(0)
 	}
@@ -121,7 +118,7 @@ func (c *idleConsolidation) Compacted() {
 
 // Close cancels the task, waits for a running consolidation to stop and
 // flushes the pending scheduler events.
-func (c *idleConsolidation) Close() {
+func (c *Idle) Close() {
 	if c == nil {
 		return
 	}
@@ -136,24 +133,24 @@ func (c *idleConsolidation) Close() {
 }
 
 // run is the Idle task. Its error goes to the scheduler event only.
-func (c *idleConsolidation) run(ctx context.Context) error {
+func (c *Idle) run(ctx context.Context) error {
 	threshold := c.runner.ContextThreshold()
 	// Below idle_min_ratio of the threshold the segment is cheap to keep.
 	if threshold <= 0 || float64(c.lastInput.Load()) < c.minRatio*float64(threshold) {
 		return nil
 	}
-	front := &termFrontend{render: c.render, tr: c.render.tr()}
-	front.Notice(host.Notice{Kind: host.NoticeIdleStatus, Args: map[string]any{"state": "running"}})
+	front := c.frontend
+	front.Notice(Notice{Kind: NoticeIdleStatus, Args: map[string]any{"state": "running"}})
 	out, err := c.runner.ConsolidateIdle(ctx, c.sid)
 	switch {
 	case err == nil:
 		c.lastInput.Store(0)
-		front.Notice(host.Notice{Kind: host.NoticeIdleStatus, Args: map[string]any{"state": "done", "before": int(out.TokensBefore), "after": int(out.TokensAfter)}})
+		front.Notice(Notice{Kind: NoticeIdleStatus, Args: map[string]any{"state": "done", "before": int(out.TokensBefore), "after": int(out.TokensAfter)}})
 	case idleQuiet(err):
 		// A turn, :compact or exit took over, or there was nothing to do:
 		// stay quiet, the scheduler event records it.
 	default:
-		front.Notice(host.Notice{Kind: host.NoticeIdleStatus, Args: map[string]any{"state": "failed", "error": err.Error()}})
+		front.Notice(Notice{Kind: NoticeIdleStatus, Args: map[string]any{"state": "failed", "error": err.Error()}})
 	}
 	return err
 }
@@ -166,7 +163,7 @@ func idleQuiet(err error) bool {
 
 // observe queues a scheduler event for writeEvents; never blocks. An event
 // arriving after Close (a late "fired" of a racing timer) is dropped.
-func (c *idleConsolidation) observe(ev schedule.Event) {
+func (c *Idle) observe(ev schedule.Event) {
 	if c.onEvent != nil {
 		c.onEvent(ev)
 	}
@@ -185,14 +182,14 @@ func (c *idleConsolidation) observe(ev schedule.Event) {
 // schedule, name = task, status = what happened; attrs.event keeps the raw
 // scheduler event). A quiet failure is recorded as skipped (busy, nothing to
 // do) or cancelled (preempted, exit) rather than failed.
-func (c *idleConsolidation) writeEvents() {
+func (c *Idle) writeEvents() {
 	defer close(c.eventsDone)
 	for ev := range c.events {
 		c.writeEvent(ev)
 	}
 }
 
-func (c *idleConsolidation) writeEvent(ev schedule.Event) {
+func (c *Idle) writeEvent(ev schedule.Event) {
 	status, errText := string(ev.Kind), ""
 	if ev.Err != nil {
 		errText = ev.Err.Error()

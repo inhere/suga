@@ -1,35 +1,16 @@
-package chat
+package host
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/gookit/goutil/x/assert"
 
 	sugahooks "github.com/inhere/suga/internal/hooks"
-	"github.com/inhere/suga/internal/personal"
 )
-
-type eventSink struct {
-	mu     sync.Mutex
-	events []personal.HostEvent
-}
-
-func (s *eventSink) RecordEvent(_ context.Context, _ string, ev personal.HostEvent) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.events = append(s.events, ev)
-}
-
-func (s *eventSink) all() []personal.HostEvent {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return append([]personal.HostEvent(nil), s.events...)
-}
 
 // stubHooks answers Call with resp and StartStop with a wait on done.
 type stubHooks struct {
@@ -74,9 +55,9 @@ func TestRecordingHooks(t *testing.T) {
 	// records it as cancelled, while a hook command that broke stays an error.
 	t.Run("a timeout is recorded as cancelled", func(t *testing.T) {
 		sink := &eventSink{}
-		recordHookRun(sink, sugahooks.Event{Name: "Stop", SessionID: "s1"},
+		RecordHookRun(sink, sugahooks.Event{Name: "Stop", SessionID: "s1"},
 			sugahooks.Result{Err: fmt.Errorf("hook command timed out after 60s: %w", sugahooks.ErrTimedOut)}, time.Second, nil)
-		recordHookRun(sink, sugahooks.Event{Name: "Stop", SessionID: "s1"},
+		RecordHookRun(sink, sugahooks.Event{Name: "Stop", SessionID: "s1"},
 			sugahooks.Result{Err: errors.New("exit status 1")}, time.Second, nil)
 		events := sink.all()
 		assert.Require(t, assert.Len(t, events, 2))
