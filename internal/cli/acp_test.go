@@ -131,6 +131,11 @@ func TestAppACPUsesPersonalStorageAndLoadsInNewServer(t *testing.T) {
 		t.Fatal("first ACP process did not emit answer")
 	}
 
+	// An ACP server holds the session open (its lock and registry slot) until it
+	// is closed: the first server lets go before the second stands in for a restart.
+	if _, err := first.CloseSession(ctx, acp.CloseSessionRequest{SessionId: created.SessionId}); err != nil {
+		t.Fatal(err)
+	}
 	second, secondClient := connectAppACP(t)
 	if _, err := second.Initialize(ctx, acp.InitializeRequest{ProtocolVersion: acp.ProtocolVersionNumber}); err != nil {
 		t.Fatal(err)

@@ -101,6 +101,11 @@ type acpTestOptions struct {
 	// noVision builds the runtime with a closed vision gate: a prompt that
 	// brought image blocks must tell the client once (thought note).
 	noVision bool
+	// runRoot, when set, is both the process registry and the lock root of the
+	// runtime's Runner (a hosted session registers and holds its lock there).
+	runRoot string
+	// processRoot, when set, replaces runRoot as the process registry only.
+	processRoot string
 }
 
 func testACPRuntimeWith(t *testing.T, provider agentcore.Provider, tool *countingTool, opts acpTestOptions) OpenRuntime {
@@ -127,7 +132,8 @@ func testACPRuntimeWith(t *testing.T, provider agentcore.Provider, tool *countin
 		plans := personal.NewPlanRecorder()
 		registry.Register(native.NewUpdatePlanTool(plans))
 		cfg := personal.Config{Repository: repo, Provider: provider, Tools: tools.NewApproval(registry, approver), Hooks: hooks, Plans: plans, Budget: opts.budget,
-			SessionsDir: filepath.Join(filepath.Dir(filepath.Dir(dbPath)), "sessions")}
+			SessionsDir: filepath.Join(filepath.Dir(filepath.Dir(dbPath)), "sessions"),
+			ProcessRoot: cmpOr(opts.processRoot, opts.runRoot), LockRoot: opts.runRoot}
 		if opts.failRules != nil {
 			cfg.RuleSource = func() (string, string, error) {
 				if opts.failRules.Load() {
@@ -795,4 +801,14 @@ func TestPersonalACPLoadSessionKeepsAlwaysOnlyInProcess(t *testing.T) {
 	newClient.mu.Lock()
 	assert.Eq(t, 1, len(newClient.requests))
 	newClient.mu.Unlock()
+}
+
+// cmpOr is the first non-empty string.
+func cmpOr(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
