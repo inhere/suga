@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/inhere/suga/internal/host"
 	"io"
 	"os"
 	"path/filepath"
@@ -13,7 +14,6 @@ import (
 	appconfig "github.com/inhere/suga/internal/config"
 	sugahooks "github.com/inhere/suga/internal/hooks"
 	"github.com/inhere/suga/internal/i18n"
-	"github.com/inhere/suga/internal/output/termtext"
 	"github.com/inhere/suga/internal/personal"
 	personalprocess "github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/pkg/agentcore"
@@ -538,7 +538,7 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 			// losing it must not end the chat. The common cause is a SUGA_HOME deep enough
 			// that <root>/<pid>.sock exceeds the platform's socket path limit.
 			processServer, sessionName = nil, ""
-			fmt.Fprintf(stderr, "%s\n", state.tr().T("status.session.socket_failed", map[string]any{"error": err.Error()}))
+			state.frontend(stderr).Notice(host.Notice{Kind: host.NoticeRegisterFailed, Args: map[string]any{"error": err.Error()}})
 		}
 		state.server, state.sessionName = processServer, sessionName
 		if processServer != nil {
@@ -566,18 +566,18 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		// Messages queued by `suga send` that never became a turn: fail their senders
 		// (exit 3 for `send --wait` style callers) and tell the person how many were dropped.
 		if n := inputSource.DiscardQueued(); n > 0 {
-			fmt.Fprintf(stderr, "Warning: %d queued message(s) were discarded on exit and not run.\n", n)
+			state.frontend(stderr).Notice(exitWarning(host.ExitDiscardedQueue, n))
 		}
 		// Session messages held at the automatic-reply limit never ran either: the
 		// person learns how many were still waiting when chat ends (design
 		// session_message).
 		if n := state.heldSessionCount(); n > 0 {
-			fmt.Fprintf(stderr, "Warning: %d session message(s) were still waiting for your next input on exit.\n", n)
+			state.frontend(stderr).Notice(exitWarning(host.ExitHeldSession, n))
 		}
 		// Messages queued with Tab during a turn that never got their turn either
 		// (chat ended first): they are not persisted, so they go now (followup.go).
 		if n := len(state.followUps.pending()); n > 0 {
-			fmt.Fprintf(stderr, "Warning: %d queued follow-up message(s) were not run on exit.\n", n)
+			state.frontend(stderr).Notice(exitWarning(host.ExitFollowUps, n))
 		}
 		// Messages `suga send --steer` inserted into the last turn: they will not run
 		// either, and their senders are told here (steer_send.go) rather than by a
@@ -586,18 +586,18 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		if n := state.steersDropped; n > 0 {
 			// Messages inserted into the last turn that chat did not run (it was
 			// leaving, or the turn was): the person sees how many are gone.
-			fmt.Fprintf(stderr, "Warning: %d inserted message(s) were not run on exit.\n", n)
+			state.frontend(stderr).Notice(exitWarning(host.ExitSteersDropped, n))
 		}
 		if state.localContext != "" {
 			// "!!" results collected for the next message that chat never sent:
 			// they are dropped with the session (the commands themselves ran).
-			fmt.Fprintln(stderr, "Warning: local command results (!!) were not sent to the model and were discarded.")
+			state.frontend(stderr).Notice(exitWarning(host.ExitLocalContext, 0))
 		}
 		if state.waiting != nil {
 			state.lostReply = appendContext(state.lostReply, state.waiting.Interrupt(context.Background()))
 		}
 		if state.lostReply != "" {
-			fmt.Fprintln(stderr, "Warning: hook reply was not delivered:", termtext.Clean(sugahooks.TruncateOutput(state.lostReply, 200)))
+			state.frontend(stderr).Notice(host.Notice{Kind: host.NoticeExitWarning, Args: map[string]any{"what": host.ExitLostReply, "text": sugahooks.TruncateOutput(state.lostReply, 200)}})
 		}
 		if hooks != nil && sessionID != "" {
 			hooks.Call(context.Background(), baseEvent("SessionEnd"))
@@ -719,7 +719,7 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 			} else {
 				idle.Compacted()
 				state.clearNudgeEvidence() // the evidence described context that is gone
-				fmt.Fprintf(inputSource, "Compacted context: ~%d -> ~%d tokens (estimate)\n", out.TokensBefore, out.TokensAfter)
+				state.frontend(stderr).Notice(host.Notice{Kind: host.NoticeCompaction, Args: map[string]any{"before": int(out.TokensBefore), "after": int(out.TokensAfter)}})
 			}
 			idle.Resume()
 			continue
@@ -850,7 +850,7 @@ func nextChatInput(ctx context.Context, source *chatInputSource, render *Rendere
 				*lost = appendContext(*lost, waiting.Interrupt(context.Background()))
 				interrupted = true
 			}
-			render.External(text)
+			(&termFrontend{render: render}).Notice(host.Notice{Kind: host.NoticeTaskFinished, Args: map[string]any{"text": text}})
 			return chatInput{line: text, hasLine: true, injected: true, interrupted: interrupted}, nil
 		case delivery := <-source.deliveries:
 			if waiting != nil {
@@ -876,7 +876,7 @@ func nextChatInput(ctx context.Context, source *chatInputSource, render *Rendere
 			return in, err
 		case result, ok := <-stopDone:
 			if ok && result.Response.Notice != "" {
-				fmt.Fprintln(source, termtext.Clean(result.Response.Notice))
+				(&termFrontend{input: source}).Notice(host.Notice{Kind: host.NoticeHookNotice, Args: map[string]any{"text": result.Response.Notice, "via": "input"}})
 			}
 			if !ok || result.Err != nil || result.Response.Decision != "block" || result.Response.Reason == "" {
 				fmt.Fprintln(source)
@@ -894,7 +894,7 @@ func nextChatInput(ctx context.Context, source *chatInputSource, render *Rendere
 				*lost = appendContext(*lost, waiting.Interrupt(context.Background()))
 				interrupted = true
 			}
-			render.External(text)
+			(&termFrontend{render: render}).Notice(host.Notice{Kind: host.NoticeTaskFinished, Args: map[string]any{"text": text}})
 			return chatInput{line: text, hasLine: true, injected: true, interrupted: interrupted}, nil
 		case delivery := <-source.deliveries:
 			if waiting != nil {
@@ -959,9 +959,7 @@ func appendContext(current, next string) string {
 // showHookNotice prints the server-provided notice (if any) for the person at the terminal.
 // It always goes to stderr so it never mixes into the conversation output.
 func showHookNotice(w io.Writer, response sugahooks.Response) {
-	if response.Notice != "" {
-		fmt.Fprintln(w, termtext.Clean(response.Notice))
-	}
+	(&termFrontend{w: w}).Notice(host.Notice{Kind: host.NoticeHookNotice, Args: map[string]any{"text": response.Notice}})
 }
 
 // exitConfirmWindow is how soon a second Ctrl-C at the prompt must follow the

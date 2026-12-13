@@ -351,6 +351,8 @@ func usageOf(u agentcore.Usage) Usage {
 }
 
 // convertEvent maps one internal event; only the stable fields are copied.
+// personal.Event.MessageID is deliberately not forwarded: the SDK event type stays
+// unchanged.
 func convertEvent(ev personal.Event) Event {
 	out := Event{Kind: ev.Kind, Text: ev.Text, Tool: ev.ToolName, ToolArgs: ev.ToolArgs, IsError: ev.IsError}
 	if ev.Usage != nil {

@@ -284,6 +284,12 @@ type Event struct {
 	SessionID string
 	TurnID    string
 	RunID     string
+	// MessageID names the model call a "text_delta", "reasoning_delta" or
+	// "message_stop" event belongs to: <turnID>-<n>, n counting the turn's model
+	// calls from 1. Every chunk of one call carries the same value and the next
+	// call a new one. It is empty on every other event and never serialized
+	// (run, stream-json and the trace keep their format).
+	MessageID string `json:"-"`
 	Text      string
 	ToolName  string
 	// CallID names the tool call a "tool_call", its "tool_result" and the

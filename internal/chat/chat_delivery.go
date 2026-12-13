@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"github.com/inhere/suga/internal/host"
 	"strings"
 
 	personalprocess "github.com/inhere/suga/internal/personal/process"
@@ -44,7 +45,7 @@ drain:
 		// --wait-processed one waits for the turn's own end instead
 		// (settleTurnDeliveries).
 		delivery.taken()
-		render.External(delivery.line)
+		(&termFrontend{render: render}).Notice(host.Notice{Kind: host.NoticeDeliveryArrived, Args: map[string]any{"text": delivery.line}})
 	}
 	return chatInput{line: strings.Join(lines, "\n"), hasLine: true, injected: first.injected,
 		images: images, hops: hops, deliveries: batch}
