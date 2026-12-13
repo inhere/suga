@@ -237,9 +237,11 @@ func TestDeliveryChatExitIsNoBarrier(t *testing.T) {
 	deliverIn(t, state, personalprocess.DeliverRequest{Text: "排队", ID: "q-1", WaitProcessed: true})
 	ctx, cancel := context.WithCancel(context.Background())
 	state.ctx = ctx
+	// The host decides on its own session context: end it the way SIGTERM does.
+	ended := host.NewSessionOn(ctx, state.runner, state.sessionID, state.sess.Frontend(), source.inbox)
 	cancel()
 
-	state.settleTurnDeliveries(nil, nil, false)
+	ended.SettleTurn(nil, nil, false)
 	assert.Eq(t, 1, source.inbox.Pending())
 	stateNow, _ := source.inbox.DeliveryState("q-1")
 	assert.Eq(t, personalprocess.StateQueued, stateNow)

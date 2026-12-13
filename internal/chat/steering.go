@@ -1,13 +1,11 @@
 package chat
 
 import (
-	"context"
 	"errors"
-	"fmt"
 	"io"
 	"strings"
-	"sync"
 
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/internal/personal"
 )
@@ -46,62 +44,15 @@ const (
 // and the goroutine acting on what it reads. runTurn starts it right before
 // runner.Run and ends it when the turn is over.
 type turnInput struct {
-	state  *chatState
-	gen    uint64
-	cancel context.CancelFunc
-	stop   chan struct{}
-	done   chan struct{}
-
-	mu      sync.Mutex
-	steers  []turnSteer
-	aborted bool
-	exited  bool
-}
-
-// turnSteer is one message a person inserted into the running turn.
-type turnSteer struct {
-	msg personal.Steer
-	// accepted is false when the turn took nothing (it was already ending, or
-	// its inbox was full): such a message is the person's next input.
-	accepted bool
-	// delivered is set when the turn reported the message as carried by one of
-	// its model requests ("steer_delivered").
-	delivered bool
-}
-
-// turnEnd is what a stopped turn input leaves behind.
-type turnEnd struct {
-	steers  []turnSteer
-	aborted bool
-	exited  bool
-}
-
-// unaccepted lists the messages the running turn never took: they were typed
-// into a turn that was already ending, so they have to become the person's next
-// input instead.
-func (e turnEnd) unaccepted() []personal.Steer {
-	var out []personal.Steer
-	for _, s := range e.steers {
-		if !s.accepted {
-			out = append(out, s.msg)
-		}
-	}
-	return out
-}
-
-// deliveredCount is how many messages a model request of the turn carried: what
-// the end-of-turn status line counts ("插话 N"). A message the person took back
-// with Up never reached a request, and one the turn never took runs as a later
-// turn, so neither is counted - the lines in the output area are what says what
-// became of them.
-func (e turnEnd) deliveredCount() int {
-	n := 0
-	for _, s := range e.steers {
-		if s.delivered {
-			n++
-		}
-	}
-	return n
+	state *chatState
+	gen   uint64
+	stop  chan struct{}
+	done  chan struct{}
+	// turn is the host's turn this input feeds: it records the inserted messages,
+	// and its outcome (host.TurnOutcome: the messages the turn never took, the
+	// count the status line shows, whether the person ended or left) is read
+	// once the consumer is gone.
+	turn *host.Turn
 }
 
 // startTurnInput opens the turn's input line: the source reads in steer mode and
@@ -109,7 +60,7 @@ func (e turnEnd) deliveredCount() int {
 // turn only" or "leave chat". It returns nil when steering is off (chat.steering
 // off, or an input that is not a terminal): the turn then keeps the plain
 // behaviour and nothing is read during it.
-func (s *chatState) startTurnInput(cancel context.CancelFunc) *turnInput {
+func (s *chatState) startTurnInput(ht *host.Turn) *turnInput {
 	if !s.steering {
 		return nil
 	}
@@ -117,7 +68,8 @@ func (s *chatState) startTurnInput(cancel context.CancelFunc) *turnInput {
 	if !ok {
 		return nil
 	}
-	turn := &turnInput{state: s, gen: gen, cancel: cancel, stop: make(chan struct{}), done: make(chan struct{})}
+	turn := &turnInput{state: s, gen: gen, stop: make(chan struct{}), done: make(chan struct{}), turn: ht}
+	ht.SetSteerable(true)
 	// The turn whose read is open: the session socket inserts `suga send --steer`
 	// messages into it while it runs (steer_send.go), and Up on the empty input
 	// line asks it for the messages it is still waiting to deliver.
@@ -189,11 +141,13 @@ func (t *turnInput) handle(event chatInputEvent) {
 // with it. The turn itself stays the runner's business (it is stored as
 // cancelled), so chat keeps going.
 func (t *turnInput) endTurn(exit bool) {
-	t.mu.Lock()
-	t.aborted = true
-	t.exited = t.exited || exit
-	t.mu.Unlock()
-	t.cancel()
+	if exit {
+		// Leaving chat: the host marks the turn as ended by the exit and cancels it,
+		// and returns at once - the turn's wrap-up waits for this goroutine.
+		t.state.sess.Close(host.CloseExit)
+		return
+	}
+	t.turn.Cancel()
 }
 
 // insert hands one message a person typed at the keyboard to the running turn.
@@ -248,16 +202,14 @@ func (t *turnInput) insert(line string) {
 		return
 	}
 	state := t.state
-	msg := personal.Steer{ID: state.nextSteerID(), Text: text, Source: personal.SteerSourceKeyboard}
-	accepted, err := state.runner.Steer(state.sessionID, msg)
-	t.record(msg, accepted)
-	if err != nil {
+	res := state.sess.Submit(host.Input{Text: text, Mode: host.ModeSteer, Source: host.SourceKeyboard})
+	if res.Err != nil {
 		// The inbox holds steerCapacity messages already (design D11): say so, the
 		// message becomes the next input rather than growing the queue further.
 		state.render.Hint(state.tr().T("status.steering.full"))
 		return
 	}
-	if accepted {
+	if res.Accepted {
 		state.render.SteerWaiting(text)
 		return
 	}
@@ -275,7 +227,7 @@ func (t *turnInput) withdraw() (string, bool) {
 	if t == nil || t.state == nil {
 		return "", false
 	}
-	steers := t.state.runner.WithdrawSteers(t.state.sessionID, nil)
+	steers := t.turn.Withdraw()
 	if len(steers) == 0 {
 		return "", false
 	}
@@ -290,88 +242,34 @@ func (t *turnInput) withdraw() (string, bool) {
 	return strings.Join(texts, "\n"), true
 }
 
-// insertFromElsewhere hands a message that arrived through the session socket
-// (`suga send --steer`) to the running turn. Unlike a typed one it is not kept when
-// the turn refuses it: there is no read of this chat it belongs to, and the caller
-// queues it for the next turn instead (design "send：--steer"), so the turn must
-// not run it as well. ErrSteerQueueFull is the full inbox.
-func (t *turnInput) insertFromElsewhere(msg personal.Steer) (bool, error) {
-	accepted, err := t.state.runner.Steer(t.state.sessionID, msg)
-	if err != nil || !accepted {
-		return false, err
-	}
-	t.record(msg, true)
-	t.state.render.SteerWaiting(msg.Text)
-	return true, nil
-}
-
-// record notes what the running turn did with one inserted message: its keyboard
-// consumer and the session socket both report here, so the turn's end (unaccepted
-// messages, the count in the status line) sees every one of them.
-func (t *turnInput) record(msg personal.Steer, accepted bool) {
-	t.mu.Lock()
-	t.steers = append(t.steers, turnSteer{msg: msg, accepted: accepted})
-	t.mu.Unlock()
-}
-
 // unacceptedCount is how many inserted messages the running turn did not take
 // so far (typed into a turn that was already ending): they run as the next
-// input, so the stall judge must not push over them. It takes the lock the
-// consumer writes under; a nil turn (steering off) has none.
+// input, so the stall judge must not push over them. A nil turn (steering off)
+// has none.
 func (t *turnInput) unacceptedCount() int {
 	if t == nil {
 		return 0
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	n := 0
-	for _, s := range t.steers {
-		if !s.accepted {
-			n++
-		}
-	}
-	return n
+	return t.turn.UnacceptedCount()
 }
 
-// deliver marks the message a "steer_delivered" event names as carried by a model
-// request of this turn and shows it as delivered. It runs on the goroutine that
-// reads the turn's events (the Emit callback of runner.Run).
-func (t *turnInput) deliver(event personal.Event) {
+// end stops the consumer. What the read reported while the turn was ending is
+// taken here (drain): the consumer is gone, so it would sit in the channel
+// otherwise. What the turn did with the inserted messages is the host turn's
+// outcome (host.Turn.Outcome).
+func (t *turnInput) end() {
 	if t == nil {
 		return
 	}
-	t.mu.Lock()
-	found := false
-	for i := range t.steers {
-		if t.steers[i].msg.ID == event.SteerID && !t.steers[i].delivered {
-			t.steers[i].delivered, found = true, true
-			break
-		}
-	}
-	t.mu.Unlock()
-	if found {
-		t.state.render.SteerDelivered(event.Text)
-	}
-}
-
-// end stops the consumer and reports what it did. What the read reported while the
-// turn was ending is taken here (drain): the consumer is gone, so it would sit in
-// the channel otherwise.
-func (t *turnInput) end() turnEnd {
-	if t == nil {
-		return turnEnd{}
-	}
 	// The read is over: nothing can be inserted into this turn any more, and Up no
 	// longer has a waiting message to take back.
+	t.turn.CloseInput()
 	t.state.dropCurrentTurn(t)
 	t.state.source.setWithdraw(nil)
 	t.state.source.setFollowUp(nil)
 	close(t.stop)
 	<-t.done
 	t.drain()
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return turnEnd{steers: t.steers, aborted: t.aborted, exited: t.exited}
 }
 
 // drain takes the events of the turn's read that were delivered after the
@@ -509,13 +407,4 @@ func steerBackNotice(t i18n.Translator, n int) string {
 		return ""
 	}
 	return trOf(t).T("status.steering.back_notice", map[string]any{"count": n})
-}
-
-// nextSteerID names one message inserted into a turn of this chat process, so the
-// display and the trace tell them apart (the turn reports each delivery with its
-// id). Only the turn's consumer goroutine asks for one: two consumers never run
-// at the same time (turnInput.end waits for the previous one).
-func (s *chatState) nextSteerID() string {
-	s.steerSeq++
-	return fmt.Sprintf("k%d", s.steerSeq)
 }

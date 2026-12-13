@@ -130,14 +130,6 @@ type DeliveryHooks interface {
 	DeliveryWarning(images int) string
 }
 
-// TurnSteerer inserts a message into the turn running right now. build is called
-// with the id the host names the message by, and only when there is a turn; the
-// first result is false when there is no turn or it no longer takes input.
-// Transitional: the host's own Turn implements it in T16.
-type TurnSteerer interface {
-	Steer(build func(id string) personal.Steer) (bool, error)
-}
-
 var (
 	// ErrSessionLive is the continue check's refusal: another live process hosts
 	// the session. The ClaimError carries the details; the front end words them.

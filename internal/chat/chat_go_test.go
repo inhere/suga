@@ -737,35 +737,35 @@ func TestNudgeDecide(t *testing.T) {
 		assert.Len(t, push, 0)
 		assert.Len(t, all, 0)
 	})
-	gates := map[string]func(h *goHarness, r *personal.RunResult) *turnInput{
-		"hint mode": func(h *goHarness, _ *personal.RunResult) *turnInput {
+	gates := map[string]func(t *testing.T, h *goHarness, r *personal.RunResult) *turnInput{
+		"hint mode": func(_ *testing.T, h *goHarness, _ *personal.RunResult) *turnInput {
 			h.state.nudge.mode.Store(int32(nudgeModeHint))
 			return nil
 		},
-		"off mode": func(h *goHarness, _ *personal.RunResult) *turnInput {
+		"off mode": func(_ *testing.T, h *goHarness, _ *personal.RunResult) *turnInput {
 			h.state.nudge.mode.Store(int32(nudgeModeOff))
 			return nil
 		},
-		"not a keyboard chain": func(h *goHarness, _ *personal.RunResult) *turnInput {
+		"not a keyboard chain": func(_ *testing.T, h *goHarness, _ *personal.RunResult) *turnInput {
 			h.state.nudge.chainKeyboard = false
 			return nil
 		},
-		"ends with a question": func(_ *goHarness, r *personal.RunResult) *turnInput {
+		"ends with a question": func(_ *testing.T, _ *goHarness, r *personal.RunResult) *turnInput {
 			r.Output = "T4 完成了，要我继续写 T5 吗？"
 			return nil
 		},
-		"a queued follow-up": func(h *goHarness, _ *personal.RunResult) *turnInput {
+		"a queued follow-up": func(_ *testing.T, h *goHarness, _ *personal.RunResult) *turnInput {
 			h.state.followUps.push("下一条")
 			return nil
 		},
-		"a returned steer": func(_ *goHarness, r *personal.RunResult) *turnInput {
+		"a returned steer": func(_ *testing.T, _ *goHarness, r *personal.RunResult) *turnInput {
 			r.ReturnedSteers = []personal.Steer{{Text: "插话"}}
 			return nil
 		},
-		"an unaccepted steer": func(_ *goHarness, _ *personal.RunResult) *turnInput {
-			return &turnInput{steers: []turnSteer{{msg: personal.Steer{Text: "插话"}, accepted: false}}}
+		"an unaccepted steer": func(t *testing.T, h *goHarness, _ *personal.RunResult) *turnInput {
+			return finishedTurnInput(t, h.state, false)
 		},
-		"pushable rule evidence": func(_ *goHarness, r *personal.RunResult) *turnInput {
+		"pushable rule evidence": func(_ *testing.T, _ *goHarness, r *personal.RunResult) *turnInput {
 			r.Output = "接下来我去写 T5 单测。"
 			return nil
 		},
@@ -773,14 +773,14 @@ func TestNudgeDecide(t *testing.T) {
 	for name, setup := range gates {
 		t.Run("no judge: "+name, func(t *testing.T) {
 			h, stub, result := newStallHarness(t)
-			turn := setup(h, &result)
+			turn := setup(t, h, &result)
 			h.state.nudgeDecide(ctx, result, turn)
 			assert.Eq(t, 0, stub.calls)
 		})
 	}
 	t.Run("an accepted steer does not block the judge", func(t *testing.T) {
 		h, stub, result := newStallHarness(t)
-		turn := &turnInput{steers: []turnSteer{{msg: personal.Steer{Text: "插话"}, accepted: true}}}
+		turn := finishedTurnInput(t, h.state, true)
 		h.state.nudgeDecide(ctx, result, turn)
 		assert.Eq(t, 1, stub.calls)
 	})
@@ -816,12 +816,8 @@ func TestNudgeDecideRecheck(t *testing.T) {
 	}
 	t.Run("an unaccepted steer that arrived meanwhile", func(t *testing.T) {
 		h, stub, result := newStallHarness(t)
-		turn := &turnInput{}
-		stub.during = func() {
-			turn.mu.Lock()
-			turn.steers = append(turn.steers, turnSteer{accepted: false})
-			turn.mu.Unlock()
-		}
+		turn := finishedTurnInput(t, h.state)
+		stub.during = func() { turn.turn.Record(personal.Steer{}, false) }
 		push, all := h.state.nudgeDecide(ctx, result, turn)
 		assert.Len(t, push, 0)
 		assert.Len(t, all, 1)
@@ -834,7 +830,7 @@ func TestUnacceptedCount(t *testing.T) {
 		assert.Eq(t, 0, turn.unacceptedCount())
 	})
 	t.Run("counts only the messages the turn did not take", func(t *testing.T) {
-		turn := &turnInput{steers: []turnSteer{{accepted: true}, {accepted: false}, {accepted: false}}}
+		turn := finishedTurnInput(t, newSteerHarness(t, newGateProv()).state, true, false, false)
 		assert.Eq(t, 2, turn.unacceptedCount())
 	})
 }

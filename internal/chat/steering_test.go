@@ -12,6 +12,7 @@ import (
 
 	"github.com/gookit/color"
 	"github.com/gookit/goutil/x/assert"
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/pkg/agentcore"
@@ -283,13 +284,11 @@ func TestRunTurnAbortLeavesTheClockForThePrompt(t *testing.T) {
 // just as the previous turn ended) must not end the next turn; a line that late is
 // still a message the person typed.
 func TestTurnInputStaleKeys(t *testing.T) {
-	newInput := func(t *testing.T, gen uint64) (*turnInput, chan struct{}, *steerHarness) {
+	newInput := func(t *testing.T, gen uint64) (*turnInput, <-chan struct{}, *steerHarness) {
 		t.Helper()
 		h := newSteerHarness(t, newGateProv())
-		canceled := make(chan struct{})
-		turn := &turnInput{state: h.state, gen: gen, cancel: func() { close(canceled) },
-			stop: make(chan struct{}), done: make(chan struct{})}
-		return turn, canceled, h
+		turn := newTestTurnInput(t, h.state, gen)
+		return turn, turn.turn.Context().Done(), h
 	}
 
 	t.Run("a key of an older read is dropped", func(t *testing.T) {
@@ -300,7 +299,7 @@ func TestTurnInputStaleKeys(t *testing.T) {
 			t.Fatal("a stale key ended the turn")
 		default:
 		}
-		assert.False(t, turn.aborted)
+		assert.False(t, turn.turn.Outcome().Aborted)
 	})
 
 	t.Run("a line of an older read is still inserted", func(t *testing.T) {
@@ -309,14 +308,14 @@ func TestTurnInputStaleKeys(t *testing.T) {
 		waitUntil(t, "the late line is shown", func() bool {
 			return strings.Contains(h.out.String(), "[插话] 晚到的一句")
 		})
-		assert.Eq(t, 1, len(turn.steers))
-		assert.False(t, turn.steers[0].accepted) // no turn is running: it waits for the next input
+		assert.Eq(t, 1, len(turn.turn.Outcome().Steers))
+		assert.False(t, turn.turn.Outcome().Steers[0].Accepted) // no turn is running: it waits for the next input
 	})
 
 	t.Run("its own key ends the turn", func(t *testing.T) {
 		turn, canceled, _ := newInput(t, 2)
 		turn.handle(chatInputEvent{key: keyAbort, gen: 2})
-		assert.True(t, turn.aborted)
+		assert.True(t, turn.turn.Outcome().Aborted)
 		select {
 		case <-canceled:
 		case <-time.After(time.Second):
@@ -609,19 +608,19 @@ func TestRendererSteerNotices(t *testing.T) {
 // message itself waits in the input line.
 func TestTurnInputEndStopsTheConsumer(t *testing.T) {
 	h := newSteerHarness(t, newGateProv())
-	canceled := make(chan struct{})
-	turn := &turnInput{state: h.state, gen: 1, cancel: func() { close(canceled) },
-		stop: make(chan struct{}), done: make(chan struct{})}
+	turn := newTestTurnInput(t, h.state, 1)
+	canceled := turn.turn.Context().Done()
 	go turn.consume()
 	turn.insert("插一句")
 	waitUntil(t, "the message is shown", func() bool {
 		return strings.Contains(h.out.String(), "[插话] 插一句")
 	})
-	end := turn.end()
-	assert.Eq(t, 1, len(end.steers))
-	assert.Eq(t, 1, len(end.unaccepted()))
-	assert.False(t, end.aborted)
-	assert.False(t, end.exited)
+	turn.end()
+	end := turn.turn.Outcome()
+	assert.Eq(t, 1, len(end.Steers))
+	assert.Eq(t, 1, len(end.Unaccepted()))
+	assert.False(t, end.Aborted)
+	assert.False(t, end.Exited)
 	select {
 	case <-canceled:
 		t.Fatal("ending the turn cancelled its context")
@@ -636,8 +635,7 @@ func TestTurnInputStopsReadingWithTheTurn(t *testing.T) {
 	h := newSteerHarness(t, newGateProv())
 	_, ok := h.source.RequestSteer(steerPrompt)
 	assert.True(t, ok)
-	turn := &turnInput{state: h.state, gen: h.source.steerGenNow(), cancel: func() {},
-		stop: make(chan struct{}), done: make(chan struct{})}
+	turn := newTestTurnInput(t, h.state, h.source.steerGenNow())
 	go turn.consume()
 	turn.end()
 
@@ -684,11 +682,8 @@ func TestRunTurnCancellationIsRecognised(t *testing.T) {
 // has no turn input at all, and every use of it is a no-op.
 func TestTurnInputNil(t *testing.T) {
 	var turn *turnInput
-	turn.deliver(personal.Event{Kind: "steer_delivered", SteerID: "k1"})
-	end := turn.end()
-	assert.Empty(t, end.steers)
-	assert.Empty(t, end.unaccepted())
-	assert.False(t, end.aborted || end.exited)
+	turn.end()
+	assert.Eq(t, 0, turn.unacceptedCount())
 }
 
 // oddCancelProv answers a cancelled turn with an error that is not the
@@ -784,4 +779,28 @@ func TestRunTurnSteerSlashPath(t *testing.T) {
 
 	assert.NoErr(t, <-done)
 	assert.Eq(t, []string{"干活", "/tmp/x 文件"}, h.cast.prompts())
+}
+
+// newTestTurnInput is a turn input over a host turn of the state's session, as
+// startTurnInput builds it (the consumer is not started).
+func newTestTurnInput(t *testing.T, state *chatState, gen uint64) *turnInput {
+	t.Helper()
+	ht, err := state.sess.BeginTurn(host.Input{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(ht.Finish)
+	ht.SetSteerable(true)
+	return &turnInput{state: state, gen: gen, stop: make(chan struct{}), done: make(chan struct{}), turn: ht}
+}
+
+// finishedTurnInput is a turn input whose turn took (true) or did not take
+// (false) the messages, in order.
+func finishedTurnInput(t *testing.T, state *chatState, accepted ...bool) *turnInput {
+	t.Helper()
+	turn := newTestTurnInput(t, state, 0)
+	for _, ok := range accepted {
+		turn.turn.Record(personal.Steer{Text: "插话"}, ok)
+	}
+	return turn
 }

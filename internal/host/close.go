@@ -34,11 +34,44 @@ func ExitWarning(what string, n int) Notice {
 //     session lock go, in this order: the lock goes last, a taker waits for it.
 //
 // A failing release is logged, never fatal (GR109). Close is idempotent.
+//
+// Close during a turn only begins the exit and returns at once (it may be called
+// from the front end's key goroutine, which the turn's wrap-up waits for): the
+// session is marked exiting, the Inbox stops handing out input, the turn is
+// cancelled and marked as ended by the exit. The goroutine that runs the turns
+// finishes the exit by calling Close again once the turn's wrap-up (Stop
+// decision, delivery receipts) is through; Done is closed after the sequence.
 func (s *Session) Close(reason string) {
-	s.closeOnce.Do(func() { s.closeNow(reason) })
+	s.mu.Lock()
+	turn := s.turn
+	if turn != nil {
+		s.exiting = true
+		if !s.exitPending {
+			s.exitPending, s.exitReason = true, reason
+		}
+		s.mu.Unlock()
+		s.inbox.BeginExit()
+		turn.exit()
+		return
+	}
+	s.exiting = true
+	s.mu.Unlock()
+	s.closeOnce.Do(func() {
+		s.closeNow(reason)
+		close(s.done)
+	})
+}
+
+// ExitPending reports that Close began the exit during a turn and the sequence
+// still has to run (the caller closes again after the turn's wrap-up).
+func (s *Session) ExitPending() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.exitPending
 }
 
 func (s *Session) closeNow(reason string) {
+	s.inbox.BeginExit()
 	s.mu.Lock()
 	s.closing = true
 	started := s.started

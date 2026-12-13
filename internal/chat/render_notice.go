@@ -24,6 +24,10 @@ const (
 	// sinkWriter is the front end's error/status writer (stderr or the
 	// steer-aware error writer).
 	sinkWriter
+	// sinkSteerWaiting and sinkSteerDelivered are the renderer's lines for an
+	// inserted message that waits for / was carried by a model request.
+	sinkSteerWaiting
+	sinkSteerDelivered
 	// sinkInput is the input source, the writer that keeps the input line intact.
 	sinkInput
 )
@@ -89,6 +93,10 @@ func formatNotice(t i18n.Translator, n host.Notice) formattedNotice {
 		return formattedNotice{sinkWriter, tr.T("status.session.name_taken", map[string]any{"stored": noticeStr(n, "stored"), "name": noticeStr(n, "name")})}
 	case host.NoticeSessionQueued:
 		return formattedNotice{sinkHint, sessionQueuedHintWithTranslator(t, noticeStr(n, "from_name"), noticeInt(n, "hops"))}
+	case host.NoticeSteerWaiting:
+		return formattedNotice{sinkSteerWaiting, noticeStr(n, "text")}
+	case host.NoticeSteerDelivered:
+		return formattedNotice{sinkSteerDelivered, noticeStr(n, "text")}
 	case host.NoticeSteerFull:
 		return formattedNotice{sinkHint, tr.T("status.steering.full")}
 	}
