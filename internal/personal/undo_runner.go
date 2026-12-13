@@ -69,12 +69,9 @@ func undoSessionID(ctx context.Context) string {
 	return id
 }
 
-func (r *Runner) heldLockForUndo() func(string) bool {
-	return func(sessionID string) bool {
-		r.locksMu.Lock()
-		defer r.locksMu.Unlock()
-		_, ok := r.heldLocks[sessionID]
-		return ok
+func (r *Runner) heldLockForUndo() func(context.Context, string) bool {
+	return func(ctx context.Context, sessionID string) bool {
+		return HeldIn(ctx, sessionID) || r.ownsHold(sessionID)
 	}
 }
 

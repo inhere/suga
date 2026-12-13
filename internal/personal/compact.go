@@ -813,11 +813,9 @@ func (r *Runner) breakSegment(ctx context.Context, sessionID, reason string) (Co
 	if model.Status == store.SessionArchived || model.Status == store.SessionRunning {
 		return CompactResult{}, fmt.Errorf("session %q is not ready for compaction: %s", model.ID, model.Status)
 	}
-	r.locksMu.Lock()
-	_, held := r.heldLocks[model.ID]
-	r.locksMu.Unlock()
+	held := HeldIn(ctx, model.ID) || r.ownsHold(model.ID)
 	if r.cfg.LockRoot != "" && !held {
-		lock, err := process.AcquireSessionLockContext(ctx, r.cfg.LockRoot, model.ID, 30*time.Second)
+		lock, err := process.AcquireSessionLockContext(ctx, r.cfg.LockRoot, model.ID, sessionLockWait)
 		if err != nil {
 			return CompactResult{}, err
 		}

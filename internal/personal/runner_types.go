@@ -10,7 +10,6 @@ import (
 
 	"github.com/inhere/suga/internal/diffview"
 	"github.com/inhere/suga/internal/i18n"
-	"github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/internal/stalljudge"
 	"github.com/inhere/suga/pkg/agentcore"
@@ -437,9 +436,9 @@ type Runner struct {
 	// modelMu guards the provider/model settings while a turn or compaction is
 	// using them. A chat model switch waits for the session gate first, then
 	// changes the settings for the next turn.
-	modelMu   sync.RWMutex
-	locksMu   sync.Mutex
-	heldLocks map[string]*process.SessionLock
+	modelMu    sync.RWMutex
+	locksMu    sync.Mutex
+	holdTokens map[string]HoldToken
 	// steerMu guards steers, the open per-session steering inboxes (one while a
 	// turn of that session runs in this process, see steer.go).
 	steerMu sync.Mutex

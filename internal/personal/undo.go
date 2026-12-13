@@ -115,7 +115,7 @@ type UndoCore struct {
 	SessionsRoot string
 	LockRoot     string
 	Gate         UndoGate
-	HeldLock     func(sessionID string) bool
+	HeldLock     func(ctx context.Context, sessionID string) bool
 }
 
 // NewUndoCore constructs the provider-independent checkpoint core.
@@ -216,7 +216,7 @@ func (u *UndoCore) withSession(ctx context.Context, sessionID string, fn func() 
 		}
 		defer release()
 	}
-	if u.LockRoot != "" && (u.HeldLock == nil || !u.HeldLock(sessionID)) {
+	if u.LockRoot != "" && (u.HeldLock == nil || !u.HeldLock(ctx, sessionID)) {
 		lock, err := process.AcquireSessionLockContext(ctx, u.LockRoot, sessionID, 0)
 		if err != nil {
 			if errors.Is(err, process.ErrSessionLocked) {
@@ -242,7 +242,7 @@ func (u *UndoCore) withSessionUnlessBusy(ctx context.Context, sessionID string, 
 		}
 		defer release()
 	}
-	if u.LockRoot != "" && (u.HeldLock == nil || !u.HeldLock(sessionID)) {
+	if u.LockRoot != "" && (u.HeldLock == nil || !u.HeldLock(ctx, sessionID)) {
 		lock, err := process.AcquireSessionLockContext(ctx, u.LockRoot, sessionID, 0)
 		if err != nil {
 			if errors.Is(err, process.ErrSessionLocked) {
