@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"os"
 	"path/filepath"
@@ -566,11 +567,17 @@ func (s *Server) handle(conn net.Conn, deliver DeliverWaitFunc, deliverImages De
 	// Two-phase reply: the sender already has the "queued"/"steered" ack; keep the connection open (no
 	// deadline, the wait is as long as the current turn) and report the message's fate.
 	_ = conn.SetDeadline(time.Time{})
+	// A receipt that cannot be written (the sender went away) is not swallowed
+	// (GR109): the message's fate is final either way, the log is the trace of it.
+	var receiptErr error
 	select {
 	case err := <-settled:
-		_ = encoder.Encode(receipt(request, ack, err))
+		receiptErr = encoder.Encode(receipt(request, ack, err))
 	case <-s.closing:
-		_ = encoder.Encode(Response{Queued: delivery.Queued, Steered: delivery.Steered, Error: codeSessionClosed, MessageID: request.ID})
+		receiptErr = encoder.Encode(Response{Queued: delivery.Queued, Steered: delivery.Steered, Error: codeSessionClosed, MessageID: request.ID})
+	}
+	if receiptErr != nil {
+		slog.Warn("session socket: delivery receipt not sent", "message_id", request.ID, "err", receiptErr)
 	}
 }
 

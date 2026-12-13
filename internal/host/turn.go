@@ -113,9 +113,20 @@ type Turn struct {
 // The turn context derives from Context(). The turn stays the session's current
 // turn, so Close defers its exit sequence to it, until Finish.
 func (s *Session) BeginTurn(in Input) (*Turn, error) {
+	return s.BeginTurnOn(s.hostedCtx, in)
+}
+
+// BeginTurnOn is BeginTurn for a front end that runs the turn under a context of
+// its own making: parent derives the turn's context and is what TurnRunner
+// receives, so the values of that context travel to the turn (an ACP prompt is
+// answered under its request's context: the connection orders its notifications
+// by values the request context carries, and the per-prompt runtime is made from
+// them). parent must carry what Context() carries and end with the session
+// (Session.Bind makes such a context); BeginTurn is BeginTurnOn(Context(), ...).
+func (s *Session) BeginTurnOn(parent context.Context, in Input) (*Turn, error) {
 	runner, release := s.runner, func() error { return nil }
 	if s.opts.TurnRunner != nil {
-		r, rel, err := s.opts.TurnRunner(s.hostedCtx)
+		r, rel, err := s.opts.TurnRunner(parent)
 		if err != nil {
 			return nil, err
 		}
@@ -124,7 +135,7 @@ func (s *Session) BeginTurn(in Input) (*Turn, error) {
 			release = rel
 		}
 	}
-	ctx, cancel := context.WithCancel(s.hostedCtx)
+	ctx, cancel := context.WithCancel(parent)
 	t := &Turn{s: s, in: in, runner: runner, release: release, ctx: ctx, cancel: cancel}
 	t.steer = func(msg personal.Steer) (bool, error) { return t.runner.Steer(s.id, msg) }
 	s.mu.Lock()
