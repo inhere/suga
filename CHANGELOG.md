@@ -4,13 +4,14 @@
 
 ## [未发布]
 
-宿主核心抽取波次 A（suga-5ih1，计划 `docs/plans/2026-12-12-session-host-core-plan.md`）：内部重构，终端 chat 行为不变。
+宿主核心抽取波次 A、B（suga-5ih1，计划 `docs/plans/2026-12-12-session-host-core-plan.md`）：内部重构，终端 chat 行为不变。
 
 ### 变更
 
 - 公开包 `pkg/agentcore/tools`：`Question` 新增 `ID`、`CallID`、`Kind`、`Options`（`QuestionKind`、`OptionCategory`、`Option`），各审批出处按本次调用填写类别与可选回答，终端提问不变；`ErrAskCancelled` 从 `internal/chat` 移到 `tools`（仍包装 `context.Canceled`），`internal/wiring` 与 `pkg/sugasdk` 不再依赖 `internal/chat`。
 - 进程登记支持一个进程登记多个会话（槽）：槽 0 沿用 `<pid>.json`/`<pid>.sock`，槽 n≥1 为 `<pid>.<n>.json`；记录新增可选字段 `slot`。chat 仍只用槽 0。续开检查、短名占用、会话消息的“自己”改按会话与槽判断；后台子 agent 经父会话链识别所属会话。
 - 内部拆分：`chat_input.go`、`process.go`、`wiring/runtime.go`、`personal/runner.go` 按职责拆文件。
+- 新增内部包 `internal/host`（托管会话核心）：会话打开、登记、续开检查与接管、输入合流与投递状态机（Inbox）、回合编排与插话、hooks、空闲整理、后台任务唤醒、退出序列从 `internal/chat` 迁入；chat 只保留终端前端（键盘、渲染、命令）。会话锁改为进程级持有表，持有凭据随 ctx 传递，同进程的回合、压缩、清空上下文、回滚不再自锁。模型输出事件带 `MessageID`（同一次模型调用相同，不经 sugasdk 转发）。
 
 ## [0.66.1] - 2026-12-12
 
