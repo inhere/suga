@@ -128,6 +128,25 @@ func (s *Session) Info() OpenInfo { return s.info }
 // session lock hold, and ends for good at Close.
 func (s *Session) Context() context.Context { return s.hostedCtx }
 
+// Bind returns ctx carrying what Context() carries (the hosted-session mark and
+// the credential of the session lock hold) that also ends when the session does
+// (a takeover, Close). The caller keeps ctx's own values and cancellation, which
+// is what a front end needs for a request it answers under its own context (an
+// ACP prompt: the connection orders its notifications by values of the request
+// context). The CancelFunc releases the binding and must be called.
+func (s *Session) Bind(ctx context.Context) (context.Context, context.CancelFunc) {
+	if s.holdCtx != nil {
+		ctx = s.holdCtx(ctx)
+	}
+	ctx = personal.WithHostedSession(ctx, s.id)
+	ctx, cancel := context.WithCancelCause(ctx)
+	stop := context.AfterFunc(s.ctx, func() { cancel(context.Cause(s.ctx)) })
+	return ctx, func() {
+		stop()
+		cancel(context.Canceled)
+	}
+}
+
 // Frontend is the front end the session talks to.
 func (s *Session) Frontend() Frontend { return s.frontend }
 
@@ -231,9 +250,9 @@ func Open(ctx context.Context, o OpenOptions) (*Session, error) {
 			s.cancel(nil)
 		}
 	}()
-	slot := 0
+	slot, allocated := 0, false
 	if o.Register && o.Kind != "" && o.Kind != personalprocess.KindChat && o.Runner.ProcessRoot() != "" {
-		slot = personalprocess.AllocSlot()
+		slot, allocated = personalprocess.AllocSlot(), true
 		defer func() {
 			if !ok && s.server == nil {
 				personalprocess.ReleaseSlot(slot)
@@ -277,6 +296,11 @@ func Open(ctx context.Context, o OpenOptions) (*Session, error) {
 			// losing it must not end the session. The common cause is a SUGA_HOME deep enough
 			// that <root>/<pid>.sock exceeds the platform's socket path limit.
 			s.notice(Notice{Kind: NoticeRegisterFailed, Args: map[string]any{"error": err.Error()}})
+			if allocated {
+				// The slot was reserved for a registration that never happened: nothing
+				// else gives it back (Close only releases the slot of a running server).
+				personalprocess.ReleaseSlot(slot)
+			}
 		} else {
 			s.server, s.name = server, name
 			server.SetTakeover(s.takeover)
