@@ -268,15 +268,27 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (RunResult, error) {
 		return r.finish(ctx, model, result, turnStart, usage, nil, err, req.Emit)
 	}
 
+	// modelCall numbers this turn's model calls from 1; a call's text_delta,
+	// reasoning_delta and message_stop events share MessageID <turnID>-<n>, and
+	// the message_stop closes the call (a retry streams the same message again).
+	modelCall := 1
 	stream := func(ctx context.Context, update agentcore.StreamEvent) error {
-		return emit(ctx, req.Emit, Event{
+		ev := Event{
 			Kind:      string(update.Kind),
 			SessionID: result.SessionID,
 			TurnID:    result.TurnID,
 			RunID:     result.RunID,
 			Text:      update.Delta,
 			Retry:     retryInfoOf(update),
-		})
+		}
+		switch update.Kind {
+		case agentcore.StreamEventTextDelta, agentcore.StreamEventReasoningDelta, agentcore.StreamEventMessageStop:
+			ev.MessageID = fmt.Sprintf("%s-%d", result.TurnID, modelCall)
+			if update.Kind == agentcore.StreamEventMessageStop {
+				modelCall++
+			}
+		}
+		return emit(ctx, req.Emit, ev)
 	}
 	// update_plan reaches the caller through this turn's Emit callback.
 	ctx = withPlanEmitter(ctx, func(ctx context.Context, plan native.Plan) error {

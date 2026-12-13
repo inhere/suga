@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"errors"
+	"github.com/inhere/suga/internal/host"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -141,17 +142,18 @@ func (c *idleConsolidation) run(ctx context.Context) error {
 	if threshold <= 0 || float64(c.lastInput.Load()) < c.minRatio*float64(threshold) {
 		return nil
 	}
-	c.render.Hint(idleMark + c.render.tr().T("status.idle.running"))
+	front := &termFrontend{render: c.render, tr: c.render.tr()}
+	front.Notice(host.Notice{Kind: host.NoticeIdleStatus, Args: map[string]any{"state": "running"}})
 	out, err := c.runner.ConsolidateIdle(ctx, c.sid)
 	switch {
 	case err == nil:
 		c.lastInput.Store(0)
-		c.render.Hint(idleMark + c.render.tr().T("status.idle.done", map[string]any{"before": out.TokensBefore, "after": out.TokensAfter}))
+		front.Notice(host.Notice{Kind: host.NoticeIdleStatus, Args: map[string]any{"state": "done", "before": int(out.TokensBefore), "after": int(out.TokensAfter)}})
 	case idleQuiet(err):
 		// A turn, :compact or exit took over, or there was nothing to do:
 		// stay quiet, the scheduler event records it.
 	default:
-		c.render.Hint(idleMark + c.render.tr().T("status.idle.failed", map[string]any{"error": truncateLine(err.Error(), resultSummaryLimit)}))
+		front.Notice(host.Notice{Kind: host.NoticeIdleStatus, Args: map[string]any{"state": "failed", "error": err.Error()}})
 	}
 	return err
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/i18n"
 	"io"
 	"strings"
@@ -433,16 +434,16 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 			return nil, s.ctx.Err()
 		case errors.Is(runErr, tools.ErrAborted):
 			// Ctrl-C/Ctrl-D at an approval question: only this turn ends.
-			s.render.Notice(s.tr().T("status.turn.cancelled") + steerBackNotice(s.tr(), len(backs)))
+			s.frontend(s.stderr).Notice(host.Notice{Kind: host.NoticeSteerReturned, Args: map[string]any{"form": "notice", "lead": s.tr().T("status.turn.cancelled"), "n": len(backs)}})
 		case cancelled:
 			// The turn was cancelled: Esc or Ctrl-C during it (the chat itself
 			// goes on), or a cancelled model call. The raw error would read
 			// "context canceled".
-			s.render.Notice(s.render.tr().T("approval.render.notice.interrupt_turn") + steerBackNotice(s.tr(), len(backs)))
+			s.frontend(s.stderr).Notice(host.Notice{Kind: host.NoticeSteerReturned, Args: map[string]any{"form": "notice", "lead": s.render.tr().T("approval.render.notice.interrupt_turn"), "n": len(backs)}})
 		default:
 			s.render.Error(runErr)
 			if n := len(backs); n > 0 {
-				s.render.Hint(s.tr().T("status.steering.back_hint", map[string]any{"count": n}))
+				s.frontend(s.stderr).Notice(host.Notice{Kind: host.NoticeSteerReturned, Args: map[string]any{"form": "hint", "n": n}})
 			}
 		}
 		stopMessage = "Error: " + runErr.Error()

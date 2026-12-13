@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/inhere/suga/internal/host"
 	"io"
 	"os"
 	"strconv"
@@ -164,7 +165,7 @@ func (s *chatInputSource) isBusy() bool {
 func reportTakenOver(ctx context.Context, stderr io.Writer, translator i18n.Translator) bool {
 	by, ok := takenOverBy(ctx)
 	if ok {
-		fmt.Fprintln(stderr, trOf(translator).T("status.session.taken_over", map[string]any{"pid": by}))
+		(&termFrontend{tr: translator, w: stderr}).Notice(host.Notice{Kind: host.NoticeTakenOver, Args: map[string]any{"by": by}})
 	}
 	return ok
 }
