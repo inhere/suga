@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -419,6 +420,11 @@ func TestACPPromptCompletesPendingExit(t *testing.T) {
 // warning, not swallowed. Reverse verification: ignoring the encode error leaves
 // the log without the warning.
 func TestACPReceiptFailureWarns(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		// Windows AF_UNIX accepts a write after the peer closed (it is buffered), so
+		// the receipt never fails there and there is nothing to warn about.
+		t.Skip("a write to a closed AF_UNIX peer does not fail on Windows")
+	}
 	var logs lockedBuffer
 	old := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
