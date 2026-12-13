@@ -15,6 +15,7 @@ import (
 	"github.com/inhere/suga/internal/adddir"
 	"github.com/inhere/suga/internal/chat"
 	appconfig "github.com/inhere/suga/internal/config"
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/internal/output"
 	"github.com/inhere/suga/internal/output/termtext"
@@ -455,10 +456,12 @@ func validatePersonalOptions(mode string, opts personalOptions) error {
 }
 
 func executePersonalRun(ctx context.Context, runner *personal.Runner, opts personalOptions, stdout, stderr io.Writer) error {
-	sessionID, existed, err := openRequestedSession(ctx, runner, opts)
+	hosted, err := openRequestedSession(ctx, runner, opts)
 	if err != nil {
 		return err
 	}
+	defer hosted.Close(host.CloseExit)
+	sessionID, existed := hosted.ID(), hosted.Existed()
 	// Publish the session's additional directories (--add-dir) now that the
 	// session is known and before the first turn.
 	if opts.setupSession != nil {
@@ -643,44 +646,24 @@ func executePersonalRun(ctx context.Context, runner *personal.Runner, opts perso
 	return nil
 }
 
-// openRequestedSession opens or creates the session the options name; existed
-// reports whether it was already there (a --clear-ctx of a fresh session has
-// nothing to clear).
-func openRequestedSession(ctx context.Context, runner *personal.Runner, opts personalOptions) (string, bool, error) {
-	if opts.FromID != "" {
+// openRequestedSession opens or creates the session the options name through
+// host.Open; Existed() reports whether it was already there (a --clear-ctx of a
+// fresh session has nothing to clear). run neither registers nor locks nor
+// claims the session: it only needs it found or created.
+func openRequestedSession(ctx context.Context, runner *personal.Runner, opts personalOptions) (*host.Session, error) {
+	o := host.OpenOptions{Runner: runner, Origin: personal.OriginRun, NewTitle: opts.Prompt}
+	switch {
+	case opts.FromID != "":
 		// --session-id names the new session; an existing one is rejected by Handoff.
-		model, err := runner.Handoff(ctx, personal.HandoffRequest{SourceID: opts.FromID, NewID: opts.SessionID, Title: opts.Prompt, Origin: runner.SessionOrigin(personal.OriginRun)})
-		if err != nil {
-			return "", false, personal.SessionNotFound(err, opts.FromID)
-		}
-		return model.ID, false, nil
+		o.Mode, o.From, o.SessionID = host.OpenFrom, opts.FromID, opts.SessionID
+	case opts.ResumeID != "":
+		o.Mode, o.SessionID = host.OpenResume, opts.ResumeID
+	case opts.SessionID != "":
+		o.Mode, o.SessionID = host.OpenSessionID, opts.SessionID
+	default:
+		o.Mode = host.OpenNew
 	}
-	if opts.ResumeID != "" {
-		model, err := runner.LoadSession(ctx, opts.ResumeID)
-		if err != nil {
-			return "", false, personal.SessionNotFound(err, opts.ResumeID)
-		}
-		return model.ID, true, nil
-	}
-	if opts.SessionID != "" {
-		model, err := runner.LoadSession(ctx, opts.SessionID)
-		if err == nil {
-			return model.ID, true, nil
-		}
-		if !errors.Is(err, personal.ErrSessionNotFound) {
-			return "", false, err
-		}
-		model, err = runner.NewSessionFor(ctx, opts.SessionID, opts.Prompt, runner.SessionOrigin(personal.OriginRun))
-		if err != nil {
-			return "", false, err
-		}
-		return model.ID, false, nil
-	}
-	model, err := runner.NewSessionFor(ctx, "", opts.Prompt, runner.SessionOrigin(personal.OriginRun))
-	if err != nil {
-		return "", false, err
-	}
-	return model.ID, false, nil
+	return host.Open(ctx, o)
 }
 
 // runSummary is the text-mode closing line: model, this turn's tokens, the
