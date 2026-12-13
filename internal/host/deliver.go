@@ -17,20 +17,6 @@ import (
 // starts no turn: the session keeps it and hands it to the next turn the person
 // starts, so two sessions cannot answer each other without end.
 
-// SetTurnSteerer sets who inserts `suga send --steer` messages into the turn
-// running right now (nil: none, such messages queue for the next turn).
-func (s *Session) SetTurnSteerer(t TurnSteerer) {
-	s.steerMu.Lock()
-	defer s.steerMu.Unlock()
-	s.steerer = t
-}
-
-func (s *Session) turnSteerer() TurnSteerer {
-	s.steerMu.Lock()
-	defer s.steerMu.Unlock()
-	return s.steerer
-}
-
 // Deliver is this session's delivery endpoint
 // (personalprocess.DeliverMessageFunc): a "steer" request goes into the turn
 // running right now when there is one and is queued for the next turn otherwise
@@ -129,8 +115,8 @@ func (s *Session) deliveryWarning(images int) string {
 // run it a second time). ErrSteerQueueFull is the full inbox (design D11): the
 // message is neither inserted nor queued.
 func (s *Session) insertSendSteer(line, from string, images []agentcore.ImagePart, settled chan error) (bool, error) {
-	steerer := s.turnSteerer()
-	if steerer == nil {
+	turn := s.CurrentTurn()
+	if turn == nil {
 		return false, nil
 	}
 	// The message carries the label every delivery gets ("[来自 x] "), and the
@@ -138,7 +124,7 @@ func (s *Session) insertSendSteer(line, from string, images []agentcore.ImagePar
 	// sender, so the chat shows it back with the same label. The pictures of the
 	// delivery ride with it.
 	var id string
-	accepted, err := steerer.Steer(func(newID string) personal.Steer {
+	accepted, err := turn.steerFrom(func(newID string) personal.Steer {
 		id = newID
 		return personal.Steer{ID: newID, Text: line, Source: "send:" + SafeSender(from), Images: images}
 	})

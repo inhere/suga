@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -49,9 +50,18 @@ type Session struct {
 	startContext string
 	closeOnce    sync.Once
 
-	// steerMu guards steerer, the turn that takes `suga send --steer` messages.
-	steerMu sync.Mutex
-	steerer TurnSteerer
+	// turn is the turn between BeginTurn and Finish, exiting that Close began the
+	// exit while a turn ran, exitPending/exitReason that the exit sequence still
+	// has to run (all guarded by mu); done ends when it has run.
+	turn        *Turn
+	exiting     bool
+	exitPending bool
+	exitReason  string
+	done        chan struct{}
+
+	// steerMu guards steerSeq, the counter naming the messages typed into a turn.
+	steerMu  sync.Mutex
+	steerSeq int
 	// sendMu guards sendSeq and sendSettled: the ids of the messages the session
 	// socket inserted, and the senders waiting for their fate.
 	sendMu      sync.Mutex
@@ -94,6 +104,7 @@ func NewSessionOn(ctx context.Context, runner *personal.Runner, id string, fe Fr
 		runner: runner, id: id, frontend: fe, ctx: ctx, cancel: cancel, cwd: cwd,
 		hostedCtx:    personal.WithHostedSession(ctx, id),
 		inbox:        inbox,
+		done:         make(chan struct{}),
 		releaseClaim: func() {},
 		info:         OpenInfo{SessionID: id, Source: SourceStartup},
 	}
@@ -147,6 +158,18 @@ func (s *Session) SetBusy(busy bool) {
 	if s.server != nil {
 		_ = s.server.SetBusy(busy)
 	}
+}
+
+// Done is closed once the exit sequence has run (Close).
+func (s *Session) Done() <-chan struct{} { return s.done }
+
+// nextSteerID names one message typed into a turn of this session, so the display
+// and the trace tell them apart (the turn reports each delivery with its id).
+func (s *Session) nextSteerID() string {
+	s.steerMu.Lock()
+	defer s.steerMu.Unlock()
+	s.steerSeq++
+	return fmt.Sprintf("k%d", s.steerSeq)
 }
 
 // Closing reports that the session is ending (a takeover, or Close).

@@ -481,10 +481,9 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		inputSource.terminal.SetPasteImageCallback(state.attachFromClipboard)
 	}
 	// The host registered the session before the screen existed; its delivery
-	// endpoint reaches chat's running turn through the state (steer_send.go), and
-	// the exit sequence asks the state for what only chat knows.
+	// endpoint reaches the running host turn itself, and the exit sequence asks
+	// the state for what only chat knows.
 	front.bindState(state)
-	sess.SetTurnSteerer(state)
 	// The banner names the session; the short name is only known after registration.
 	render.SetSessionName(sessionName)
 	// The same two names label the terminal: a resumed session starts with its

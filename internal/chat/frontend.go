@@ -132,6 +132,10 @@ func (f *termFrontend) Notice(n host.Notice) {
 		render.External(out.text)
 	case sinkNotice:
 		render.Notice(out.text)
+	case sinkSteerWaiting:
+		render.SteerWaiting(out.text)
+	case sinkSteerDelivered:
+		render.SteerDelivered(out.text)
 	case sinkWriter:
 		if f.w != nil {
 			fmt.Fprintln(f.w, out.text)

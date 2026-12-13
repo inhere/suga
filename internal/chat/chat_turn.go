@@ -100,9 +100,6 @@ type chatState struct {
 	// (Options.Steering with a terminal): runTurn then reads the turn's input
 	// through a turnInput consumer (steering.go).
 	steering bool
-	// steerSeq names the messages inserted into a turn of this chat process
-	// (nextSteerID).
-	steerSeq int
 	// followUps holds the messages queued with Tab while a turn ran (followup.go):
 	// they run as the turns after it, one message per turn.
 	followUps followUpQueue
@@ -120,6 +117,9 @@ type chatState struct {
 	// ride with the person's line (personal.RunRequest.PreInjected): the external
 	// part of messages handed back by the turn before. runOneTurn takes it.
 	turnPre []personal.Steer
+	// turnSource is where the input of the turn runTurn is about to run came from
+	// (the host's turn_input event names it); empty derives it from injected.
+	turnSource host.Origin
 	// turnHops is the automatic-reply depth of the turn runTurn is about to run
 	// (personal.RunRequest.Hops): 0 for a turn the person started, h for a turn a
 	// hops-h session message started.
@@ -258,7 +258,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	receiptsSent := false
 	defer func() {
 		if !receiptsSent {
-			s.settleTurnDeliveries(deliveries, heldIDs, false)
+			s.sess.SettleTurn(deliveries, heldIDs, false)
 		}
 	}()
 	// A turn starts: no idle consolidation until it has ended (EndTurn).
@@ -296,7 +296,24 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	turnStopActive := s.stopHookActive || s.bgStop.TakeBlocked()
 	s.stopHookActive = false
 	s.source.SetBusy(true)
-	s.sess.SetBusy(true)
+	source := s.turnSource
+	s.turnSource = ""
+	if source == "" {
+		source = host.SourceKeyboard
+		if injected {
+			source = host.SourceFollowUp
+		}
+	}
+	// The turn begins in the host: the registry shows the session busy and the
+	// front end gets the turn_input event.
+	hostTurn, err := s.sess.BeginTurn(host.Input{Text: line, Images: images, Mode: host.ModeFollowUp, Source: source, Injected: injected, Hops: hops, Deliveries: deliveryRefs(deliveries)})
+	if err != nil {
+		s.source.SetBusy(false)
+		return nil, err
+	}
+	// The host turn ends with its wrap-up: a Close that began during the turn only
+	// completes after this (Session.Close).
+	defer hostTurn.Finish()
 	s.render.BeginTurn()
 	turnStart := time.Now()
 	// The turn runs under a context of its own (design D9): Esc or a single
@@ -304,9 +321,9 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// on the input line stays available while the turn runs (steering.go).
 	// The hosted session of the turn: what tools running for it (and its sub-agents)
 	// take as "this session" instead of "this process".
-	turnCtx, cancelTurn := context.WithCancel(personal.WithHostedSession(s.ctx, s.sessionID))
-	turn := s.startTurnInput(cancelTurn)
-	result, runErr := s.runner.Run(turnCtx, personal.RunRequest{
+	turnCtx := hostTurn.Context()
+	turn := s.startTurnInput(hostTurn)
+	result, runErr := hostTurn.Run(personal.RunRequest{
 		SessionID: s.sessionID,
 		Prompt:    line,
 		// The pictures queued at the prompt (:image, Alt+V) ride with this
@@ -321,34 +338,27 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 		// The automatic-reply depth of this turn: a session message sent by its
 		// tools carries hops+1 (design session_message D3).
 		Hops: hops,
-		Emit: func(eventCtx context.Context, event personal.Event) error {
-			if event.Kind == "steer_delivered" {
-				// A model request of this turn carried an inserted message: show it as
-				// delivered (the waiting line was printed when it was typed) and tell a
-				// `send --steer --wait` sender waiting for it (steer_send.go).
-				turn.deliver(event)
-				s.sess.DeliverSendSteer(event.SteerID)
-			}
-			s.render.Handle(event)
-			if s.hooks == nil || event.Kind != "tool_result" {
-				return nil
-			}
-			// hooks.post_tool_use decides which tools send PostToolUse and under which name.
-			toolName, send := s.hooks.PostToolName(event.ToolName)
-			if !send {
-				return nil
-			}
-			postTool := s.baseEvent("PostToolUse")
-			postTool.ToolName = toolName
-			postTool.ToolOutput = sugahooks.TruncateOutput(redact.Secrets(event.Text), toolHookLimit)
-			// The notice goes to stderr while the waiting line sits on stdout: take
-			// that line down (the tool result above started a new one) so the two
-			// never end up on the same screen line, and put it back afterwards.
-			s.render.stopThinking()
-			showHookNotice(s.errWriter(), s.hooks.Call(eventCtx, postTool))
-			s.render.startThinking()
+	}, func(eventCtx context.Context, event personal.Event) error {
+		// The host marked an inserted message as delivered and gave the event to
+		// the front end (which renders it) before this runs.
+		if s.hooks == nil || event.Kind != "tool_result" {
 			return nil
-		},
+		}
+		// hooks.post_tool_use decides which tools send PostToolUse and under which name.
+		toolName, send := s.hooks.PostToolName(event.ToolName)
+		if !send {
+			return nil
+		}
+		postTool := s.baseEvent("PostToolUse")
+		postTool.ToolName = toolName
+		postTool.ToolOutput = sugahooks.TruncateOutput(redact.Secrets(event.Text), toolHookLimit)
+		// The notice goes to stderr while the waiting line sits on stdout: take
+		// that line down (the tool result above started a new one) so the two
+		// never end up on the same screen line, and put it back afterwards.
+		s.render.stopThinking()
+		showHookNotice(s.errWriter(), s.hooks.Call(eventCtx, postTool))
+		s.render.startThinking()
+		return nil
 	})
 	// A turn that ended normally shows its answer now and may be judged for a stop
 	// half way (auto mode, nudgeDecide) while the turn's context and input line are
@@ -368,11 +378,13 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// for the next turn's consumer (steering.go). Whether the turn's own context was
 	// cancelled is read before it is released: an aborted turn is reported as such
 	// even when the runner's error hides the cancellation.
-	turnEnd := turn.end()
-	turnCancelled := turnCtx.Err() != nil
-	cancelTurn()
+	turn.end()
+	turnEnd := hostTurn.Outcome()
+	turnCancelled := hostTurn.Cancelled()
+	// The turn's context is released and the front end gets turn_end, whatever the
+	// way the turn ended.
+	hostTurn.End(result, runErr)
 	s.source.SetBusy(false)
-	s.sess.SetBusy(false)
 	s.stats.add(result)
 	// The turn is over: a sub-agent of it is not shown as running any more, even
 	// when the turn ended before its tool result (a cancelled turn has none).
@@ -384,7 +396,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// What became of the messages inserted while the turn ran (design D4): a
 	// completed turn hands back the ones it never delivered, a cancelled or failed
 	// one all of them.
-	backs := steerReturns(result.ReturnedSteers, turnEnd.unaccepted())
+	backs := steerReturns(result.ReturnedSteers, turnEnd.Unaccepted())
 	completed := runErr == nil && (result.State == personal.RunCompleted || result.State == personal.RunInputRequired)
 	if completed {
 		s.nudge.hadTurn, s.nudge.hadTurnKnown = true, true
@@ -392,13 +404,13 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// The fate of every message this turn carried reaches its sender now (design
 	// session-message-delivery D2): a failed turn holds what it never took instead of
 	// retrying it.
-	s.settleTurnDeliveries(deliveries, heldIDs, completed)
+	s.sess.SettleTurn(deliveries, heldIDs, completed)
 	receiptsSent = true
 	// A cancelled turn: the person ended it (Esc, Ctrl-C), an approval question was
 	// cancelled, or a model call was. The runner's error may hide the cancellation
 	// (a wrapped error, a failed persist of the cancelled turn), so the turn's own
 	// state decides too.
-	cancelled := turnEnd.aborted || turnCancelled || result.State == personal.RunCanceled ||
+	cancelled := turnEnd.Aborted || turnCancelled || result.State == personal.RunCanceled ||
 		errors.Is(runErr, context.Canceled)
 	// Every turn end (success, error or yield) must send Stop: the hook contract defines it as
 	// "turn finished, back to waiting for input", otherwise a hook-side session stays "running" forever.
@@ -433,7 +445,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	} else if result.Status == agentcore.RunYielded {
 		s.render.Finish()
 		s.render.Notice("Waiting for more input.")
-		s.render.Status(result, time.Since(turnStart), turnEnd.deliveredCount())
+		s.render.Status(result, time.Since(turnStart), turnEnd.DeliveredCount())
 	} else {
 		if len(result.DeniedTools) > 0 {
 			s.render.Notice(s.tr().T("status.turn.denied_tools", map[string]any{"tools": strings.Join(result.DeniedTools, ", ")}))
@@ -441,7 +453,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 		// A turn that looks finished too early gets a gray line by default; `:go`
 		// or `:nudge auto` makes chat push the model back (personal.CheckNudge).
 		s.nudgeShow(autoPush, allEvidence)
-		s.render.Status(result, time.Since(turnStart), turnEnd.deliveredCount())
+		s.render.Status(result, time.Since(turnStart), turnEnd.DeliveredCount())
 		stopMessage = result.Output
 	}
 	// A long turn tells the person it is over (chat.notify / chat.notify_after):
@@ -466,7 +478,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// The auto push needs a turn that ended normally with nothing else to run: a
 	// second Ctrl-C, a cancel race, or messages the person inserted (their own
 	// turn comes first) make the evidence a plain hint instead.
-	pushNow := autoPushGate(len(autoPush) > 0, len(backs) > 0, s.hasFollowUp(), completed, cancelled, turnEnd.exited)
+	pushNow := autoPushGate(len(autoPush) > 0, len(backs) > 0, s.hasFollowUp(), completed, cancelled, turnEnd.Exited)
 	if len(autoPush) > 0 && !pushNow {
 		s.recordNudge(nil, allEvidence)
 		s.showNudgeHint(allEvidence)
@@ -475,8 +487,8 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	// chain turn the auto path above found nothing (nudgeDecide went the chain's
 	// way), so at most one of the two can push. A second Ctrl-C ends the chain
 	// silently (exiting).
-	chainPush := s.goChainExit(result, runErr, cancelled, turnEnd.exited, len(backs))
-	if turnEnd.exited {
+	chainPush := s.goChainExit(result, runErr, cancelled, turnEnd.Exited, len(backs))
+	if turnEnd.Exited {
 		// A second Ctrl-C during the turn: leave chat, the way the second Ctrl-C at
 		// the prompt does. Nothing of the turn's inserted messages is run.
 		s.steersDropped += len(backs)

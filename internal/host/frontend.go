@@ -112,6 +112,12 @@ const (
 	// NoticeSteerFull: the running turn's steering inbox is full, so a message
 	// sent with --steer was refused.
 	NoticeSteerFull NoticeKind = "steer_full"
+	// NoticeSteerWaiting: a message of `suga send --steer` was inserted into the
+	// running turn and waits for its next model request (Args["text"]).
+	NoticeSteerWaiting NoticeKind = "steer_waiting"
+	// NoticeSteerDelivered: a model request carried an inserted message
+	// (Args["text"]).
+	NoticeSteerDelivered NoticeKind = "steer_delivered"
 )
 
 // Values of Notice.Args["what"] for NoticeExitWarning.
@@ -221,6 +227,9 @@ type SubmitResult struct {
 	ID          string
 	// Text is the original text when Disposition is DispositionReturned.
 	Text string
+	// Err is personal.ErrSteerQueueFull when the turn's steering inbox was full
+	// (Disposition is then DispositionReturned too).
+	Err error
 }
 
 // InputSource is what a front end offers the host as its input: lines the

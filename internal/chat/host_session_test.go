@@ -89,5 +89,4 @@ func deliveryLineFor(text, from, fromName string) string {
 // it knows.
 func attachTestState(state *chatState) {
 	state.sess.Frontend().(*termFrontend).bindState(state)
-	state.sess.SetTurnSteerer(state)
 }

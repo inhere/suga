@@ -394,12 +394,15 @@ func TestDeliverQueuesHoldsAndWarns(t *testing.T) {
 		assert.True(t, d.Queued)
 		assert.False(t, d.Steered)
 	})
-	t.Run("a steer reaches the running turn through the TurnSteerer", func(t *testing.T) {
-		sess.SetTurnSteerer(steererFunc(func(build func(string) personal.Steer) (bool, error) {
-			msg := build(sess.NextSendSteerID())
+	t.Run("a steer reaches the running turn", func(t *testing.T) {
+		turn, err := sess.BeginTurn(Input{Text: "go"})
+		assert.Require(t, assert.NoErr(t, err))
+		defer turn.Finish()
+		turn.SetSteerable(true)
+		turn.steer = func(msg personal.Steer) (bool, error) {
 			log.add("steer:%s:%s:%s", msg.ID, msg.Source, msg.Text)
 			return true, nil
-		}))
+		}
 		d, settled, err := sess.Deliver(personalprocess.DeliverRequest{Mode: personalprocess.ModeSteer, Text: "now", From: "gofer"})
 		assert.NoErr(t, err)
 		assert.True(t, d.Steered)
@@ -410,8 +413,12 @@ func TestDeliverQueuesHoldsAndWarns(t *testing.T) {
 		assert.Contains(t, log.all(), "steer:s1:send:gofer:[来自 gofer] now")
 	})
 	t.Run("a full steering inbox is refused and the person is told", func(t *testing.T) {
-		sess.SetTurnSteerer(steererFunc(func(func(string) personal.Steer) (bool, error) { return false, personal.ErrSteerQueueFull }))
-		_, _, err := sess.Deliver(personalprocess.DeliverRequest{Mode: personalprocess.ModeSteer, Text: "x", From: "gofer"})
+		turn, err := sess.BeginTurn(Input{Text: "go"})
+		assert.Require(t, assert.NoErr(t, err))
+		defer turn.Finish()
+		turn.SetSteerable(true)
+		turn.steer = func(personal.Steer) (bool, error) { return false, personal.ErrSteerQueueFull }
+		_, _, err = sess.Deliver(personalprocess.DeliverRequest{Mode: personalprocess.ModeSteer, Text: "x", From: "gofer"})
 		assert.True(t, errors.Is(err, personalprocess.ErrQueueFull))
 		assert.Contains(t, log.all(), "notice:"+string(NoticeSteerFull)+":")
 	})
@@ -430,10 +437,6 @@ func TestDeliverQueuesHoldsAndWarns(t *testing.T) {
 		assert.Eq(t, "", sess.deliveryWarning(0))
 	})
 }
-
-type steererFunc func(build func(id string) personal.Steer) (bool, error)
-
-func (f steererFunc) Steer(build func(id string) personal.Steer) (bool, error) { return f(build) }
 
 func TestTaskWakeStartsAnIdleSession(t *testing.T) {
 	runner, _ := hostRunner(t)
