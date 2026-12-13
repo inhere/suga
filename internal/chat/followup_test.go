@@ -168,12 +168,11 @@ func TestTabOutsideTurnKeepsTheLine(t *testing.T) {
 	h.kb.Type("abc\t")
 	// A prompt read signals its first byte and waits for the acknowledgement before
 	// the line editor sees it (the activity handshake).
-	select {
-	case event := <-h.source.Next():
+	if event, ok := recvPrompt(h.source, 3*time.Second); !ok {
+		t.Fatal("no activity event")
+	} else {
 		assert.True(t, event.activity)
 		h.source.AckActivity()
-	case <-time.After(3 * time.Second):
-		t.Fatal("no activity event")
 	}
 	waitKbIdle(t, h.kb)
 

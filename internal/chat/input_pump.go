@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/pkg/chatui/lineedit"
 	"github.com/inhere/suga/pkg/chatui/lineedit/pump"
 )
@@ -169,9 +170,7 @@ func (s *chatInputSource) OnFirstByte() error {
 	if mode == modeSteer {
 		return nil
 	}
-	select {
-	case s.readChannel(mode) <- chatInputEvent{activity: true}:
-	case <-s.ctx.Done():
+	if !s.send(mode, chatInputEvent{activity: true}) {
 		return s.ctx.Err()
 	}
 	select {
@@ -182,17 +181,48 @@ func (s *chatInputSource) OnFirstByte() error {
 	return nil
 }
 
-// readChannel is where a read in mode delivers: events for a prompt line (the chat
-// loop), turnEvents for a steer read (the turn consumer, S2b) and answers for an ask
-// read (Ask's own channel).
-func (s *chatInputSource) readChannel(mode inputMode) chan chatInputEvent {
+// send hands one event to where a read in mode delivers: the prompt channels for a
+// prompt line (the host, through Lines/Activity/Errors), turnEvents for a steer read
+// (the turn consumer, S2b) and answers for an ask read (Ask's own channel). It
+// reports false when the chat is closing.
+func (s *chatInputSource) send(mode inputMode, event chatInputEvent) bool {
 	switch mode {
 	case modeSteer:
-		return s.turnEvents
+		return s.sendEvent(s.turnEvents, event)
 	case modeAsk:
-		return s.answers
-	default:
-		return s.events
+		return s.sendEvent(s.answers, event)
+	}
+	switch {
+	case event.activity:
+		select {
+		case s.activityCh <- struct{}{}:
+			return true
+		case <-s.ctx.Done():
+			return false
+		}
+	case event.err != nil:
+		select {
+		case s.errCh <- event.err:
+			return true
+		case <-s.ctx.Done():
+			return false
+		}
+	}
+	select {
+	case s.lineCh <- host.Input{Text: event.line, Mode: host.ModeFollowUp, Source: host.SourceKeyboard}:
+		return true
+	case <-s.ctx.Done():
+		return false
+	}
+}
+
+// sendEvent is send for the modes with a channel of their own.
+func (s *chatInputSource) sendEvent(ch chan chatInputEvent, event chatInputEvent) bool {
+	select {
+	case ch <- event:
+		return true
+	case <-s.ctx.Done():
+		return false
 	}
 }
 
@@ -240,12 +270,7 @@ func (s *chatInputSource) readResult(mode inputMode, line string, err error) (ch
 // deliver hands one read result to the channel of the mode it was read in; it
 // reports false when the chat is closing.
 func (s *chatInputSource) deliver(mode inputMode, event chatInputEvent) bool {
-	select {
-	case s.readChannel(mode) <- event:
-		return true
-	case <-s.ctx.Done():
-		return false
-	}
+	return s.send(mode, event)
 }
 
 // StickyEOF is the input's end, remembered: once the input is done every later

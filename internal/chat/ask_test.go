@@ -196,17 +196,16 @@ func (h *askHarness) answer(t *testing.T, done <-chan askResult) askResult {
 func (h *askHarness) nextLine(t *testing.T) chatInputEvent {
 	t.Helper()
 	for {
-		select {
-		case event := <-h.source.Next():
-			if event.activity {
-				h.source.AckActivity()
-				continue
-			}
-			h.source.CompleteLine()
-			return event
-		case <-time.After(3 * time.Second):
+		event, ok := recvPrompt(h.source, 3*time.Second)
+		if !ok {
 			t.Fatal("no input event")
 		}
+		if event.activity {
+			h.source.AckActivity()
+			continue
+		}
+		h.source.CompleteLine()
+		return event
 	}
 }
 
@@ -215,12 +214,11 @@ func (h *askHarness) nextLine(t *testing.T) chatInputEvent {
 func (h *askHarness) typeAtPrompt(t *testing.T, text string) {
 	t.Helper()
 	h.kb.Type(text)
-	select {
-	case event := <-h.source.Next():
+	if event, ok := recvPrompt(h.source, 3*time.Second); !ok {
+		t.Fatal("no activity event")
+	} else {
 		assert.True(t, event.activity)
 		h.source.AckActivity()
-	case <-time.After(3 * time.Second):
-		t.Fatal("no activity event")
 	}
 	waitUntil(t, "typed text echoed", func() bool { return strings.Contains(h.out.String(), text) })
 }
@@ -300,7 +298,7 @@ func TestChatInputSource_AskIgnoresEarlyInput(t *testing.T) {
 		h.source.SetBusy(true) // a delivery started the turn while the prompt waited
 		h.kb.Type("y\r")
 		// The reader holds 'y' until its activity event is acknowledged.
-		waitUntil(t, "activity event", func() bool { return len(h.source.events) == 1 })
+		waitUntil(t, "activity event", func() bool { return promptQueued(h.source) == 1 })
 		done := h.ask()
 		h.waitPrompt(t)
 		h.kb.Type("\r") // just Enter: must not become "y"
@@ -316,7 +314,7 @@ func TestChatInputSource_AskIgnoresEarlyInput(t *testing.T) {
 		h.typeAtPrompt(t, "y")
 		h.source.SetBusy(true) // a delivery started the turn
 		h.kb.Type("\r")        // the pending read finishes "y" during the turn
-		waitUntil(t, "finished line", func() bool { return len(h.source.events) == 1 })
+		waitUntil(t, "finished line", func() bool { return promptQueued(h.source) == 1 })
 
 		done := h.ask()
 		h.waitPrompt(t)
@@ -378,7 +376,7 @@ func TestChatInputSource_AskKeepsDeliveriesQueued(t *testing.T) {
 	assert.NoErr(t, res.err)
 	assert.Eq(t, "y", res.line)
 	// The delivery is still queued for the chat loop and not settled yet.
-	assert.Eq(t, 1, len(h.source.deliveries))
+	assert.Eq(t, 1, h.source.inbox.Pending())
 	select {
 	case <-settled:
 		t.Fatal("delivery settled during the question")

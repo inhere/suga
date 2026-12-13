@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/inhere/suga/internal/host"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -87,7 +88,7 @@ func TestClaimSession(t *testing.T) {
 func TestTakeoverEndsChat(t *testing.T) {
 	t.Run("an idle chat cancels its run with the taker's pid", func(t *testing.T) {
 		runCtx, cancel := context.WithCancelCause(context.Background())
-		state := &chatState{source: &chatInputSource{}, cancelRun: cancel}
+		state := &chatState{source: &chatInputSource{inbox: host.NewInbox()}, cancelRun: cancel}
 		assert.NoErr(t, state.takeover("4242"))
 		by, ok := takenOverBy(runCtx)
 		assert.True(t, ok)
@@ -95,7 +96,9 @@ func TestTakeoverEndsChat(t *testing.T) {
 	})
 	t.Run("a chat running a turn declines", func(t *testing.T) {
 		runCtx, cancel := context.WithCancelCause(context.Background())
-		state := &chatState{source: &chatInputSource{busy: true}, cancelRun: cancel}
+		busy := &chatInputSource{inbox: host.NewInbox()}
+		busy.inbox.SetBusy(true)
+		state := &chatState{source: busy, cancelRun: cancel}
 		assert.True(t, errors.Is(state.takeover("1"), personalprocess.ErrTakeoverBusy))
 		_, ok := takenOverBy(runCtx)
 		assert.False(t, ok)

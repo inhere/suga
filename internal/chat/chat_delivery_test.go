@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/inhere/suga/internal/host"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -57,7 +58,7 @@ func TestNextChatInputMergesQueuedDeliveries(t *testing.T) {
 			From: personalprocess.SessionFromPrefix + "peer", FromName: "suga-k7", Hops: hops,
 		})
 	}
-	assert.Eq(t, 3, len(source.deliveries))
+	assert.Eq(t, 3, source.inbox.Pending())
 
 	var lost string
 	in, err := nextChatInput(context.Background(), source, state.render, nil, &lost)
@@ -68,7 +69,7 @@ func TestNextChatInputMergesQueuedDeliveries(t *testing.T) {
 	assert.True(t, strings.Contains(in.line, "第 0 条") && strings.Contains(in.line, "第 1 条"))
 	// The hop depth of the batch is the deepest one, so the reply limit sees it.
 	assert.Eq(t, 2, in.hops)
-	assert.Eq(t, 0, len(source.deliveries))
+	assert.Eq(t, 0, source.inbox.Pending())
 }
 
 // TestDeliveryIDSkipsADuplicate: a message whose ID this process already took is not
@@ -83,8 +84,8 @@ func TestDeliveryIDSkipsADuplicate(t *testing.T) {
 	assert.True(t, delivery.Queued)
 	assert.Nil(t, settled)
 	// Still one message in the queue, and the state table names the copy it kept.
-	assert.Eq(t, 1, len(source.deliveries))
-	stateNow, known := source.DeliveryState("m-1")
+	assert.Eq(t, 1, source.inbox.Pending())
+	stateNow, known := source.inbox.DeliveryState("m-1")
 	assert.True(t, known)
 	assert.Eq(t, personalprocess.StateQueued, stateNow)
 }
@@ -104,7 +105,7 @@ func TestDeliveryReceiptProcessed(t *testing.T) {
 	assert.NoErr(t, state.runTurn(in.line, in.injected, in.images))
 
 	assert.NoErr(t, settledOrFail(t, settled, "processed"))
-	stateNow, known := source.DeliveryState("p-1")
+	stateNow, known := source.inbox.DeliveryState("p-1")
 	assert.True(t, known)
 	assert.Eq(t, personalprocess.StateProcessed, stateNow)
 }
@@ -120,23 +121,23 @@ func TestDeliveryFailureHoldsQueuedMessages(t *testing.T) {
 	queued := deliverIn(t, state, personalprocess.DeliverRequest{Text: "后面这条", ID: "f-2", WaitProcessed: true})
 
 	// Only the first message reaches the failing turn; the second is still queued.
-	first := <-source.deliveries
-	state.turnDeliveries = []chatInputEvent{first}
-	assert.NoErr(t, state.runTurn(first.line, first.injected, first.images))
+	first := mustTake(t, source.inbox)
+	state.turnDeliveries = []host.Queued{first}
+	assert.NoErr(t, state.runTurn(first.Line, first.Injected, first.Images))
 
 	assert.ErrIs(t, settledOrFail(t, carried, "failed"), personalprocess.ErrFailed)
 	assert.ErrIs(t, settledOrFail(t, queued, "held"), personalprocess.ErrHeld)
 	// The barrier moved the queued message to the person's next turn.
 	assert.Eq(t, 1, state.heldSessionCount())
-	assert.Eq(t, 0, len(source.deliveries))
-	heldState, known := source.DeliveryState("f-2")
+	assert.Eq(t, 0, source.inbox.Pending())
+	heldState, known := source.inbox.DeliveryState("f-2")
 	assert.True(t, known)
 	assert.Eq(t, personalprocess.StateHeld, heldState)
 
 	// The person's next turn carries the held message and processes it.
 	state.turnDeliveries = nil
 	assert.NoErr(t, state.runTurn("继续", false, nil))
-	heldState, _ = source.DeliveryState("f-2")
+	heldState, _ = source.inbox.DeliveryState("f-2")
 	assert.Eq(t, personalprocess.StateProcessed, heldState)
 }
 
@@ -145,9 +146,9 @@ func TestDeliveryFailureHoldsQueuedMessages(t *testing.T) {
 func TestDiscardQueuedReceipt(t *testing.T) {
 	state, source := newDeliveryState(t, mock.NewProvider(mock.Final("ok")))
 	settled := deliverIn(t, state, personalprocess.DeliverRequest{Text: "排队中", ID: "d-1", WaitProcessed: true})
-	assert.Eq(t, 1, source.DiscardQueued())
+	assert.Eq(t, 1, source.inbox.DiscardQueued())
 	assert.ErrIs(t, settledOrFail(t, settled, "discarded"), personalprocess.ErrDiscarded)
-	stateNow, known := source.DeliveryState("d-1")
+	stateNow, known := source.inbox.DeliveryState("d-1")
 	assert.True(t, known)
 	assert.Eq(t, personalprocess.StateDiscarded, stateNow)
 }
@@ -164,7 +165,7 @@ func TestDeliveryOverTheSessionSocket(t *testing.T) {
 	source.SetBusy(true)
 	home := shortTestHome(t)
 	server, err := personalprocess.StartMessages(filepath.Join(home, "run"), "session-delivery", "suga-del", home, nil,
-		state.deliverRequested, source.DeliveryState)
+		state.deliverRequested, source.inbox.DeliveryState)
 	assert.Require(t, assert.NoErr(t, err))
 	t.Cleanup(func() { _ = server.Close() })
 
@@ -184,7 +185,7 @@ func TestDeliveryOverTheSessionSocket(t *testing.T) {
 
 	// The chat loop takes the queued message and runs the turn that carries it.
 	deadline := time.After(5 * time.Second)
-	for len(source.deliveries) == 0 {
+	for source.inbox.Pending() == 0 {
 		select {
 		case <-deadline:
 			t.Fatal("the message never reached the chat queue")
@@ -220,7 +221,7 @@ func TestDeliveryDuplicateLearnsTheFirstCopysFate(t *testing.T) {
 		t.Fatal("the duplicate settled before the first copy did")
 	default:
 	}
-	source.recordDeliveryState("dup-1", personalprocess.StateProcessed)
+	source.inbox.RecordDeliveryState("dup-1", personalprocess.StateProcessed)
 	assert.NoErr(t, settledOrFail(t, waiting, "processed"))
 
 	// Final already: the next duplicate reads it at once.
@@ -240,10 +241,10 @@ func TestDeliveryChatExitIsNoBarrier(t *testing.T) {
 	cancel()
 
 	state.settleTurnDeliveries(nil, nil, false)
-	assert.Eq(t, 1, len(source.deliveries))
-	stateNow, _ := source.DeliveryState("q-1")
+	assert.Eq(t, 1, source.inbox.Pending())
+	stateNow, _ := source.inbox.DeliveryState("q-1")
 	assert.Eq(t, personalprocess.StateQueued, stateNow)
-	assert.Eq(t, 1, source.DiscardQueued())
-	stateNow, _ = source.DeliveryState("q-1")
+	assert.Eq(t, 1, source.inbox.DiscardQueued())
+	stateNow, _ = source.inbox.DeliveryState("q-1")
 	assert.Eq(t, personalprocess.StateDiscarded, stateNow)
 }

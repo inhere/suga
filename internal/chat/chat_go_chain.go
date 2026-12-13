@@ -230,7 +230,7 @@ func (s *chatState) goFactsOf(ctx context.Context, result personal.RunResult, ru
 	// would turn into a turn of its own; the notice only counts when wake_on_exit
 	// lets chat start a turn for it (taskPending is nil otherwise). Held session
 	// messages are not pending: a push turn never takes them.
-	f.pending = len(s.source.deliveries) > 0 || (s.source.taskPending != nil && s.source.taskPending())
+	f.pending = s.source.inbox.Pending() > 0 || s.source.inbox.TaskPending()
 	f.cur = s.runner.PlanSnapshot(ctx, s.sessionID)
 	f.toolOK = s.runner.TurnToolOK(ctx, s.sessionID, result.TurnID)
 	return f

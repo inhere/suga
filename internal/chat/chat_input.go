@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/inhere/suga/pkg/agentcore"
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/pkg/chatui/lineedit"
 	"github.com/inhere/suga/pkg/chatui/lineedit/pump"
 	"golang.org/x/term"
@@ -21,7 +21,6 @@ type chatInputEvent struct {
 	activity bool
 	line     string
 	err      error
-	injected bool
 	// key is what a steer read reports when a key, not a message, was pressed
 	// during a turn (turnKey).
 	key turnKey
@@ -29,43 +28,6 @@ type chatInputEvent struct {
 	// in: the turn consumer owns one generation and drops the keys of an older
 	// one (a lone Esc the pump decided just as the previous turn ended).
 	gen uint64
-	// settled (deliveries only) reports the final fate of a queued delivery: nil once it starts
-	// a turn, an error if it is discarded at exit. Buffered(1); nil when nobody waits.
-	settled chan error
-	// images (deliveries only) are the pictures a `suga send --image` message
-	// carries; they ride with the turn this delivery starts.
-	images []agentcore.ImagePart
-	// fromName and hops (deliveries of a session message only) are the sender's
-	// short name and the automatic-reply depth of the message (design
-	// session_message): the turn this delivery starts runs at that depth.
-	fromName string
-	hops     int
-	// id is the sender's message ID (design session-message-delivery D1): it names
-	// the delivery in the state table a status query reads.
-	id string
-	// deferSettle (a --wait-processed delivery) defers its receipt to the end of the
-	// turn that runs it; a --wait delivery is settled when it is taken (settle).
-	deferSettle bool
-}
-
-// settle reports the delivery's final fate to a waiting sender; never blocks.
-func (e chatInputEvent) settle(err error) {
-	if e.settled == nil {
-		return
-	}
-	select {
-	case e.settled <- err:
-	default:
-	}
-}
-
-// taken reports the moment chat takes the delivery off the queue: a --wait sender
-// learns now that its message starts a turn, while a --wait-processed sender waits
-// for the end of that turn (settleTurnDeliveries, chat_delivery.go).
-func (e chatInputEvent) taken() {
-	if !e.deferSettle {
-		e.settle(nil)
-	}
 }
 
 // chatInputRequest asks the reader goroutine for one read. The mode of that read is
@@ -126,15 +88,18 @@ type chatInputSource struct {
 	// terminal): the output when it is a terminal, else the input. Windows needs a
 	// screen-buffer handle for it and the input handle fails inside a ConPTY.
 	sizeFD   int
-	closed   bool // set by DiscardQueued/Close: deliveries are refused afterwards (guarded by mu)
+	closed   bool // set by Close: Ask refuses afterwards (guarded by mu)
 	terminal *lineedit.Terminal
 	history  *inputHistory
 	requests chan chatInputRequest
-	// events carries the result of a prompt read (Next); answers the answer of a
+	// lineCh, activityCh and errCh carry the result of a prompt read to the host
+	// (host.InputSource: Lines, Activity, Errors); answers the answer of a
 	// question (Ask) and turnEvents what a steer read reports (S2b). Each mode has
 	// its own channel, so an answer can never be taken as a prompt line or as an
 	// inserted message (design N5). All buffered(1).
-	events     chan chatInputEvent
+	lineCh     chan host.Input
+	activityCh chan struct{}
+	errCh      chan error
 	answers    chan chatInputEvent
 	turnEvents chan chatInputEvent
 	// readMode is the mode of the read the reader is serving (guarded by mu): it
@@ -161,30 +126,13 @@ type chatInputSource struct {
 	lastInterrupt time.Time
 	interruptSeen bool
 	activity      chan struct{}
-	deliveries    chan chatInputEvent
-	// deliverySeen and deliveryStates are the message IDs this process took (design
-	// session-message-delivery D2/D3): an ID here is not queued twice, and its state
-	// is what a status query answers. deliveryOrder is the insertion order, so the
-	// oldest ID is the one dropped at maxDeliveryStates. Both guarded by mu.
-	deliverySeen   map[string]struct{}
-	deliveryStates map[string]string
-	deliveryOrder  []string
-	// deliveryWaiters are the duplicates of a message ID waiting for its fate.
-	deliveryWaiters map[string][]chan error
-	// taskWake signals a background task end (tasks.wake_on_exit); nil when
-	// off. taskNotice takes the pending notices as the text of an injected
-	// turn ("" when the running turn already took them).
-	taskWake   <-chan struct{}
-	taskNotice func() string
-	// taskPending reports a task notice waiting without taking it (the go chain's
-	// exit); set only with taskWake, since without wake_on_exit chat starts no
-	// turn for a notice.
-	taskPending func() bool
-	done        chan struct{}
-	mu          sync.Mutex
-	pending     bool
-	busy        bool
-	reader      *chatActivityReader
+	// inbox is where deliveries queue and are merged with the person's input into
+	// the next turn's input (host.Inbox); it also holds the busy flag.
+	inbox   *host.Inbox
+	done    chan struct{}
+	mu      sync.Mutex
+	pending bool
+	reader  *chatActivityReader
 
 	// Approval questions (ask.go). flushInput drops terminal input that was
 	// typed but not read yet; injectable, nil when input is not a terminal.
@@ -223,9 +171,10 @@ func newChatInputSource(parent context.Context, input io.Reader, output io.Write
 	ctx, cancel := context.WithCancel(parent)
 	source := &chatInputSource{
 		ctx: ctx, cancel: cancel, input: input, output: &lockedWriter{w: output},
-		requests: make(chan chatInputRequest), events: make(chan chatInputEvent, 1),
+		requests: make(chan chatInputRequest), lineCh: make(chan host.Input, 1),
+		activityCh: make(chan struct{}, 1), errCh: make(chan error, 1),
 		answers: make(chan chatInputEvent, 1), turnEvents: make(chan chatInputEvent, 1),
-		activity: make(chan struct{}), deliveries: make(chan chatInputEvent, 8), done: make(chan struct{}),
+		activity: make(chan struct{}), inbox: host.NewInbox(), done: make(chan struct{}),
 	}
 	source.cond = sync.NewCond(&source.mu)
 	if file, ok := input.(*os.File); ok && term.IsTerminal(int(file.Fd())) {
@@ -290,7 +239,7 @@ func (s *chatInputSource) SetSteering(on bool) {
 func (s *chatInputSource) SetBusy(busy bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.busy = busy
+	s.inbox.SetBusy(busy)
 	if !s.steering {
 		if busy {
 			s.turnActive = true
@@ -477,7 +426,17 @@ func (s *chatInputSource) request(prompt string, mode inputMode, ctrlCClears boo
 	}
 }
 
-func (s *chatInputSource) Next() <-chan chatInputEvent { return s.events }
+// Lines, Activity and Errors make the source a host.InputSource: the completed
+// prompt lines, the first byte of a read (acknowledged with AckActivity) and the
+// read errors (Ctrl-C at the prompt is lineedit.ErrInterrupt, the input's end is
+// io.EOF).
+func (s *chatInputSource) Lines() <-chan host.Input { return s.lineCh }
+
+func (s *chatInputSource) Activity() <-chan struct{} { return s.activityCh }
+
+func (s *chatInputSource) Errors() <-chan error { return s.errCh }
+
+var _ host.InputSource = (*chatInputSource)(nil)
 
 // TurnEvents is where a steer read reports what the person asked for during a turn:
 // a line for an inserted message, a key for abort/exit. The turn consumer reads it
@@ -532,6 +491,8 @@ func (s *chatInputSource) Close() error {
 	defer s.mu.Unlock()
 	s.turnActive = true
 	s.closed = true
+	// Deliveries are refused from now on, too.
+	s.inbox.Close()
 	return s.leaveRawLocked()
 }
 

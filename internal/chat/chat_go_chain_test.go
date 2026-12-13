@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/inhere/suga/internal/host"
 	"strings"
 	"testing"
 
@@ -400,7 +401,7 @@ func TestGoChainStopCodes(t *testing.T) {
 		var h *goHarness
 		prov.onCall = func(_ context.Context, i int) error {
 			if i == 1 {
-				h.source.deliveries <- chatInputEvent{line: "来自投递"}
+				_, _, _ = h.source.inbox.Enqueue(host.Queued{Line: "来自投递"})
 			}
 			return nil
 		}
@@ -412,7 +413,7 @@ func TestGoChainStopCodes(t *testing.T) {
 	t.Run("pending: a task notice, only where taskPending is wired", func(t *testing.T) {
 		prov := &scriptProv{replies: []string{chainPromise}}
 		h := newGoHarness(t, prov)
-		h.source.taskPending = func() bool { return true }
+		h.source.inbox.SetTasks(nil, nil, func() bool { return true })
 		h.runChain(t, "")
 		wantStop(t, h, goStopPending, 1)
 

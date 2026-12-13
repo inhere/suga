@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"github.com/inhere/suga/internal/host"
 	"testing"
 
 	"github.com/gookit/goutil/x/assert"
@@ -16,7 +17,7 @@ func TestSetBusySteeringKeepsRawInput(t *testing.T) {
 	newSource := func(steering bool) (source *chatInputSource, raw, restored *int, output *[]string) {
 		raw, restored = new(int), new(int)
 		calls := new([]string)
-		source = &chatInputSource{steering: steering}
+		source = &chatInputSource{steering: steering, inbox: host.NewInbox()}
 		source.makeRaw = func() (func() error, error) {
 			*raw++
 			return func() error { *restored++; return nil }, nil

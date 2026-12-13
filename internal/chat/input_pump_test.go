@@ -83,7 +83,7 @@ func TestChatInputSource_SteerRead(t *testing.T) {
 		assert.Eq(t, keyNone, event.key)
 		// A turn has no waiting prompt to interrupt: a steer read sends no activity
 		// event, and the message never reaches another mode's channel.
-		assert.Eq(t, 0, len(h.source.events))
+		assert.Eq(t, 0, promptQueued(h.source))
 		assert.Eq(t, 0, len(h.source.answers))
 	})
 
@@ -213,17 +213,16 @@ func TestChatInputSource_StickyEOF(t *testing.T) {
 	t.Cleanup(func() { _ = source.Close(); kb.Close() })
 
 	assert.True(t, source.Request("> "))
-	assert.True(t, errors.Is((<-source.Next()).err, io.EOF))
+	assert.True(t, errors.Is((mustPrompt(t, source)).err, io.EOF))
 	source.CompleteLine()
 
 	reads := kb.Reads()
 	assert.True(t, source.Request("> "))
-	select {
-	case event := <-source.Next():
-		assert.True(t, errors.Is(event.err, io.EOF))
-	case <-time.After(time.Second):
+	event, ok := recvPrompt(source, time.Second)
+	if !ok {
 		t.Fatal("the second request did not answer EOF")
 	}
+	assert.True(t, errors.Is(event.err, io.EOF))
 	// The sticky EOF answered without reading the input again.
 	assert.Eq(t, reads, kb.Reads())
 	assert.Eq(t, 0, kb.Reading())
@@ -241,6 +240,6 @@ func TestChatInputSource_AskInputStaysOffEvents(t *testing.T) {
 	res := h.answer(t, done)
 	assert.NoErr(t, res.err)
 	assert.Eq(t, "y", res.line)
-	assert.Eq(t, 0, len(h.source.events))
+	assert.Eq(t, 0, promptQueued(h.source))
 	assert.Eq(t, 0, len(h.source.turnEvents))
 }

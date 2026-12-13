@@ -129,7 +129,7 @@ func (s *chatInputSource) outputProcessingForRawLocked() {
 	if s.restoreRaw == nil {
 		return
 	}
-	if s.steering && s.busy {
+	if s.steering && s.inbox.Busy() {
 		if s.restoreOutput != nil {
 			_ = s.restoreOutput()
 		}
