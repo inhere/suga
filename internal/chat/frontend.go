@@ -12,10 +12,9 @@ import (
 )
 
 // termFrontend is the terminal chat's host.Frontend. It wraps what chat already
-// has (the Renderer, the terminal title, the notifier) and routes each host
-// notice to the writer its line always went to. Until the host core drives chat
-// (T17) chat still runs its own loop and only uses Notice; the other methods
-// are the adapter the host will call.
+// has (the Renderer, the writers, the asker) and routes each host notice to the
+// writer its line always went to. The terminal title and the long-turn notifier
+// stay with chat's turn loop.
 type termFrontend struct {
 	render *Renderer
 	// tr formats the notices' words (nil uses the Chinese fallback, see trOf).
@@ -24,9 +23,6 @@ type termFrontend struct {
 	w io.Writer
 	// input is the input source writer; nil when the caller has none.
 	input io.Writer
-	// title and notifier are the terminal title and the long-turn notifier.
-	title    *terminalTitle
-	notifier chatNotifier
 	// asker answers Ask; nil answers tools.ErrCannotAsk.
 	asker tools.Asker
 
