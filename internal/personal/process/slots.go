@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // KindChat is the Record.Kind of a chat process (what every Start* function
@@ -109,12 +110,31 @@ func markSlot(slot int) bool {
 // the delete fail.
 var removeFileFn = os.Remove
 
+// removeRetries and removeRetryDelay bound how long removeOwnFile keeps trying a
+// delete that failed: on Windows a file another process has open (a `suga ps`
+// or a scan reading the record) cannot be deleted until it closes it, which takes
+// milliseconds. Without the retry a slot closed by a process that keeps running
+// (an ACP server hosting other sessions) would leave a record under a live PID,
+// and no scan removes that one.
+var (
+	removeRetries    = 10
+	removeRetryDelay = 20 * time.Millisecond
+)
+
 // removeOwnFile deletes one file that belongs to the registration being cleaned
-// up. A file that is already gone is the normal case; any other failure is
-// logged and left for the next scan to retry (GR109): it never changes the
-// result of the scan or of Close.
+// up. A file that is already gone is the normal case; another failure is retried
+// briefly (see removeRetries), then logged and left for the next scan to retry
+// (GR109): it never changes the result of the scan or of Close.
 func removeOwnFile(path string) {
-	if err := removeFileFn(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		slog.Warn("process registry: remove failed, the next scan retries", "path", path, "err", err)
+	var err error
+	for attempt := 0; attempt < removeRetries; attempt++ {
+		if attempt > 0 {
+			time.Sleep(removeRetryDelay)
+		}
+		err = removeFileFn(path)
+		if err == nil || errors.Is(err, os.ErrNotExist) {
+			return
+		}
 	}
+	slog.Warn("process registry: remove failed, the next scan retries", "path", path, "err", err)
 }

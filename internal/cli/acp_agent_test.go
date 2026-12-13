@@ -293,11 +293,17 @@ func TestAppACPClientModelSurvivesTurnsAndRestarts(t *testing.T) {
 		assert.Eq(t, "client-model", prompt(conn, created.SessionId))
 	})
 	t.Run("session/load in a new server uses the session's model", func(t *testing.T) {
+		// A server holds its session until it is closed: the first lets go before a
+		// new one stands in for a restart.
+		_, err := conn.CloseSession(ctx, acp.CloseSessionRequest{SessionId: created.SessionId})
+		assert.Require(t, assert.NoErr(t, err))
 		next, _ := connectAppACP(t)
 		loaded, err := next.LoadSession(ctx, acp.LoadSessionRequest{SessionId: created.SessionId, Cwd: cwd, McpServers: []acp.McpServer{}})
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Eq(t, "openai/client-model", acpConfigValue(loaded.ConfigOptions, "model"))
 		assert.Eq(t, "client-model", prompt(next, created.SessionId))
+		_, err = next.CloseSession(ctx, acp.CloseSessionRequest{SessionId: created.SessionId})
+		assert.NoErr(t, err)
 	})
 	t.Run("session/resume in a new server uses the session's model", func(t *testing.T) {
 		next, _ := connectAppACP(t)

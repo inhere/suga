@@ -14,6 +14,7 @@ import (
 	"github.com/coder/acp-go-sdk"
 	"github.com/inhere/suga/internal/agentdef"
 	appconfig "github.com/inhere/suga/internal/config"
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/internal/output"
 	"github.com/inhere/suga/internal/personal"
@@ -119,6 +120,10 @@ type sessionState struct {
 	// external-origin set, the last runtime's policy and the current mode. It
 	// outlives every prompt's runtime.
 	shared *sessionShared
+	// host is the hosted session (internal/host) this ACP session lives in: the
+	// session lock, the registry slot and the credential every turn runs under. nil
+	// only for a state a test builds by hand.
+	host *host.Session
 }
 
 // Agent owns ACP connection state; personal.Runner owns persisted conversation state.
@@ -137,6 +142,8 @@ type Agent struct {
 	// model, decided before the first session exists. A prompt that ends up on a
 	// text-only model degrades the pictures to text notes instead.
 	promptImage bool
+	// onNotice, when set (tests), sees every host notice of every session.
+	onNotice func(acp.SessionId, host.Notice)
 }
 
 var _ acp.Agent = (*Agent)(nil)
@@ -174,6 +181,9 @@ func Serve(ctx context.Context, input io.Reader, output io.Writer, open OpenRunt
 		return fmt.Errorf("ACP runtime factory is required")
 	}
 	agent := New(open, promptImage, opts...)
+	// The connection ending (the client left, or ctx did) closes every hosted
+	// session: their locks and registry slots go with it.
+	defer agent.Close()
 	conn := acp.NewAgentSideConnection(agent, output, input)
 	agent.SetConnection(conn)
 	select {
@@ -221,20 +231,26 @@ func (a *Agent) NewSession(ctx context.Context, req acp.NewSessionRequest) (acp.
 	if err != nil {
 		return acp.NewSessionResponse{}, err
 	}
-	model, runErr := runtime.Runner.NewSessionFor(ctx, "", "", runtime.Runner.SessionOrigin(personal.OriginACP))
+	// The session is created by host.Open, which also takes its lock and registers
+	// it; the runtime that opened it is closed again right below (the turns open
+	// their own).
+	hosted, runErr := a.openHosted(runtime.Runner, host.OpenNew, "")
 	if err := errors.Join(runErr, runtime.close()); err != nil {
+		if hosted != nil {
+			hosted.Close(host.CloseError)
+		}
 		return acp.NewSessionResponse{}, err
 	}
-	id := acp.SessionId(model.ID)
+	id := acp.SessionId(hosted.ID())
 	a.mu.Lock()
-	state := &sessionState{cwd: cwd, servers: servers, mode: "default", always: newSessionPolicy()}
+	state := &sessionState{cwd: cwd, servers: servers, mode: "default", always: newSessionPolicy(), host: hosted}
 	state.shared = a.newSessionShared(id, state)
 	a.sessions[id] = state
 	a.mu.Unlock()
 	// The option list is built before the runtime closes: it carries the
 	// configured model catalog (session/set_config_option, design 2026-10-20).
 	configOptions := sessionConfigOptions(&runtime, optionsView{Model: currentModelOf(&runtime), Mode: "default", Agents: runtime.Agents})
-	if err := errors.Join(runErr, runtime.close()); err != nil {
+	if err := runtime.close(); err != nil {
 		return acp.NewSessionResponse{}, err
 	}
 	return acp.NewSessionResponse{SessionId: id, Modes: sessionModes("default", false), ConfigOptions: configOptions}, nil
@@ -273,6 +289,14 @@ func (a *Agent) LoadSession(ctx context.Context, req acp.LoadSessionRequest) (ac
 		return acp.LoadSessionResponse{}, refuseWith(acp.NewInvalidParams(map[string]any{"sessionId": req.SessionId, "reason": agentErr.Error()}), runtime.close())
 	}
 	mode, locked := restoredMode(agent)
+	// The session is opened (lock, registration, continue check) before anything
+	// is replayed: a session another process has open is refused here and nothing
+	// reaches the client. A session this connection already has open is the same
+	// hosted session again.
+	hosted, opened, refused := a.hostSession(runtime.Runner, req.SessionId)
+	if refused != nil {
+		return acp.LoadSessionResponse{}, refuseWith(refused, runtime.close())
+	}
 	// The current segment is replayed as notifications while the runtime (its
 	// store) is still open; the boundaries are loadHistory's (personal.SegmentHistory),
 	// so the client sees the view the next turn's model starts from (design
@@ -285,9 +309,11 @@ func (a *Agent) LoadSession(ctx context.Context, req acp.LoadSessionRequest) (ac
 	// configured model catalog (session/set_config_option, design 2026-10-20).
 	configOptions := sessionConfigOptions(&runtime, optionsView{Model: modelOrCurrent(restoredModel(model.Meta), &runtime), Mode: mode, Agent: agentName(agent), Agents: runtime.Agents, Locked: locked})
 	if err := errors.Join(histErr, runtime.close()); err != nil {
+		a.closeOpened(hosted, opened)
 		return acp.LoadSessionResponse{}, err
 	}
 	if err := a.replayHistory(ctx, req.SessionId, hist); err != nil {
+		a.closeOpened(hosted, opened)
 		return acp.LoadSessionResponse{}, err
 	}
 	a.mu.Lock()
@@ -296,7 +322,7 @@ func (a *Agent) LoadSession(ctx context.Context, req acp.LoadSessionRequest) (ac
 	if current != nil && current.always != nil {
 		always = current.always
 	}
-	a.sessions[req.SessionId] = &sessionState{cwd: cwd, servers: servers, mode: mode, always: always, agent: agent, agentRecorded: agent != nil, model: restoredModel(model.Meta)}
+	a.sessions[req.SessionId] = &sessionState{cwd: cwd, servers: servers, mode: mode, always: always, agent: agent, agentRecorded: agent != nil, model: restoredModel(model.Meta), host: hosted}
 	a.sessions[req.SessionId].shared = a.newSessionShared(req.SessionId, a.sessions[req.SessionId])
 	a.mu.Unlock()
 	return acp.LoadSessionResponse{Modes: sessionModes(mode, locked), ConfigOptions: configOptions}, nil
@@ -339,7 +365,29 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 		a.mu.Unlock()
 		return acp.PromptResponse{}, err
 	}
-	turnCtx, cancel := context.WithCancel(ctx)
+	// A hosted session's turn runs under its credentials: the hold of the session
+	// lock (the per-prompt runtime is another Runner, which would otherwise wait
+	// for the lock this session holds) and the hosted-session mark. The request's
+	// own context stays the parent, so session/cancel and its values still reach
+	// the turn.
+	hosted := state.host
+	if hosted != nil {
+		if by, ok := host.TakenOverBy(hosted.Context()); ok {
+			a.mu.Unlock()
+			return acp.PromptResponse{}, a.takenOverError(req.SessionId, by)
+		}
+	}
+	var turnCtx context.Context
+	var cancel context.CancelFunc
+	if hosted != nil {
+		turnCtx, cancel = hosted.Bind(ctx)
+		// Busy from here, still under the lock: the registry shows the turn, and a
+		// takeover request is refused while it runs.
+		hosted.SetBusy(true)
+		hosted.Inbox().SetBusy(true)
+	} else {
+		turnCtx, cancel = context.WithCancel(ctx)
+	}
 	state.cancel = cancel
 	// The first turn fixes the agent choice (session/set_config_option agent is
 	// refused from now on, design 2026-12-07 T4).
@@ -354,13 +402,22 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 		a.mu.Lock()
 		state.cancel = nil
 		a.mu.Unlock()
+		if hosted != nil {
+			hosted.Inbox().SetBusy(false)
+			hosted.SetBusy(false)
+			// A Close that began the exit during the turn is finished here, on the
+			// goroutine that ran the turn (host.Session.ExitPending).
+			if hosted.ExitPending() {
+				hosted.Close(host.CloseExit)
+			}
+		}
 	}()
 
 	hook := &permissionHook{conn: a.connection(), sessionID: req.SessionId, cwd: cwd, readOnly: readOnly,
 		session: always, approval: a.approval, shared: state.shared}
 	// Every turn opens a fresh runtime on the configured default model; the
 	// session's own model (client select or restored meta) rides on the context.
-	runtime, err := a.open(WithSessionModel(turnCtx, model), cwd, readOnly, servers, hook, agent)
+	runtime, err := a.openTurnRuntime(turnCtx, cwd, readOnly, servers, hook, agent, model)
 	if err != nil {
 		return acp.PromptResponse{}, err
 	}

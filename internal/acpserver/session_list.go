@@ -12,6 +12,7 @@ import (
 	"github.com/coder/acp-go-sdk"
 	"github.com/inhere/suga/internal/agentdef"
 	appconfig "github.com/inhere/suga/internal/config"
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/pkg/agentcore/tools/mcp"
@@ -220,12 +221,19 @@ func (a *Agent) ResumeSession(ctx context.Context, req acp.ResumeSessionRequest)
 		return acp.ResumeSessionResponse{}, refuseWith(acp.NewInvalidParams(map[string]any{"sessionId": req.SessionId, "reason": agentErr.Error()}), runtime.close())
 	}
 	mode, locked := restoredMode(agent)
+	// Like load: the session is opened (lock, registration, continue check) before
+	// the request is answered; a session this connection has open is the same one.
+	hosted, opened, refused := a.hostSession(runtime.Runner, req.SessionId)
+	if refused != nil {
+		return acp.ResumeSessionResponse{}, refuseWith(refused, runtime.close())
+	}
 	view := optionsView{Model: modelOrCurrent(restoredModel(model.Meta), &runtime), Mode: mode, Agent: agentName(agent), Agents: runtime.Agents, Locked: locked}
 	options := sessionConfigOptions(&runtime, view)
 	if err := runtime.close(); err != nil {
+		a.closeOpened(hosted, opened)
 		return acp.ResumeSessionResponse{}, err
 	}
-	a.registerSession(req.SessionId, cwd, servers, mode, agent, restoredModel(model.Meta))
+	a.registerSession(req.SessionId, cwd, servers, mode, agent, restoredModel(model.Meta), hosted)
 	return acp.ResumeSessionResponse{Modes: sessionModes(mode, locked), ConfigOptions: options}, nil
 }
 
@@ -244,7 +252,7 @@ func (a *Agent) checkNotBusy(id acp.SessionId) error {
 // resume after load keeps them); a session the client starts fresh gets none.
 // agent is the definition the session runs with (nil = none); model is the
 // session's last main model from its meta ("" = the configured default).
-func (a *Agent) registerSession(id acp.SessionId, cwd string, servers []mcp.ServerSettings, mode acp.SessionModeId, agent *agentdef.Effective, model string) acp.SessionModeId {
+func (a *Agent) registerSession(id acp.SessionId, cwd string, servers []mcp.ServerSettings, mode acp.SessionModeId, agent *agentdef.Effective, model string, hosted *host.Session) acp.SessionModeId {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	modeNow := mode
@@ -252,7 +260,7 @@ func (a *Agent) registerSession(id acp.SessionId, cwd string, servers []mcp.Serv
 		modeNow = "default"
 	}
 	always := a.sessions[id].getAlways()
-	a.sessions[id] = &sessionState{cwd: cwd, servers: servers, mode: modeNow, always: always, agent: agent, agentRecorded: agent != nil, model: model}
+	a.sessions[id] = &sessionState{cwd: cwd, servers: servers, mode: modeNow, always: always, agent: agent, agentRecorded: agent != nil, model: model, host: hosted}
 	// The shared view outlives the runtime of each prompt, so a resumed session
 	// needs its own (a worker question and the mode reader read it).
 	a.sessions[id].shared = a.newSessionShared(id, a.sessions[id])
@@ -300,5 +308,11 @@ func (a *Agent) CloseSession(ctx context.Context, req acp.CloseSessionRequest) (
 	a.mu.Lock()
 	delete(a.sessions, req.SessionId)
 	a.mu.Unlock()
+	// The turn is gone: the hosted session ends with it (its registry slot and
+	// session lock are released) and the session can be opened again, here or by
+	// another process.
+	if state.host != nil {
+		state.host.Close(host.CloseExit)
+	}
 	return acp.CloseSessionResponse{}, nil
 }

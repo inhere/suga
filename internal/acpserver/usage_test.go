@@ -208,7 +208,10 @@ func TestUsageUpdateContinuesAfterSessionLoad(t *testing.T) {
 	assert.NoErr(t, err)
 	assert.Eq(t, float64(10), metaMap(usageUpdates(firstClient)[1].Meta)["input_tokens"])
 
-	// A second connection stands in for a restarted ACP process.
+	// A second connection stands in for a restarted ACP process: the first lets go
+	// of the session (its hosted session is closed) before the second opens it.
+	_, err = first.CloseSession(ctx, acp.CloseSessionRequest{SessionId: created.SessionId})
+	assert.NoErr(t, err)
 	secondClient := &testACPClient{}
 	second := connectPersonalACP(t, open, secondClient)
 	_, err = second.LoadSession(ctx, acp.LoadSessionRequest{SessionId: created.SessionId, Cwd: cwd, McpServers: []acp.McpServer{}})
@@ -238,6 +241,8 @@ func TestUsageUpdateAfterSessionLoadEarlyFailure(t *testing.T) {
 	_, err = first.Prompt(ctx, acp.PromptRequest{SessionId: created.SessionId, Prompt: []acp.ContentBlock{acp.TextBlock("a")}})
 	assert.NoErr(t, err)
 
+	_, err = first.CloseSession(ctx, acp.CloseSessionRequest{SessionId: created.SessionId})
+	assert.NoErr(t, err)
 	secondClient := &testACPClient{}
 	second := connectPersonalACP(t, open, secondClient)
 	_, err = second.LoadSession(ctx, acp.LoadSessionRequest{SessionId: created.SessionId, Cwd: cwd, McpServers: []acp.McpServer{}})

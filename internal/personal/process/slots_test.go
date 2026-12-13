@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/gookit/goutil/x/assert"
 )
@@ -197,6 +198,9 @@ func TestRegistrySlots(t *testing.T) {
 		t.Cleanup(func() { slog.SetDefault(origLogger); removeFileFn = origRemove })
 		slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
 		removeFileFn = func(path string) error { return errors.New("injected delete failure") }
+		origDelay := removeRetryDelay
+		removeRetryDelay = time.Millisecond
+		t.Cleanup(func() { removeRetryDelay = origDelay })
 
 		scan, err := ScanDir(root)
 		assert.Require(t, assert.NoErr(t, err))
@@ -208,6 +212,30 @@ func TestRegistrySlots(t *testing.T) {
 		// Nothing was removed, so the next scan retries.
 		assert.True(t, fileExists(recordPath))
 		assert.True(t, fileExists(dead.Socket))
+	})
+	t.Run("a delete that fails briefly is retried (a reader had the file open)", func(t *testing.T) {
+		root := shortProcessRoot(t)
+		path := filepath.Join(root, "1.2.json")
+		assert.Require(t, assert.NoErr(t, os.WriteFile(path, []byte("{}"), 0o600)))
+
+		var logs bytes.Buffer
+		origLogger, origRemove, origDelay := slog.Default(), removeFileFn, removeRetryDelay
+		t.Cleanup(func() { slog.SetDefault(origLogger); removeFileFn = origRemove; removeRetryDelay = origDelay })
+		slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+		removeRetryDelay = time.Millisecond
+		failures := 2
+		removeFileFn = func(p string) error {
+			if failures > 0 {
+				failures--
+				return errors.New("sharing violation")
+			}
+			return os.Remove(p)
+		}
+
+		removeOwnFile(path)
+		assert.False(t, fileExists(path))
+		assert.Eq(t, 0, failures)
+		assert.NotContains(t, logs.String(), "level=WARN")
 	})
 }
 
