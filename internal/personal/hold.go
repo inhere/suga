@@ -116,20 +116,3 @@ func HeldIn(ctx context.Context, sessionID string) bool {
 	token, ok := ctx.Value(holdCtxKey{}).(HoldToken)
 	return ok && token.sessionID == sessionID && token.valid()
 }
-
-// ownsHold reports whether this Runner took a hold of the session itself
-// (HoldSessionLock) that is still valid. Transitional: the chat still holds the
-// lock through its Runner instead of passing a ctx credential; it goes away
-// when the host core passes the token in ctx everywhere.
-func (r *Runner) ownsHold(sessionID string) bool {
-	r.locksMu.Lock()
-	token, ok := r.holdTokens[sessionID]
-	r.locksMu.Unlock()
-	return ok && token.valid()
-}
-
-// holdsSession is the check at the lock-taking sites: a ctx credential or this
-// Runner's own hold means the process already holds the cross-process lock.
-func (r *Runner) holdsSession(ctx context.Context, sessionID string) bool {
-	return HeldIn(ctx, sessionID) || r.ownsHold(sessionID)
-}

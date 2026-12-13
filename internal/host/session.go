@@ -36,10 +36,13 @@ type Session struct {
 	bgStop *BackgroundStop
 	idle   *Idle
 
-	server       *personalprocess.Server
-	name         string
-	slot         int
-	releaseLock  func() error
+	server      *personalprocess.Server
+	name        string
+	slot        int
+	releaseLock func() error
+	// holdCtx puts the hold credential into a context that does not derive from
+	// the session's (the idle scheduler's); nil without a hold.
+	holdCtx      func(context.Context) context.Context
 	releaseClaim func()
 
 	// mu guards closing and started: a takeover arrives on a socket goroutine
@@ -121,7 +124,8 @@ func (s *Session) Existed() bool { return s.existed }
 func (s *Session) Info() OpenInfo { return s.info }
 
 // Context is the session's context: it ends with a takeover (TakenOverBy names
-// the new owner), carries the hosted-session mark and ends for good at Close.
+// the new owner), carries the hosted-session mark and the credential of the
+// session lock hold, and ends for good at Close.
 func (s *Session) Context() context.Context { return s.hostedCtx }
 
 // Frontend is the front end the session talks to.
@@ -248,15 +252,21 @@ func Open(ctx context.Context, o OpenOptions) (*Session, error) {
 		s.releaseClaim = release
 	}
 	if o.HoldLock && s.id != "" {
-		release, err := holdSessionLockAfterTakeover(ctx, o.Runner, s.id, o.Takeover)
+		token, release, err := holdSessionLockAfterTakeover(ctx, o.Runner, s.id, o.Takeover)
 		if err != nil {
 			return nil, err
 		}
 		s.releaseLock = release
+		// The credential of the hold travels in the session context: every call made
+		// under it (turns, :compact, undo, the idle consolidation) skips the file
+		// lock this session already holds (personal.HeldIn).
+		s.hostedCtx = personal.WithHold(s.hostedCtx, token)
+		s.holdCtx = func(c context.Context) context.Context { return personal.WithHold(c, token) }
 	}
 	s.hooks = RecordHooks(o.Hooks, o.Runner)
 	s.wireTasks()
 	s.idle = NewIdle(o.Runner, s.id, o.Idle.After, o.Idle.MinRatio, s.frontend, o.Idle.ScheduleOptions, o.Idle.Observer)
+	s.idle.SetContext(s.holdCtx)
 	if o.Register && o.Runner.ProcessRoot() != "" {
 		// The delivery endpoint is the session's own: `suga send --steer` inserts its
 		// message into the turn running right now, and the sender's message ID names

@@ -7,6 +7,7 @@ import (
 
 	sugahooks "github.com/inhere/suga/internal/hooks"
 	"github.com/inhere/suga/internal/personal"
+	personalprocess "github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/pkg/agentcore/schedule"
 	"github.com/inhere/suga/pkg/agentcore/tasks"
 )
@@ -130,7 +131,14 @@ type DeliveryHooks interface {
 	DeliveryWarning(images int) string
 }
 
+// KindChat is the registry Kind of a terminal chat (OpenOptions.Kind), so a
+// front end names it without importing the registry package.
+const KindChat = personalprocess.KindChat
+
 var (
+	// ErrDiscarded is the settlement of a delivery or inserted message the session
+	// dropped (a cancelled turn, an exit).
+	ErrDiscarded = personalprocess.ErrDiscarded
 	// ErrSessionLive is the continue check's refusal: another live process hosts
 	// the session. The ClaimError carries the details; the front end words them.
 	ErrSessionLive = errors.New("session is live in another process")

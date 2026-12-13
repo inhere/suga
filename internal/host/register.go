@@ -138,18 +138,18 @@ func claimSession(ctx context.Context, runner *personal.Runner, sessionID string
 	return release, nil
 }
 
-// holdSessionLockAfterTakeover is HoldSessionLock that, after a takeover, waits a
-// moment for the old process to release the session lock it drops last.
-func holdSessionLockAfterTakeover(ctx context.Context, runner *personal.Runner, sessionID string, takeover bool) (func() error, error) {
+// holdSessionLockAfterTakeover is AcquireSessionHold that, after a takeover, waits
+// a moment for the old process to release the session lock it drops last.
+func holdSessionLockAfterTakeover(ctx context.Context, runner *personal.Runner, sessionID string, takeover bool) (personal.HoldToken, func() error, error) {
 	deadline := time.Now().Add(takeoverLockWait)
 	for {
-		hold, err := runner.HoldSessionLock(sessionID)
+		token, hold, err := runner.AcquireSessionHold(sessionID)
 		if err == nil || !takeover || !errors.Is(err, personalprocess.ErrSessionLocked) || time.Now().After(deadline) {
-			return hold, err
+			return token, hold, err
 		}
 		select {
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return personal.HoldToken{}, nil, ctx.Err()
 		case <-time.After(100 * time.Millisecond):
 		}
 	}

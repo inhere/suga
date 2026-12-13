@@ -17,10 +17,10 @@ const holdCharLimit = 10 * time.Second
 
 // TestHoldCharClearContextWhileHolding is the characterization of the host-core
 // plan (T11 item 8): a Runner that holds the session lock for its whole lifetime
-// (HoldSessionLock, what an interactive chat does) calls ClearContext without
+// (AcquireSessionHold, what an interactive chat does) calls ClearContext without
 // locking itself out. The session lock is a file lock, so a second acquisition
-// from the same process would block until its 30s bound; heldLocks is what lets
-// the call skip it.
+// from the same process would block until its 30s bound; the hold credential in
+// ctx is what lets the call skip it.
 func TestHoldCharClearContextWhileHolding(t *testing.T) {
 	ctx := context.Background()
 	repo := openObserveRepo(t)
@@ -30,9 +30,10 @@ func TestHoldCharClearContextWhileHolding(t *testing.T) {
 	first, err := runner.Run(ctx, RunRequest{Prompt: "记住这个计划"})
 	assert.Require(t, assert.NoErr(t, err))
 
-	release, err := runner.HoldSessionLock(first.SessionID)
+	token, release, err := runner.AcquireSessionHold(first.SessionID)
 	assert.Require(t, assert.NoErr(t, err))
 	defer func() { _ = release() }()
+	ctx = WithHold(ctx, token)
 
 	t.Run("Compact does not wait for its own lock", func(t *testing.T) {
 		done := make(chan error, 1)
