@@ -95,6 +95,9 @@ func (a *Agent) openHosted(runner *personal.Runner, mode host.OpenMode, id strin
 	// ACP has no start screen: the session is started (and so, on close, its queue
 	// is settled) the moment it is open.
 	sess.Start()
+	// Nothing starts a turn by itself: a message `suga send` delivers while the
+	// session is idle waits (queued) for the next prompt, which carries it.
+	sess.Inbox().SetQueueWhenIdle(true)
 	watchTakeover(sess)
 	return sess, nil
 }
@@ -172,8 +175,9 @@ func (a *Agent) takenOverError(id acp.SessionId, by string) error {
 // turnRunner is host.OpenOptions.TurnRunner of one ACP session: every turn opens
 // its own runtime (so a model or mode switch takes effect on the next turn) from
 // the session's current state, and closes it when the turn ends. ctx is the
-// session's context, which carries the credential of the lock the session holds
-// (a Runner opened here has no hold of its own).
+// context the turn derives from: the prompt's own (host.Session.BeginTurnOn),
+// which carries the credential of the lock the session holds (a Runner opened
+// here has no hold of its own) and, for a prompt, its turn state (promptTurn).
 func (a *Agent) turnRunner(fe *acpFrontend) func(ctx context.Context) (*personal.Runner, func() error, error) {
 	return func(ctx context.Context) (*personal.Runner, func() error, error) {
 		id := fe.sessionID()
@@ -185,13 +189,25 @@ func (a *Agent) turnRunner(fe *acpFrontend) func(ctx context.Context) (*personal
 		}
 		cwd, servers, readOnly, agent, model := state.cwd, state.servers, state.mode == "read_only", state.agent, state.model
 		a.mu.Unlock()
-		// No gate: the permission hook of a prompt is built by the prompt itself, so
-		// a runtime opened here denies every tool call (OpenRuntime fails closed).
-		runtime, err := a.openTurnRuntime(ctx, cwd, readOnly, servers, nil, agent, model)
+		// The gate is the permission hook of the prompt the turn belongs to; without
+		// one a runtime opened here denies every tool call (OpenRuntime fails closed).
+		var gate TurnGate
+		prompted := promptTurnFrom(ctx)
+		if prompted != nil {
+			gate = prompted.hook
+		}
+		runtime, err := a.openTurnRuntime(ctx, cwd, readOnly, servers, gate, agent, model)
 		if err != nil {
 			return nil, nil, err
 		}
-		return runtime.Runner, runtime.close, nil
+		if prompted == nil {
+			return runtime.Runner, runtime.close, nil
+		}
+		prompted.runtime = runtime
+		return runtime.Runner, func() error {
+			prompted.closeErr = runtime.close()
+			return prompted.closeErr
+		}, nil
 	}
 }
 

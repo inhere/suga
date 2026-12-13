@@ -188,6 +188,8 @@ const (
 	SourceTask     Origin = "task"
 	SourceFollowUp Origin = "followup"
 	SourceStopHook Origin = "stop_hook"
+	// SourcePrompt is a request a client made of the session (an ACP prompt).
+	SourcePrompt Origin = "prompt"
 )
 
 // Delivery names a queued message of another session that an input carries.

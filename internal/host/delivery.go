@@ -107,7 +107,7 @@ func (i *Inbox) Enqueue(d Queued) (bool, <-chan error, error) {
 		}
 		i.deliverySeen[id] = struct{}{}
 	}
-	queued := i.busy || len(i.deliveries) > 0
+	queued := i.busy || i.queueWhenIdle || len(i.deliveries) > 0
 	select {
 	case i.deliveries <- d:
 		i.recordDeliveryStateLocked(id, personalprocess.StateQueued)

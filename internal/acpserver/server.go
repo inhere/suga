@@ -353,7 +353,9 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 	}
 	a.mu.Lock()
 	state := a.sessions[req.SessionId]
-	if state == nil || state.cancel != nil {
+	// A session without a host (only a state a test builds by hand) cannot run a
+	// turn: every turn goes through the hosted session.
+	if state == nil || state.cancel != nil || state.host == nil {
 		a.mu.Unlock()
 		return acp.PromptResponse{}, acp.NewInvalidParams(map[string]any{"sessionId": req.SessionId})
 	}
@@ -371,60 +373,79 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 	// own context stays the parent, so session/cancel and its values still reach
 	// the turn.
 	hosted := state.host
-	if hosted != nil {
-		if by, ok := host.TakenOverBy(hosted.Context()); ok {
-			a.mu.Unlock()
-			return acp.PromptResponse{}, a.takenOverError(req.SessionId, by)
-		}
+	if by, ok := host.TakenOverBy(hosted.Context()); ok {
+		a.mu.Unlock()
+		return acp.PromptResponse{}, a.takenOverError(req.SessionId, by)
 	}
-	var turnCtx context.Context
-	var cancel context.CancelFunc
-	if hosted != nil {
-		turnCtx, cancel = hosted.Bind(ctx)
-		// Busy from here, still under the lock: the registry shows the turn, and a
-		// takeover request is refused while it runs.
-		hosted.SetBusy(true)
-		hosted.Inbox().SetBusy(true)
-	} else {
-		turnCtx, cancel = context.WithCancel(ctx)
-	}
+	turnCtx, cancel := hosted.Bind(ctx)
+	// Busy from here, still under the lock: a takeover request is refused while the
+	// turn runs (the registry shows it from BeginTurn on).
+	hosted.Inbox().SetBusy(true)
 	state.cancel = cancel
 	// The first turn fixes the agent choice (session/set_config_option agent is
 	// refused from now on, design 2026-12-07 T4).
 	state.prompted = true
-	cwd, servers, readOnly := state.cwd, state.servers, state.mode == "read_only"
+	cwd, readOnly := state.cwd, state.mode == "read_only"
 	agent, agentRecorded := state.agent, state.agentRecorded
 	always := state.always
-	model := state.model
 	a.mu.Unlock()
 	defer func() {
 		cancel()
 		a.mu.Lock()
 		state.cancel = nil
 		a.mu.Unlock()
-		if hosted != nil {
-			hosted.Inbox().SetBusy(false)
-			hosted.SetBusy(false)
-			// A Close that began the exit during the turn is finished here, on the
-			// goroutine that ran the turn (host.Session.ExitPending).
-			if hosted.ExitPending() {
-				hosted.Close(host.CloseExit)
-			}
+		hosted.Inbox().SetBusy(false)
+		// A Close that began the exit during the turn is finished here, on the
+		// goroutine that ran the turn (host.Session.ExitPending).
+		if hosted.ExitPending() {
+			hosted.Close(host.CloseExit)
 		}
 	}()
+
+	// The prompt goes to the host as a follow-up input: with a turn running (or the
+	// session exiting) it is not started, and the prompt is refused as before.
+	if sub := hosted.Submit(host.Input{Text: prompt, Images: images, Mode: host.ModeFollowUp, Source: host.SourcePrompt}); sub.Disposition != host.DispositionStarted {
+		return acp.PromptResponse{}, acp.NewInvalidParams(map[string]any{"sessionId": req.SessionId, "reason": "prompt active"})
+	}
+	// What `suga send` queued while the session was idle rides with this prompt's
+	// turn (up to the merge limit, at the deepest hop depth of the batch); held
+	// session messages stay held: only a person's own turn releases them, and an
+	// ACP prompt is not one.
+	queued := a.takeQueued(hosted)
+	settled := false
+	settleDeliveries := func(completed bool) {
+		if !settled {
+			settled = true
+			hosted.Inbox().Settle(queued.Batch, nil, completed)
+		}
+	}
+	defer settleDeliveries(false)
 
 	hook := &permissionHook{conn: a.connection(), sessionID: req.SessionId, cwd: cwd, readOnly: readOnly,
 		session: always, approval: a.approval, shared: state.shared}
 	// Every turn opens a fresh runtime on the configured default model; the
 	// session's own model (client select or restored meta) rides on the context.
-	runtime, err := a.openTurnRuntime(turnCtx, cwd, readOnly, servers, hook, agent, model)
+	// The host makes it (TurnRunner) under the prompt's own context, with this
+	// prompt's permission hook as its gate.
+	prompted := &promptTurn{hook: hook}
+	hostTurn, err := hosted.BeginTurnOn(withPromptTurn(turnCtx, prompted), host.Input{
+		Text: prompt, Images: images, Mode: host.ModeFollowUp, Source: host.SourcePrompt,
+		Hops: queued.Input.Hops, Deliveries: queued.Input.Deliveries,
+	})
 	if err != nil {
 		return acp.PromptResponse{}, err
 	}
+	// The turn ends with its wrap-up (the runtime closes, a Close that began during
+	// the turn only completes after this).
+	defer hostTurn.Finish()
+	// `suga send --steer` messages go into this turn.
+	hostTurn.SetSteerable(true)
+	runtime := prompted.runtime
 	// The definition the client selected is written to the session meta by the
 	// first turn, so session/load and session/resume restore it.
 	if err := a.recordAgentMeta(turnCtx, runtime, req.SessionId, state, agent, agentRecorded); err != nil {
-		return acp.PromptResponse{}, errors.Join(err, runtime.close())
+		hostTurn.End(personal.RunResult{}, err)
+		return acp.PromptResponse{}, errors.Join(err, prompted.closeErr)
 	}
 	hook.lookup = runtime.LookupTool
 	hook.policy = runtime.Policy
@@ -447,7 +468,8 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 	if len(images) > 0 && runtime.Vision != nil && !runtime.Vision.CanSee() {
 		note := trOrFallback(runtime.Translator).T("host.acp.vision_unsupported", map[string]any{"count": len(images)})
 		if err := a.connection().SessionUpdate(ctx, acp.SessionNotification{SessionId: req.SessionId, Update: acp.UpdateAgentThoughtText(note)}); err != nil {
-			return acp.PromptResponse{}, err
+			hostTurn.End(personal.RunResult{}, err)
+			return acp.PromptResponse{}, errors.Join(err, prompted.closeErr)
 		}
 	}
 	// Budget metadata is carried by the final run_finished event. Keep it
@@ -482,7 +504,9 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 		textSent = true
 		return a.connection().SessionUpdate(ctx, acp.SessionNotification{SessionId: req.SessionId, Update: acp.UpdateAgentMessageText(event.Text)})
 	}
-	result, runErr := runtime.Runner.Run(turnCtx, personal.RunRequest{SessionID: string(req.SessionId), Prompt: prompt, Images: images, Emit: emit})
+	result, runErr := hostTurn.Run(personal.RunRequest{SessionID: string(req.SessionId), Prompt: prompt, Images: images,
+		PreInjected: deliverySteers(queued.Batch), Hops: queued.Input.Hops}, emit)
+	hostTurn.CloseInput()
 	// A turn that looks finished too early is only recorded in the trace here
 	// (personal.CheckNudge): the client owns what happens next, so ACP neither
 	// pushes the model back nor shows a hint. It is written before the runtime
@@ -490,8 +514,17 @@ func (a *Agent) Prompt(ctx context.Context, req acp.PromptRequest) (acp.PromptRe
 	for _, finding := range runtime.Runner.NudgeFindings(ctx, string(req.SessionId), result) {
 		personal.RecordNudge(ctx, runtime.Runner, string(req.SessionId), personal.NudgeActionRecorded, finding)
 	}
-	closeErr := runtime.close()
-	if turnCtx.Err() != nil || errors.Is(runErr, context.Canceled) {
+	// Read before End releases the turn's context. End closes the runtime and tells
+	// the front end the turn is over.
+	cancelled := hostTurn.Cancelled() || errors.Is(runErr, context.Canceled)
+	hostTurn.End(result, runErr)
+	closeErr := prompted.closeErr
+	completed := runErr == nil && (result.State == personal.RunCompleted || result.State == personal.RunInputRequired)
+	// The fate of what the turn carried reaches its senders now (the messages
+	// inserted into it with --steer, then the queued ones).
+	a.settleSteers(hosted, hostTurn, result, completed)
+	settleDeliveries(completed)
+	if cancelled {
 		// A cancelled turn still consumed tokens; report them before returning.
 		// The SDK cancels the request ctx on session/cancel, so detach from it
 		// (bounded) or the notification could never be written.

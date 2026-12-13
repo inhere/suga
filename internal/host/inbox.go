@@ -51,6 +51,11 @@ type Inbox struct {
 	exiting bool
 	exit    chan struct{}
 
+	// queueWhenIdle: nothing starts a turn on its own (a front end that only runs
+	// a turn when its client asks for one), so a delivery to an idle session is
+	// queued as well (guarded by mu).
+	queueWhenIdle bool
+
 	deliveries chan Queued
 	// deliverySeen and deliveryStates are the message IDs this process took (design
 	// session-message-delivery D2/D3): an ID here is not queued twice, and its state
@@ -98,6 +103,15 @@ func (i *Inbox) SetBusy(busy bool) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	i.busy = busy
+}
+
+// SetQueueWhenIdle says that no turn starts by itself in this session: a message
+// delivered while it is idle is queued (for the next turn its front end runs) and
+// acknowledged as such, instead of being taken as the start of a turn right away.
+func (i *Inbox) SetQueueWhenIdle(queue bool) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.queueWhenIdle = queue
 }
 
 // Busy reports whether a turn is running right now.
@@ -215,6 +229,21 @@ func (i *Inbox) Next(ctx context.Context, src InputSource, stop StopWait) (NextR
 		case <-ctx.Done():
 			return res, ctx.Err()
 		}
+	}
+}
+
+// TakeQueued takes the deliveries waiting in the queue, without blocking, for a
+// turn the front end starts itself: up to deliveryMergeLimit of them merge into
+// one input exactly as Next merges them (ok=false: nothing waits, or the exit
+// has begun).
+func (i *Inbox) TakeQueued() (res NextResult, ok bool) {
+	_, deliveries, _ := i.sources()
+	select {
+	case first := <-deliveries:
+		i.takeDelivery(&res, first)
+		return res, true
+	default:
+		return res, false
 	}
 }
 
