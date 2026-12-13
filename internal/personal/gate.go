@@ -3,8 +3,6 @@ package personal
 import (
 	"context"
 	"sync"
-
-	"github.com/inhere/suga/internal/personal/process"
 )
 
 // Session single flight (design D5). Three mechanisms keep one session's work
@@ -15,7 +13,7 @@ import (
 //     this process. The idle consolidation holds it preemptibly: a Run or
 //     Compact arriving meanwhile cancels it and waits for it to let go.
 //   - the session file lock (process.SessionLock) is cross-process: chat holds
-//     it for its whole lifetime (HoldSessionLock, recorded in heldLocks);
+//     it for its whole lifetime (HoldSessionLock, recorded in holdTokens);
 //     otherwise Run/Compact take it for one call. It does not order the
 //     callers inside one process (chat already holds it for all of them).
 //   - markRunning / store.SessionRunning is the persisted status other
@@ -224,33 +222,22 @@ func (r *Runner) HoldSessionLock(sessionID string) (func() error, error) {
 	if r.cfg.LockRoot == "" {
 		return func() error { return nil }, nil
 	}
-	r.locksMu.Lock()
-	if _, exists := r.heldLocks[sessionID]; exists {
-		r.locksMu.Unlock()
+	if r.ownsHold(sessionID) {
 		return func() error { return nil }, nil
 	}
-	r.locksMu.Unlock()
-	lock, err := process.AcquireSessionLock(r.cfg.LockRoot, sessionID, 0)
+	token, release, err := AcquireHold(r.cfg.LockRoot, sessionID)
 	if err != nil {
 		return nil, err
 	}
 	r.locksMu.Lock()
-	if existing := r.heldLocks[sessionID]; existing != nil {
-		r.locksMu.Unlock()
-		_ = lock.Close()
-		return func() error { return nil }, nil
-	}
-	r.heldLocks[sessionID] = lock
+	r.holdTokens[sessionID] = token
 	r.locksMu.Unlock()
-	var once sync.Once
 	return func() error {
-		var closeErr error
-		once.Do(func() {
-			r.locksMu.Lock()
-			delete(r.heldLocks, sessionID)
-			r.locksMu.Unlock()
-			closeErr = lock.Close()
-		})
-		return closeErr
+		r.locksMu.Lock()
+		if r.holdTokens[sessionID] == token {
+			delete(r.holdTokens, sessionID)
+		}
+		r.locksMu.Unlock()
+		return release()
 	}, nil
 }

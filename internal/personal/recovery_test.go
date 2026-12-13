@@ -123,7 +123,7 @@ func TestRunRecoversStaleRunningSession(t *testing.T) {
 		lockRoot := t.TempDir()
 		repo := openObserveRepo(t)
 		runner := newRunner(t, repo, lockRoot)
-		other := newRunner(t, repo, lockRoot) // its own heldLocks, like another process
+		other := newRunner(t, repo, lockRoot) // its own holdTokens, like another process
 		create(t, repo, nil, store.TurnRunning)
 		release, err := other.HoldSessionLock("s1")
 		assert.NoErr(t, err)

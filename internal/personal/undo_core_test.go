@@ -74,12 +74,12 @@ func TestUndoCoreGateLockAndRootTrust(t *testing.T) {
 	assert.Eq(t, SnapshotRootTrusted, byTurn["trusted-cwd"].Items[0].RootStatus)
 
 	// A held chat lock is reused; no second OS lock is attempted.
-	core.HeldLock = func(string) bool { return true }
+	core.HeldLock = func(context.Context, string) bool { return true }
 	_, err = core.Checkpoints(ctx, "undo-core", 1)
 	assert.NoErr(t, err)
 
 	// The Runner adapter is the chat-facing path and does not construct a Provider.
-	runner := &Runner{cfg: Config{Repository: repo}, heldLocks: map[string]*personalprocess.SessionLock{}}
+	runner := &Runner{cfg: Config{Repository: repo}, holdTokens: map[string]HoldToken{}}
 	_, err = runner.Checkpoints(ctx, snapshots, t.TempDir(), "undo-core", 1)
 	assert.NoErr(t, err)
 }

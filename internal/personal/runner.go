@@ -71,7 +71,7 @@ func New(cfg Config) (*Runner, error) {
 	}
 	// The admit ledger reads a tool's Meta after the approval layer resolved the
 	// tool (personal.AdmitApprovedCall), so it needs no lookup of its own here.
-	runner := &Runner{cfg: cfg, heldLocks: make(map[string]*process.SessionLock),
+	runner := &Runner{cfg: cfg, holdTokens: make(map[string]HoldToken),
 		steers: make(map[string]*steerInbox), rec: rec}
 	runner.deadline = newDeadlineState(cfg.DeadlineEnv, runner.clock())
 	runner.deadline.tr = cfg.Translator
@@ -112,15 +112,13 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (RunResult, error) {
 	if model.Status == store.SessionArchived {
 		return r.withSessionUsage(ctx, model.ID, RunResult{SessionID: model.ID}), fmt.Errorf("session %q is not ready for a new turn: %s", model.ID, model.Status)
 	}
-	r.locksMu.Lock()
-	_, heldByChat := r.heldLocks[model.ID]
-	r.locksMu.Unlock()
+	heldByChat := r.holdsSession(ctx, model.ID)
 	// lockHeld: this process holds the session's cross-process lock, so no other
 	// live process can be inside a turn of it. Either chat holds it for its whole
 	// lifetime (HoldSessionLock) or the turn takes it just below (recovery.go).
 	lockHeld := r.cfg.LockRoot != "" && heldByChat
 	if r.cfg.LockRoot != "" && !heldByChat {
-		lock, err := process.AcquireSessionLockContext(ctx, r.cfg.LockRoot, model.ID, 30*time.Second)
+		lock, err := process.AcquireSessionLockContext(ctx, r.cfg.LockRoot, model.ID, sessionLockWait)
 		if err != nil {
 			return r.withSessionUsage(ctx, model.ID, RunResult{SessionID: model.ID}), err
 		}

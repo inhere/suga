@@ -135,7 +135,7 @@ func TestWithSessionUnlessBusy(t *testing.T) {
 		err = core.withSessionUnlessBusy(ctx, "s", func() error { return nil })
 		assert.True(t, errors.Is(err, ErrRewindBusy))
 		// A lock the chat itself holds is reused.
-		core.HeldLock = func(string) bool { return true }
+		core.HeldLock = func(context.Context, string) bool { return true }
 		assert.NoErr(t, core.withSessionUnlessBusy(ctx, "s", func() error { return nil }))
 	})
 	t.Run("test gate stub is used", func(t *testing.T) {
