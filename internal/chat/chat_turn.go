@@ -128,7 +128,7 @@ type chatState struct {
 	sessionHeldIDs []string
 	// turnDeliveries are the queue deliveries the running turn carries: the receipt
 	// of each is sent when that turn ends (chat_delivery.go).
-	turnDeliveries []chatInputEvent
+	turnDeliveries []host.Queued
 	// turnPre are the not-typed messages of the turn runTurn is about to run that
 	// ride with the person's line (personal.RunRequest.PreInjected): the external
 	// part of messages handed back by the turn before. runOneTurn takes it.

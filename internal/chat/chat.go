@@ -395,11 +395,11 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 	}
 	var render *Renderer
 	if err == nil && opts.Tasks != nil {
-		inputSource.taskWake = opts.TaskWake
+		var taskPending func() bool
 		if opts.TaskWake != nil {
-			inputSource.taskPending = func() bool { return opts.Tasks.HasNotices(sessionID) }
+			taskPending = func() bool { return opts.Tasks.HasNotices(sessionID) }
 		}
-		inputSource.taskNotice = func() string {
+		inputSource.inbox.SetTasks(opts.TaskWake, func() string {
 			infos := opts.Tasks.TakeNotices(sessionID)
 			if len(infos) == 0 {
 				return ""
@@ -408,7 +408,7 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 				render.AgentTaskSummaries(infos)
 			}
 			return personal.TaskNoticeText(infos)
-		}
+		}, taskPending)
 	}
 	if err != nil {
 		return err
@@ -532,7 +532,7 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		// inserts its message into the turn running right now, and the sender's
 		// message ID names the message in a receipt or a status query
 		// (steer_send.go, session-message-delivery).
-		processServer, sessionName, err = registerChatProcess(sessionID, runner, state.deliverRequested, inputSource.DeliveryState, stderr, state.tr())
+		processServer, sessionName, err = registerChatProcess(sessionID, runner, state.deliverRequested, inputSource.inbox.DeliveryState, stderr, state.tr())
 		if err != nil {
 			// Registration only adds the local session socket (`suga send`, gofer delivery);
 			// losing it must not end the chat. The common cause is a SUGA_HOME deep enough
@@ -565,7 +565,7 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 	defer func() {
 		// Messages queued by `suga send` that never became a turn: fail their senders
 		// (exit 3 for `send --wait` style callers) and tell the person how many were dropped.
-		if n := inputSource.DiscardQueued(); n > 0 {
+		if n := inputSource.inbox.DiscardQueued(); n > 0 {
 			state.frontend(stderr).Notice(exitWarning(host.ExitDiscardedQueue, n))
 		}
 		// Session messages held at the automatic-reply limit never ran either: the
@@ -813,127 +813,45 @@ type chatInput struct {
 	// h, every other turn at 0.
 	hops int
 	// deliveries are the queue deliveries this turn carries (one, or a merged batch
-	// of up to deliveryMergeLimit): each of them gets its receipt when the turn ends
+	// of up to host's merge limit): each of them gets its receipt when the turn ends
 	// (chat_delivery.go).
-	deliveries []chatInputEvent
+	deliveries []host.Queued
 }
 
+// stopWaitOf adapts a Stop hook wait to host.StopWait (nil for none).
+type stopWaitOf struct{ sugahooks.Wait }
+
+func (w stopWaitOf) Interrupt() string { return w.Wait.Interrupt(context.Background()) }
+
+// nextChatInput asks for a prompt line and waits in host.Inbox.Next for what
+// starts the next turn; the notices that belong to it and the terminal's own
+// parts (the prompt, the line after a Stop wait) are shown here.
 func nextChatInput(ctx context.Context, source *chatInputSource, render *Renderer, waiting sugahooks.Wait, lost *string) (chatInput, error) {
 	if !source.Request(render.Prompt(waiting != nil)) {
 		return chatInput{}, ctx.Err()
 	}
-	var stopDone <-chan sugahooks.Result
+	var stop host.StopWait
 	if waiting != nil {
-		stopDone = waiting.Done()
+		stop = stopWaitOf{waiting}
 	}
-	interrupted := false
-	for {
-		// Prefer a byte already observed by the reader over a simultaneous Stop result.
-		select {
-		case event := <-source.Next():
-			in, again, err := processChatInputEvent(source, event, waiting, lost)
-			if again {
-				interrupted = true
-				waiting = nil
-				stopDone = nil
-				continue
-			}
-			in.interrupted = interrupted || in.interrupted
-			return in, err
-		case <-source.taskWake:
-			// A background task ended while chat waits: its notice starts a turn.
-			text := source.taskNotice()
-			if text == "" {
-				continue
-			}
-			if waiting != nil {
-				*lost = appendContext(*lost, waiting.Interrupt(context.Background()))
-				interrupted = true
-			}
-			(&termFrontend{render: render}).Notice(host.Notice{Kind: host.NoticeTaskFinished, Args: map[string]any{"text": text}})
-			return chatInput{line: text, hasLine: true, injected: true, interrupted: interrupted}, nil
-		case delivery := <-source.deliveries:
-			if waiting != nil {
-				*lost = appendContext(*lost, waiting.Interrupt(context.Background()))
-				interrupted = true
-			}
-			// The messages queued behind it merge into this turn (chat_delivery.go).
-			in := takeDelivery(source, render, delivery)
-			in.interrupted = interrupted
-			return in, nil
-		default:
+	res, err := source.inbox.Next(ctx, source, stop)
+	*lost = appendContext(*lost, res.Lost)
+	for _, notice := range res.Notices {
+		if notice.Kind == host.NoticeHookNotice {
+			(&termFrontend{input: source}).Notice(notice)
+			continue
 		}
-		select {
-		case event := <-source.Next():
-			in, again, err := processChatInputEvent(source, event, waiting, lost)
-			if again {
-				interrupted = true
-				waiting = nil
-				stopDone = nil
-				continue
-			}
-			in.interrupted = interrupted || in.interrupted
-			return in, err
-		case result, ok := <-stopDone:
-			if ok && result.Response.Notice != "" {
-				(&termFrontend{input: source}).Notice(host.Notice{Kind: host.NoticeHookNotice, Args: map[string]any{"text": result.Response.Notice, "via": "input"}})
-			}
-			if !ok || result.Err != nil || result.Response.Decision != "block" || result.Response.Reason == "" {
-				fmt.Fprintln(source)
-				return chatInput{stopDone: true, interrupted: interrupted}, nil
-			}
-			render.External(result.Response.Reason)
-			return chatInput{line: result.Response.Reason, hasLine: true, stopDone: true, injected: true, interrupted: interrupted}, nil
-		case <-source.taskWake:
-			// A background task ended while chat waits: its notice starts a turn.
-			text := source.taskNotice()
-			if text == "" {
-				continue
-			}
-			if waiting != nil {
-				*lost = appendContext(*lost, waiting.Interrupt(context.Background()))
-				interrupted = true
-			}
-			(&termFrontend{render: render}).Notice(host.Notice{Kind: host.NoticeTaskFinished, Args: map[string]any{"text": text}})
-			return chatInput{line: text, hasLine: true, injected: true, interrupted: interrupted}, nil
-		case delivery := <-source.deliveries:
-			if waiting != nil {
-				*lost = appendContext(*lost, waiting.Interrupt(context.Background()))
-				interrupted = true
-			}
-			// The messages queued behind it merge into this turn (chat_delivery.go).
-			in := takeDelivery(source, render, delivery)
-			in.interrupted = interrupted
-			return in, nil
-		case <-ctx.Done():
-			return chatInput{interrupted: interrupted}, ctx.Err()
-		}
+		(&termFrontend{render: render}).Notice(notice)
 	}
-}
-
-// processChatInputEvent turns one reader event into input. again reports an
-// event that only cut a Stop wait short (typing, or Ctrl-C/EOF while waiting):
-// the caller keeps reading instead of returning it.
-func processChatInputEvent(source *chatInputSource, event chatInputEvent, waiting sugahooks.Wait, lost *string) (in chatInput, again bool, err error) {
-	if event.activity {
-		if waiting != nil {
-			*lost = appendContext(*lost, waiting.Interrupt(context.Background()))
-		}
-		source.AckActivity()
-		return chatInput{}, true, nil
+	if res.StopDone && !res.HasInput {
+		fmt.Fprintln(source)
+		return chatInput{stopDone: true, interrupted: res.Interrupted}, nil
 	}
-	if event.err != nil && waiting != nil {
-		*lost = appendContext(*lost, waiting.Interrupt(context.Background()))
-		// The read that produced this event is over (serve returns after delivering it),
-		// so no read is in flight any more: reporting "again" would wait for an event
-		// nobody produces. The error goes to the main loop instead, which ends chat on
-		// the EOF of an input that ended while a Stop hook was still waiting (a pipe at
-		// its end, a closed stdin: suga-b8ag), asks to leave on Ctrl-C and reports any
-		// other error.
-		return chatInput{interrupted: true, line: event.line}, false, event.err
+	if res.StopDone {
+		render.External(res.Input.Text)
 	}
-	source.CompleteLine()
-	return chatInput{line: event.line, hasLine: event.err == nil}, false, event.err
+	return chatInput{line: res.Input.Text, hasLine: res.HasInput && err == nil, stopDone: res.StopDone, injected: res.Input.Injected,
+		interrupted: res.Interrupted, images: res.Input.Images, hops: res.Input.Hops, deliveries: res.Batch}, err
 }
 
 // formatCommandError is the line chat prints for a failed :command. An

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/inhere/suga/internal/diffview"
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 )
 
@@ -209,7 +210,12 @@ func (s *chatInputSource) Ask(ctx context.Context, detail, prompt string) (strin
 		var event chatInputEvent
 		select {
 		case event = <-s.answers:
-		case event = <-s.events:
+		case in := <-s.lineCh:
+			event = chatInputEvent{line: in.Text}
+		case <-s.activityCh:
+			event = chatInputEvent{activity: true}
+		case err := <-s.errCh:
+			event = chatInputEvent{err: err}
 		case <-ctx.Done():
 			return "", ctx.Err()
 		case <-s.ctx.Done():
@@ -254,13 +260,11 @@ func (s *chatInputSource) settlePendingRead(ctx context.Context) (held *chatInpu
 			continue
 		default:
 		}
-		select {
-		case event := <-s.events:
+		if event, ok := s.takePromptEvent(); ok {
 			if held = take(event); held != nil {
 				return held, false, nil
 			}
 			continue
-		default:
 		}
 		line, reading := s.terminal.TakeLine()
 		s.addSavedLine(line)
@@ -273,8 +277,14 @@ func (s *chatInputSource) settlePendingRead(ctx context.Context) (held *chatInpu
 			if held = take(event); held != nil {
 				return held, false, nil
 			}
-		case event := <-s.events:
-			if held = take(event); held != nil {
+		case in := <-s.lineCh:
+			if held = take(chatInputEvent{line: in.Text}); held != nil {
+				return held, false, nil
+			}
+		case <-s.activityCh:
+			take(chatInputEvent{activity: true})
+		case err := <-s.errCh:
+			if held = take(chatInputEvent{err: err}); held != nil {
 				return held, false, nil
 			}
 		case <-time.After(askPollInterval):
@@ -314,10 +324,37 @@ func (s *chatInputSource) endAsk(held *chatInputEvent, answerRead bool, mode inp
 	}
 	if held != nil && !answerRead {
 		s.pending = true
+		s.putBackPromptEvent(*held)
+	}
+}
+
+// takePromptEvent takes the prompt read's event that is waiting, if any.
+func (s *chatInputSource) takePromptEvent() (chatInputEvent, bool) {
+	select {
+	case in := <-s.lineCh:
+		return chatInputEvent{line: in.Text}, true
+	case <-s.activityCh:
+		return chatInputEvent{activity: true}, true
+	case err := <-s.errCh:
+		return chatInputEvent{err: err}, true
+	default:
+		return chatInputEvent{}, false
+	}
+}
+
+// putBackPromptEvent gives a finished line (or its error) back to the prompt
+// channels as the next input; dropped when one is already waiting there.
+func (s *chatInputSource) putBackPromptEvent(event chatInputEvent) {
+	if event.err != nil {
 		select {
-		case s.events <- *held:
+		case s.errCh <- event.err:
 		default:
 		}
+		return
+	}
+	select {
+	case s.lineCh <- host.Input{Text: event.line, Mode: host.ModeFollowUp, Source: host.SourceKeyboard}:
+	default:
 	}
 }
 

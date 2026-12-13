@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gookit/goutil/x/assert"
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/personal"
 	personalprocess "github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/internal/personal/store"
@@ -42,7 +43,7 @@ func TestVerifyDeliveryImages(t *testing.T) {
 	t.Run("a matching file becomes a reference-only part", func(t *testing.T) {
 		sessionsDir := t.TempDir()
 		ref := deliveryImageFile(t, sessionsDir, sessionID, data)
-		parts, err := verifyDeliveryImages(sessionsDir, sessionID, []personalprocess.ImageRef{ref})
+		parts, err := host.VerifyDeliveryImages(sessionsDir, sessionID, []personalprocess.ImageRef{ref})
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Require(t, assert.Eq(t, 1, len(parts)))
 		assert.Eq(t, ref.Ref, parts[0].Ref)
@@ -57,7 +58,7 @@ func TestVerifyDeliveryImages(t *testing.T) {
 		// The file is replaced after the sender hashed it: the reference lies.
 		dir := store.SessionImagesDir(sessionsDir, sessionID)
 		assert.Require(t, assert.NoErr(t, os.WriteFile(filepath.Join(dir, filepath.Base(ref.Ref)), []byte("something else"), 0o600)))
-		_, err := verifyDeliveryImages(sessionsDir, sessionID, []personalprocess.ImageRef{ref})
+		_, err := host.VerifyDeliveryImages(sessionsDir, sessionID, []personalprocess.ImageRef{ref})
 		assert.Require(t, assert.Err(t, err))
 		assert.ErrIs(t, err, personalprocess.ErrImageRejected)
 	})
@@ -67,7 +68,7 @@ func TestVerifyDeliveryImages(t *testing.T) {
 		ref := deliveryImageFile(t, sessionsDir, sessionID, data)
 		dir := store.SessionImagesDir(sessionsDir, sessionID)
 		assert.Require(t, assert.NoErr(t, os.Remove(filepath.Join(dir, filepath.Base(ref.Ref)))))
-		_, err := verifyDeliveryImages(sessionsDir, sessionID, []personalprocess.ImageRef{ref})
+		_, err := host.VerifyDeliveryImages(sessionsDir, sessionID, []personalprocess.ImageRef{ref})
 		assert.ErrIs(t, err, personalprocess.ErrImageRejected)
 	})
 
@@ -75,12 +76,12 @@ func TestVerifyDeliveryImages(t *testing.T) {
 		sessionsDir := t.TempDir()
 		ref := deliveryImageFile(t, sessionsDir, sessionID, data)
 		ref.Ref = "../" + ref.Ref
-		_, err := verifyDeliveryImages(sessionsDir, sessionID, []personalprocess.ImageRef{ref})
+		_, err := host.VerifyDeliveryImages(sessionsDir, sessionID, []personalprocess.ImageRef{ref})
 		assert.ErrIs(t, err, personalprocess.ErrImageRejected)
 	})
 
 	t.Run("no reference is no image", func(t *testing.T) {
-		parts, err := verifyDeliveryImages(t.TempDir(), sessionID, nil)
+		parts, err := host.VerifyDeliveryImages(t.TempDir(), sessionID, nil)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.Nil(t, parts)
 	})
@@ -127,17 +128,12 @@ func TestDeliverMessageImagesFollowUp(t *testing.T) {
 	assert.Require(t, assert.NoErr(t, err))
 	assert.Eq(t, "", delivery.Warning)
 
-	var event chatInputEvent
-	select {
-	case event = <-h.source.deliveries:
-	case <-time.After(3 * time.Second):
-		t.Fatal("the delivery was not queued")
-	}
-	assert.Require(t, assert.Eq(t, 1, len(event.images)))
-	assert.Eq(t, ref.Ref, event.images[0].Ref)
+	event := mustTake(t, h.source.inbox)
+	assert.Require(t, assert.Eq(t, 1, len(event.Images)))
+	assert.Eq(t, ref.Ref, event.Images[0].Ref)
 
 	done := make(chan error, 1)
-	go func() { done <- h.state.runTurn(event.line, event.injected, event.images) }()
+	go func() { done <- h.state.runTurn(event.Line, event.Injected, event.Images) }()
 	<-prov.started()
 	assert.Eq(t, []int{1}, prov.imageCounts(), "the turn's user message carries the picture")
 	prov.letGo()
@@ -189,12 +185,8 @@ func TestDeliverMessageImagesWithoutVisionWarns(t *testing.T) {
 	assert.Contains(t, delivery.Warning, "不支持看图")
 	assert.NotContains(t, delivery.Warning, "\x00")
 
-	select {
-	case event := <-h.source.deliveries:
-		assert.Eq(t, 1, len(event.images))
-	case <-time.After(3 * time.Second):
-		t.Fatal("the delivery was not queued")
-	}
+	event := mustTake(t, h.source.inbox)
+	assert.Eq(t, 1, len(event.Images))
 }
 
 // TestDeliverMessageImagesRejected: one bad reference refuses the whole message:
@@ -209,5 +201,5 @@ func TestDeliverMessageImagesRejected(t *testing.T) {
 		[]personalprocess.ImageRef{ref})
 	assert.Require(t, assert.Err(t, err))
 	assert.ErrIs(t, err, personalprocess.ErrImageRejected)
-	assert.Eq(t, 0, len(h.source.deliveries), "nothing was queued")
+	assert.Eq(t, 0, h.source.inbox.Pending(), "nothing was queued")
 }

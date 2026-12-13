@@ -157,7 +157,7 @@ func (s *chatState) takeover(by string) error {
 func (s *chatInputSource) isBusy() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.busy
+	return s.inbox.Busy()
 }
 
 // reportTakenOver prints the line a chat shows when another process took its

@@ -42,35 +42,32 @@ func newPretypedSource(t *testing.T, typed string) *chatInputSource {
 // fails the test instead of blocking forever when no line arrives.
 func nextLine(t *testing.T, source *chatInputSource) chatInputEvent {
 	t.Helper()
-	deadline := time.After(3 * time.Second)
+	deadline := time.Now().Add(3 * time.Second)
 	for {
-		select {
-		case event := <-source.Next():
-			if event.activity {
-				source.AckActivity()
-				continue
-			}
-			source.CompleteLine()
-			return event
-		case <-deadline:
+		event, ok := recvPrompt(source, time.Until(deadline))
+		if !ok {
 			t.Fatal("no line event: the line typed before the prompt was not submitted")
 			return chatInputEvent{}
 		}
+		if event.activity {
+			source.AckActivity()
+			continue
+		}
+		source.CompleteLine()
+		return event
 	}
 }
 
 // assertNoLine reports that a prompt read produces no line (and no leftovers).
 func assertNoLine(t *testing.T, source *chatInputSource) {
 	t.Helper()
-	select {
-	case event := <-source.Next():
+	if event, ok := recvPrompt(source, 200*time.Millisecond); ok {
 		if event.activity {
 			source.AckActivity()
 			assertNoLine(t, source)
 			return
 		}
 		t.Fatalf("unexpected line event %q: input left over from the pre-typed line", event.line)
-	case <-time.After(200 * time.Millisecond):
 	}
 }
 

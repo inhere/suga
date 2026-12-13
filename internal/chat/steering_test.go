@@ -264,17 +264,14 @@ func TestRunTurnAbortLeavesTheClockForThePrompt(t *testing.T) {
 	// Back at the prompt (what Run's loop asks for next).
 	assert.True(t, h.source.Request("> "))
 	h.kb.Type("\x03")
-	select {
-	case event := <-h.source.Next():
+	if event, ok := recvPrompt(h.source, 3*time.Second); !ok {
+		t.Fatal("no activity event")
+	} else {
 		assert.True(t, event.activity)
 		h.source.AckActivity()
-	case <-time.After(3 * time.Second):
-		t.Fatal("no activity event")
 	}
-	var event chatInputEvent
-	select {
-	case event = <-h.source.Next():
-	case <-time.After(3 * time.Second):
+	event, ok := recvPrompt(h.source, 3*time.Second)
+	if !ok {
 		t.Fatal("no prompt event")
 	}
 	assert.ErrIs(t, event.err, lineedit.ErrInterrupt)

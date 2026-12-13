@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/personal"
 	personalprocess "github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/pkg/agentcore"
@@ -46,7 +47,7 @@ func (s *chatState) deliver(req personalprocess.DeliverRequest) (personalprocess
 	// The pictures of `suga send --image` are checked before anything is queued: a
 	// reference whose file is gone or whose bytes changed refuses the whole message
 	// (design send --image).
-	images, err := verifyDeliveryImages(s.runner.SessionsDir(), s.sessionID, refs)
+	images, err := host.VerifyDeliveryImages(s.runner.SessionsDir(), s.sessionID, refs)
 	if err != nil {
 		return personalprocess.Delivery{}, nil, err
 	}
@@ -59,7 +60,7 @@ func (s *chatState) deliver(req personalprocess.DeliverRequest) (personalprocess
 		if req.ID != "" {
 			// The message is taken and waits for the person: a status query says held
 			// (design session-message-delivery D3).
-			s.source.recordDeliveryState(req.ID, personalprocess.StateHeld)
+			s.source.inbox.RecordDeliveryState(req.ID, personalprocess.StateHeld)
 		}
 		s.render.Hint(sessionQueuedHintWithTranslator(s.tr(), fromName, hops))
 		return personalprocess.Delivery{Queued: true, Warning: warning}, nil, nil

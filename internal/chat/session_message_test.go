@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"github.com/inhere/suga/internal/host"
 	"testing"
 
 	gkconfig "github.com/gookit/config/v2"
@@ -38,15 +39,15 @@ func TestSessionDeliveryLine(t *testing.T) {
 // carries the label the model reads, the sender's name and the hop depth (design
 // session_message "来源标记" / D3).
 func TestSessionDeliveryCarriesSourceAndHops(t *testing.T) {
-	source := &chatInputSource{deliveries: make(chan chatInputEvent, 8)}
+	source := &chatInputSource{inbox: host.NewInbox()}
 	queued, _, err := source.DeliverImages("工作目录里有什么？", process.SessionFromPrefix+"ab12", "suga-k7", 2, nil)
 	assert.Require(t, assert.NoErr(t, err))
 	assert.False(t, queued)
-	event := <-source.deliveries
-	assert.Eq(t, "[来自会话 suga-k7（ab12）的消息] 工作目录里有什么？", event.line)
-	assert.Eq(t, "suga-k7", event.fromName)
-	assert.Eq(t, 2, event.hops)
-	assert.True(t, event.injected)
+	event := mustTake(t, source.inbox)
+	assert.Eq(t, "[来自会话 suga-k7（ab12）的消息] 工作目录里有什么？", event.Line)
+	assert.Eq(t, "suga-k7", event.FromName)
+	assert.Eq(t, 2, event.Hops)
+	assert.True(t, event.Injected)
 }
 
 // TestShouldHoldSessionMessage: only a session message is held, and only once its
@@ -99,22 +100,22 @@ func TestDeliverSessionMessageHoldsAtTheLimit(t *testing.T) {
 		delivery, _, err := h.state.deliverMessage(process.ModeFollowUp, "工作目录里有什么？", from, "suga-k7", 2, nil)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.False(t, delivery.Queued)
-		assert.Require(t, assert.Eq(t, 1, len(h.source.deliveries)))
-		event := <-h.source.deliveries
-		assert.Eq(t, 2, event.hops)
-		assert.Eq(t, "suga-k7", event.fromName)
-		assert.StrContains(t, event.line, "[来自会话 suga-k7（ab12）的消息] 工作目录里有什么？")
+		assert.Require(t, assert.Eq(t, 1, h.source.inbox.Pending()))
+		event := mustTake(t, h.source.inbox)
+		assert.Eq(t, 2, event.Hops)
+		assert.Eq(t, "suga-k7", event.FromName)
+		assert.StrContains(t, event.Line, "[来自会话 suga-k7（ab12）的消息] 工作目录里有什么？")
 		assert.Eq(t, 0, h.state.heldSessionCount())
 	})
 
 	t.Run("at the limit only queues", func(t *testing.T) {
-		before := len(h.source.deliveries)
+		before := h.source.inbox.Pending()
 		delivery, settled, err := h.state.deliverMessage(process.ModeFollowUp, "第三跳", from, "suga-k7", 3, nil)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.True(t, delivery.Queued)
 		assert.Nil(t, settled)
 		// No turn starts: nothing entered the chat loop's delivery queue.
-		assert.Eq(t, before, len(h.source.deliveries))
+		assert.Eq(t, before, h.source.inbox.Pending())
 		assert.Eq(t, 1, h.state.heldSessionCount())
 		assert.StrContains(t, h.out.String(), "已排队")
 		assert.StrContains(t, h.out.String(), "suga-k7")
@@ -195,9 +196,9 @@ func TestSteeredSessionMessageWaitsForItsOwnTurn(t *testing.T) {
 	assert.Require(t, assert.NoErr(t, err))
 	assert.False(t, delivery.Steered)
 	assert.True(t, delivery.Queued)
-	assert.Require(t, assert.Eq(t, 1, len(h.source.deliveries)))
-	event := <-h.source.deliveries
-	assert.Eq(t, 1, event.hops)
+	assert.Require(t, assert.Eq(t, 1, h.source.inbox.Pending()))
+	event := mustTake(t, h.source.inbox)
+	assert.Eq(t, 1, event.Hops)
 
 	prov.letGo()
 	assert.NoErr(t, <-done)

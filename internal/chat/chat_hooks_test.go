@@ -296,8 +296,8 @@ func TestChatDeliveryQueueIsBoundedAndInjectsOnlyOnce(t *testing.T) {
 		t.Fatalf("queue overflow should be rejected, got %v", err)
 	}
 	for i := 0; i < personalprocess.MaxQueue; i++ {
-		event := <-source.deliveries
-		if !event.injected || event.line != fmt.Sprintf("[来自 gofer] message-%d", i) {
+		event := mustTake(t, source.inbox)
+		if !event.Injected || event.Line != fmt.Sprintf("[来自 gofer] message-%d", i) {
 			t.Fatalf("unexpected queued delivery %#v", event)
 		}
 	}
@@ -306,7 +306,7 @@ func TestChatDeliveryQueueIsBoundedAndInjectsOnlyOnce(t *testing.T) {
 	if err != nil || queued {
 		t.Fatalf("idle delivery should be immediate: queued=%v err=%v", queued, err)
 	}
-	if event := <-source.deliveries; event.line != "[来自 local-agent] hello" || !event.injected {
+	if event := mustTake(t, source.inbox); event.Line != "[来自 local-agent] hello" || !event.Injected {
 		t.Fatalf("unexpected idle delivery event %#v", event)
 	}
 }

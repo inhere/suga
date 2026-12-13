@@ -180,7 +180,7 @@ func TestDeliverMessageKeepsTheFollowUpDefault(t *testing.T) {
 			assert.NoErr(t, err)
 			assert.False(t, delivery.Steered)
 			assert.False(t, delivery.Queued)
-			assert.Eq(t, 1, len(h.source.deliveries))
+			assert.Eq(t, 1, h.source.inbox.Pending())
 		})
 	}
 }
@@ -208,7 +208,7 @@ func TestSendSteerReachesTheRunningTurn(t *testing.T) {
 		return strings.Contains(h.out.String(), "[插话] [来自 gofer] 只改 README（等待送达）")
 	})
 	// It went into the turn, not into the queue for the next turn.
-	assert.Eq(t, 0, len(h.source.deliveries))
+	assert.Eq(t, 0, h.source.inbox.Pending())
 
 	prov.letGo()
 	assert.NoErr(t, settledOrFail(t, settled, "that the message reached the model"))
@@ -231,8 +231,8 @@ func TestSendSteerWithoutATurnIsQueued(t *testing.T) {
 		assert.NoErr(t, err)
 		assert.True(t, delivery.Queued)
 		assert.False(t, delivery.Steered)
-		assert.Eq(t, 1, len(h.source.deliveries))
-		assert.Eq(t, "[来自 gofer] 你好", (<-h.source.deliveries).line)
+		assert.Eq(t, 1, h.source.inbox.Pending())
+		assert.Eq(t, "[来自 gofer] 你好", mustTake(t, h.source.inbox).Line)
 		// Nothing was inserted, so nothing settles the sender here.
 		select {
 		case err := <-settled:
@@ -251,7 +251,7 @@ func TestSendSteerWithoutATurnIsQueued(t *testing.T) {
 		delivery, _, err := h.state.deliverMessage(personalprocess.ModeSteer, "你好", "gofer", "", 0, nil)
 		assert.NoErr(t, err)
 		assert.True(t, delivery.Queued)
-		assert.Eq(t, 1, len(h.source.deliveries))
+		assert.Eq(t, 1, h.source.inbox.Pending())
 		prov.letGo()
 		assert.NoErr(t, <-done)
 	})
@@ -288,7 +288,7 @@ func TestSendSteerFullInboxIsRefused(t *testing.T) {
 	// The session socket maps only its own ErrQueueFull to the queue_full answer.
 	assert.ErrIs(t, err, personalprocess.ErrQueueFull)
 	// Refused, not queued: the message is nowhere to be found afterwards.
-	assert.Eq(t, 0, len(h.source.deliveries))
+	assert.Eq(t, 0, h.source.inbox.Pending())
 	assert.Eq(t, sendSteerCapacity, len(h.state.sendSettled))
 
 	prov.letGo()

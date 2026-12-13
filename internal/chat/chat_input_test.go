@@ -123,10 +123,10 @@ func TestChatInputSource_RawModeFollowsTurns(t *testing.T) {
 		assert.True(t, source.Request("> "))
 		waitTTY(t, tty, true)
 		go func() { _, _ = io.WriteString(pw, "hi\r") }()
-		event := <-source.Next()
+		event := mustPrompt(t, source)
 		assert.True(t, event.activity)
 		source.AckActivity()
-		event = <-source.Next()
+		event = mustPrompt(t, source)
 		assert.NoErr(t, event.err)
 		assert.Eq(t, "hi", event.line)
 		source.CompleteLine()
@@ -154,10 +154,10 @@ func TestChatInputSource_SteeringTurn(t *testing.T) {
 		assert.True(t, source.Request("> "))
 		waitTTY(t, tty, true)
 		go func() { _, _ = io.WriteString(pw, "任务\r") }()
-		event := <-source.Next()
+		event := mustPrompt(t, source)
 		assert.True(t, event.activity)
 		source.AckActivity()
-		event = <-source.Next()
+		event = mustPrompt(t, source)
 		assert.Eq(t, "任务", event.line)
 		source.CompleteLine()
 
@@ -169,7 +169,7 @@ func TestChatInputSource_SteeringTurn(t *testing.T) {
 		event = <-source.TurnEvents()
 		assert.Eq(t, "只改 README", event.line)
 		assert.Eq(t, gen, event.gen) // the turn reads the events of its own read
-		assert.Eq(t, 0, len(source.events))
+		assert.Eq(t, 0, promptQueued(source))
 	})
 
 	t.Run("a turn started while the prompt waits keeps the line readable", func(t *testing.T) {
@@ -184,7 +184,7 @@ func TestChatInputSource_SteeringTurn(t *testing.T) {
 		go func() { _, _ = io.WriteString(pw, "插一句\r") }()
 		event := <-source.TurnEvents()
 		assert.Eq(t, "插一句", event.line)
-		assert.Eq(t, 0, len(source.events)) // nothing reached the prompt's channel
+		assert.Eq(t, 0, promptQueued(source)) // nothing reached the prompt's channel
 	})
 
 	t.Run("the read goes on as the prompt's after the turn, half line kept", func(t *testing.T) {
@@ -197,11 +197,11 @@ func TestChatInputSource_SteeringTurn(t *testing.T) {
 		assert.True(t, source.Request("> ")) // back at the prompt: the read is reused
 		waitTTY(t, tty, true)
 		go func() { _, _ = io.WriteString(pw, "半行") }()
-		event := <-source.Next()
+		event := mustPrompt(t, source)
 		assert.True(t, event.activity)
 		source.AckActivity()
 		go func() { _, _ = io.WriteString(pw, "续\r") }()
-		event = <-source.Next()
+		event = mustPrompt(t, source)
 		assert.Eq(t, "半行续", event.line)
 	})
 
@@ -225,10 +225,10 @@ func TestChatInputSource_DiscardQueued(t *testing.T) {
 	_, second, err := source.DeliverWait("two", "cli")
 	assert.NoErr(t, err)
 
-	assert.Eq(t, 2, source.DiscardQueued())
+	assert.Eq(t, 2, source.inbox.DiscardQueued())
 	assert.True(t, errors.Is(<-first, process.ErrDiscarded))
 	assert.True(t, errors.Is(<-second, process.ErrDiscarded))
-	assert.Eq(t, 0, source.DiscardQueued())
+	assert.Eq(t, 0, source.inbox.DiscardQueued())
 
 	_, _, err = source.DeliverWait("late", "cli")
 	assert.True(t, errors.Is(err, process.ErrSessionClosed))
@@ -284,10 +284,10 @@ func TestChatInputSource_InputHighlight(t *testing.T) {
 		assert.True(t, source.Request("> "))
 		waitTTY(t, tty, true)
 		go func() { _, _ = io.WriteString(pw, "hi\r") }()
-		event := <-source.Next()
+		event := mustPrompt(t, source)
 		assert.True(t, event.activity)
 		source.AckActivity()
-		event = <-source.Next()
+		event = mustPrompt(t, source)
 		assert.NoErr(t, event.err)
 		assert.Eq(t, "hi", event.line)
 		source.CompleteLine()
