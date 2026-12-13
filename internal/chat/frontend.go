@@ -30,11 +30,85 @@ type termFrontend struct {
 	// asker answers Ask; nil answers tools.ErrCannotAsk.
 	asker tools.Asker
 
+	// exitCounts, exitLost and exitStep are the parts of the exit sequence only
+	// chat can do (host.ExitHooks); deliveryWarning words what a delivery with
+	// pictures should tell its sender (host.DeliveryHooks). Each may be nil.
+	exitCounts      func() (followUps, steersDropped int, localPending bool)
+	exitLost        func() string
+	exitStep        func(step string)
+	deliveryWarning func(images int) string
+
+	// mu guards state and the fields bind sets: the host sends notices from socket
+	// goroutines while chat is still wiring its screen.
 	mu    sync.Mutex
 	state host.State
 }
 
-var _ host.Frontend = (*termFrontend)(nil)
+var (
+	_ host.Frontend      = (*termFrontend)(nil)
+	_ host.ExitHooks     = (*termFrontend)(nil)
+	_ host.DeliveryHooks = (*termFrontend)(nil)
+)
+
+// bind gives a front end that was built before the screen existed (the host
+// opens the session first) the renderer and the input source its notices need.
+func (f *termFrontend) bind(render *Renderer, input io.Writer) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.render, f.input = render, input
+}
+
+// bindState gives the front end the state of the running chat: what a delivery
+// with pictures tells its sender about this model, and what the exit warnings
+// need of chat.
+func (f *termFrontend) bindState(s *chatState) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.deliveryWarning = s.deliveryWarning
+	f.exitCounts = func() (int, int, bool) {
+		return len(s.followUps.pending()), s.steersDropped, s.localContext != ""
+	}
+	f.exitLost = func() string {
+		if s.waiting != nil {
+			s.lostReply = appendContext(s.lostReply, s.waiting.Interrupt(context.Background()))
+		}
+		return s.lostReply
+	}
+}
+
+// ExitCounts reports chat's part of the exit warnings.
+func (f *termFrontend) ExitCounts() (int, int, bool) {
+	if f.exitCounts == nil {
+		return 0, 0, false
+	}
+	return f.exitCounts()
+}
+
+// ExitLostReply interrupts a Stop wait still open and returns the reply it held.
+func (f *termFrontend) ExitLostReply() string {
+	if f.exitLost == nil {
+		return ""
+	}
+	return f.exitLost()
+}
+
+// ExitStep runs one chat step of the exit sequence.
+func (f *termFrontend) ExitStep(step string) {
+	if f.exitStep != nil {
+		f.exitStep(step)
+	}
+}
+
+// DeliveryWarning is what a sender of pictures is told about this model.
+func (f *termFrontend) DeliveryWarning(images int) string {
+	f.mu.Lock()
+	warn := f.deliveryWarning
+	f.mu.Unlock()
+	if warn == nil {
+		return ""
+	}
+	return warn(images)
+}
 
 // Event renders a runner event through the Renderer; host events (turn_input,
 // turn_end) need no screen output: chat echoes its own input and prints the
@@ -48,20 +122,23 @@ func (f *termFrontend) Event(e host.Event) {
 // Notice formats a host notice and prints it where the line always went.
 func (f *termFrontend) Notice(n host.Notice) {
 	out := formatNotice(f.tr, n)
+	f.mu.Lock()
+	render, input := f.render, f.input
+	f.mu.Unlock()
 	switch out.sink {
 	case sinkHint:
-		f.render.Hint(out.text)
+		render.Hint(out.text)
 	case sinkExternal:
-		f.render.External(out.text)
+		render.External(out.text)
 	case sinkNotice:
-		f.render.Notice(out.text)
+		render.Notice(out.text)
 	case sinkWriter:
 		if f.w != nil {
 			fmt.Fprintln(f.w, out.text)
 		}
 	case sinkInput:
-		if f.input != nil {
-			fmt.Fprintln(f.input, out.text)
+		if input != nil {
+			fmt.Fprintln(input, out.text)
 		}
 	}
 }

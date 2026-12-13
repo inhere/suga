@@ -1,13 +1,21 @@
-package chat
+package host
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	sugahooks "github.com/inhere/suga/internal/hooks"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/internal/personal/store"
+	"github.com/inhere/suga/pkg/agentcore/api"
+	"github.com/inhere/suga/pkg/agentcore/tasks"
 )
 
 // recordingHooks records every hook run as a "hook" event of the session:
@@ -17,15 +25,20 @@ import (
 // shows them with the turns.
 type recordingHooks struct {
 	sugahooks.Client
-	runner eventRecorder
+	runner EventRecorder
 }
 
-// eventRecorder is what recordingHooks writes to (a *personal.Runner).
-type eventRecorder interface {
+// NewRecordingHooks is RecordHooks over any event sink (tests).
+func NewRecordingHooks(inner sugahooks.Client, sink EventRecorder) sugahooks.Client {
+	return &recordingHooks{Client: inner, runner: sink}
+}
+
+// EventRecorder is what the recording hooks writes to (a *personal.Runner).
+type EventRecorder interface {
 	RecordEvent(ctx context.Context, sessionID string, ev personal.HostEvent)
 }
 
-func recordHooks(inner sugahooks.Client, runner *personal.Runner) sugahooks.Client {
+func RecordHooks(inner sugahooks.Client, runner *personal.Runner) sugahooks.Client {
 	if inner == nil || runner == nil {
 		return inner
 	}
@@ -65,7 +78,7 @@ func (h *recordingHooks) StartStop(ctx context.Context, ev sugahooks.Event) suga
 // while an ordinary event answer reports no error of its own.
 func (h *recordingHooks) record(ev sugahooks.Event, r sugahooks.Result, d time.Duration, keepErr bool) {
 	if len(r.Response.Runs) == 0 {
-		recordHookRun(h.runner, ev, r, d, nil)
+		RecordHookRun(h.runner, ev, r, d, nil)
 		return
 	}
 	for _, run := range r.Response.Runs {
@@ -73,7 +86,7 @@ func (h *recordingHooks) record(ev sugahooks.Event, r sugahooks.Result, d time.D
 		if keepErr {
 			result.Err = run.Err
 		}
-		recordHookRun(h.runner, ev, result, run.Duration, entryRunAttrs(run))
+		RecordHookRun(h.runner, ev, result, run.Duration, entryRunAttrs(run))
 	}
 }
 
@@ -83,11 +96,11 @@ func entryRunAttrs(run sugahooks.EntryRun) map[string]any {
 	return map[string]any{"entry": run.Entry, "program": run.Program}
 }
 
-// recordHookRun writes one hook run as a "hook" event of the session: the event
+// RecordHookRun writes one hook run as a "hook" event of the session: the event
 // name, the duration and the outcome (decision, reason and context lengths, a
 // notice, a failure). The PreToolUse gate records through it too, so a refused
 // or failed call hook is visible in trace.
-func recordHookRun(recorder eventRecorder, ev sugahooks.Event, r sugahooks.Result, d time.Duration, extra map[string]any) {
+func RecordHookRun(recorder EventRecorder, ev sugahooks.Event, r sugahooks.Result, d time.Duration, extra map[string]any) {
 	if recorder == nil || ev.SessionID == "" {
 		return
 	}
@@ -148,3 +161,77 @@ func (w *recordingWait) Interrupt(ctx context.Context) string {
 
 // interruptGrace bounds how long Interrupt waits for the forwarded result.
 const interruptGrace = 200 * time.Millisecond
+
+// BackgroundStop runs each turn's Stop hook as a background task
+// (hooks.stop_background) instead of a wait at the prompt: typing, deliveries
+// and task wakes no longer interrupt it, so a slow Stop (a full test run, a
+// wait for a reply from elsewhere) finishes. A block reply becomes a notice of
+// the task: an idle chat wakes for it (tasks.wake_on_exit), a running turn gets
+// it before its next model request. A newer Stop kills the previous one, as
+// only the latest turn's state matters.
+type BackgroundStop struct {
+	hooks     sugahooks.Client
+	tasks     *tasks.Manager
+	sessionID string
+
+	mu      sync.Mutex
+	current string // id of the running Stop task
+	// blocked: a Stop asked to continue; the next turn's Stop then carries
+	// stop_hook_active, as with a Stop wait.
+	blocked atomic.Bool
+}
+
+// Start runs the Stop event in the background, killing a previous one still
+// running. A failure to start is returned (the caller falls back to a wait).
+func (b *BackgroundStop) Start(ctx context.Context, stop sugahooks.Event) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.current != "" {
+		if info, err := b.tasks.Get(b.sessionID, b.current); err == nil && info.Status == tasks.Running {
+			_, _ = b.tasks.Kill(b.sessionID, b.current)
+		}
+		b.current = ""
+	}
+	info, err := b.tasks.Start(api.WithSessionID(ctx, b.sessionID), tasks.Spec{
+		Kind: "hook", Summary: "Stop hook", NoEndNotice: true,
+		Run: func(ctx context.Context, out io.Writer, r tasks.Reporter) (int, error) {
+			return b.run(ctx, stop, out, r)
+		},
+	})
+	if err != nil {
+		return err
+	}
+	b.current = info.ID
+	return nil
+}
+
+// run is the Stop task: it calls the hook (the recording client traces it as
+// a hook event) and turns a block reply into a notice.
+func (b *BackgroundStop) run(ctx context.Context, stop sugahooks.Event, out io.Writer, r tasks.Reporter) (int, error) {
+	result := <-b.hooks.StartStop(ctx, stop).Done()
+	if notice := strings.TrimSpace(result.Response.Notice); notice != "" {
+		fmt.Fprintln(out, "notice: "+notice)
+	}
+	if result.Err != nil {
+		if ctx.Err() != nil {
+			return -1, nil // killed by a newer Stop or chat's exit
+		}
+		return -1, result.Err
+	}
+	reason := strings.TrimSpace(result.Response.Reason)
+	fmt.Fprintf(out, "decision: %s\n", cmp.Or(result.Response.Decision, "none"))
+	if result.Response.Decision == "block" && reason != "" {
+		fmt.Fprintln(out, "reason: "+reason)
+		b.blocked.Store(true)
+		r.Notify("Stop hook asks to continue: " + reason)
+	}
+	return 0, nil
+}
+
+// TakeBlocked reports (once) that a Stop asked to continue.
+func (b *BackgroundStop) TakeBlocked() bool { return b != nil && b.blocked.Swap(false) }
+
+// NewBackgroundStop runs the Stop events of sessionID as background tasks of m.
+func NewBackgroundStop(hooks sugahooks.Client, m *tasks.Manager, sessionID string) *BackgroundStop {
+	return &BackgroundStop{hooks: hooks, tasks: m, sessionID: sessionID}
+}

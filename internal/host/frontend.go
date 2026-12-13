@@ -94,6 +94,24 @@ const (
 	NoticeRegisterFailed NoticeKind = "register_failed"
 	// NoticeExitWarning: something was dropped on exit; Args["what"] tells which.
 	NoticeExitWarning NoticeKind = "exit_warning"
+	// NoticeTookOver: this process took the session over from another one
+	// (Args["session"], Args["others"] describe the old owners).
+	NoticeTookOver NoticeKind = "took_over"
+	// NoticeInteractiveMarkFailed: recording that the session was continued
+	// interactively failed (Args["session"], Args["error"]); never fatal.
+	NoticeInteractiveMarkFailed NoticeKind = "interactive_mark_failed"
+	// NoticeNameSaveFailed: the generated short name could not be stored on the
+	// session (Args["name"], Args["error"]); never fatal.
+	NoticeNameSaveFailed NoticeKind = "name_save_failed"
+	// NoticeNameTaken: the stored short name is in use by another process, so a
+	// temporary one is used (Args["stored"], Args["name"]).
+	NoticeNameTaken NoticeKind = "name_taken"
+	// NoticeSessionQueued: a message of another session reached the reply limit
+	// and waits for the person's next input (Args["from_name"], Args["hops"]).
+	NoticeSessionQueued NoticeKind = "session_queued"
+	// NoticeSteerFull: the running turn's steering inbox is full, so a message
+	// sent with --steer was refused.
+	NoticeSteerFull NoticeKind = "steer_full"
 )
 
 // Values of Notice.Args["what"] for NoticeExitWarning.

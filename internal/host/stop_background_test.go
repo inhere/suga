@@ -1,4 +1,4 @@
-package chat
+package host
 
 import (
 	"context"
@@ -35,7 +35,7 @@ func (g *gatedStops) StartStop(ctx context.Context, event sugahooks.Event) sugah
 	return &fakeStopWait{done: done, interrupt: func() {}}
 }
 
-func newBackgroundStop(t *testing.T) (*backgroundStop, *gatedStops) {
+func newBackgroundStop(t *testing.T) (*BackgroundStop, *gatedStops) {
 	t.Helper()
 	dir := t.TempDir()
 	m := tasks.NewManager(tasks.Config{Output: func(sid, id string) (string, string, error) {
@@ -43,7 +43,7 @@ func newBackgroundStop(t *testing.T) (*backgroundStop, *gatedStops) {
 	}})
 	t.Cleanup(m.Close)
 	hooks := &gatedStops{started: make(chan sugahooks.Event, 4), replies: make(chan sugahooks.Result)}
-	return &backgroundStop{hooks: hooks, tasks: m, sessionID: "s1"}, hooks
+	return &BackgroundStop{hooks: hooks, tasks: m, sessionID: "s1"}, hooks
 }
 
 // waitStatus waits until the task has the status.
@@ -62,7 +62,7 @@ func waitStatus(t *testing.T, m *tasks.Manager, id string, want tasks.Status) ta
 func TestBackgroundStop(t *testing.T) {
 	t.Run("a block reply is a notice and marks the next turn", func(t *testing.T) {
 		b, hooks := newBackgroundStop(t)
-		assert.Require(t, assert.NoErr(t, b.start(context.Background(), sugahooks.Event{Name: "Stop"})))
+		assert.Require(t, assert.NoErr(t, b.Start(context.Background(), sugahooks.Event{Name: "Stop"})))
 		<-hooks.started
 		hooks.replies <- sugahooks.Result{Response: sugahooks.Response{Decision: "block", Reason: "fix the failing test"}}
 		info := waitStatus(t, b.tasks, b.current, tasks.Exited)
@@ -70,25 +70,25 @@ func TestBackgroundStop(t *testing.T) {
 		got := b.tasks.TakeNotices("s1")
 		assert.Require(t, assert.Len(t, got, 1)) // no end notice besides it
 		assert.Eq(t, "Stop hook asks to continue: fix the failing test", got[0].Notice)
-		assert.True(t, b.takeBlocked())
-		assert.False(t, b.takeBlocked())
+		assert.True(t, b.TakeBlocked())
+		assert.False(t, b.TakeBlocked())
 	})
 	t.Run("a newer Stop kills the running one", func(t *testing.T) {
 		b, hooks := newBackgroundStop(t)
-		assert.Require(t, assert.NoErr(t, b.start(context.Background(), sugahooks.Event{Name: "Stop"})))
+		assert.Require(t, assert.NoErr(t, b.Start(context.Background(), sugahooks.Event{Name: "Stop"})))
 		<-hooks.started
 		first := b.current
-		assert.Require(t, assert.NoErr(t, b.start(context.Background(), sugahooks.Event{Name: "Stop", StopHookActive: true})))
+		assert.Require(t, assert.NoErr(t, b.Start(context.Background(), sugahooks.Event{Name: "Stop", StopHookActive: true})))
 		<-hooks.started
 		assert.Eq(t, tasks.Killed, waitStatus(t, b.tasks, first, tasks.Killed).Status)
 		assert.NotEq(t, first, b.current)
 		hooks.replies <- sugahooks.Result{Response: sugahooks.Response{Decision: "approve"}}
 		waitStatus(t, b.tasks, b.current, tasks.Exited)
 		assert.Empty(t, b.tasks.TakeNotices("s1")) // no block, no notice
-		assert.False(t, b.takeBlocked())
+		assert.False(t, b.TakeBlocked())
 	})
-	t.Run("a nil backgroundStop is never blocked", func(t *testing.T) {
-		var b *backgroundStop
-		assert.False(t, b.takeBlocked())
+	t.Run("a nil BackgroundStop is never blocked", func(t *testing.T) {
+		var b *BackgroundStop
+		assert.False(t, b.TakeBlocked())
 	})
 }

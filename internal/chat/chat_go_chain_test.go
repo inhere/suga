@@ -428,9 +428,7 @@ func TestGoChainStopCodes(t *testing.T) {
 		var h *goHarness
 		prov.onCall = func(_ context.Context, i int) error {
 			if i == 1 {
-				h.state.sessionMu.Lock()
-				h.state.sessionHeld = append(h.state.sessionHeld, "HELD")
-				h.state.sessionMu.Unlock()
+				h.state.sess.HoldSessionMessage("HELD")
 			}
 			return nil
 		}

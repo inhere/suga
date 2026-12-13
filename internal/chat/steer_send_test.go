@@ -139,10 +139,10 @@ func newSendSteerHarness(t *testing.T, provider heldProvider) *steerHarness {
 	state := &chatState{
 		ctx: context.Background(), runner: runner, source: h.source, render: render,
 		stderr: h.out, sessionID: model.ID, stats: &chatStats{},
-		idle:     newIdleConsolidation(runner, model.ID, 0, 0, render, nil, nil),
+		sess:     newTestSession(t, runner, model.ID, h.source, render, h.out),
 		steering: true,
 	}
-	t.Cleanup(func() { state.idle.Close() })
+	attachTestState(state)
 	return &steerHarness{askHarness: h, state: state, cast: provider, repo: repo, sessID: model.ID}
 }
 
@@ -265,7 +265,7 @@ func TestSendSteerWithoutATurnIsQueued(t *testing.T) {
 		delivery, _, err := h.state.deliverMessage(personalprocess.ModeSteer, "你好", "gofer", "", 0, nil)
 		assert.NoErr(t, err)
 		assert.True(t, delivery.Queued)
-		assert.Eq(t, 0, len(h.state.sendSettled))
+		assert.Eq(t, 0, h.state.sess.PendingSendSteers())
 	})
 }
 
@@ -289,7 +289,7 @@ func TestSendSteerFullInboxIsRefused(t *testing.T) {
 	assert.ErrIs(t, err, personalprocess.ErrQueueFull)
 	// Refused, not queued: the message is nowhere to be found afterwards.
 	assert.Eq(t, 0, h.source.inbox.Pending())
-	assert.Eq(t, sendSteerCapacity, len(h.state.sendSettled))
+	assert.Eq(t, sendSteerCapacity, h.state.sess.PendingSendSteers())
 
 	prov.letGo()
 	assert.NoErr(t, <-done)
@@ -347,13 +347,13 @@ func TestSendSteerBecomesTheNextTurn(t *testing.T) {
 func TestChatExitDiscardsPendingSendSteers(t *testing.T) {
 	h := newSendSteerHarness(t, newToolGateProv())
 	settled := make(chan error, 1)
-	h.state.rememberSendSteer("s1", settled)
+	h.state.sess.RememberSendSteer("s1", settled)
 
-	h.state.discardPendingSendSteers()
+	h.state.sess.DiscardPendingSendSteers()
 	assert.ErrIs(t, settledOrFail(t, settled, "that the message was discarded"), personalprocess.ErrDiscarded)
 	// The sender is forgotten: a message whose fate was reported is not reported
 	// twice (a turn cancelled afterwards only reaches the trace).
-	assert.Eq(t, 0, len(h.state.sendSettled))
-	h.state.settleSendSteer("s1", nil)
-	assert.Eq(t, 0, len(h.state.sendSettled))
+	assert.Eq(t, 0, h.state.sess.PendingSendSteers())
+	h.state.sess.SettleSendSteer("s1", nil)
+	assert.Eq(t, 0, h.state.sess.PendingSendSteers())
 }

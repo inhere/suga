@@ -168,13 +168,19 @@ func terminalSizeFD(input io.Reader, output io.Writer) int {
 }
 
 func newChatInputSource(parent context.Context, input io.Reader, output io.Writer) (*chatInputSource, error) {
+	return newChatInputSourceWith(parent, input, output, host.NewInbox())
+}
+
+// newChatInputSourceWith is newChatInputSource over the host session's Inbox, where
+// deliveries queue and the person's input is merged with them.
+func newChatInputSourceWith(parent context.Context, input io.Reader, output io.Writer, inbox *host.Inbox) (*chatInputSource, error) {
 	ctx, cancel := context.WithCancel(parent)
 	source := &chatInputSource{
 		ctx: ctx, cancel: cancel, input: input, output: &lockedWriter{w: output},
 		requests: make(chan chatInputRequest), lineCh: make(chan host.Input, 1),
 		activityCh: make(chan struct{}, 1), errCh: make(chan error, 1),
 		answers: make(chan chatInputEvent, 1), turnEvents: make(chan chatInputEvent, 1),
-		activity: make(chan struct{}), inbox: host.NewInbox(), done: make(chan struct{}),
+		activity: make(chan struct{}), inbox: inbox, done: make(chan struct{}),
 	}
 	source.cond = sync.NewCond(&source.mu)
 	if file, ok := input.(*os.File); ok && term.IsTerminal(int(file.Fd())) {

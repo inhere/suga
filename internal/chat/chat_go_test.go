@@ -91,10 +91,9 @@ func newGoHarness(t *testing.T, provider agentcore.Provider) *goHarness {
 	state := &chatState{
 		ctx: context.Background(), runner: runner, source: h.source, render: render,
 		stderr: h.out, sessionID: model.ID, stats: &chatStats{},
-		idle:     newIdleConsolidation(runner, model.ID, 0, 0, render, nil, nil),
+		sess:     newTestSession(t, runner, model.ID, h.source, render, h.out),
 		steering: true,
 	}
-	t.Cleanup(func() { state.idle.Close() })
 	return &goHarness{askHarness: h, state: state, repo: repo, sessID: model.ID}
 }
 
@@ -560,9 +559,7 @@ func TestRunTurnAutoPush(t *testing.T) {
 		h := newAutoHarness(t, prov)
 		prov.onCall = func(_ context.Context, i int) error {
 			if i == 0 {
-				h.state.sessionMu.Lock()
-				h.state.sessionHeld = append(h.state.sessionHeld, "HELD-MSG")
-				h.state.sessionMu.Unlock()
+				h.state.sess.HoldSessionMessage("HELD-MSG")
 			}
 			return nil
 		}
@@ -594,8 +591,7 @@ func TestRunTurnAutoPush(t *testing.T) {
 		hooks := &stopHooks{}
 		h.state.hooks = hooks
 		h.state.baseEvent = func(name string) sugahooks.Event { return sugahooks.Event{Name: name} }
-		h.state.bgStop, _ = newBackgroundStop(t)
-		h.state.bgStop.hooks = hooks
+		h.state.bgStop = newTestBackgroundStop(t, hooks)
 		t.Cleanup(hooks.release)
 		assert.NoErr(t, h.state.runTurn("干活", false, nil))
 		hooks.release()

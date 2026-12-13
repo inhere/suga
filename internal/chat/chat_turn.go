@@ -38,12 +38,14 @@ type chatState struct {
 	// errOut is where what may land while the input line is on screen goes: a
 	// steer-aware writer (steering.go), set by Run when chat.steering is on, and a
 	// nil field falls back to stderr (the tests build a state directly).
-	errOut      io.Writer
-	baseEvent   func(name string) sugahooks.Event
-	title       *terminalTitle
-	idle        *idleConsolidation
-	server      *personalprocess.Server
-	bgStop      *backgroundStop
+	errOut    io.Writer
+	baseEvent func(name string) sugahooks.Event
+	title     *terminalTitle
+	idle      *host.Idle
+	bgStop    *host.BackgroundStop
+	// sess is the hosted session: its lock, registry slot, held session messages and
+	// the senders of inserted messages are the host's (internal/host).
+	sess        *host.Session
 	stats       *chatStats
 	sessionID   string
 	sessionName string
@@ -108,24 +110,9 @@ type chatState struct {
 	// session socket inserts `suga send --steer` messages into it (steer_send.go).
 	turnMu   sync.Mutex
 	sendTurn *turnInput
-	// sendMu guards sendSeq and sendSettled: the ids of the messages the session
-	// socket inserted, and the senders waiting for their fate (steer_send.go).
-	sendMu      sync.Mutex
-	sendSeq     int
-	sendSettled map[string]chan error
 	// steersDropped counts the inserted messages chat did not run because it is
 	// exiting; the exit summary warns about them, like queued deliveries.
 	steersDropped int
-	// cancelRun ends the whole chat with a cause (a takeover, session_claim.go).
-	cancelRun context.CancelCauseFunc
-	// sessionMu guards sessionHeld, the session messages that arrived at the
-	// automatic-reply limit and wait for the next turn the person starts (design
-	// session_message; session_message.go).
-	sessionMu   sync.Mutex
-	sessionHeld []string
-	// sessionHeldIDs are the message IDs of sessionHeld, in the same order: a
-	// completed turn that runs them reports them processed (chat_delivery.go).
-	sessionHeldIDs []string
 	// turnDeliveries are the queue deliveries the running turn carries: the receipt
 	// of each is sent when that turn ends (chat_delivery.go).
 	turnDeliveries []host.Queued
@@ -187,7 +174,7 @@ func (s *chatState) runTurn(line string, injected bool, images []agentcore.Image
 		// The messages the finished turn handed back now run as a turn of their
 		// own: a `suga send --steer --wait` sender learns its message is running
 		// (design "--wait" 完成点 "作为下一回合运行").
-		s.settleSendSteers(next.ids, nil)
+		s.sess.SettleSendSteers(next.ids, nil)
 		line, injected = next.line, next.injected
 		s.turnPre = next.pre
 		// An auto push turn tells the next runOneTurn that it is one (chat_go.go):
@@ -245,7 +232,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	pre := s.turnPre
 	s.turnPre = nil
 	if !pushTurn {
-		if held := s.takeHeldSessionMessages(); len(held) > 0 {
+		if held := s.sess.TakeHeldSessionMessages(); len(held) > 0 {
 			if injected {
 				line = appendContext(strings.Join(held, "\n\n"), line)
 			} else {
@@ -262,7 +249,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 		}
 		// The IDs of those held messages and the queue deliveries this turn carries get
 		// their receipt at its end (chat_delivery.go).
-		heldIDs = s.takeHeldSessionMessageIDs()
+		heldIDs = s.sess.TakeHeldSessionMessageIDs()
 	}
 	deliveries := s.takeTurnDeliveries()
 	// A turn that ends before its own receipt (a setup failure, an error that ends
@@ -306,12 +293,10 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 		s.lostReply = ""
 	}
 	// A background Stop that asked to continue makes this turn its follow-up.
-	turnStopActive := s.stopHookActive || s.bgStop.takeBlocked()
+	turnStopActive := s.stopHookActive || s.bgStop.TakeBlocked()
 	s.stopHookActive = false
 	s.source.SetBusy(true)
-	if s.server != nil {
-		_ = s.server.SetBusy(true)
-	}
+	s.sess.SetBusy(true)
 	s.render.BeginTurn()
 	turnStart := time.Now()
 	// The turn runs under a context of its own (design D9): Esc or a single
@@ -342,7 +327,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 				// delivered (the waiting line was printed when it was typed) and tell a
 				// `send --steer --wait` sender waiting for it (steer_send.go).
 				turn.deliver(event)
-				s.deliverSendSteer(event)
+				s.sess.DeliverSendSteer(event.SteerID)
 			}
 			s.render.Handle(event)
 			if s.hooks == nil || event.Kind != "tool_result" {
@@ -387,9 +372,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 	turnCancelled := turnCtx.Err() != nil
 	cancelTurn()
 	s.source.SetBusy(false)
-	if s.server != nil {
-		_ = s.server.SetBusy(false)
-	}
+	s.sess.SetBusy(false)
 	s.stats.add(result)
 	// The turn is over: a sub-agent of it is not shown as running any more, even
 	// when the turn ended before its tool result (a cancelled turn has none).
@@ -472,7 +455,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 		stop.StopHookActive = turnStopActive
 		if s.bgStop == nil {
 			s.waiting = s.hooks.StartStop(s.ctx, stop)
-		} else if err := s.bgStop.start(s.ctx, stop); err != nil {
+		} else if err := s.bgStop.Start(s.ctx, stop); err != nil {
 			// No task slot (tasks.max_running): wait at the prompt as before.
 			s.render.Notice(s.tr().T("status.stop_hook.background_failed", map[string]any{"error": err.Error()}))
 			s.waiting = s.hooks.StartStop(s.ctx, stop)
@@ -513,7 +496,7 @@ func (s *chatState) runOneTurn(line string, injected bool, images []agentcore.Im
 		// input line and does not run it (design D4): ending the turn is meant to
 		// stop the agent, and the person decides what happens next. A `send --steer
 		// --wait` sender learns its message is discarded (design "--wait" 完成点).
-		s.settleSendSteers(steerIDs(backs), personalprocess.ErrDiscarded)
+		s.sess.SettleSendSteers(steerIDs(backs), personalprocess.ErrDiscarded)
 		s.putSteersBack(backs)
 		return nil, nil
 	}

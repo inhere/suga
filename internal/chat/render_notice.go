@@ -28,6 +28,11 @@ const (
 	sinkInput
 )
 
+// idleMark prefixes every idle consolidation line, so they stand out from the
+// other chat hints (the Ctrl-C hint, the config notes). A single-width rune,
+// like the ❯ prompt and the ▣ answer prefix.
+const idleMark = "✦ "
+
 // formattedNotice is the text of one notice and where it goes.
 type formattedNotice struct {
 	sink noticeSink
@@ -74,6 +79,18 @@ func formatNotice(t i18n.Translator, n host.Notice) formattedNotice {
 		return formattedNotice{sinkWriter, tr.T("status.session.socket_failed", map[string]any{"error": noticeStr(n, "error")})}
 	case host.NoticeExitWarning:
 		return formattedNotice{sinkWriter, exitWarningText(n)}
+	case host.NoticeTookOver:
+		return formattedNotice{sinkWriter, tr.T("status.session.took_over", n.Args)}
+	case host.NoticeInteractiveMarkFailed:
+		return formattedNotice{sinkWriter, fmt.Sprintf("warning: record interactive use of %s: %s", noticeStr(n, "session"), noticeStr(n, "error"))}
+	case host.NoticeNameSaveFailed:
+		return formattedNotice{sinkWriter, tr.T("status.session.name_save_failed", map[string]any{"name": noticeStr(n, "name"), "error": noticeStr(n, "error")})}
+	case host.NoticeNameTaken:
+		return formattedNotice{sinkWriter, tr.T("status.session.name_taken", map[string]any{"stored": noticeStr(n, "stored"), "name": noticeStr(n, "name")})}
+	case host.NoticeSessionQueued:
+		return formattedNotice{sinkHint, sessionQueuedHintWithTranslator(t, noticeStr(n, "from_name"), noticeInt(n, "hops"))}
+	case host.NoticeSteerFull:
+		return formattedNotice{sinkHint, tr.T("status.steering.full")}
 	}
 	return formattedNotice{}
 }
@@ -108,10 +125,4 @@ func noticeStr(n host.Notice, key string) string {
 func noticeInt(n host.Notice, key string) int {
 	i, _ := n.Args[key].(int)
 	return i
-}
-
-// exitWarning builds the notice for one thing dropped on exit (n is the count
-// the warning names; unused for the "!!" results).
-func exitWarning(what string, n int) host.Notice {
-	return host.Notice{Kind: host.NoticeExitWarning, Args: map[string]any{"what": what, "n": n}}
 }
