@@ -44,7 +44,7 @@ type Idle struct {
 	// (nil: the session holds no lock). The scheduler's context does not derive
 	// from the session's, so without it the consolidation would wait for the very
 	// lock its own session holds.
-	withHold func(context.Context) context.Context
+	withHold atomic.Pointer[func(context.Context) context.Context]
 
 	// Scheduler events are written by one background goroutine, in order:
 	// Touch/Pause/Resume run on the chat loop between a turn and the next
@@ -80,10 +80,11 @@ func NewIdle(runner *personal.Runner, sid string, after time.Duration, minRatio 
 }
 
 // SetContext sets how the consolidation's context gets the session's hold
-// credential (see Session.Context); nil for none. Call it before the first run.
+// credential (see Session.Context); nil for none. The scheduler is already
+// registered when it is set, so the value is stored atomically for run to load.
 func (c *Idle) SetContext(withHold func(context.Context) context.Context) {
-	if c != nil {
-		c.withHold = withHold
+	if c != nil && withHold != nil {
+		c.withHold.Store(&withHold)
 	}
 }
 
@@ -154,8 +155,8 @@ func (c *Idle) run(ctx context.Context) error {
 	}
 	front := c.frontend
 	front.Notice(Notice{Kind: NoticeIdleStatus, Args: map[string]any{"state": "running"}})
-	if c.withHold != nil {
-		ctx = c.withHold(ctx)
+	if withHold := c.withHold.Load(); withHold != nil {
+		ctx = (*withHold)(ctx)
 	}
 	out, err := c.runner.ConsolidateIdle(ctx, c.sid)
 	switch {
