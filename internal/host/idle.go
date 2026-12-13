@@ -40,6 +40,11 @@ type Idle struct {
 	// lastInput is the input tokens of the last request (RunResult.LastInputTokens);
 	// reset to 0 after a segment break, so only a new turn re-arms the check.
 	lastInput atomic.Int64
+	// withHold adds the session's lock-hold credential to the scheduler's context
+	// (nil: the session holds no lock). The scheduler's context does not derive
+	// from the session's, so without it the consolidation would wait for the very
+	// lock its own session holds.
+	withHold func(context.Context) context.Context
 
 	// Scheduler events are written by one background goroutine, in order:
 	// Touch/Pause/Resume run on the chat loop between a turn and the next
@@ -72,6 +77,14 @@ func NewIdle(runner *personal.Runner, sid string, after time.Duration, minRatio 
 	c.sched = schedule.New(opts...)
 	c.task = c.sched.Idle(idleTaskName, after, c.run)
 	return c
+}
+
+// SetContext sets how the consolidation's context gets the session's hold
+// credential (see Session.Context); nil for none. Call it before the first run.
+func (c *Idle) SetContext(withHold func(context.Context) context.Context) {
+	if c != nil {
+		c.withHold = withHold
+	}
 }
 
 // Touch records activity (keyboard input, a delivery, :compact): the quiet
@@ -141,6 +154,9 @@ func (c *Idle) run(ctx context.Context) error {
 	}
 	front := c.frontend
 	front.Notice(Notice{Kind: NoticeIdleStatus, Args: map[string]any{"state": "running"}})
+	if c.withHold != nil {
+		ctx = c.withHold(ctx)
+	}
 	out, err := c.runner.ConsolidateIdle(ctx, c.sid)
 	switch {
 	case err == nil:

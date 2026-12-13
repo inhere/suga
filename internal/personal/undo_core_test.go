@@ -79,7 +79,7 @@ func TestUndoCoreGateLockAndRootTrust(t *testing.T) {
 	assert.NoErr(t, err)
 
 	// The Runner adapter is the chat-facing path and does not construct a Provider.
-	runner := &Runner{cfg: Config{Repository: repo}, holdTokens: map[string]HoldToken{}}
+	runner := &Runner{cfg: Config{Repository: repo}}
 	_, err = runner.Checkpoints(ctx, snapshots, t.TempDir(), "undo-core", 1)
 	assert.NoErr(t, err)
 }

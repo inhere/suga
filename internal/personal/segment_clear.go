@@ -58,7 +58,7 @@ func (r *Runner) ClearContext(ctx context.Context, sessionID string) (ClearedCon
 	if model.Status == store.SessionArchived || model.Status == store.SessionRunning {
 		return ClearedContext{}, fmt.Errorf("session %q is not ready for a context clear: %s", model.ID, model.Status)
 	}
-	held := HeldIn(ctx, model.ID) || r.ownsHold(model.ID)
+	held := HeldIn(ctx, model.ID)
 	if r.cfg.LockRoot != "" && !held {
 		lock, err := process.AcquireSessionLockContext(ctx, r.cfg.LockRoot, model.ID, sessionLockWait)
 		if err != nil {

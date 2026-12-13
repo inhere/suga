@@ -88,9 +88,10 @@ func TestRunRecoversStaleRunningSession(t *testing.T) {
 		repo := openObserveRepo(t)
 		runner := newRunner(t, repo, t.TempDir())
 		create(t, repo, nil, store.TurnRunning)
-		release, err := runner.HoldSessionLock("s1") // chat holds it for its whole lifetime
+		token, release, err := runner.AcquireSessionHold("s1") // chat holds it for its whole lifetime
 		assert.NoErr(t, err)
 		defer func() { _ = release() }()
+		ctx := WithHold(ctx, token)
 
 		res, recoveredEvent, err := runTurn(t, runner, ctx)
 		assert.NoErr(t, err)
@@ -123,9 +124,9 @@ func TestRunRecoversStaleRunningSession(t *testing.T) {
 		lockRoot := t.TempDir()
 		repo := openObserveRepo(t)
 		runner := newRunner(t, repo, lockRoot)
-		other := newRunner(t, repo, lockRoot) // its own holdTokens, like another process
+		other := newRunner(t, repo, lockRoot) // holds without a credential for runner, like another process
 		create(t, repo, nil, store.TurnRunning)
-		release, err := other.HoldSessionLock("s1")
+		_, release, err := other.AcquireSessionHold("s1")
 		assert.NoErr(t, err)
 		defer func() { _ = release() }()
 
@@ -163,11 +164,11 @@ func TestRunRecoversStaleRunningSession(t *testing.T) {
 		repo := openObserveRepo(t)
 		runner := newRunner(t, repo, t.TempDir())
 		create(t, repo, map[string]any{store.MetaKind: store.KindAgent}, store.TurnRunning)
-		release, err := runner.HoldSessionLock("s1")
+		token, release, err := runner.AcquireSessionHold("s1")
 		assert.NoErr(t, err)
 		defer func() { _ = release() }()
 
-		_, recoveredEvent, err := runTurn(t, runner, ctx)
+		_, recoveredEvent, err := runTurn(t, runner, WithHold(ctx, token))
 		assert.Err(t, err)
 		assert.False(t, recoveredEvent)
 		assert.Eq(t, store.SessionRunning, session(t, repo).Status)

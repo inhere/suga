@@ -13,7 +13,7 @@ import (
 //     this process. The idle consolidation holds it preemptibly: a Run or
 //     Compact arriving meanwhile cancels it and waits for it to let go.
 //   - the session file lock (process.SessionLock) is cross-process: chat holds
-//     it for its whole lifetime (HoldSessionLock, recorded in holdTokens);
+//     it for its whole lifetime (AcquireHold; its token travels in ctx, hold.go);
 //     otherwise Run/Compact take it for one call. It does not order the
 //     callers inside one process (chat already holds it for all of them).
 //   - markRunning / store.SessionRunning is the persisted status other
@@ -216,28 +216,14 @@ func (g sessionGate) TryAcquirePreemptible() (release func(), preempted <-chan s
 	return release, st.preempt, true
 }
 
-// HoldSessionLock reserves a session for the lifetime of an interactive chat
-// (the cross-process file lock; see the single flight notes above).
-func (r *Runner) HoldSessionLock(sessionID string) (func() error, error) {
+// AcquireSessionHold reserves a session for the lifetime of an interactive chat
+// (the cross-process file lock; see the single flight notes above). The returned
+// token goes into the session's ctx (WithHold): every lock-taking site of this
+// process then skips the file lock for calls made under that ctx. Without a
+// LockRoot there is no lock: the zero token and a no-op release come back.
+func (r *Runner) AcquireSessionHold(sessionID string) (HoldToken, func() error, error) {
 	if r.cfg.LockRoot == "" {
-		return func() error { return nil }, nil
+		return HoldToken{}, func() error { return nil }, nil
 	}
-	if r.ownsHold(sessionID) {
-		return func() error { return nil }, nil
-	}
-	token, release, err := AcquireHold(r.cfg.LockRoot, sessionID)
-	if err != nil {
-		return nil, err
-	}
-	r.locksMu.Lock()
-	r.holdTokens[sessionID] = token
-	r.locksMu.Unlock()
-	return func() error {
-		r.locksMu.Lock()
-		if r.holdTokens[sessionID] == token {
-			delete(r.holdTokens, sessionID)
-		}
-		r.locksMu.Unlock()
-		return release()
-	}, nil
+	return AcquireHold(r.cfg.LockRoot, sessionID)
 }

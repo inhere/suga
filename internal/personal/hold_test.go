@@ -22,7 +22,7 @@ func shortLockWait(t *testing.T) {
 }
 
 // holdFixture has a session that exists, a hold of it taken outside any Runner,
-// and a second Runner that took no hold itself (ownsHold is false for it), like
+// and a second Runner that took no hold itself (it has no credential of its own), like
 // the per-prompt runtime of an ACP session.
 type holdFixture struct {
 	repo    *store.Store
@@ -113,7 +113,6 @@ func TestHoldCredentialInCtxSkipsLock(t *testing.T) {
 	shortLockWait(t)
 	f := newHoldFixture(t)
 	ctx := WithHold(context.Background(), f.token)
-	assert.False(t, f.other.ownsHold(f.id))
 
 	t.Run("breakSegment via Compact", func(t *testing.T) {
 		_, err := f.other.Compact(ctx, f.id)
@@ -143,27 +142,29 @@ func TestHoldCredentialInCtxSkipsLock(t *testing.T) {
 	})
 }
 
-func TestHoldSessionLockUsesTable(t *testing.T) {
+func TestAcquireSessionHoldUsesTable(t *testing.T) {
 	repo := openObserveRepo(t)
 	lockRoot := t.TempDir()
-	mk := func() *Runner {
-		r, err := New(Config{Repository: repo, Provider: mock.NewProvider(mock.Final("a")), Model: "m", ProviderName: "p", LockRoot: lockRoot})
+	mk := func(root string) *Runner {
+		r, err := New(Config{Repository: repo, Provider: mock.NewProvider(mock.Final("a")), Model: "m", ProviderName: "p", LockRoot: root})
 		assert.Require(t, assert.NoErr(t, err))
 		return r
 	}
-	a, b := mk(), mk()
-	release, err := a.HoldSessionLock("s")
+	a, b := mk(lockRoot), mk(lockRoot)
+	token, release, err := a.AcquireSessionHold("s")
 	assert.Require(t, assert.NoErr(t, err))
-	assert.True(t, a.ownsHold("s"))
-	again, err := a.HoldSessionLock("s") // same Runner: no-op
-	assert.NoErr(t, err)
-	assert.NoErr(t, again())
-	assert.True(t, a.ownsHold("s"))
-	_, err = b.HoldSessionLock("s")
+	assert.True(t, HeldIn(WithHold(context.Background(), token), "s"))
+	// A hold is per process and session, whichever Runner asks for it.
+	_, _, err = b.AcquireSessionHold("s")
 	assert.True(t, errors.Is(err, ErrSessionHeldInProcess))
 	assert.NoErr(t, release())
-	assert.False(t, a.ownsHold("s"))
-	rel2, err := b.HoldSessionLock("s")
+	assert.False(t, HeldIn(WithHold(context.Background(), token), "s"))
+	_, rel2, err := b.AcquireSessionHold("s")
 	assert.NoErr(t, err)
 	assert.NoErr(t, rel2())
+	// Without a LockRoot there is nothing to hold.
+	zero, rel3, err := mk("").AcquireSessionHold("s")
+	assert.NoErr(t, err)
+	assert.NoErr(t, rel3())
+	assert.False(t, HeldIn(WithHold(context.Background(), zero), "s"))
 }

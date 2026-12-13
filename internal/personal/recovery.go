@@ -22,7 +22,7 @@ import (
 // Recovering is only safe when no live process is inside a turn of the session.
 // The proof used here is the session's cross-process lock (process.SessionLock):
 // every writer takes it before it touches the session - chat holds it for its
-// whole lifetime (Runner.HoldSessionLock), run and ACP take it for the turn
+// whole lifetime (AcquireHold, hold.go), run and ACP take it for the turn
 // (Runner.Run) - and the OS releases it when its holder dies. Holding the lock
 // therefore means the running status cannot come from a live process: it is the
 // leftover of one that died. Two cases are no proof at all and are left alone,
