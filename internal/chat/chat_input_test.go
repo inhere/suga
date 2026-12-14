@@ -97,10 +97,10 @@ func TestChatInputSource_RawModeFollowsTurns(t *testing.T) {
 		assert.True(t, source.Request("> "))
 		waitTTY(t, tty, true) // reading the prompt line: raw
 
-		source.SetBusy(true) // a delivery starts a turn while the read is still blocked
+		setTurnBusy(source, true) // a delivery starts a turn while the read is still blocked
 		assert.False(t, tty.isRaw())
 
-		source.SetBusy(false)
+		setTurnBusy(source, false)
 		assert.False(t, tty.isRaw()) // between turn end and the next prompt stays cooked
 
 		assert.True(t, source.Request("> ")) // pending read is reused for the new prompt
@@ -109,7 +109,7 @@ func TestChatInputSource_RawModeFollowsTurns(t *testing.T) {
 
 	t.Run("read goroutine starting after the turn began stays cooked", func(t *testing.T) {
 		source, tty, _ := newFakeTTYSource(t)
-		source.SetBusy(true)
+		setTurnBusy(source, true)
 		source.mu.Lock()
 		err := source.enterRawLocked() // what readLine would do if it lost the race
 		source.mu.Unlock()
@@ -161,7 +161,7 @@ func TestChatInputSource_SteeringTurn(t *testing.T) {
 		assert.Eq(t, "任务", event.line)
 		source.CompleteLine()
 
-		source.SetBusy(true) // the turn starts
+		setTurnBusy(source, true) // the turn starts
 		assert.True(t, tty.isRaw())
 		gen, ok := source.RequestSteer(steerPrompt)
 		assert.True(t, ok)
@@ -177,7 +177,7 @@ func TestChatInputSource_SteeringTurn(t *testing.T) {
 		source.SetSteering(true)
 		assert.True(t, source.Request("> ")) // a delivery starts a turn while this read waits
 		waitTTY(t, tty, true)
-		source.SetBusy(true)
+		setTurnBusy(source, true)
 		assert.True(t, tty.isRaw())
 		_, ok := source.RequestSteer(steerPrompt)
 		assert.True(t, ok)
@@ -190,10 +190,10 @@ func TestChatInputSource_SteeringTurn(t *testing.T) {
 	t.Run("the read goes on as the prompt's after the turn, half line kept", func(t *testing.T) {
 		source, tty, pw := newFakeTTYSource(t)
 		source.SetSteering(true)
-		source.SetBusy(true)
+		setTurnBusy(source, true)
 		_, ok := source.RequestSteer(steerPrompt)
 		assert.True(t, ok)
-		source.SetBusy(false)
+		setTurnBusy(source, false)
 		assert.True(t, source.Request("> ")) // back at the prompt: the read is reused
 		waitTTY(t, tty, true)
 		go func() { _, _ = io.WriteString(pw, "半行") }()

@@ -175,13 +175,6 @@ func TestHeldSessionMessageOnInjectedTurnStaysJoined(t *testing.T) {
 	assert.True(t, users[0].injected)
 }
 
-func TestTurnHopsStartAtZeroForThePersonsOwnTurn(t *testing.T) {
-	state := &chatState{}
-	assert.Eq(t, 0, state.turnHops)
-	state.turnHops = 2
-	assert.Eq(t, 2, state.turnHops)
-}
-
 // TestSteeredSessionMessageWaitsForItsOwnTurn: a session message asking to steer
 // is not inserted into the running turn - that turn keeps its own hop depth, so
 // replies inserted into it would escape the limit - it waits for a turn of its

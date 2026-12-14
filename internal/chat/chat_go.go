@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 
 	appconfig "github.com/inhere/suga/internal/config"
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/internal/output/termtext"
 	"github.com/inhere/suga/internal/personal"
@@ -71,7 +72,7 @@ type nudgeState struct {
 	note string
 	// nextPush marks the coming turn as a push turn: it does not take the held
 	// session messages and does not restart the chain. It is how `:go` and the
-	// auto exit hand that over without changing runTurn/runOneTurn's signature.
+	// auto exit hand that over to the next PrepareTurn.
 	nextPush bool
 	// chainKeyboard is true while the running turn chain was started at the
 	// keyboard (auto only continues such chains: a turn a delivery, a Stop reply
@@ -204,7 +205,7 @@ func (s *chatState) goTurn(arg string) (line string, injected, ok bool) {
 		// the timeline and the "recent requests" never see the note.
 		s.nudge.note = goNote(steps, evidence)
 		// The judge reads the original request plus what the person added now;
-		// nudge.request itself is not replaced (runOneTurn skips an opening turn).
+		// nudge.request itself is not replaced (PrepareTurn skips an opening turn).
 		s.nudge.request = appendRequest(s.nudge.request, "（用户追加："+arg+"）")
 		s.nudge.chain.opening, s.nudge.chain.withText = true, true
 		return arg, false, true
@@ -383,10 +384,11 @@ func decideAutoPush(in autoPushInput) []personal.NudgeFinding {
 
 // autoPushTurn is the turn that follows a checked one in auto mode: it shows the
 // "auto continue" line, traces the pushed evidence (the rest of the turn's
-// evidence only as a hint), and cuts a Stop hook wait short so its reply joins
-// the push turn, the way typing the next line would. With hooks.stop_background
-// there is no wait to cut: the push turn's own Stop ends the running one.
-func (s *chatState) autoPushTurn(push, all []personal.NudgeFinding) *steerTurn {
+// evidence only as a hint) and returns the push turn. The host cuts a Stop hook
+// wait short so its reply joins the push turn, the way typing the next line would;
+// with hooks.stop_background there is no wait to cut: the push turn's own Stop ends
+// the running one.
+func (s *chatState) autoPushTurn(push, all []personal.NudgeFinding) *host.TurnRequest {
 	var rest []personal.NudgeFinding
 	for _, finding := range all {
 		if !slices.Contains(push, finding) {
@@ -395,8 +397,14 @@ func (s *chatState) autoPushTurn(push, all []personal.NudgeFinding) *steerTurn {
 	}
 	s.render.Hint("⚠ " + nudgeHintText(push) + " " + s.tr().T("status.nudge.auto"))
 	s.recordNudge(push, rest)
-	s.interruptStopWait()
-	return &steerTurn{line: personal.NudgePrompt(push), injected: true, push: true}
+	return s.pushTurn(personal.NudgePrompt(push))
+}
+
+// pushTurn is the turn the chat makes on its own (an auto push, a go chain): an
+// injected line the next PrepareTurn knows as a push turn (nextPush).
+func (s *chatState) pushTurn(line string) *host.TurnRequest {
+	s.nudge.nextPush = true
+	return &host.TurnRequest{Input: host.Input{Text: line, Injected: true}, Push: true}
 }
 
 // autoPushGate is the exit condition of an auto push, checked once the turn is

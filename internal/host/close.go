@@ -111,8 +111,8 @@ func exitStep(exit ExitHooks, step string) {
 }
 
 // exitWarnings says what the session drops on its way out. The front end holds
-// part of that state (queued follow-ups, inserted messages it did not run, "!!"
-// results, a hook reply), the rest is the host's.
+// part of that state (its queued follow-ups, "!!" results), the rest is the
+// host's (inserted messages Run did not run, a hook reply).
 func (s *Session) exitWarnings(exit ExitHooks) {
 	// Messages queued by `suga send` that never became a turn: fail their senders
 	// (exit 3 for `send --wait` style callers) and tell the person how many were dropped.
@@ -125,18 +125,13 @@ func (s *Session) exitWarnings(exit ExitHooks) {
 	if n := s.HeldSessionCount(); n > 0 {
 		s.notice(ExitWarning(ExitHeldSession, n))
 	}
-	var followUps, steersDropped int
+	var followUps int
 	var localPending bool
 	if exit != nil {
-		followUps, steersDropped, localPending = exit.ExitCounts()
+		followUps, localPending = exit.ExitCounts()
 	}
-	driven := s.loop.isDriven()
-	if driven {
-		// Run counts the inserted messages it dropped itself. The front end's count
-		// (ExitCounts) only exists for the old chat loop and is 0 there anyway once
-		// Run drives; T07 removes the front end's count together with ExitLostReply.
-		steersDropped = s.loop.droppedSteers()
-	}
+	// The inserted messages Run did not run are counted by Run itself.
+	steersDropped := s.loop.droppedSteers()
 	// Messages queued during a turn that never got their turn either (the session
 	// ended first): they are not persisted, so they go now.
 	if followUps > 0 {
@@ -155,13 +150,9 @@ func (s *Session) exitWarnings(exit ExitHooks) {
 		// dropped with the session (the commands themselves ran).
 		s.notice(ExitWarning(ExitLocalContext, 0))
 	}
-	lost := ""
-	if driven {
-		lost = s.loop.takeLostReply()
-	} else if exit != nil {
-		// The old chat loop keeps its own lost reply (removed with it in T07).
-		lost = exit.ExitLostReply()
-	}
+	// A hook reply that never reached the model: the Stop wait Run held was
+	// interrupted at the start of closeNow, its reply is in the loop's lost reply.
+	lost := s.loop.takeLostReply()
 	if lost != "" {
 		s.notice(Notice{Kind: NoticeExitWarning, Args: map[string]any{"what": ExitLostReply, "text": sugahooks.TruncateOutput(lost, 200)}})
 	}

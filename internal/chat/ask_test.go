@@ -232,7 +232,7 @@ func TestChatInputSource_AskAnswers(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newAskHarness(t)
-			h.source.SetBusy(true) // a turn is running; no read is pending
+			setTurnBusy(h.source, true) // a turn is running; no read is pending
 			done := h.ask()
 			h.waitPrompt(t)
 			assert.True(t, h.tty.isRaw()) // the question is read in raw mode
@@ -255,7 +255,7 @@ func TestChatInputSource_AskAnswers(t *testing.T) {
 		key := tc.key
 		t.Run(tc.name+" cancels and the next prompt still works", func(t *testing.T) {
 			h := newAskHarness(t)
-			h.source.SetBusy(true)
+			setTurnBusy(h.source, true)
 			done := h.ask()
 			h.waitPrompt(t)
 			h.kb.Type(key)
@@ -265,7 +265,7 @@ func TestChatInputSource_AskAnswers(t *testing.T) {
 			assert.False(t, errors.Is(res.err, tools.ErrDenied))
 			waitTTY(t, h.tty, false)
 
-			h.source.SetBusy(false)
+			setTurnBusy(h.source, false)
 			assert.True(t, h.source.Request("> "))
 			h.kb.Type("ok\r")
 			event := h.nextLine(t)
@@ -280,7 +280,7 @@ func TestChatInputSource_AskAnswers(t *testing.T) {
 func TestChatInputSource_AskIgnoresEarlyInput(t *testing.T) {
 	t.Run("unread typed input is flushed", func(t *testing.T) {
 		h := newAskHarness(t)
-		h.source.SetBusy(true)
+		setTurnBusy(h.source, true)
 		h.kb.Type("y\r") // typed during the turn, nobody reading yet
 		done := h.ask()
 		h.waitPrompt(t)
@@ -295,7 +295,7 @@ func TestChatInputSource_AskIgnoresEarlyInput(t *testing.T) {
 		h := newAskHarness(t)
 		assert.True(t, h.source.Request("> "))
 		waitTTY(t, h.tty, true)
-		h.source.SetBusy(true) // a delivery started the turn while the prompt waited
+		setTurnBusy(h.source, true) // a delivery started the turn while the prompt waited
 		h.kb.Type("y\r")
 		// The reader holds 'y' until its activity event is acknowledged.
 		waitUntil(t, "activity event", func() bool { return promptQueued(h.source) == 1 })
@@ -312,8 +312,8 @@ func TestChatInputSource_AskIgnoresEarlyInput(t *testing.T) {
 		assert.True(t, h.source.Request("> "))
 		waitTTY(t, h.tty, true)
 		h.typeAtPrompt(t, "y")
-		h.source.SetBusy(true) // a delivery started the turn
-		h.kb.Type("\r")        // the pending read finishes "y" during the turn
+		setTurnBusy(h.source, true) // a delivery started the turn
+		h.kb.Type("\r")             // the pending read finishes "y" during the turn
 		waitUntil(t, "finished line", func() bool { return promptQueued(h.source) == 1 })
 
 		done := h.ask()
@@ -324,7 +324,7 @@ func TestChatInputSource_AskIgnoresEarlyInput(t *testing.T) {
 		assert.Eq(t, "n", res.line)
 
 		// After the turn the kept "y" is delivered as the next prompt input.
-		h.source.SetBusy(false)
+		setTurnBusy(h.source, false)
 		assert.True(t, h.source.Request("> "))
 		event := h.nextLine(t)
 		assert.NoErr(t, event.err)
@@ -337,7 +337,7 @@ func TestChatInputSource_AskTakesHalfLine(t *testing.T) {
 	assert.True(t, h.source.Request("> "))
 	waitTTY(t, h.tty, true)
 	h.typeAtPrompt(t, "hel")
-	h.source.SetBusy(true) // a delivery started the turn while "hel" was being typed
+	setTurnBusy(h.source, true) // a delivery started the turn while "hel" was being typed
 
 	done := h.ask()
 	h.waitPrompt(t)
@@ -347,7 +347,7 @@ func TestChatInputSource_AskTakesHalfLine(t *testing.T) {
 	assert.Eq(t, "y", res.line) // not "hely"
 
 	// The next prompt read starts with the half line and the original prompt.
-	h.source.SetBusy(false)
+	setTurnBusy(h.source, false)
 	before := len(h.out.String())
 	assert.True(t, h.source.Request("> "))
 	waitUntil(t, "prefilled prompt", func() bool { return strings.Contains(h.out.String()[before:], "> hel") })
@@ -365,7 +365,7 @@ func TestChatInputSource_AskTakesHalfLine(t *testing.T) {
 
 func TestChatInputSource_AskKeepsDeliveriesQueued(t *testing.T) {
 	h := newAskHarness(t)
-	h.source.SetBusy(true)
+	setTurnBusy(h.source, true)
 	done := h.ask()
 	h.waitPrompt(t)
 	queued, settled, err := h.source.DeliverWait("from elsewhere", "cli")
@@ -389,7 +389,7 @@ func TestChatInputSource_AskTwiceInOneTurn(t *testing.T) {
 	assert.True(t, h.source.Request("> "))
 	waitTTY(t, h.tty, true)
 	h.typeAtPrompt(t, "ab")
-	h.source.SetBusy(true)
+	setTurnBusy(h.source, true)
 	for _, typed := range []string{"y\r", "n\r"} {
 		before := h.kb.Flushes()
 		done := h.ask()
@@ -400,7 +400,7 @@ func TestChatInputSource_AskTwiceInOneTurn(t *testing.T) {
 		assert.NoErr(t, res.err)
 		assert.Eq(t, strings.TrimSuffix(typed, "\r"), res.line)
 	}
-	h.source.SetBusy(false)
+	setTurnBusy(h.source, false)
 	assert.True(t, h.source.Request("> "))
 	h.kb.Type("c\r")
 	assert.Eq(t, "abc", h.nextLine(t).line)

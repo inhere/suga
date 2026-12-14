@@ -210,12 +210,9 @@ func (f *acpFrontend) Notice(n host.Notice) {
 func (f *acpFrontend) State(host.State) {}
 
 // ExitCounts: an ACP session keeps no queue of its own beyond the host's.
-func (f *acpFrontend) ExitCounts() (followUps, steersDropped int, localPending bool) {
-	return 0, 0, false
+func (f *acpFrontend) ExitCounts() (followUps int, localPending bool) {
+	return 0, false
 }
-
-// ExitLostReply: ACP runs no Stop hook, so no reply is waiting.
-func (f *acpFrontend) ExitLostReply() string { return "" }
 
 // ExitStep reports, as the last step of the exit sequence, the sends this
 // session lost to a client that went away.

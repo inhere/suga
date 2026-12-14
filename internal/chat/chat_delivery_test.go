@@ -46,11 +46,12 @@ func deliverIn(t *testing.T, state *chatState, req personalprocess.DeliverReques
 	return settled
 }
 
-// TestNextChatInputMergesQueuedDeliveries: the messages queued while the chat was
+// TestNextInputMergesQueuedDeliveries: the messages queued while the chat was
 // busy become one turn (design session-message-delivery D3): every line keeps its
 // own source label, and the turn runs at the deepest hop depth of the batch.
-func TestNextChatInputMergesQueuedDeliveries(t *testing.T) {
-	state, source := newDeliveryState(t, mock.NewProvider(mock.Final("ok")))
+func TestNextInputMergesQueuedDeliveries(t *testing.T) {
+	prov := &scriptProv{replies: []string{"ok"}}
+	state, source := newDeliveryState(t, prov)
 	for _, hops := range []int{0, 2, 1} {
 		deliverIn(t, state, personalprocess.DeliverRequest{
 			Text: fmt.Sprintf("第 %d 条", hops),
@@ -59,15 +60,15 @@ func TestNextChatInputMergesQueuedDeliveries(t *testing.T) {
 	}
 	assert.Eq(t, 3, source.inbox.Pending())
 
-	var lost string
-	in, err := nextChatInput(context.Background(), source, state.render, nil, &lost)
-	assert.NoErr(t, err)
+	// The host takes the batch from the queue and runs it as one turn.
+	assert.NoErr(t, state.runInput())
 	// One turn for all three, each line labelled with its own source.
-	assert.Eq(t, 3, len(in.deliveries))
-	assert.Eq(t, 3, strings.Count(in.line, "[来自会话 suga-k7"))
-	assert.True(t, strings.Contains(in.line, "第 0 条") && strings.Contains(in.line, "第 1 条"))
+	assert.Require(t, assert.Eq(t, 1, prov.requests()))
+	line := prov.last(0)
+	assert.Eq(t, 3, strings.Count(line, "[来自会话 suga-k7"))
+	assert.True(t, strings.Contains(line, "第 0 条") && strings.Contains(line, "第 1 条"))
 	// The hop depth of the batch is the deepest one, so the reply limit sees it.
-	assert.Eq(t, 2, in.hops)
+	assert.Eq(t, []int{2}, prov.hops)
 	assert.Eq(t, 0, source.inbox.Pending())
 }
 
@@ -95,13 +96,8 @@ func TestDeliveryReceiptProcessed(t *testing.T) {
 	state, source := newDeliveryState(t, mock.NewProvider(mock.Final("回答")))
 	settled := deliverIn(t, state, personalprocess.DeliverRequest{Text: "一", ID: "p-1", WaitProcessed: true})
 
-	var lost string
-	in, err := nextChatInput(context.Background(), source, state.render, nil, &lost)
-	assert.NoErr(t, err)
-	// What the chat loop does with the input nextChatInput returned.
-	state.turnHops = in.hops
-	state.turnDeliveries = in.deliveries
-	assert.NoErr(t, state.runTurn(in.line, in.injected, in.images))
+	// The host takes the message from the queue and runs the turn that carries it.
+	assert.NoErr(t, state.runInput())
 
 	assert.NoErr(t, settledOrFail(t, settled, "processed"))
 	stateNow, known := source.inbox.DeliveryState("p-1")
@@ -121,8 +117,8 @@ func TestDeliveryFailureHoldsQueuedMessages(t *testing.T) {
 
 	// Only the first message reaches the failing turn; the second is still queued.
 	first := mustTake(t, source.inbox)
-	state.turnDeliveries = []host.Queued{first}
-	assert.NoErr(t, state.runTurn(first.Line, first.Injected, first.Images))
+	assert.NoErr(t, state.runRequest(&host.TurnRequest{
+		Input: host.Input{Text: first.Line, Injected: first.Injected, Images: first.Images}, Batch: []host.Queued{first}}))
 
 	assert.ErrIs(t, settledOrFail(t, carried, "failed"), personalprocess.ErrFailed)
 	assert.ErrIs(t, settledOrFail(t, queued, "held"), personalprocess.ErrHeld)
@@ -134,7 +130,6 @@ func TestDeliveryFailureHoldsQueuedMessages(t *testing.T) {
 	assert.Eq(t, personalprocess.StateHeld, heldState)
 
 	// The person's next turn carries the held message and processes it.
-	state.turnDeliveries = nil
 	assert.NoErr(t, state.runTurn("继续", false, nil))
 	heldState, _ = source.inbox.DeliveryState("f-2")
 	assert.Eq(t, personalprocess.StateProcessed, heldState)
@@ -161,7 +156,7 @@ func TestDeliveryOverTheSessionSocket(t *testing.T) {
 	// A busy chat, so the message queues for a turn of its own and the sender waits
 	// for that turn's receipt (an idle chat starts the turn at once, which has no
 	// receipt to report - the --wait semantics of every older version).
-	source.SetBusy(true)
+	setTurnBusy(source, true)
 	home := shortTestHome(t)
 	server, err := personalprocess.StartMessages(filepath.Join(home, "run"), "session-delivery", "suga-del", home, nil,
 		state.deliverRequested, source.inbox.DeliveryState)
@@ -191,11 +186,7 @@ func TestDeliveryOverTheSessionSocket(t *testing.T) {
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
-	var lost string
-	in, err := nextChatInput(context.Background(), source, state.render, nil, &lost)
-	assert.Require(t, assert.NoErr(t, err))
-	state.turnDeliveries = in.deliveries
-	assert.NoErr(t, state.runTurn(in.line, in.injected, in.images))
+	assert.NoErr(t, state.runInput())
 
 	assert.NoErr(t, settledOrFail(t, done, "the socket sender"))
 	response := <-sent

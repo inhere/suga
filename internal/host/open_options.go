@@ -129,14 +129,14 @@ type OpenOptions struct {
 }
 
 // ExitHooks is what a Frontend implements to take part in Session.Close: it
-// reports the state only it holds and performs the steps only it can.
+// reports the state only it holds and performs the steps only it can. The
+// inserted messages Run dropped and the hook reply that was never delivered are
+// the host's own (counted by Run, the Stop wait Run holds is interrupted by the
+// exit itself), so the front end does not report them.
 type ExitHooks interface {
-	// ExitCounts reports the queued follow-ups and the inserted messages the
-	// front end did not run, and whether "!!" results are still pending.
-	ExitCounts() (followUps, steersDropped int, localPending bool)
-	// ExitLostReply returns a hook reply that was never delivered ("" for none),
-	// after interrupting a Stop wait that is still open.
-	ExitLostReply() string
+	// ExitCounts reports the follow-ups the front end queued and did not run, and
+	// whether "!!" results are still pending.
+	ExitCounts() (followUps int, localPending bool)
 	// ExitStep runs a front-end step at its place in the exit sequence.
 	ExitStep(step string)
 }

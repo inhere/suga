@@ -45,6 +45,7 @@ func TestFormatNoticeEveryKind(t *testing.T) {
 		{"exit local", notice(host.NoticeExitWarning, map[string]any{"what": host.ExitLocalContext}), sinkWriter, "Warning: local command results (!!) were not sent to the model and were discarded."},
 		{"exit lost reply", notice(host.NoticeExitWarning, map[string]any{"what": host.ExitLostReply, "text": "reply"}), sinkWriter, "Warning: hook reply was not delivered: reply"},
 		{"lost reply", notice(host.NoticeLostReply, map[string]any{"text": "late reply"}), sinkWriter, "Note: delivering hook reply received while interrupting: late reply"},
+		{"stop background failed", notice(host.NoticeStopBackgroundFailed, map[string]any{"error": "no slot"}), sinkNotice, testTranslator.T("status.stop_hook.background_failed", map[string]any{"error": "no slot"})},
 		{"title", notice(host.NoticeTitle, map[string]any{"title": "fix the bug"}), sinkNone, ""},
 	}
 	for _, c := range cases {
@@ -70,6 +71,18 @@ func TestTermFrontendNoticeRouting(t *testing.T) {
 	assert.Eq(t, "✦ 空闲整理中…\nmsg\nlead，1 条插话已放回输入行\n", out.String())
 	assert.Eq(t, "会话已被 pid 9 接管，本窗口退出。\n", werr.String())
 	assert.Eq(t, "Compacted context: ~2 -> ~1 tokens (estimate)\n", input.String())
+}
+
+// TestTermFrontendTitleNotice: the title notice moves the terminal title and prints
+// nothing.
+func TestTermFrontendTitleNotice(t *testing.T) {
+	var out bytes.Buffer
+	var got string
+	f := &termFrontend{render: newRenderer(rendererOptions{Out: &out, Err: &out}), w: &out}
+	f.bindOut(&out, func(title string) { got = title })
+	f.Notice(notice(host.NoticeTitle, map[string]any{"title": "fix the bug"}))
+	assert.Eq(t, "fix the bug", got)
+	assert.Eq(t, "", out.String())
 }
 
 // TestTermFrontendAskWithoutAsker: no asker bound means nobody can answer.

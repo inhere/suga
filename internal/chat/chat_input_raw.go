@@ -85,7 +85,7 @@ func (s *chatInputSource) enterRawLocked() error {
 	}
 	if s.turnActive && !s.steering {
 		// A turn without chat.steering must stay cooked so Ctrl-C becomes SIGINT;
-		// with steering the turn reads raw input on purpose (SetBusy).
+		// with steering the turn reads raw input on purpose (SetTurnMode).
 		return nil
 	}
 	restore, err := s.makeRaw()
@@ -124,7 +124,7 @@ func (s *chatInputSource) enterRawLocked() error {
 //
 // It is called wherever the raw mode or the read holding it changes: entering raw
 // (enterRawLocked), a read being handed to another mode (request) and a turn
-// starting on a read that is already raw (SetBusy).
+// starting on a read that is already raw (SetTurnMode).
 func (s *chatInputSource) outputProcessingForRawLocked() {
 	if s.restoreRaw == nil {
 		return

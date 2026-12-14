@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/pkg/agentcore/redact"
@@ -126,7 +127,7 @@ func (s *chatState) runLocalCommand(cmd localCommand) {
 	// person's own text (localContext is folded into the next turn's
 	// SystemContext and dropped when chat ends).
 	if res.ModelText != "" {
-		s.localContext = appendContext(s.localContext, res.ModelText)
+		s.localContext = host.AppendContext(s.localContext, res.ModelText)
 	}
 	s.render.Hint(s.tr().T(localSendNoticeKey))
 }

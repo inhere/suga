@@ -7,13 +7,13 @@ import (
 	"github.com/gookit/goutil/x/assert"
 )
 
-// TestSetBusySteeringKeepsRawInput: with chat.steering a turn keeps the keyboard
-// readable (runTurn starts a steer read), so SetBusy(true) enters raw input instead
+// TestSetTurnModeSteeringKeepsRawInput: with chat.steering a turn keeps the keyboard
+// readable (runTurn starts a steer read), so SetTurnMode(true) enters raw input instead
 // of forcing cooked mode; the end of the turn hands the terminal back. Without
 // steering a turn has to stay cooked, so Ctrl-C still arrives as SIGINT. The output
 // flags follow the read the raw mode is held for: only a turn's read gets OPOST|ONLCR
 // back (outputProcessingForRawLocked), a prompt read keeps what raw input set.
-func TestSetBusySteeringKeepsRawInput(t *testing.T) {
+func TestSetTurnModeSteeringKeepsRawInput(t *testing.T) {
 	newSource := func(steering bool) (source *chatInputSource, raw, restored *int, output *[]string) {
 		raw, restored = new(int), new(int)
 		calls := new([]string)
@@ -29,7 +29,7 @@ func TestSetBusySteeringKeepsRawInput(t *testing.T) {
 
 	t.Run("steering on: raw input stays for the turn", func(t *testing.T) {
 		source, raw, restored, output := newSource(true)
-		source.SetBusy(true)
+		setTurnBusy(source, true)
 		assert.Eq(t, 1, *raw)
 		assert.NotNil(t, source.restoreRaw)
 		assert.Eq(t, []string{"restore"}, *output)
@@ -38,7 +38,7 @@ func TestSetBusySteeringKeepsRawInput(t *testing.T) {
 		// put the tty into raw mode restores it when it returns (readLine's leaveRaw).
 		// Its output flags are not touched here either - the read that goes on sets
 		// them when the prompt asks for it (the subtest below).
-		source.SetBusy(false)
+		setTurnBusy(source, false)
 		assert.Eq(t, 0, *restored)
 		assert.NotNil(t, source.restoreRaw)
 		assert.Eq(t, []string{"restore"}, *output)
@@ -51,8 +51,8 @@ func TestSetBusySteeringKeepsRawInput(t *testing.T) {
 		// the end of the turn (what is written to the terminal straight right after a
 		// turn keeps its newlines).
 		source, raw, restored, output := newSource(true)
-		source.SetBusy(true)
-		source.SetBusy(false)
+		setTurnBusy(source, true)
+		setTurnBusy(source, false)
 		assert.Eq(t, []string{"restore"}, *output)
 		source.mu.Lock()
 		source.pending = true // the turn's read is still waiting for input
@@ -65,7 +65,7 @@ func TestSetBusySteeringKeepsRawInput(t *testing.T) {
 
 	t.Run("steering off: the turn keeps cooked mode", func(t *testing.T) {
 		source, raw, restored, output := newSource(false)
-		source.SetBusy(true)
+		setTurnBusy(source, true)
 		assert.Eq(t, 0, *raw)
 		assert.Eq(t, 0, *restored)
 		assert.Nil(t, source.restoreRaw)
@@ -80,7 +80,7 @@ func TestSetBusySteeringKeepsRawInput(t *testing.T) {
 		// output written to the terminal straight during the rest of the turn would
 		// keep its column.
 		source, _, _, output := newSource(true)
-		source.SetBusy(true)
+		setTurnBusy(source, true)
 		assert.NoErr(t, source.leaveRaw())
 		assert.NoErr(t, source.enterRaw())
 		assert.Eq(t, []string{"restore", "restore"}, *output)
@@ -89,12 +89,12 @@ func TestSetBusySteeringKeepsRawInput(t *testing.T) {
 	t.Run("steering on: a read from before the turn switches with it", func(t *testing.T) {
 		// A delivery starts the turn while the prompt's read is still waiting: that
 		// read goes on as the turn's own, without a new raw mode, so the flags
-		// change in SetBusy itself.
+		// change in SetTurnMode itself.
 		source, raw, _, output := newSource(true)
 		assert.NoErr(t, source.enterRaw()) // the prompt's read
 		assert.Eq(t, 1, *raw)
 		assert.Eq(t, []string{"clear"}, *output)
-		source.SetBusy(true)
+		setTurnBusy(source, true)
 		assert.Eq(t, 1, *raw)
 		assert.Eq(t, []string{"clear", "restore"}, *output)
 	})
@@ -104,7 +104,7 @@ func TestSetBusySteeringKeepsRawInput(t *testing.T) {
 		// running: it is no turn read, so the flags stay as raw input set them.
 		// Ask clears turnActive for the question (ask.go).
 		source, raw, _, output := newSource(false)
-		source.SetBusy(true)
+		setTurnBusy(source, true)
 		source.mu.Lock()
 		source.turnActive = false
 		source.mu.Unlock()

@@ -158,6 +158,30 @@ func TestRunTurnPush(t *testing.T) {
 	})
 }
 
+func TestRunTurnFollowUpCutsTheStopWait(t *testing.T) {
+	t.Run("a queued follow-up cuts the Stop wait short and its reply joins that turn", func(t *testing.T) {
+		model := &testModel{steps: []modelStep{say("r1"), say("r2")}}
+		fe := newTestFront(sendLine("a"))
+		queued := false
+		fe.turnStarted = func(*Turn) {
+			if !queued {
+				queued = true
+				fe.queueFollowUp("next")
+			}
+		}
+		interrupted := false
+		hooks := &loopHooks{log: &callLog{}, stops: []*fakeStopWait{openWaitStop("late reply", &interrupted)}}
+		sess := openLoop(t, model, fe, func(o *OpenOptions) { o.Hooks = hooks })
+		assert.NoErr(t, runLoop(t, sess, fe))
+		// The wait of the first turn was cut short by the follow-up the front end took.
+		assert.True(t, interrupted)
+		inputs := fe.turnInputs()
+		assert.Require(t, assert.Len(t, inputs, 2))
+		assert.Eq(t, "next", inputs[1].Text)
+		assert.True(t, model.count(1, "late reply") > 0)
+	})
+}
+
 // loopGateHooks is the loop hook client that is also a PreToolUse gate.
 type loopGateHooks struct {
 	*loopHooks

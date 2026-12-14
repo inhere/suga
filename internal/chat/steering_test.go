@@ -248,7 +248,9 @@ func TestRunTurnSecondCtrlCLeavesChat(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	h.cast.letGo()
 
-	assert.ErrIs(t, <-done, errExitChat)
+	// Leaving is Run's business now: it ran the exit sequence and returned.
+	assert.NoErr(t, <-done)
+	assert.True(t, exited(h.state.sess))
 }
 
 // TestRunTurnAbortLeavesTheClockForThePrompt: the Ctrl-C that ended a turn counts as
@@ -324,64 +326,12 @@ func TestTurnInputStaleKeys(t *testing.T) {
 	})
 }
 
-// TestSteerReturns: what a finished turn hands to chat (design D4) - the runner's
-// returned messages first, then the ones the turn's input could not insert, each
-// with its sender; a message from elsewhere keeps its label in a prompt and makes
-// a turn injected only when nothing was typed here (design m1).
-func TestSteerReturns(t *testing.T) {
-	keyboard := personal.Steer{ID: "k1", Text: "只改 README", Source: personal.SteerSourceKeyboard}
-	// A message from elsewhere is labeled once when it is inserted (steer_send.go),
-	// so its text already carries the label here.
-	fromElsewhere := personal.Steer{ID: "k2", Text: "[来自 gofer] 还有一句", Source: "send:gofer"}
-
-	t.Run("nothing to settle", func(t *testing.T) {
-		assert.Empty(t, steerReturns(nil, nil))
-	})
-
-	t.Run("returned first, then the unaccepted ones", func(t *testing.T) {
-		got := steerReturns([]personal.Steer{keyboard}, []personal.Steer{fromElsewhere})
-		assert.Eq(t, 2, len(got))
-		assert.Eq(t, "只改 README", got[0].text)
-		assert.Eq(t, "", got[0].sender)
-		assert.Eq(t, "[来自 gofer] 还有一句", got[1].text)
-		assert.Eq(t, "gofer", got[1].sender)
-	})
-
-	t.Run("a message from elsewhere keeps its label in a prompt", func(t *testing.T) {
-		// The label was added when the message was inserted; showing it back must
-		// not add a second one (design review F6).
-		assert.Eq(t, []string{"只改 README", "[来自 gofer] 还有一句"},
-			steerLines(steerReturns([]personal.Steer{keyboard, fromElsewhere}, nil)))
-	})
-
-	t.Run("injected unless the person typed one", func(t *testing.T) {
-		// Nothing typed here: the turn that runs on those is an injected one.
-		assert.False(t, typedHere(steerReturns([]personal.Steer{fromElsewhere}, nil)))
-		assert.True(t, typedHere(steerReturns([]personal.Steer{keyboard, fromElsewhere}, nil)))
-	})
-
-	t.Run("a mixed turn splits the typed line from the external messages", func(t *testing.T) {
-		both := steerTurnOf(steerReturns([]personal.Steer{keyboard, fromElsewhere}, nil))
-		assert.False(t, both.injected)
-		assert.Eq(t, "只改 README", both.line)
-		assert.Eq(t, []personal.Steer{{ID: "k2", Text: "[来自 gofer] 还有一句", Source: "send:gofer"}}, both.pre)
-		assert.Eq(t, []string{"k1", "k2"}, both.ids)
-
-		typedOnly := steerTurnOf(steerReturns([]personal.Steer{keyboard}, nil))
-		assert.False(t, typedOnly.injected)
-		assert.Eq(t, "只改 README", typedOnly.line)
-		assert.Empty(t, typedOnly.pre)
-
-		external := steerTurnOf(steerReturns([]personal.Steer{fromElsewhere}, nil))
-		assert.True(t, external.injected)
-		assert.Eq(t, "[来自 gofer] 还有一句", external.line)
-		assert.Empty(t, external.pre)
-	})
-
-	t.Run("the notice names the count", func(t *testing.T) {
-		assert.Eq(t, "", steerBackNotice(nil, 0))
-		assert.Eq(t, "，2 条插话已放回输入行", steerBackNotice(nil, 2))
-	})
+// TestSteerBackNotice: the notice of a turn's end names how many inserted messages
+// went back to the input line (the host works out which messages come back, and
+// which turn they run as: internal/host run_turn_test.go).
+func TestSteerBackNotice(t *testing.T) {
+	assert.Eq(t, "", steerBackNotice(nil, 0))
+	assert.Eq(t, "，2 条插话已放回输入行", steerBackNotice(nil, 2))
 }
 
 // TestRunTurnUpTakesWaitingMessagesBack: Up on the empty input line of a running
@@ -525,11 +475,9 @@ func TestPutSteersBackKeepsTheHalfLine(t *testing.T) {
 	assert.True(t, h.source.Request("> "))
 	h.typeAtPrompt(t, "半行")
 
-	h.state.putSteersBack(steerReturns(
-		[]personal.Steer{{ID: "k1", Text: "键盘说的", Source: personal.SteerSourceKeyboard},
-			// The text of a message from elsewhere carries the label inserted with
-			// it (insertSendSteer), so the put-back shows it once.
-			{ID: "k2", Text: "[来自 cli] 别处说的", Source: "send:cli"}}, nil))
+	// The text of a message from elsewhere carries the label inserted with it
+	// (insertSendSteer), so the put-back shows it once.
+	newLoopFront(h.state).ReturnSteers([]string{"键盘说的", "[来自 cli] 别处说的"})
 	assert.Eq(t, "键盘说的\n[来自 cli] 别处说的\n半行", h.turnInputLine(t))
 }
 
@@ -745,22 +693,19 @@ func storedUsers(t *testing.T, repo *store.Store, sessionID string) []storedUser
 // messages and only what the person typed as the request (suga-c6v2).
 func TestMixedSteerTurnStoresExternalPartInjected(t *testing.T) {
 	h := newSteerHarness(t, newGateProv())
-	backs := steerReturns([]personal.Steer{
-		{ID: "k1", Text: "只改 README", Source: personal.SteerSourceKeyboard},
-		{ID: "k2", Text: "[来自 gofer] 还有一句", Source: "send:gofer"},
-	}, nil)
-	next := steerTurnOf(backs)
-	h.state.turnPre = next.pre
+	// What the host makes of the two handed-back messages (steerTurnOf): the typed
+	// one is the request, the other rides in front of it as an injected message.
+	req := &host.TurnRequest{
+		Input:    host.Input{Text: "只改 README"},
+		Pre:      []personal.Steer{{ID: "k2", Text: "[来自 gofer] 还有一句", Source: "send:gofer"}},
+		SteerIDs: []string{"k1", "k2"},
+	}
 	done := make(chan error, 1)
-	go func() {
-		_, err := h.state.runOneTurn(next.line, next.injected, nil)
-		done <- err
-	}()
+	go func() { done <- h.state.runRequest(req) }()
 	<-h.cast.started()
 	h.cast.letGo()
 	assert.NoErr(t, <-done)
 	assert.Eq(t, []storedUser{{"[来自 gofer] 还有一句", true}, {"只改 README", false}}, storedUsers(t, h.repo, h.sessID))
-	assert.Nil(t, h.state.turnPre)
 }
 
 // TestRunTurnSteerSlashPath: a "/path ..." line typed during a turn is a message

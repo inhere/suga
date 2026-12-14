@@ -1,7 +1,6 @@
 package chat
 
 import (
-	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -14,7 +13,7 @@ import (
 // after this one, one message per turn and in the order they were queued - the
 // same meaning `suga send` has without --steer. The queue belongs to this chat
 // process (queued messages are not persisted, a non-goal of the steering design):
-// the end of a turn drains it (chat_turn.go), and :queue lists or clears what is
+// the end of a turn drains it (loopFront.TakeFollowUp), and :queue lists or clears what is
 // still waiting.
 
 // What chat says about a queued line: it waits for the running turn to end, or
@@ -108,36 +107,13 @@ func (s *chatState) queueFollowUp(text string) bool {
 		return false
 	}
 	s.followUps.push(text)
+	s.notifyQueue()
 	s.render.FollowUpQueued(text)
 	return true
 }
 
-// takeFollowUp is the queued message a finished turn leaves to run right away: it
-// is the turn that follows this one, so a Stop hook wait is cut short the way
-// typing at the prompt cuts it (its reply joins that turn).
-func (s *chatState) takeFollowUp() (string, bool) {
-	line, ok := s.followUps.take()
-	if !ok {
-		return "", false
-	}
-	s.interruptStopWait()
-	s.render.FollowUpSent(line)
-	return line, true
-}
-
-// interruptStopWait cuts a Stop hook wait short because a turn follows at once
-// (a queued message, the messages inserted into the turn, an auto push): the reply
-// the wait had already received joins that turn as context (s.lostReply). With
-// hooks.stop_background there is no wait (s.waiting is nil) and nothing happens.
-func (s *chatState) interruptStopWait() {
-	if s.waiting != nil {
-		s.lostReply = appendContext(s.lostReply, s.waiting.Interrupt(context.Background()))
-		s.waiting = nil
-	}
-}
-
 // hasFollowUp reports whether a message queued with Tab waits to run after the
-// current turn; it only reads the queue, unlike takeFollowUp.
+// current turn; it only reads the queue, unlike loopFront.TakeFollowUp.
 func (s *chatState) hasFollowUp() bool { return len(s.followUps.pending()) > 0 }
 
 // runQueueCommand answers :queue (list what waits), :queue -d <N> (drop the Nth
@@ -157,6 +133,7 @@ func (s *chatState) runQueueCommand(line string) {
 			return
 		}
 		if n := s.followUps.clear(); n > 0 {
+			s.notifyQueue()
 			fmt.Fprintln(s.source, s.tr().T("cmd.queue.cleared", map[string]any{"count": n}))
 			return
 		}
@@ -197,6 +174,7 @@ func (s *chatState) dropQueued(args []string) {
 		fmt.Fprintln(s.source, s.tr().T("cmd.queue.missing", map[string]any{"index": n}))
 		return
 	}
+	s.notifyQueue()
 	fmt.Fprintln(s.source, s.tr().T("cmd.queue.dropped", map[string]any{"index": n, "text": truncateLine(text, resultSummaryLimit)}))
 }
 

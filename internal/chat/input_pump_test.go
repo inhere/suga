@@ -75,7 +75,7 @@ func (h *askHarness) nextTurnEvent(t *testing.T) chatInputEvent {
 func TestChatInputSource_SteerRead(t *testing.T) {
 	t.Run("Enter submits an inserted message and sends no activity", func(t *testing.T) {
 		h := newAskHarness(t)
-		h.source.SetBusy(true)
+		setTurnBusy(h.source, true)
 		h.requestSteer(t)
 		h.kb.Type("只改 README\r")
 		event := h.nextTurnEvent(t)
@@ -89,7 +89,7 @@ func TestChatInputSource_SteerRead(t *testing.T) {
 
 	t.Run("Ctrl-C ends the turn, a second one within the window leaves chat", func(t *testing.T) {
 		h := newAskHarness(t)
-		h.source.SetBusy(true)
+		setTurnBusy(h.source, true)
 		h.requestSteer(t)
 		h.kb.Type("\x03")
 		assert.Eq(t, keyAbort, h.nextTurnEvent(t).key)
@@ -100,7 +100,7 @@ func TestChatInputSource_SteerRead(t *testing.T) {
 
 	t.Run("the interrupt clock is shared with the prompt read", func(t *testing.T) {
 		h := newAskHarness(t)
-		h.source.SetBusy(true)
+		setTurnBusy(h.source, true)
 		h.requestSteer(t)
 		h.kb.Type("\x03")
 		assert.Eq(t, keyAbort, h.nextTurnEvent(t).key)
@@ -115,7 +115,7 @@ func TestChatInputSource_SteerRead(t *testing.T) {
 
 	t.Run("Ctrl-D during a turn is ignored", func(t *testing.T) {
 		h := newAskHarness(t)
-		h.source.SetBusy(true)
+		setTurnBusy(h.source, true)
 		h.requestSteer(t)
 		h.kb.Type("\x04")
 		// The read goes on for the turn, so the next line is the inserted message.
@@ -134,7 +134,7 @@ func TestChatInputSource_EscKey(t *testing.T) {
 		h := newAskHarness(t)
 		waiter := newKBWaiter(h.kb) // nothing follows the 0x1b
 		h.source.inputWait = waiter.wait
-		h.source.SetBusy(true)
+		setTurnBusy(h.source, true)
 		h.requestSteer(t)
 		h.kb.Type("\x1b")
 		assert.Eq(t, keyAbort, h.nextTurnEvent(t).key)
@@ -146,7 +146,7 @@ func TestChatInputSource_EscKey(t *testing.T) {
 		h := newAskHarness(t)
 		waiter := newKBWaiter(h.kb) // the rest of the sequence is already there
 		h.source.inputWait = waiter.wait
-		h.source.SetBusy(true)
+		setTurnBusy(h.source, true)
 		h.requestSteer(t)
 		h.kb.Type("ab\x1b[Dc\r")
 		event := h.nextTurnEvent(t)
@@ -233,7 +233,7 @@ func TestChatInputSource_StickyEOF(t *testing.T) {
 // sees a byte of the answer (design N5).
 func TestChatInputSource_AskInputStaysOffEvents(t *testing.T) {
 	h := newAskHarness(t)
-	h.source.SetBusy(true)
+	setTurnBusy(h.source, true)
 	done := h.ask()
 	h.waitPrompt(t)
 	h.kb.Type("y\r")

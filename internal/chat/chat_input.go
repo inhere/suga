@@ -56,11 +56,11 @@ type chatInputSource struct {
 	// restoreOutputProcessing / clearOutputProcessing, which work on the input's fd.
 	restoreOutput func() error
 	clearOutput   func() error
-	// turnActive is true from SetBusy(true) until the next Request: while set the tty must stay
+	// turnActive is true from SetTurnMode(true) until the next Request: while set the tty must stay
 	// cooked so Ctrl-C raises SIGINT, even if a line read started earlier is still blocked.
 	turnActive bool
 	// steering is true while chat.steering is on and the input is a terminal: a turn
-	// then reads the input line instead of going cooked (SetBusy, design
+	// then reads the input line instead of going cooked (SetTurnMode, design
 	// "chat：输入层按模式分流"). Set once, before the main loop.
 	steering bool
 	// win32Input is the decision of chat.win32_input_mode for this chat (SetWin32InputMode):
@@ -228,7 +228,7 @@ func newChatInputSourceWith(parent context.Context, input io.Reader, output io.W
 }
 
 // SetSteering turns the turn-time input line on or off (chat.steering): with it
-// on, SetBusy(true) keeps the tty raw and the turn reads the input line, with it
+// on, SetTurnMode(true) keeps the tty raw and the turn reads the input line, with it
 // off a turn goes back to cooked mode (Ctrl-C as SIGINT). Without a terminal the
 // flag stays off: there is no line to edit and no read to make during a turn.
 func (s *chatInputSource) SetSteering(on bool) {
@@ -237,15 +237,15 @@ func (s *chatInputSource) SetSteering(on bool) {
 	s.steering = on && s.terminal != nil
 }
 
-// SetBusy marks a turn start/end. Starting a turn forces the tty back to cooked mode even when a
+// SetTurnMode marks a turn start/end for the terminal (the host marks the inbox
+// busy itself). Starting a turn forces the tty back to cooked mode even when a
 // line read begun earlier is still blocked (a `suga send` delivery can start a turn while the
 // prompt is waiting); otherwise Ctrl-C would arrive as byte 0x03 and never interrupt the turn.
 // With chat.steering on the opposite holds: the turn keeps reading the input line (the steer read
 // RequestSteer asks for), so the tty stays raw and Ctrl-C/Esc arrive as bytes.
-func (s *chatInputSource) SetBusy(busy bool) {
+func (s *chatInputSource) SetTurnMode(busy bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.inbox.SetBusy(busy)
 	if !s.steering {
 		if busy {
 			s.turnActive = true

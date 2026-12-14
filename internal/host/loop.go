@@ -80,9 +80,6 @@ type loopState struct {
 	input InputSource
 	// front is set while Run executes.
 	front LoopFront
-	// driven is set once Run was called and stays: from then on the exit warnings
-	// use the counters below instead of the front end's (see Session.exitWarnings).
-	driven bool
 	// waiting is the Stop hook wait of the turn that just ran (nil: none).
 	waiting sugahooks.Wait
 	// lostReply holds a hook reply that arrived while a Stop wait was interrupted:
@@ -101,12 +98,6 @@ func (l *loopState) stateParts() (LoopFront, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.front, l.waiting != nil
-}
-
-func (l *loopState) isDriven() bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.driven
 }
 
 func (l *loopState) droppedSteers() int {
@@ -132,7 +123,7 @@ func (l *loopState) addLostReply(reply string) {
 		return
 	}
 	l.mu.Lock()
-	l.lostReply = appendContext(l.lostReply, reply)
+	l.lostReply = AppendContext(l.lostReply, reply)
 	l.mu.Unlock()
 }
 
@@ -145,10 +136,9 @@ func (l *loopState) takeLostReply() string {
 	return reply
 }
 
-// appendContext joins two pieces of context with a blank line between them.
-// (internal/chat has its own copy for the "!!" context; T07 removes it when the
-// front end no longer joins context itself.)
-func appendContext(current, next string) string {
+// AppendContext joins two pieces of context with a blank line between them (the
+// front end uses it for the "!!" results it collects).
+func AppendContext(current, next string) string {
 	if next == "" {
 		return current
 	}
@@ -250,7 +240,7 @@ func (s *Session) Run(front LoopFront) error {
 		s.Start()
 	}
 	s.loop.mu.Lock()
-	s.loop.front, s.loop.driven = front, true
+	s.loop.front = front
 	s.loop.mu.Unlock()
 	defer func() {
 		s.loop.mu.Lock()

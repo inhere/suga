@@ -27,11 +27,11 @@ import (
 // it is asked to do to a shared log, so a test can assert the order.
 type logFrontend struct {
 	log *callLog
-	// counts, lost and warning are what the front end reports to Close and Deliver.
-	followUps, steersDropped int
-	localPending             bool
-	lost                     string
-	warning                  string
+	// followUps, localPending and warning are what the front end reports to Close
+	// and Deliver.
+	followUps    int
+	localPending bool
+	warning      string
 }
 
 type callLog struct {
@@ -60,10 +60,9 @@ func (f *logFrontend) Ask(context.Context, tools.Question) (string, error) {
 	return "", tools.ErrCannotAsk
 }
 func (f *logFrontend) State(State) {}
-func (f *logFrontend) ExitCounts() (int, int, bool) {
-	return f.followUps, f.steersDropped, f.localPending
+func (f *logFrontend) ExitCounts() (int, bool) {
+	return f.followUps, f.localPending
 }
-func (f *logFrontend) ExitLostReply() string      { return f.lost }
 func (f *logFrontend) ExitStep(step string)       { f.log.add("step:%s", step) }
 func (f *logFrontend) DeliveryWarning(int) string { return f.warning }
 
@@ -264,7 +263,7 @@ func TestOpenInteractiveMarkFailureIsANotice(t *testing.T) {
 func TestStartRunsSessionStartAndCloseKeepsTheExitOrder(t *testing.T) {
 	runner, root := hostRunner(t)
 	log := &callLog{}
-	fe := &logFrontend{log: log, followUps: 2, steersDropped: 1, localPending: true, lost: "late reply"}
+	fe := &logFrontend{log: log, followUps: 2, localPending: true}
 	o := chatOpen(runner, fe)
 	o.Hooks = &callHooks{log: log, notice: "welcome"}
 	sess, err := Open(testCtx(t), o)
@@ -277,6 +276,10 @@ func TestStartRunsSessionStartAndCloseKeepsTheExitOrder(t *testing.T) {
 	sess.HoldSessionMessage("held")
 	pending := make(chan error, 1)
 	sess.RememberSendSteer("s1", pending)
+	// What Run counted: an inserted message it did not run and a hook reply that
+	// never reached the model.
+	sess.loop.addDropped(1)
+	sess.loop.addLostReply("late reply")
 
 	log.add("-- close")
 	sess.Close(CloseExit)
