@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+## [0.68.0] - 2026-12-14
+
+本版：会话循环与回合驱动下沉到宿主核心，PreToolUse 门与审批提问由宿主负责，会话可按自己的目录组装；终端 chat 行为不变。
+
 宿主核心二期（suga-g7rp，计划 `docs/plans/2026-12-14-session-host-core-phase2-plan.md`）：会话循环与回合驱动整体下沉到宿主核心 `internal/host`，终端 chat 行为不变。
 
 ### 变更
