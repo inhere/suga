@@ -68,6 +68,14 @@ func (e Queued) Taken() {
 // Enqueue is what every delivery entry point runs: it dedupes the message by ID
 // and queues it. The caller has labelled the line and checked the text.
 func (i *Inbox) Enqueue(d Queued) (bool, <-chan error, error) {
+	queued, settled, err := i.enqueue(d)
+	if err == nil {
+		i.changed()
+	}
+	return queued, settled, err
+}
+
+func (i *Inbox) enqueue(d Queued) (bool, <-chan error, error) {
 	id, waitProcessed := d.ID, d.DeferSettle
 	// Hold mu across the closed check and the enqueue so DiscardQueued cannot miss a delivery.
 	i.mu.Lock()
@@ -195,6 +203,14 @@ func (i *Inbox) DeliveryState(id string) (string, bool) {
 // DiscardQueued refuses further deliveries and fails every message still queued (its sender,
 // if waiting, learns it was not delivered). It returns how many were dropped.
 func (i *Inbox) DiscardQueued() int {
+	n := i.discardQueued()
+	if n > 0 {
+		i.changed()
+	}
+	return n
+}
+
+func (i *Inbox) discardQueued() int {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	i.closed = true
@@ -238,6 +254,14 @@ func (i *Inbox) Settle(deliveries []Queued, heldIDs []string, completed bool) {
 // next turn carries them instead of a retry loop with the sender. It returns how
 // many were moved.
 func (i *Inbox) HoldQueued(hold func(Queued)) int {
+	moved := i.holdQueued(hold)
+	if moved > 0 {
+		i.changed()
+	}
+	return moved
+}
+
+func (i *Inbox) holdQueued(hold func(Queued)) int {
 	moved := 0
 	for {
 		select {
@@ -256,6 +280,7 @@ func (i *Inbox) HoldQueued(hold func(Queued)) int {
 func (i *Inbox) Take() (Queued, bool) {
 	select {
 	case d := <-i.deliveries:
+		i.changed()
 		return d, true
 	default:
 		return Queued{}, false

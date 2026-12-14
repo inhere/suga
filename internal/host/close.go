@@ -91,6 +91,7 @@ func (s *Session) closeNow(reason string) {
 	exitStep(exit, StepRestoreTitle)
 	exitStep(exit, StepCloseInput)
 	s.releaseClaim()
+	s.emitState()
 	if s.server != nil {
 		warnRelease("process slot ("+reason+")", s.server.Close())
 	}

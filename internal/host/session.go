@@ -78,6 +78,19 @@ type Session struct {
 	sessionMu      sync.Mutex
 	sessionHeld    []string
 	sessionHeldIDs []string
+
+	// stateMu guards what State reads that no other lock covers: the questions
+	// waiting for an answer (oldest first), whether a turn is between BeginTurn
+	// and End, and the title. It is a leaf lock: nothing is called under it.
+	stateMu    sync.Mutex
+	waiting    []Waiting
+	turnActive bool
+	title      string
+	// emitMu guards emitting and dirty, the hand-off that keeps State snapshots in
+	// order without calling the front end under a lock (see emitState).
+	emitMu   sync.Mutex
+	emitting bool
+	dirty    bool
 }
 
 // discardFrontend drops every notice and cannot answer questions.
@@ -105,7 +118,7 @@ func NewSessionOn(ctx context.Context, runner *personal.Runner, id string, fe Fr
 	}
 	ctx, cancel := context.WithCancelCause(ctx)
 	cwd, _ := os.Getwd()
-	return &Session{
+	s := &Session{
 		runner: runner, id: id, frontend: fe, ctx: ctx, cancel: cancel, cwd: cwd,
 		hostedCtx:    personal.WithHostedSession(ctx, id),
 		inbox:        inbox,
@@ -113,6 +126,10 @@ func NewSessionOn(ctx context.Context, runner *personal.Runner, id string, fe Fr
 		releaseClaim: func() {},
 		info:         OpenInfo{SessionID: id, Source: SourceStartup},
 	}
+	// Deliveries and task wake-ups change the State without a Session method in
+	// between, so the Inbox tells the session.
+	inbox.SetOnChange(s.emitState)
+	return s
 }
 
 // ID is the hosted session's id.
@@ -239,6 +256,15 @@ func Open(ctx context.Context, o OpenOptions) (*Session, error) {
 	}
 	s := NewSession(ctx, o.Runner, info.SessionID, o.Frontend)
 	s.opts, s.info, s.existed = o, info, existed
+	if o.Dir != "" {
+		// The session directory the caller named replaces the process directory
+		// everywhere the host reads it (hook events, the registry, the tool gate).
+		s.cwd = o.Dir
+	}
+	s.title = info.StartupTitle
+	if info.Created {
+		s.title = o.NewTitle
+	}
 	ok := false
 	defer func() {
 		if !ok {
@@ -299,7 +325,7 @@ func Open(ctx context.Context, o OpenOptions) (*Session, error) {
 		// The delivery endpoint is the session's own: `suga send --steer` inserts its
 		// message into the turn running right now, and the sender's message ID names
 		// the message in a receipt or a status query.
-		server, name, err := registerProcess(s.id, o.Kind, slot, o.Runner, s.Deliver, s.inbox.DeliveryState, s.frontend)
+		server, name, err := registerProcess(s.id, o.Kind, slot, s.cwd, o.Runner, s.Deliver, s.inbox.DeliveryState, s.frontend)
 		if err != nil {
 			// Registration only adds the local session socket (`suga send`, gofer delivery);
 			// losing it must not end the session. The common cause is a SUGA_HOME deep enough
@@ -423,6 +449,7 @@ func (s *Session) Start() string {
 	s.mu.Lock()
 	s.started = true
 	s.mu.Unlock()
+	defer s.emitState()
 	if s.hooks != nil && s.id != "" {
 		ensureTranscriptFile(TranscriptPath(s.id), s.id)
 		start := s.BaseEvent("SessionStart")

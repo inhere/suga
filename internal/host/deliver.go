@@ -219,8 +219,9 @@ func (s *Session) DiscardPendingSendSteers() {
 // guarded.
 func (s *Session) HoldSessionMessage(line string) {
 	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
 	s.sessionHeld = append(s.sessionHeld, line)
+	s.sessionMu.Unlock()
+	s.emitState()
 }
 
 // HoldSessionMessageID records the message ID of a held session message, in the
@@ -249,9 +250,12 @@ func (s *Session) TakeHeldSessionMessageIDs() []string {
 // run, as the context that runs before the person's own line.
 func (s *Session) TakeHeldSessionMessages() []string {
 	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
 	held := s.sessionHeld
 	s.sessionHeld = nil
+	s.sessionMu.Unlock()
+	if len(held) > 0 {
+		s.emitState()
+	}
 	return held
 }
 

@@ -37,6 +37,10 @@ func (a *askBinding) Ask(ctx context.Context, q tools.Question) (string, error) 
 		return "", tools.ErrCannotAsk
 	}
 	q.ID = "q-" + strconv.FormatInt(a.seq.Add(1), 10)
+	// The question is in the waiting set (and State says waiting) for exactly as
+	// long as the front end holds it; several tool goroutines may ask at once.
+	a.s.addWaiting(Waiting{ID: q.ID, CallID: q.CallID})
+	defer a.s.removeWaiting(q.ID)
 	return a.s.frontend.Ask(ctx, q)
 }
 

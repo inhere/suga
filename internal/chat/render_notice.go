@@ -99,6 +99,14 @@ func formatNotice(t i18n.Translator, n host.Notice) formattedNotice {
 		return formattedNotice{sinkSteerDelivered, noticeStr(n, "text")}
 	case host.NoticeSteerFull:
 		return formattedNotice{sinkHint, tr.T("status.steering.full")}
+	case host.NoticeLostReply:
+		// The line chat prints when a reply that arrived while the Stop wait was
+		// interrupted joins the next turn (text already cut by the host).
+		return formattedNotice{sinkWriter, "Note: delivering hook reply received while interrupting: " + noticeStr(n, "text")}
+	case host.NoticeTitle:
+		// Nothing is printed: the title only moves the terminal title, which chat
+		// still sets itself where it names the session.
+		return formattedNotice{}
 	}
 	return formattedNotice{}
 }

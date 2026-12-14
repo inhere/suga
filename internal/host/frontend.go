@@ -118,6 +118,12 @@ const (
 	// NoticeSteerDelivered: a model request carried an inserted message
 	// (Args["text"]).
 	NoticeSteerDelivered NoticeKind = "steer_delivered"
+	// NoticeTitle: the session got its title (Args["title"]).
+	NoticeTitle NoticeKind = "title"
+	// NoticeLostReply: a Stop hook reply that arrived while the wait was being
+	// interrupted joins the next turn as context (Args["text"], cut to 200
+	// characters).
+	NoticeLostReply NoticeKind = "lost_reply"
 )
 
 // Values of Notice.Args["what"] for NoticeExitWarning.
@@ -162,14 +168,17 @@ type Waiting struct {
 	CallID string
 }
 
-// Queue counts the pending inputs.
-type Queue struct{ Steer, FollowUp, Held int }
+// Queue counts the pending inputs: Steer are the inserted messages the turn has
+// not taken yet, FollowUp the front end's queued follow-ups, Deliveries the
+// messages of other sessions waiting in the Inbox and Held the session messages
+// held at the automatic-reply limit.
+type Queue struct{ Steer, FollowUp, Deliveries, Held int }
 
 // Tasks counts the background tasks.
 type Tasks struct{ Running int }
 
 // SessionInfo is the session facts the status line uses.
-type SessionInfo struct{ ID, Model, Mode string }
+type SessionInfo struct{ ID, Title, Model, Mode, Cwd string }
 
 // InputMode says how a person's input joins the session.
 type InputMode string

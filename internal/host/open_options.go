@@ -75,6 +75,13 @@ type OpenOptions struct {
 	SessionID, From string
 	// NewTitle is the title of a session Open creates.
 	NewTitle string
+	// Dir is the session's directory: the cwd of its hook events, its registry
+	// record, its short name and the PreToolUse gate. Empty is the process
+	// directory (os.Getwd), as before.
+	Dir string
+	// ApprovalMode is the start-up approval tier State.Session.Mode reports
+	// ("" when the front end has none).
+	ApprovalMode string
 	// BeforeClaim runs once the session is settled and before the continue check:
 	// chat prints the session id, the context notices and runs SetupSession here.
 	// A failure ends Open. nil skips it.

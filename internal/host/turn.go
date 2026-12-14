@@ -142,6 +142,7 @@ func (s *Session) BeginTurnOn(parent context.Context, in Input) (*Turn, error) {
 	s.turn = t
 	s.mu.Unlock()
 	s.SetBusy(true)
+	s.setTurnActive(true)
 	merged := len(in.Deliveries)
 	if merged == 0 {
 		merged = 1
@@ -241,6 +242,24 @@ func (t *Turn) record(msg personal.Steer, accepted bool) {
 	t.mu.Lock()
 	t.steers = append(t.steers, TurnSteer{Msg: msg, Accepted: accepted})
 	t.mu.Unlock()
+	t.s.emitState()
+}
+
+// pendingSteers is how many inserted messages the turn took that no model request
+// has carried yet (State.Queue.Steer); nil safe.
+func (t *Turn) pendingSteers() int {
+	if t == nil {
+		return 0
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	n := 0
+	for _, s := range t.steers {
+		if s.Accepted && !s.Delivered {
+			n++
+		}
+	}
+	return n
 }
 
 // UnacceptedCount is how many inserted messages the running turn did not take so
@@ -274,6 +293,7 @@ func (t *Turn) deliver(event personal.Event) {
 	t.mu.Unlock()
 	if found {
 		t.s.notice(Notice{Kind: NoticeSteerDelivered, Args: map[string]any{"text": event.Text}})
+		t.s.emitState()
 	}
 }
 
@@ -368,6 +388,7 @@ func (t *Turn) End(result personal.RunResult, runErr error) {
 		warnRelease("turn runner", err)
 	}
 	t.s.frontend.Event(Event{Kind: EventTurnEnd, TurnEnd: &end})
+	t.s.setTurnActive(false)
 }
 
 // Finish ends the turn for good: its wrap-up (Stop hook, receipts) is through. A

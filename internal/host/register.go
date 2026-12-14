@@ -192,8 +192,9 @@ func ResolveShortName(stored string, records []personalprocess.Record, dir strin
 // declares FeatureImages, so a `suga send --image` sender knows this receiver takes
 // pictures (design send --image D2), and FeatureHops, so a session message sender
 // knows this session holds a message at the automatic-reply limit instead of
-// starting a turn (design session_message).
-func registerProcess(sessionID, kind string, slot int, runner *personal.Runner, deliver personalprocess.DeliverMessageFunc, status personalprocess.StatusFunc, fe Frontend) (*personalprocess.Server, string, error) {
+// starting a turn (design session_message). cwd is the session directory
+// (Session.cwd): it is recorded as the process Cwd and names the short name.
+func registerProcess(sessionID, kind string, slot int, cwd string, runner *personal.Runner, deliver personalprocess.DeliverMessageFunc, status personalprocess.StatusFunc, fe Frontend) (*personalprocess.Server, string, error) {
 	ctx := context.Background()
 	stored, err := runner.SessionShortName(ctx, sessionID)
 	if err != nil {
@@ -203,7 +204,6 @@ func registerProcess(sessionID, kind string, slot int, runner *personal.Runner, 
 	if err != nil {
 		return nil, "", err
 	}
-	cwd, _ := os.Getwd()
 	name, save, taken := ResolveShortName(stored, records, nameDir(runner, sessionID, cwd), personalprocess.RandomSuffix, slot)
 	server, err := personalprocess.StartWith(runner.ProcessRoot(), personalprocess.StartOptions{
 		SessionID: sessionID, Name: name, Cwd: cwd, Kind: kind, Slot: slot,
