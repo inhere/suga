@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 宿主核心二期设计
 
-> 状态：Draft 0.2 / 待评审与人工计划批准
+> 状态：Draft 0.3 / 待人工计划批准
 >
 > 关联 issue：suga-g7rp；一期 suga-5ih1（v0.67.0）；后续使用方 suga-lrqy（web）
 
@@ -11,6 +11,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-14 | Claude | 初稿：会话循环与回合驱动整体下沉为 `host.Session.Run`；PreToolUse 门、Asker 转交、`Question.ID`、`State` 发出由宿主核心负责；会话按自己的目录组装与登记；chat 改用，终端行为不变 |
 | 0.2 | 2026-12-14 | Claude | 第 1 轮两轴 BLOCKED 后修订（[spec](../review/2026-12-14-host-core-phase2/spec-review.md)、[standards](../review/2026-12-14-host-core-phase2/standards-review.md)）：<br>- `LoopFront` 补回合开始、回合输入结束、回合准备、回合结束渲染四个回调，插话入口与终端模式由前端打开，宿主不无条件调用 `SetSteerable`（H2S-1）；<br>- 宿主的 asker 保留 `CanAsk`，只在前端声明能答时绑定，chat 沿用“有终端才绑定”（H2S-2、H2G-2）；<br>- 会话目录不新增字段，改为 `wiring.Options.Workspace`/`RuleCWD` 调用方给了就不覆盖，并覆盖审批规则加载、agent 定义、hook 进程目录；chat 不传，行为不变（H2S-3、H2S-9、H2G-1）；<br>- chat 种类固定槽 0，一进程一个 chat 会话；多目录并行的验收改用非 chat 种类（H2S-4）；<br>- `Inbox.Next` 收到输入行时打断 Stop 等待；push 回合开始前打断（H2S-5、H2S-6）；<br>- 回合步骤按 `chat_turn.go` 的真实顺序重写，补 SIGINT、错误渲染时机、Exited 先于交还插话、hook 通知与新 Notice 种类、标题失败、系统上下文拼接顺序（H2S-7、H2G-4）；<br>- 退出告警的计数随状态迁入宿主（H2S-8）；`State` 补投递与前端队列计数、并发提问、任务计数时机（H2S-10）；`OpenSession` 的进程级副作用逐项列出，chat 与 run 共用（H2S-11、H2G-5）；PreToolUse 迁移细节与 `host → internal/i18n` 依赖（H2S-12、H2G-3）；follow_up 不经提示符与命令解析（H2S-13）；<br>- 基线与反向验证补全（H2S-14、H2G-7）；行号与链接更正（H2S-15、H2G-6、H2G-11）；Q3 改为二期单独发版 |
+| 0.3 | 2026-12-14 | Claude | 第 2 轮两轴 PASS（[spec r2](../review/2026-12-14-host-core-phase2/spec-review-r2.md)、[standards r2](../review/2026-12-14-host-core-phase2/standards-review-r2.md)）后按其更正项修订，未另行评审（Gate 披露）：<br>- `OpenCLI` 的目录外边界与只读根也取调用方的工作区，补目录外访问的验收与反向验证（H2G-12）；<br>- 宿主 asker 的 `CanAsk` 每次调用时问前端，不在绑定时定死（H2G-14、H2S-18）；<br>- 取消或失败回合交还插话后照常取 Tab 排队的消息（H2S-16）；回合 Exited 或 `ExitPending` 时宿主忽略前端返回的 push 回合（H2S-17）；<br>- 终端模式切换移到 `BeginTurn` 之后写明（H2S-19）；`OpenSession` 余下几项归属列入实施计划（H2S-11） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -21,7 +22,7 @@
 - 来由：[web 设计](2026-12-11-suga-web-design.md) 0.7 第 1 轮两轴 BLOCKED（[spec 评审](../review/2026-12-11-suga-web/r07-spec-review.md) R7S-1–R7S-7，[standards 评审](../review/2026-12-11-suga-web/r07-standards-review.md) R7G-1），根因是一期只下沉了一半。用户 2026-12-14：“按最优设计来，先做宿主核心二期”。
 - 实施范围（scope freeze）：见“范围与非目标”。web 本身不在本设计实施范围内。
 - 暴露度：Full。suga 是公开仓库，有 `release.yml` 与 tag（最新 `v0.67.0`）；本项移动 PreToolUse 门与审批提问的转交路径，属于安全边界（SR1409）。
-- review budget：两轴独立评审。第 1 轮（0.1）两轴 BLOCKED；本版做第 2 轮闭合确认。第 2 轮仍有 `CORE_BLOCKING` 时停下交用户，不自动进第 3 轮。
+- review budget：两轴独立评审，ledger 见 [review-ledger.json](../review/2026-12-14-host-core-phase2/review-ledger.json)。第 1 轮（0.1）两轴 BLOCKED；第 2 轮（0.2）两轴 PASS，评审结束。0.3 为 PASS 后按更正项的未复核修订，不改变用户可见结果，不开纠正确认轮。
 
 ## 背景与目标
 
@@ -227,7 +228,7 @@ type TurnReport struct {
 
 ### 审批提问
 
-- `OpenOptions.Asker`（chat 模式 runtime 的 `BindableAsker`）非空且 `OpenOptions.CanAsk()` 为 true 时，`Open` 绑定宿主 asker；否则不绑定，`CanAsk` 仍为 false，提问返回 `ErrCannotAsk`（同现状）。chat 传入“stdin 是终端”。
+- `OpenOptions.Asker`（chat 模式 runtime 的 `BindableAsker`）非空时，`Open` 绑定宿主 asker。宿主 asker 实现 `AskProbe`：`CanAsk()` 每次调用时取 `OpenOptions.CanAsk()`（前端给的函数），不在绑定时定死；为 false 时提问直接返回 `ErrCannotAsk`，不调 `Frontend.Ask`（同现状的未绑定）。chat 传入“stdin 是终端且输入未关闭”（与 `chat/ask.go:24-37` 现在的判断相同）。
 - 宿主 asker 对每个问题：生成 `Question.ID`（会话内递增，`q-<n>`）；保留出处填的 `CallID`；记入等待集合并发 `State`；调 `Frontend.Ask(ctx, q)`（ctx 是提问出处的，回合取消即撤销）；返回后移出等待集合并发 `State`。并发提问（多个子 agent）时 Phase 保持 waiting，`Waiting` 为最近一个仍未回答的问题。
 - 退出序列在 `StepUnbindAsker` 解绑改由宿主执行。
 
@@ -240,7 +241,7 @@ type TurnReport struct {
 
 ### 会话目录
 
-- `wiring.OpenCLI`：调用方给了 `Workspace` 时不再覆盖，`RuleCWD` 同理；审批规则（`newCLIMCPGate`）按这个工作区加载。chat、run 不给，结果与现在一致（配置项 `workspace` 照旧生效）。
+- `wiring.OpenCLI`：调用方给了 `Workspace` 时不再覆盖，`RuleCWD` 同理；用到工作区的地方全部取这一个值：审批规则（`newCLIMCPGate`）、chat 审批的目录外边界与只读根（`runtime_options.go:306-308` 的 `newChatApprover`、`readRoots`）。chat、run 不给，结果与现在一致（配置项 `workspace` 照旧生效）。
 - `SessionSpec.Dir` 非空时：`Workspace = RuleCWD = Dir`；agent 定义按 `Dir` 加载；hook 客户端的进程目录为 `Dir`；`host.OpenOptions.Dir = Dir`（会话 cwd、hook 事件 `CWD`、登记 `Cwd`、短名目录、PreToolUse 门目录）。为空时全部保持现状。
 - chat 仍按现状先做 cwd 检查（可能 `Chdir`），然后不传 `Dir`。
 - 一个进程只托管一个 chat 种类会话（槽 0）；多会话的使用方（web）用自己的种类，分配空闲槽。
@@ -257,7 +258,7 @@ type TurnReport struct {
 6. UserPromptSubmit（带 Injected），提示发 `NoticeHookNotice`，additionalContext 暂存；`lostReply` 非空时发 `NoticeLostReply` 并并入。
 7. Stop 续跑标记取 `stopHookActive || bgStop.TakeBlocked()`，随后清零 `stopHookActive`。
 8. `Inbox.SetBusy(true)`。
-9. `BeginTurn`（失败时 `SetBusy(false)` 返回）→ `TurnStarted(turn)`。
+9. `BeginTurn`（失败时 `SetBusy(false)` 返回）→ `TurnStarted(turn)`。终端模式的切换因此从 `BeginTurn` 之前移到之后，中间没有读键盘，基线 9 守住 Ctrl-C 行为。
 10. `Turn.Run`：系统上下文为 `req.SystemPrefix` 再接 hook 上下文；事件回调里发 PostToolUse（提示经 Notice）。
 11. 正常产出答案：`AfterAnswer`。
 12. `TurnInputEnded()` → 读 `Outcome`、`Cancelled` → `End` → `SetBusy(false)`。
@@ -266,10 +267,11 @@ type TurnReport struct {
 15. `TurnEnded(rep)`（前端渲染错误、状态行、通知、统计）。
 16. 启动 Stop：同步 `StartStop`，或后台 `BackgroundStop.Start`（失败时发 Notice 并退回同步）；保存 StopWait。
 17. `idle.EndTurn`。
-18. `AfterTurn(rep)` 返回 push 回合：先打断 Stop 等待（回复进 `lostReply`），立即运行（回到 1）。
-19. `Outcome.Exited`：交还插话计入丢弃，结束循环进入退出收尾。
-20. 交还插话：取消或失败 → `SettleSendSteers(ids, ErrDiscarded)`，`ReturnSteers`；完成 → 打断 Stop 等待，组成下一回合（`SteerIDs`、`Pre`）立即运行。
-21. 否则 `TakeFollowUp()` 有内容：打断 Stop 等待，立即运行；没有则回到取输入。
+18. `AfterTurn(rep)`（前端在这里结束或推进 `:go` 链，报告里带 `Exited`）。
+19. `Outcome.Exited` 或 `ExitPending`：忽略前端返回的 push 回合，交还插话计入丢弃，结束循环进入退出收尾。
+20. 前端返回 push 回合：先打断 Stop 等待（回复进 `lostReply`），立即运行（回到 1）。
+21. 交还插话：完成的回合 → 打断 Stop 等待，组成下一回合（`SteerIDs`、`Pre`）立即运行（回到 1）；取消或失败的回合 → `SettleSendSteers(ids, ErrDiscarded)`，`ReturnSteers`，继续第 22 步。
+22. `TakeFollowUp()` 有内容（不论上一回合完成、取消还是失败）：打断 Stop 等待，立即运行；没有则回到取输入。
 
 ### 取输入（`loop.go`）
 
@@ -316,9 +318,9 @@ type TurnReport struct {
   11. 管道输入（非终端）的 chat：写审批按拒绝处理；
   12. 回合中 SIGINT：退出码 130，不发 Stop。
 - 宿主测试（`internal/host`，无界面测试前端，假模型）：多轮；插话三种处置；投递在空闲时开回合；follow_up 优先且不经 `Intercept`；任务唤醒；Stop 续跑；输入行到达时打断 Stop 等待（无 `Activity`）；push 回合前打断；PreToolUse 拒绝；提问带唯一 ID（两个并发提问 ID 不同）且 `State` 依次为 turn→waiting→turn；`CanAsk` 为 false 时不绑定；`Tasks.Running` 计数；`SettleTurn` 在提前返回路径上结算为失败；被接管；退出收尾、`Done` 与宿主解绑 Asker。
-- 目录：进程目录为 C，同一进程两个非 chat 会话 `Dir` 分别为 A、B 并行；各自 `shell_exec` 的目录、加载的项目审批规则（A 的 deny 规则不作用于 B）、项目规则来源、hook 进程目录与事件 `cwd`、登记 `Cwd` 正确；`Dir` 为空时与现状一致（含配置项 `workspace`）。
+- 目录：进程目录为 C，同一进程两个非 chat 会话 `Dir` 分别为 A、B 并行（chat 模式审批，带测试前端答题）；各自 `shell_exec` 的目录、加载的项目审批规则（A 的 deny 规则不作用于 B）、目录外边界（A 的会话写 C 下的文件触发目录外提问）、项目规则来源、hook 进程目录与事件 `cwd`、登记 `Cwd` 正确；`Dir` 为空时与现状一致（含配置项 `workspace`）。
 - 全量 ptye2e 两平台、`go test -race ./...`、staticcheck、Windows `go test ./...`；suga-verify 工作流通过。
-- 反向验证（临时去掉后对应用例必须失败）：`SetBusy`（基线 7）；行到达打断 Stop 等待（宿主测试）；push 标志（基线 1）；PreToolUse 装配（基线 5）；`CanAsk` 条件（基线 11、宿主测试）；ID 生成（并发提问用例）；提前返回结算（宿主测试）；`OpenCLI` 不覆盖工作区（目录测试）；审批规则按工作区加载（目录测试）。
+- 反向验证（临时去掉后对应用例必须失败）：`SetBusy`（基线 7）；行到达打断 Stop 等待（宿主测试）；push 标志（基线 1）；PreToolUse 装配（基线 5）；`CanAsk` 条件（基线 11、宿主测试）；ID 生成（并发提问用例）；提前返回结算（宿主测试）；`OpenCLI` 不覆盖工作区（目录测试）；审批规则按工作区加载（目录测试）；目录外边界取工作区（目录测试）；`CanAsk` 每次调用取值（宿主测试：输入关闭后提问返回 `ErrCannotAsk`）；Exited 时忽略 push（宿主测试）；取消回合后仍取 follow_up（宿主测试）。
 - GR104：`chat_turn.go`、`chat_loop.go` 变小；新文件各 ≤1000 行。GR110：chat、run 现有分发测试照旧。
 
 ## 决策
@@ -341,4 +343,4 @@ type TurnReport struct {
 
 ## 结论与人工计划 Gate
 
-本设计确定宿主核心二期的边界：会话循环与回合驱动下沉、PreToolUse 门与审批提问转交进宿主、`Question.ID` 与 `State` 补齐、会话按自己的目录组装与登记，chat 改用且行为不变。第 2 轮闭合评审通过后请求用户批准；批准只授权编写实施计划，不授权实施。
+本设计确定宿主核心二期的边界：会话循环与回合驱动下沉、PreToolUse 门与审批提问转交进宿主、`Question.ID` 与 `State` 补齐、会话按自己的目录组装与登记，chat 改用且行为不变。评审两轮：第 1 轮两轴 BLOCKED，第 2 轮两轴 PASS；0.3 为其后的未复核修订（见修订记录）。实施计划需列出：`EnsureBuiltinAgents`、受保护配置快照 `Advance`、`SessionModelReference` 在 `OpenSession` 与 cli 之间的归属（H2S-11）。请求用户批准 0.3；批准只授权编写实施计划，不授权实施。
