@@ -198,45 +198,34 @@ func runPersonalWithOptions(ctx context.Context, mode string, opts personalOptio
 		fmt.Fprintln(stderr, cliText(cliTranslator(), "cli.cwd.cancelled"))
 		return nil
 	}
-	if err := opts.applyAgent(ctx, stderr, dirs); err != nil {
+	// The guard may have moved this process into the session's directory, so the
+	// workspace the agent definitions are read from is resolved after it.
+	agentWorkspace, err := effectiveWorkspace()
+	if err != nil {
+		return err
+	}
+	if err := opts.applyAgent(ctx, stderr, dirs, agentWorkspace); err != nil {
 		return err
 	}
 	// The definitions the agent tool may dispatch are loaded once per process
 	// (the schema is then stable for the whole chat/run session) and after
 	// applyAgent, which replaces opts.agent (design 方案 4).
-	if err := opts.setDispatch(); err != nil {
-		return err
-	}
-	// Background tasks (write modes): chat wakes on a task end while it
-	// waits for input; the manager is closed (its tasks killed) before the
-	// runtime, so their end events still reach the store.
-	wake := make(chan struct{}, 1)
-	taskManager, taskSettings, err := wiring.NewTaskManager(func(tasks.Info) {
-		select {
-		case wake <- struct{}{}:
-		default:
-		}
-	})
-	if err != nil {
+	if err := opts.setDispatch(agentWorkspace); err != nil {
 		return err
 	}
 	wopts := opts.wiringOptions(mode)
 	wopts.AddDirs = dirs
-	wopts.Tasks = taskManager
-	runtime, err := openCLI(ctx, wopts)
+	sess, err := openSession(ctx, wiring.SessionSpec{Options: wopts})
 	if err != nil {
-		taskManager.Close()
 		return err
 	}
-	defer func() { retErr = errors.Join(retErr, runtime.Close()) }()
-	defer taskManager.Close()
-	// Expired trash entries are purged in the background (chat and run).
-	wiring.StartTrashPurge()
-	// The session is opened after the runtime is assembled, so its own
-	// additional directories (--add-dir) are published once it is known,
-	// before the first turn.
+	// The session closes its task manager (tasks killed) before the runtime.
+	defer func() { retErr = errors.Join(retErr, sess.Close()) }()
+	runtime := sess.Runtime
+	// The --add-dir directories are published by sess.Setup once the session is
+	// known, before the first turn; the cwd choice made above is adopted after.
 	opts.setupSession = func(ctx context.Context, sessionID string) error {
-		if err := runtime.ApplyAddDirs(ctx, sessionID); err != nil {
+		if err := sess.Setup(ctx, sessionID); err != nil {
 			return err
 		}
 		if cwdAction != cwdUseCurrent {
@@ -249,13 +238,9 @@ func runPersonalWithOptions(ctx context.Context, mode string, opts personalOptio
 		return err
 	}
 	if mode == "chat" {
-		var taskWake <-chan struct{}
-		if taskSettings.WakeOnExit {
-			taskWake = wake
-		}
-		return runChat(ctx, runtime, opts, stdin, stdout, stderr, taskManager, taskWake)
+		return runChat(ctx, sess, opts, stdin, stdout, stderr)
 	}
-	opts.tasks = taskManager
+	opts.tasks = sess.Tasks
 	// The --image pictures are read before the turn starts: an unusable one
 	// (not readable, model of the run cannot see) fails the run without
 	// creating a session or asking the model anything.
@@ -344,8 +329,9 @@ func NewPersonalCommand(ctx context.Context, mode string, stdin io.Reader, stdou
 	return cmd
 }
 
-// openCLI is wiring.OpenCLI behind a variable so a test can capture the options.
-var openCLI = wiring.OpenCLI
+// openSession is wiring.OpenSession behind a variable so a test can capture the
+// spec (and its options).
+var openSession = wiring.OpenSession
 
 // wiringOptions maps the CLI flags to the runtime assembly options. mode "chat"
 // sets ChatMode (tools.allow_write and the chat approver apply only there).
