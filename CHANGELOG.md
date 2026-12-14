@@ -4,6 +4,18 @@
 
 ## [未发布]
 
+宿主核心二期（suga-g7rp，计划 `docs/plans/2026-12-14-session-host-core-phase2-plan.md`）：会话循环与回合驱动整体下沉到宿主核心 `internal/host`，终端 chat 行为不变。
+
+### 变更
+
+- trace 的 `turn_input` 事件按回合的真实来源记录：投递开启的回合为 `send`，后台任务唤醒为 `task`，Stop hook 回复为 `stop_hook`（原先这三类一律记为 `followup`）。
+- `:go` 推回的回合开始前先结束仍在进行的 Stop hook 同步等待（迟到的回复并入下一回合），原先旧等待会被新回合的 Stop 覆盖。
+
+### 变更（内部）
+
+- `internal/host` 新增 `Session.Run`（会话循环）与回合驱动；chat 只实现前端回调（`LoopFront`）。PreToolUse 门与审批提问转交由宿主负责：提问带会话内唯一的 `Question.ID`（`q-<n>`），“能否问人”每次提问时向前端确认。宿主发出 `State` 快照（阶段、等待的问题、队列、后台任务、会话标题与目录）。Stop 等待期间收到输入行即结束等待（无按键事件的前端也适用）。
+- `wiring.OpenSession` 统一 chat 与 run 的会话组装；`wiring.Options` 的 `Workspace`/`RuleCWD` 由调用方给定时不再被覆盖，审批规则、目录外边界、hook 进程目录（`hooks.WithDir`）随之；同一进程的不同会话可各用自己的目录。chat 与 run 不指定目录，行为不变。
+
 ## [0.67.0] - 2026-12-14
 
 本版：chat、ACP、run 共用宿主核心 `internal/host`；ACP 会话登记、持锁、可被 `suga send` 投递与插话，并向客户端发出工具结果文本、消息 ID 与思考增量。终端 chat 行为不变。
