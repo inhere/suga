@@ -20,7 +20,7 @@ func TestChatInputSource_AskOnSteerReadRepaintsTheNextPrompt(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newAskHarness(t)
 			h.source.SetSteering(true)
-			h.source.SetBusy(true)
+			setTurnBusy(h.source, true)
 			_, ok := h.source.RequestSteer(steerPrompt)
 			assert.True(t, ok)
 			waitUntil(t, "steer read", func() bool { return h.kb.Reading() > 0 })
@@ -42,7 +42,7 @@ func TestChatInputSource_AskOnSteerReadRepaintsTheNextPrompt(t *testing.T) {
 
 			// The real turn keeps the re-armed steer read until it ends. This test
 			// models that end before asking for the next prompt.
-			h.source.SetBusy(false)
+			setTurnBusy(h.source, false)
 
 			// The turn is over: Run's loop asks for the prompt read like nextChatInput
 			// does. The block on screen is still the one the turn's read left there
@@ -72,7 +72,7 @@ func TestChatInputSource_AskOnSteerReadRepaintsTheNextPrompt(t *testing.T) {
 func TestChatInputSource_AskOnSteerReadRearmsTheTurn(t *testing.T) {
 	h := newAskHarness(t)
 	h.source.SetSteering(true)
-	h.source.SetBusy(true)
+	setTurnBusy(h.source, true)
 	_, ok := h.source.RequestSteer(steerPrompt)
 	assert.True(t, ok)
 	waitUntil(t, "steer read", func() bool { return h.kb.Reading() > 0 })
@@ -94,7 +94,7 @@ func TestChatInputSource_AskOnSteerReadRearmsTheTurn(t *testing.T) {
 func TestChatInputSource_AskTwiceInOneSteerReadShowsBothQuestions(t *testing.T) {
 	h := newAskHarness(t)
 	h.source.SetSteering(true)
-	h.source.SetBusy(true)
+	setTurnBusy(h.source, true)
 	_, ok := h.source.RequestSteer(steerPrompt)
 	assert.True(t, ok)
 	waitUntil(t, "steer read", func() bool { return h.kb.Reading() > 0 })

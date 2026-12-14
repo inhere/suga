@@ -17,6 +17,7 @@ import (
 	"github.com/gookit/goutil/x/assert"
 	appconfig "github.com/inhere/suga/internal/config"
 	sugahooks "github.com/inhere/suga/internal/hooks"
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/personal"
 	personalprocess "github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/internal/personal/store"
@@ -285,7 +286,7 @@ func TestChatDeliveryQueueIsBoundedAndInjectsOnlyOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer source.Close()
-	source.SetBusy(true)
+	setTurnBusy(source, true)
 	for i := 0; i < personalprocess.MaxQueue; i++ {
 		queued, err := source.Deliver(fmt.Sprintf("message-%d", i), "gofer")
 		if err != nil || !queued {
@@ -301,7 +302,7 @@ func TestChatDeliveryQueueIsBoundedAndInjectsOnlyOnce(t *testing.T) {
 			t.Fatalf("unexpected queued delivery %#v", event)
 		}
 	}
-	source.SetBusy(false)
+	setTurnBusy(source, false)
 	queued, err := source.Deliver("hello", "local-agent")
 	if err != nil || queued {
 		t.Fatalf("idle delivery should be immediate: queued=%v err=%v", queued, err)
@@ -643,7 +644,7 @@ func TestPersonalChatSendsOnlyBoundedRedactedShellOutputToPostToolUse(t *testing
 	if postTool == nil || postTool.ToolName != "shell" || stopIndex <= postToolIndex {
 		t.Fatalf("expected shell PostToolUse event, got %#v", hooks.snapshot())
 	}
-	if len(postTool.ToolOutput) > toolHookLimit || strings.Contains(postTool.ToolOutput, "canary-credential-4a2b") || !strings.Contains(postTool.ToolOutput, "[REDACTED]") {
+	if len(postTool.ToolOutput) > host.ToolHookLimit || strings.Contains(postTool.ToolOutput, "canary-credential-4a2b") || !strings.Contains(postTool.ToolOutput, "[REDACTED]") {
 		shown := postTool.ToolOutput[:min(len(postTool.ToolOutput), 80)]
 		t.Fatalf("tool output was not bounded and redacted: bytes=%d output=%q", len(postTool.ToolOutput), shown)
 	}
@@ -658,7 +659,7 @@ func (appHookOutputTool) Schema() agentcore.ToolSchema {
 }
 func (appHookOutputTool) Kind() tools.Kind { return tools.KindNative }
 func (appHookOutputTool) Execute(context.Context, agentcore.ToolCall) (*agentcore.ToolResult, error) {
-	return &agentcore.ToolResult{Name: "shell_exec", Content: "Authorization: Bearer canary-credential-4a2b {\"api_key\":\"canary-credential-4a2b\"} " + strings.Repeat("x", toolHookLimit+100)}, nil
+	return &agentcore.ToolResult{Name: "shell_exec", Content: "Authorization: Bearer canary-credential-4a2b {\"api_key\":\"canary-credential-4a2b\"} " + strings.Repeat("x", host.ToolHookLimit+100)}, nil
 }
 
 func waitHookEvent(t *testing.T, hooks *fakeHookClient, name string, count int) {

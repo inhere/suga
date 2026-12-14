@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/inhere/suga/internal/host"
 	"io"
@@ -19,11 +20,6 @@ import (
 	"github.com/inhere/suga/pkg/agentcore/tools/native"
 	"github.com/inhere/suga/pkg/chatui"
 	"github.com/inhere/suga/pkg/chatui/lineedit"
-)
-
-const (
-	toolHookLimit = 8 * 1024
-	stopHookLimit = 16 * 1024
 )
 
 // Options selects which session a chat opens: a new one, an existing one, or a
@@ -278,7 +274,9 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 			chatStart, statsOn = time.Now(), true
 			return nil
 		},
-		Kind: host.KindChat, Register: true, HoldLock: true, Claim: true,
+		// ApprovalMode is what State.Session.Mode reports.
+		ApprovalMode: opts.ApprovalMode,
+		Kind:         host.KindChat, Register: true, HoldLock: true, Claim: true,
 		Takeover: opts.Takeover, Interactive: true,
 		Hooks: hooks, StopBackground: opts.StopBackground,
 		Tasks: opts.Tasks, TaskWake: opts.TaskWake,
@@ -303,16 +301,14 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 	// startupTitle is the stored title of a session this chat continues ("" for a
 	// new one, which gets its title from the first message); it names the terminal
 	// title from the start.
-	startupTitle, source, createdAtStartup := sess.Info().StartupTitle, sess.Info().Source, sess.Info().Created
+	startupTitle, source := sess.Info().StartupTitle, sess.Info().Source
 	// sessionName is the short name the session registered under (the host did it
 	// in Open); "" when registration failed.
 	sessionName := sess.Name()
-	hooks = sess.Hooks()
 	// A process that takes this session over ends the chat by cancelling the session
 	// context with a host.TakenOverError cause.
 	ctx = sess.Context()
 	cwd, _ := os.Getwd()
-	baseEvent := sess.BaseEvent
 	inputSource, err := newChatInputSourceWith(ctx, stdin, stdout, sess.Inbox())
 	var pasteMaxLines, pasteMaxChars int
 	if err == nil {
@@ -437,6 +433,9 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		asker = chatAsker{source: inputSource, render: render, notifier: newChatNotifier(opts.Notify, opts.NotifyAfter, stdout, inputSource.terminal != nil)}
 	}
 	front.bind(render, inputSource, asker)
+	// What the hooks of a turn say goes through the steer-aware writer; the first
+	// message of a new session names it and the terminal title follows.
+	front.bindOut(errOut, func(newTitle string) { title.Set(sessionName, newTitle) })
 	// The steps of the exit sequence only chat can do (host.Session.Close runs them
 	// at their place in the order): restore the terminal title and close the input
 	// source. The host gives the asker back itself.
@@ -448,18 +447,17 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 			inputSource.Close()
 		}
 	}
-	// state carries the wiring a turn needs and the state that outlives a turn; a
-	// turn runs as state.runTurn (chat_turn.go), so Run itself keeps the session
-	// setup, the main loop and the exit handling only. It is built before the
-	// session socket is registered, because the socket's delivery endpoint
-	// (`suga send`, `--steer`) is a method of it.
+	// state carries the wiring the front end's callbacks need and the state that
+	// outlives a turn; the loop and the turns are host.Session.Run's, which calls
+	// back into the state through loopFront (loop_front.go), so Run itself keeps the
+	// session setup and the exit handling only.
 	provider, model, contextWindow, maxOutputTokens := runner.ModelSettings()
 	state := &chatState{
 		translator: opts.Translator,
-		ctx:        ctx, runner: runner, hooks: hooks, source: inputSource, render: render,
-		stderr: stderr, errOut: errOut, baseEvent: baseEvent, title: title, idle: sess.Idle(),
+		ctx:        ctx, runner: runner, source: inputSource, render: render,
+		stderr: stderr, errOut: errOut, idle: sess.Idle(),
 		stats: &stats, sessionID: sessionID, sess: sess, sessionName: sessionName,
-		createdAtStartup: createdAtStartup, dirs: opts.Dirs,
+		dirs:         opts.Dirs,
 		modelOptions: opts.ModelOptions, modelSwitch: opts.ModelSwitch,
 		skills: opts.Skills, contextParts: opts.ContextParts,
 		modelInfo: ModelOption{Provider: provider, Model: model, Thinking: opts.Thinking, ContextWindow: contextWindow, MaxOutputTokens: maxOutputTokens},
@@ -481,8 +479,11 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 	// The same two names label the terminal: a resumed session starts with its
 	// stored title, a new one gets the first message's title below.
 	title.Set(sessionName, startupTitle)
-	state.pendingContext = sess.Start()
-	state.bgStop = sess.BackgroundStop()
+	// The session loop reads the input source the chat built over the session's
+	// Inbox; the SessionStart context goes into the first turn by itself, so the
+	// value Start returns is dropped here.
+	sess.SetInput(inputSource)
+	sess.Start()
 
 	render.Banner()
 	// The banner is on screen: what it announced as unconfirmed is confirmed now
@@ -500,7 +501,14 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 	// waiting line is down before the exit warnings, the SessionEnd hook and the
 	// usage summary print, and no frame goroutine is left behind.
 	defer render.endThinking()
-	return state.loop()
+	err = sess.Run(newLoopFront(state))
+	var takenOver *host.TakenOverError
+	if errors.As(err, &takenOver) {
+		// Another process took the session over: say so and leave quietly.
+		reportTakenOver(ctx, stderr, opts.Translator)
+		return nil
+	}
+	return err
 }
 
 // chatStats accumulates what one chat process used, for the exit summary.

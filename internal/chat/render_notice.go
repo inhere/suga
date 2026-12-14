@@ -103,9 +103,13 @@ func formatNotice(t i18n.Translator, n host.Notice) formattedNotice {
 		// The line chat prints when a reply that arrived while the Stop wait was
 		// interrupted joins the next turn (text already cut by the host).
 		return formattedNotice{sinkWriter, "Note: delivering hook reply received while interrupting: " + noticeStr(n, "text")}
+	case host.NoticeStopBackgroundFailed:
+		// No task slot (tasks.max_running) for the background Stop hook: the host
+		// waits at the prompt as before.
+		return formattedNotice{sinkNotice, tr.T("status.stop_hook.background_failed", map[string]any{"error": noticeStr(n, "error")})}
 	case host.NoticeTitle:
-		// Nothing is printed: the title only moves the terminal title, which chat
-		// still sets itself where it names the session.
+		// Nothing is printed: the title only moves the terminal title
+		// (termFrontend.Notice).
 		return formattedNotice{}
 	}
 	return formattedNotice{}

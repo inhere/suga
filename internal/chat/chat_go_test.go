@@ -13,7 +13,7 @@ import (
 
 	gkconfig "github.com/gookit/config/v2"
 
-	sugahooks "github.com/inhere/suga/internal/hooks"
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/pkg/agentcore"
@@ -256,13 +256,13 @@ func TestGoEvidenceInvalidation(t *testing.T) {
 func TestLocalSystemContext(t *testing.T) {
 	t.Run("all three in order", func(t *testing.T) {
 		got := localSystemContext("LOCAL", "NOTE", "HOOK")
-		assert.Eq(t, appendContext(appendContext("LOCAL", "NOTE"), "HOOK"), got)
+		assert.Eq(t, host.AppendContext(host.AppendContext("LOCAL", "NOTE"), "HOOK"), got)
 		assert.True(t, strings.Index(got, "LOCAL") < strings.Index(got, "NOTE"))
 		assert.True(t, strings.Index(got, "NOTE") < strings.Index(got, "HOOK"))
 	})
 	t.Run("empty parts", func(t *testing.T) {
 		assert.Eq(t, "NOTE", localSystemContext("", "NOTE", ""))
-		assert.Eq(t, appendContext("LOCAL", "HOOK"), localSystemContext("LOCAL", "", "HOOK"))
+		assert.Eq(t, host.AppendContext("LOCAL", "HOOK"), localSystemContext("LOCAL", "", "HOOK"))
 		assert.Eq(t, "", localSystemContext("", "", ""))
 	})
 }
@@ -432,61 +432,6 @@ func TestDecideAutoPush(t *testing.T) {
 	}
 }
 
-// stopHooks is a hook client whose Stop wait never ends by itself: Interrupt is
-// counted and reports a reply that had already arrived.
-type stopHooks struct {
-	mu         sync.Mutex
-	interrupts int
-	released   chan sugahooks.Result
-}
-
-// release ends every Stop wait started so far (a background Stop task is
-// waited for when its task manager closes).
-func (h *stopHooks) release() {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.released != nil {
-		close(h.released)
-		h.released = nil
-	}
-}
-
-func (h *stopHooks) Call(context.Context, sugahooks.Event) sugahooks.Response {
-	return sugahooks.Response{}
-}
-
-func (h *stopHooks) StartStop(ctx context.Context, _ sugahooks.Event) sugahooks.Wait {
-	h.mu.Lock()
-	if h.released == nil {
-		h.released = make(chan sugahooks.Result)
-	}
-	released := h.released
-	h.mu.Unlock()
-	done := make(chan sugahooks.Result, 1)
-	// The wait ends with its context (a killed background Stop) or on release.
-	go func() {
-		select {
-		case <-released:
-		case <-ctx.Done():
-		}
-		done <- sugahooks.Result{}
-		close(done)
-	}()
-	return &fakeStopWait{done: done, interrupt: func() {
-		h.mu.Lock()
-		h.interrupts++
-		h.mu.Unlock()
-	}, lost: "hook 回复"}
-}
-
-func (h *stopHooks) PostToolName(string) (string, bool) { return "", false }
-
-func (h *stopHooks) count() int {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.interrupts
-}
-
 // autoHarness is a goHarness in auto mode whose model always promises (unless
 // replies say otherwise).
 func newAutoHarness(t *testing.T, prov *scriptProv) *goHarness {
@@ -574,30 +519,6 @@ func TestRunTurnAutoPush(t *testing.T) {
 		assert.StrContains(t, strings.Join(prov.calls[3], "\n"), "HELD-MSG")
 		assert.Eq(t, "再来", prov.last(3))
 	})
-	t.Run("a Stop hook wait is interrupted and its reply joins the push", func(t *testing.T) {
-		prov := &scriptProv{replies: []string{promise, "好了。"}}
-		h := newAutoHarness(t, prov)
-		hooks := &stopHooks{}
-		h.state.hooks = hooks
-		h.state.baseEvent = func(name string) sugahooks.Event { return sugahooks.Event{Name: name} }
-		assert.NoErr(t, h.state.runTurn("干活", false, nil))
-		assert.Eq(t, 2, prov.requests())
-		assert.Eq(t, 1, hooks.count())
-		assert.StrContains(t, strings.Join(prov.calls[1], "\n"), "hook 回复")
-	})
-	t.Run("a background Stop has no wait to interrupt, the push still happens", func(t *testing.T) {
-		prov := &scriptProv{replies: []string{promise, "好了。"}}
-		h := newAutoHarness(t, prov)
-		hooks := &stopHooks{}
-		h.state.hooks = hooks
-		h.state.baseEvent = func(name string) sugahooks.Event { return sugahooks.Event{Name: name} }
-		h.state.bgStop = newTestBackgroundStop(t, hooks)
-		t.Cleanup(hooks.release)
-		assert.NoErr(t, h.state.runTurn("干活", false, nil))
-		hooks.release()
-		assert.Eq(t, 2, prov.requests())
-		assert.Eq(t, 0, hooks.count())
-	})
 	t.Run("a failed push turn is not followed by another", func(t *testing.T) {
 		prov := &scriptProv{replies: []string{promise}}
 		prov.onCall = func(_ context.Context, i int) error {
@@ -639,8 +560,8 @@ func TestRunTurnAutoPush(t *testing.T) {
 			return nil
 		}
 		h = newAutoHarness(t, prov)
-		err := h.state.runTurn("干活", false, nil)
-		assert.ErrIs(t, err, errExitChat)
+		assert.NoErr(t, h.state.runTurn("干活", false, nil))
+		assert.True(t, exited(h.state.sess))
 		assert.Eq(t, 1, prov.requests())
 		assert.Eq(t, 0, h.pushedCount(t))
 		assert.StrNotContains(t, h.out.String(), "自动继续")

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync/atomic"
 
+	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/pkg/agentcore"
 )
@@ -13,7 +14,7 @@ import (
 // This file is the go chain (design docs/design/2026-12-01-go-chain-design.md):
 // `:go` opens a chain of push turns that ends by itself - the plan is done, the
 // model asks, nothing moves forward, the person steps in, or 10 pushes. The
-// decision is made in one place, the push exit of runOneTurn (goChainExit);
+// decision is made in one place, the push exit of AfterTurn (goChainExit);
 // nudgeDecide only prepares its material (the judge runs while Esc still works).
 
 const (
@@ -267,11 +268,11 @@ func (s *chatState) goChainDecide(ctx context.Context, result personal.RunResult
 	}
 }
 
-// goChainExit is the chain's one decision point, run by runOneTurn once it
+// goChainExit is the chain's one decision point, run by loopFront.AfterTurn once it
 // knows whether the turn was cancelled, whether the person inserted or queued
 // something and whether chat is being left. It returns the push turn, or nil
 // when the chain stopped (or is not running).
-func (s *chatState) goChainExit(result personal.RunResult, runErr error, cancelled, exiting bool, backs int) *steerTurn {
+func (s *chatState) goChainExit(result personal.RunResult, runErr error, cancelled, exiting bool, backs int) *host.TurnRequest {
 	c := &s.nudge.chain
 	if !c.active {
 		return nil
@@ -295,8 +296,7 @@ func (s *chatState) goChainExit(result personal.RunResult, runErr error, cancell
 		"n": c.pushes - c.openPushes, "limit": goChainLimit - c.openPushes,
 	}) + nudgeHintText(push))
 	s.recordNudge(push, nil)
-	s.interruptStopWait()
-	return &steerTurn{line: line, injected: true, push: true}
+	return s.pushTurn(line)
 }
 
 // endGoChain ends the active chain: one go_stopped trace event per chain, the

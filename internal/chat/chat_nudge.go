@@ -10,7 +10,7 @@ import (
 )
 
 // nudgeDecide evaluates the "stopped too early" rules for a normally finished
-// turn, before the turn's input line ends (runOneTurn). In hint mode (the
+// turn, before the turn's input line ends (AfterTurn). In hint mode (the
 // default) nothing is pushed: nudgeShow later shows the rule hits as one gray
 // line and the evidence stays for `:go`; chat pushes the model back only when
 // the person asks (`:go`) or switched to `:nudge auto` (design
@@ -24,7 +24,7 @@ import (
 // steering is on). It is dropped when a message was queued or inserted, or the
 // mode changed, while it ran. A non-empty push is what auto mode wants to push
 // now, with all of the turn's evidence; nothing is traced or shown for it yet -
-// runOneTurn does that once it knows the push really happens.
+// AfterTurn does that once it knows the push really happens.
 func (s *chatState) nudgeDecide(ctx context.Context, result personal.RunResult, turn *turnInput) (push, all []personal.NudgeFinding) {
 	if s.nudge.chain.active {
 		// A go chain turn: the chain's exit decides (chat_go_chain.go); this only

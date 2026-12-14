@@ -4,16 +4,13 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	sugahooks "github.com/inhere/suga/internal/hooks"
 	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/personal"
 	personalprocess "github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/pkg/agentcore"
-	"github.com/inhere/suga/pkg/agentcore/tasks"
 )
 
 // newTestSession is the host session of a chat state built without Run: it
@@ -41,17 +38,6 @@ func (s *chatState) deliverRequested(req personalprocess.DeliverRequest) (person
 }
 
 func (s *chatState) heldSessionCount() int { return s.sess.HeldSessionCount() }
-
-// newTestBackgroundStop is a background Stop over a task manager of its own.
-func newTestBackgroundStop(t *testing.T, hooks sugahooks.Client) *host.BackgroundStop {
-	t.Helper()
-	dir := t.TempDir()
-	m := tasks.NewManager(tasks.Config{Output: func(sid, id string) (string, string, error) {
-		return filepath.Join(dir, id+".txt"), "out:" + sid + ":" + id, nil
-	}})
-	t.Cleanup(m.Close)
-	return host.NewBackgroundStop(hooks, m, "s1")
-}
 
 // The delivery entry points of the input source as the tests call them: the
 // receiving side itself is host.Session.EnqueueDelivery, which labels the

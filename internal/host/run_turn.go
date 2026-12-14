@@ -12,10 +12,11 @@ import (
 	"github.com/inhere/suga/pkg/agentcore/redact"
 )
 
-// Byte limits of what the hooks are sent (chat.go:25-26).
+// Byte limits of what the hooks are sent (chat.go:25-26); exported for the tests of
+// the front ends that check what a hook was sent.
 const (
-	toolHookLimit = 8 * 1024
-	stopHookLimit = 16 * 1024
+	ToolHookLimit = 8 * 1024
+	StopHookLimit = 16 * 1024
 )
 
 // TurnRequest is one turn the loop is asked to run: the person's or another
@@ -104,7 +105,7 @@ func (r *loopRun) runOne(req *TurnRequest) (next *TurnRequest, exit bool, err er
 	if !req.Push {
 		if held := s.TakeHeldSessionMessages(); len(held) > 0 {
 			if in.Injected {
-				line = appendContext(strings.Join(held, "\n\n"), line)
+				line = AppendContext(strings.Join(held, "\n\n"), line)
 			} else {
 				// They go in front of what the person typed as injected messages of
 				// their own, before the messages handed back (suga-c6v2).
@@ -147,12 +148,12 @@ func (r *loopRun) runOne(req *TurnRequest) (next *TurnRequest, exit bool, err er
 		submit.Injected = in.Injected
 		resp := s.hooks.Call(s.hostedCtx, submit)
 		r.hookNotice(resp.Notice)
-		r.pendingContext = appendContext(r.pendingContext, sugahooks.AdditionalContext(resp))
+		r.pendingContext = AppendContext(r.pendingContext, sugahooks.AdditionalContext(resp))
 	}
 	if lost := s.loop.takeLostReply(); lost != "" {
 		// A reply received during an interrupt race still reaches the model.
 		s.notice(Notice{Kind: NoticeLostReply, Args: map[string]any{"text": sugahooks.TruncateOutput(lost, 200)}})
-		r.pendingContext = appendContext(r.pendingContext, lost)
+		r.pendingContext = AppendContext(r.pendingContext, lost)
 	}
 	// Step 7 (chat_turn.go:294-296): a Stop that asked to continue makes this turn
 	// its follow-up.
@@ -180,7 +181,7 @@ func (r *loopRun) runOne(req *TurnRequest) (next *TurnRequest, exit bool, err er
 		SessionID:     s.id,
 		Prompt:        line,
 		Images:        in.Images,
-		SystemContext: appendContext(req.SystemPrefix, r.pendingContext),
+		SystemContext: AppendContext(req.SystemPrefix, r.pendingContext),
 		Injected:      in.Injected,
 		PreInjected:   pre,
 		Hops:          in.Hops,
@@ -229,7 +230,7 @@ func (r *loopRun) runOne(req *TurnRequest) (next *TurnRequest, exit bool, err er
 	}
 	if s.hooks != nil {
 		stop := s.BaseEvent("Stop")
-		stop.LastAssistant = sugahooks.TruncateOutput(redact.Secrets(stopMessage), stopHookLimit)
+		stop.LastAssistant = sugahooks.TruncateOutput(redact.Secrets(stopMessage), StopHookLimit)
 		stop.StopHookActive = turnStopActive
 		if s.bgStop == nil {
 			s.setStopWait(s.hooks.StartStop(s.hostedCtx, stop))
@@ -292,7 +293,7 @@ func (r *loopRun) postToolUse(eventCtx context.Context, event personal.Event) er
 	}
 	post := s.BaseEvent("PostToolUse")
 	post.ToolName = toolName
-	post.ToolOutput = sugahooks.TruncateOutput(redact.Secrets(event.Text), toolHookLimit)
+	post.ToolOutput = sugahooks.TruncateOutput(redact.Secrets(event.Text), ToolHookLimit)
 	r.hookNotice(s.hooks.Call(eventCtx, post).Notice)
 	return nil
 }

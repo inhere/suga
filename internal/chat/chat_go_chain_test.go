@@ -407,7 +407,12 @@ func TestGoChainStopCodes(t *testing.T) {
 		}
 		h = newGoHarness(t, prov)
 		h.runChain(t, "")
-		assert.Eq(t, 2, prov.requests())
+		// The chain did not push over the delivery (the first request is the typed
+		// one, the second the :go turn); the loop runs the delivery next.
+		assert.True(t, prov.requests() >= 2)
+		if prov.requests() > 2 {
+			assert.StrContains(t, prov.last(2), "来自投递")
+		}
 		wantStop(t, h, goStopPending, 1)
 	})
 	t.Run("pending: a task notice, only where taskPending is wired", func(t *testing.T) {
@@ -465,7 +470,9 @@ func TestGoChainStopCodes(t *testing.T) {
 		h = newGoHarness(t, prov)
 		assert.NoErr(t, h.state.runTurn("干活", false, nil))
 		line, injected, _ := h.state.goTurn("")
-		assert.ErrIs(t, h.state.runTurn(line, injected, nil), errExitChat)
+		// A second Ctrl-C during the turn leaves: Run closed the session itself.
+		assert.NoErr(t, h.state.runTurn(line, injected, nil))
+		assert.True(t, exited(h.state.sess))
 		wantStop(t, h, goStopCancelled, 1)
 		assert.StrNotContains(t, h.out.String(), "已停止")
 	})

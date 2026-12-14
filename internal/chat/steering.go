@@ -1,13 +1,11 @@
 package chat
 
 import (
-	"errors"
 	"io"
 	"strings"
 
 	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/i18n"
-	"github.com/inhere/suga/internal/personal"
 )
 
 // Steering and ending one turn only (design "chat：输入层按模式分流" and "chat：
@@ -16,18 +14,14 @@ import (
 // its next request), Esc or a single Ctrl-C end this turn only (a second Ctrl-C
 // within exitConfirmWindow leaves chat). The consumer here runs next to
 // runner.Run; the messages a turn never delivered come back through
-// RunResult.ReturnedSteers and are settled below: a completed turn's ones become
-// a turn of their own right away, a cancelled or failed turn's ones go back to
-// the input line and are not run.
+// RunResult.ReturnedSteers and are settled by the host (host.Session.Run): a
+// completed turn's ones become a turn of their own right away, a cancelled or
+// failed turn's ones go back to the input line (loopFront.ReturnSteers) and are
+// not run.
 
 // steerPrompt is the prompt of the read that stays open during a turn (design
 // D2/Q1).
 const steerPrompt = "↳ "
-
-// errExitChat ends the chat REPL: a second Ctrl-C during a turn asked to leave.
-// Run's loop turns it into the same clean exit as the second Ctrl-C at the
-// prompt.
-var errExitChat = errors.New("leave chat")
 
 // What chat says about a message inserted into the running turn: it waits for
 // the turn's next model request, a request carried it, the person took it back
@@ -41,8 +35,8 @@ const (
 )
 
 // turnInput is the input of one running turn: the steer read the source serves
-// and the goroutine acting on what it reads. runTurn starts it right before
-// runner.Run and ends it when the turn is over.
+// and the goroutine acting on what it reads. loopFront.TurnStarted starts it right
+// before the model runs and loopFront.TurnInputEnded ends it when the turn is over.
 type turnInput struct {
 	state *chatState
 	gen   uint64
@@ -303,99 +297,6 @@ func (w steerOut) Write(p []byte) (int, error) {
 		return w.source.Write(p)
 	}
 	return w.fallback.Write(p)
-}
-
-// steerReturn is one message inserted into a finished turn that no model request
-// carried, as chat has to handle it.
-type steerReturn struct {
-	// id is the steer's own id: it names the message for a sender waiting on it
-	// (steer_send.go) and is ignored for the messages a person typed here.
-	id   string
-	text string
-	// sender is who sent it: "" for the person at this keyboard, otherwise the
-	// sender of a message that came from elsewhere (SteerSender).
-	sender string
-}
-
-// steerReturns lists what a finished turn leaves to chat (design D4): the
-// messages the runner handed back - the ones a completed turn never delivered,
-// or all of them for a cancelled or failed turn - followed by the ones this
-// turn's input could not insert at all.
-func steerReturns(returned, unaccepted []personal.Steer) []steerReturn {
-	if len(returned)+len(unaccepted) == 0 {
-		return nil
-	}
-	out := make([]steerReturn, 0, len(returned)+len(unaccepted))
-	for _, s := range append(append([]personal.Steer(nil), returned...), unaccepted...) {
-		out = append(out, steerReturn{id: s.ID, text: s.Text, sender: personal.SteerSender(s.Source)})
-	}
-	return out
-}
-
-// steerIDs lists the ids of the messages of a finished turn, so a waiting sender
-// can be told what became of the one it sent.
-func steerIDs(backs []steerReturn) []string {
-	out := make([]string, 0, len(backs))
-	for _, b := range backs {
-		out = append(out, b.id)
-	}
-	return out
-}
-
-// typedHere reports whether the person at this keyboard typed any of the
-// messages: a turn that runs on them is the person's own input, not an injected
-// one (the transcript and the UserPromptSubmit hook record that flag).
-func typedHere(backs []steerReturn) bool {
-	for _, b := range backs {
-		if b.sender == "" {
-			return true
-		}
-	}
-	return false
-}
-
-// steerLines renders inserted messages the way a prompt carries them: one line
-// each. A message typed here is shown as it was typed; a message from elsewhere
-// already carries its source label in its text (deliveryLineFor labeled it once
-// when it was inserted, steer_send.go), so it is shown as it is and never
-// relabeled (design review F6: the label is added exactly once).
-func steerLines(backs []steerReturn) []string {
-	lines := make([]string, 0, len(backs))
-	for _, b := range backs {
-		lines = append(lines, b.text)
-	}
-	return lines
-}
-
-// steerTurnOf is the turn the messages handed back by a completed turn run as.
-// Only typed here: one turn of the person's own input. Only from elsewhere: an
-// injected turn on all of them. Both: the person's line holds what was typed
-// here, and the messages from elsewhere - labeled already - go in front of it as
-// injected messages (steerTurn.pre), so none of them is stored or judged as the
-// person's request (suga-c6v2).
-func steerTurnOf(backs []steerReturn) *steerTurn {
-	t := &steerTurn{ids: steerIDs(backs)}
-	if !typedHere(backs) {
-		t.line, t.injected = strings.Join(steerLines(backs), "\n"), true
-		return t
-	}
-	var typed []steerReturn
-	for _, b := range backs {
-		if b.sender == "" {
-			typed = append(typed, b)
-			continue
-		}
-		t.pre = append(t.pre, personal.Steer{ID: b.id, Text: b.text, Source: "send:" + b.sender})
-	}
-	t.line = strings.Join(steerLines(typed), "\n")
-	return t
-}
-
-// putSteersBack writes messages a cancelled or failed turn could not deliver back
-// into the input line, one line each, in front of whatever is half typed; they
-// are not run: ending the turn is meant to stop the agent (design D4).
-func (s *chatState) putSteersBack(backs []steerReturn) {
-	s.source.putBackLine(strings.Join(steerLines(backs), "\n"))
 }
 
 // steerBackNotice is what chat appends to a turn's end notice when N inserted

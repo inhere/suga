@@ -104,13 +104,13 @@ func TestChatInputSource_BracketedPasteMode(t *testing.T) {
 		assert.True(t, h.source.Request("> "))
 		waitUntil(t, "bracketed paste on", func() bool { return strings.Contains(h.out.String(), on) })
 		before := len(h.out.String())
-		h.source.SetBusy(true) // the turn puts the terminal back to cooked mode
+		setTurnBusy(h.source, true) // the turn puts the terminal back to cooked mode
 		waitUntil(t, "bracketed paste off", func() bool { return strings.Contains(h.out.String()[before:], off) })
 	})
 
 	t.Run("an answer read brackets pastes too", func(t *testing.T) {
 		h := newAskHarness(t)
-		h.source.SetBusy(true)
+		setTurnBusy(h.source, true)
 		done := h.ask()
 		h.waitPrompt(t)
 		// The question made the read raw again: the mode is on before the answer.
@@ -133,7 +133,7 @@ func TestChatInputSource_PastedNewlinesDuringTurn(t *testing.T) {
 		h := newAskHarness(t)
 		h.source.inputWait = kbWait(h.kb)
 		h.source.SetSteering(true)
-		h.source.SetBusy(true)
+		setTurnBusy(h.source, true)
 		h.requestSteer(t)
 		// The turn reads raw as well, so the terminal brackets its pastes too.
 		waitUntil(t, "bracketed paste on during the turn", func() bool {

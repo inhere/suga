@@ -18,7 +18,7 @@ import (
 func TestChatInputSource_CtrlCClearsTurnLine(t *testing.T) {
 	t.Run("a non-empty line is dropped, the turn is not ended", func(t *testing.T) {
 		h := newAskHarness(t)
-		h.source.SetBusy(true)
+		setTurnBusy(h.source, true)
 		h.requestSteer(t)
 		// The batch is handled in order: the text, the Ctrl-C that drops it, then the
 		// message typed in its place. A first key event here would be the keyAbort of
@@ -35,7 +35,7 @@ func TestChatInputSource_CtrlCClearsTurnLine(t *testing.T) {
 
 	t.Run("an empty line still ends this turn only", func(t *testing.T) {
 		h := newAskHarness(t)
-		h.source.SetBusy(true)
+		setTurnBusy(h.source, true)
 		h.requestSteer(t)
 		h.kb.Type("\x03")
 		assert.Eq(t, keyAbort, h.nextTurnEvent(t).key)
@@ -71,7 +71,7 @@ func TestChatInputSource_CtrlCClearsPromptLine(t *testing.T) {
 func TestChatInputSource_AskKeepsCtrlCOnTypedText(t *testing.T) {
 	t.Run("a fresh answer read", func(t *testing.T) {
 		h := newAskHarness(t)
-		h.source.SetBusy(true)
+		setTurnBusy(h.source, true)
 		done := h.ask()
 		h.waitPrompt(t)
 		h.kb.Type("ab\x03")
@@ -81,7 +81,7 @@ func TestChatInputSource_AskKeepsCtrlCOnTypedText(t *testing.T) {
 
 	t.Run("a question borrowing the turn's read", func(t *testing.T) {
 		h := newAskHarness(t)
-		h.source.SetBusy(true)
+		setTurnBusy(h.source, true)
 		h.requestSteer(t)
 		h.kb.Type("半句") // typed into the running turn, still being edited
 		waitUntil(t, "the half line echoed", func() bool { return strings.Contains(h.out.String(), "半句") })

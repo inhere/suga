@@ -112,9 +112,8 @@ func (f *testFront) State(s State) {
 	f.states = append(f.states, s)
 }
 
-func (f *testFront) ExitCounts() (int, int, bool) { return f.FollowUps(), 0, false }
-func (f *testFront) ExitLostReply() string        { return "" }
-func (f *testFront) ExitStep(string)              {}
+func (f *testFront) ExitCounts() (int, bool) { return f.FollowUps(), false }
+func (f *testFront) ExitStep(string)         {}
 
 func (f *testFront) BeforeRead(waiting bool) bool {
 	f.mu.Lock()
