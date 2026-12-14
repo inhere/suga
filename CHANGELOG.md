@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+## [0.67.0] - 2026-12-14
+
+本版：chat、ACP、run 共用宿主核心 `internal/host`；ACP 会话登记、持锁、可被 `suga send` 投递与插话，并向客户端发出工具结果文本、消息 ID 与思考增量。终端 chat 行为不变。
+
 宿主核心抽取（suga-5ih1，计划 `docs/plans/2026-12-12-session-host-core-plan.md`）：chat、ACP、run 共用宿主核心 `internal/host`；终端 chat 行为不变，ACP 会话获得登记、投递与持锁。
 
 ### 变更（ACP，用法见 `docs/usage/gofer-personal-agent.md` 的“ACP 会话的登记、投递与持锁”）
@@ -1710,7 +1714,8 @@ OpenAI Responses API provider 与网关适配层、`suag trace --web` 时间线�
 
 - 首个标记版本（旧控制面，代码保留在此 tag）。
 
-[未发布]: https://github.com/inhere/suga/compare/v0.66.1...HEAD
+[未发布]: https://github.com/inhere/suga/compare/v0.67.0...HEAD
+[0.67.0]: https://github.com/inhere/suga/compare/v0.66.1...v0.67.0
 [0.66.1]: https://github.com/inhere/suga/compare/v0.66.0...v0.66.1
 [0.66.0]: https://github.com/inhere/suga/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/inhere/suga/compare/v0.64.0...v0.65.0
