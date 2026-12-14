@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"path/filepath"
 	"strings"
@@ -310,12 +309,6 @@ func (m *testModel) Generate(ctx context.Context, req *api.GenerateRequest) (*ap
 	return step(ctx, req)
 }
 
-func (m *testModel) requests() int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return len(m.reqs)
-}
-
 // count is how many messages of request i contain text.
 func (m *testModel) count(i int, text string) int {
 	m.mu.Lock()
@@ -468,7 +461,7 @@ func runLoop(t *testing.T, sess *Session, fe *testFront) error {
 	case err := <-done:
 		return err
 	case <-testCtx(t).Done():
-		t.Fatal(fmt.Sprintf("Run did not end; front end waits %v", fe.waits))
+		t.Fatalf("Run did not end; front end waits %v", fe.waits)
 		return nil
 	}
 }
