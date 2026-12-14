@@ -1,21 +1,19 @@
-package chat
+package host
 
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
 	sugahooks "github.com/inhere/suga/internal/hooks"
-	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/pkg/agentcore"
 	agentcoreapi "github.com/inhere/suga/pkg/agentcore/api"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 )
 
-// toolGate is chat's PreToolUse hook as a tools.CallRewriter: the approval layer
+// toolGate is the session's PreToolUse hook as a tools.CallRewriter: the approval layer
 // runs it before its own decision, so a call a hook rewrote is approved (or
 // refused) on the rewritten arguments, never on the ones it replaced.
 //
@@ -26,7 +24,7 @@ import (
 // the new ones.
 type toolGate struct {
 	gate     sugahooks.ToolGate
-	recorder host.EventRecorder
+	recorder EventRecorder
 	// cwd is the directory the hook command runs for (Event.CWD).
 	cwd string
 	// translator renders the model-facing refusal (i18n phase 1b); nil is the
@@ -34,8 +32,8 @@ type toolGate struct {
 	translator i18n.Translator
 }
 
-func newToolGate(gate sugahooks.ToolGate, recorder host.EventRecorder, translator i18n.Translator) *toolGate {
-	cwd, _ := os.Getwd()
+// newToolGate builds the gate; cwd is the session directory the hook command runs for.
+func newToolGate(gate sugahooks.ToolGate, recorder EventRecorder, cwd string, translator i18n.Translator) *toolGate {
 	return &toolGate{gate: gate, recorder: recorder, cwd: cwd, translator: translator}
 }
 
@@ -62,7 +60,7 @@ func (g *toolGate) Rewrite(ctx context.Context, call agentcore.ToolCall, _ agent
 		extra["entry"] = response.Runs[0].Entry
 		extra["program"] = response.Runs[0].Program
 	}
-	host.RecordHookRun(g.recorder, event, sugahooks.Result{Response: response, Err: err}, time.Since(start), extra)
+	RecordHookRun(g.recorder, event, sugahooks.Result{Response: response, Err: err}, time.Since(start), extra)
 	if err != nil {
 		return call, tools.Denied(fmt.Sprintf(trOf(g.translator).T(modelHookPreToolError), call.Name, err))
 	}
@@ -91,4 +89,22 @@ func denyDecision(decision string) bool {
 		return true
 	}
 	return false
+}
+
+// Catalog keys of the model-facing refusals of the PreToolUse hook
+// (catalog/*/model.ini, i18n phase 1b). The denial is a tool error the model
+// reads, so it follows the same language as the rest of the request.
+const (
+	modelHookPreToolError  = "model.hook.pretool_error"
+	modelHookPreToolDenied = "model.hook.pretool_denied"
+	modelHookDeniedDefault = "model.hook.pretool_denied_default"
+)
+
+// trOf returns t, or the Chinese fallback catalog when no translator was
+// injected (tests and callers built before the language setting existed).
+func trOf(t i18n.Translator) i18n.Translator {
+	if t == nil {
+		return i18n.Fallback()
+	}
+	return t
 }

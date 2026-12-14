@@ -44,6 +44,8 @@ type Session struct {
 	// the session's (the idle scheduler's); nil without a hold.
 	holdCtx      func(context.Context) context.Context
 	releaseClaim func()
+	// askerBound is true once Open bound the session's asker to opts.Asker.
+	askerBound bool
 
 	// mu guards closing and started: a takeover arrives on a socket goroutine
 	// while the session's own goroutine may be closing it.
@@ -283,6 +285,13 @@ func Open(ctx context.Context, o OpenOptions) (*Session, error) {
 		s.holdCtx = func(c context.Context) context.Context { return personal.WithHold(c, token) }
 	}
 	s.hooks = RecordHooks(o.Hooks, o.Runner)
+	// The PreToolUse hook gates tool calls through the approval layer, which runs it
+	// before its own decision (see hooks_gate.go). The gate comes from the client
+	// itself: the recording wrapper above only forwards Client, so GateOf on it would
+	// find no gate (the gate records its own trace events, with the runner).
+	if gate := sugahooks.GateOf(o.Hooks); gate != nil && o.SetCallRewriter != nil {
+		o.SetCallRewriter(newToolGate(gate, o.Runner, s.cwd, o.Translator))
+	}
 	s.wireTasks()
 	s.idle = NewIdle(o.Runner, s.id, o.Idle.After, o.Idle.MinRatio, s.frontend, o.Idle.ScheduleOptions, o.Idle.Observer)
 	s.idle.SetContext(s.holdCtx)
@@ -307,6 +316,7 @@ func Open(ctx context.Context, o OpenOptions) (*Session, error) {
 		}
 	}
 	s.releaseClaim() // registered: a later opener sees this process's record
+	s.bindAsker()
 	ok = true
 	return s, nil
 }
