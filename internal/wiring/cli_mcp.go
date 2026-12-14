@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	gkconfig "github.com/gookit/config/v2"
-	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 	approvalrules "github.com/inhere/suga/pkg/agentcore/tools/rules"
@@ -57,8 +56,8 @@ type cliMCPGate struct {
 // newCLIMCPGate builds the CLI dispatch approver. It loads the user/project
 // rules here because OpenCLI calls this gate before assembling the registry;
 // ACP uses Open directly and therefore never enters this legacy path.
-func newCLIMCPGate(readOnly bool, approval tools.ApprovalMode) (*cliMCPGate, error) {
-	policy, err := compileCLIApprovalPolicy(appconfig.ResolveWorkspacePath(), approvalrules.ModeRun, false, readOnly, approval)
+func newCLIMCPGate(workspace string, readOnly bool, approval tools.ApprovalMode) (*cliMCPGate, error) {
+	policy, err := compileCLIApprovalPolicy(workspace, approvalrules.ModeRun, false, readOnly, approval)
 	if err != nil {
 		return nil, err
 	}

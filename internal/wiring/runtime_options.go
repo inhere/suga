@@ -257,13 +257,22 @@ func OpenCLI(ctx context.Context, opts Options) (*Runtime, error) {
 		}
 		opts.Translator, opts.language = translator, language
 	}
-	workspace, err := filepath.Abs(appconfig.ResolveWorkspacePath())
+	// A caller-supplied Workspace/RuleCWD (a session directory) wins; empty keeps
+	// the process-level resolution. This one final value feeds the approval
+	// rules, the chat approver and the options handed to Open.
+	workspaceSrc := opts.Workspace
+	if workspaceSrc == "" {
+		workspaceSrc = appconfig.ResolveWorkspacePath()
+	}
+	workspace, err := filepath.Abs(workspaceSrc)
 	if err != nil {
 		return nil, fmt.Errorf("resolve workspace: %w", err)
 	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		return nil, err
+	cwd := opts.RuleCWD
+	if cwd == "" {
+		if cwd, err = os.Getwd(); err != nil {
+			return nil, err
+		}
 	}
 	servers, err := appconfig.ReadClaudeMCPConfigs(opts.MCPConfigs)
 	if err != nil {
@@ -272,7 +281,7 @@ func OpenCLI(ctx context.Context, opts Options) (*Runtime, error) {
 	opts.CLIMode = true
 	// The run approver is the compiled policy; it has no terminal, so ask
 	// decisions fail closed as tool denials while the turn can continue.
-	gate, err := newCLIMCPGate(opts.ReadOnly, opts.ApprovalMode)
+	gate, err := newCLIMCPGate(workspace, opts.ReadOnly, opts.ApprovalMode)
 	if err != nil {
 		return nil, err
 	}

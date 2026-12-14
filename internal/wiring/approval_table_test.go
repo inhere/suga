@@ -9,6 +9,7 @@ import (
 
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
+	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/skills"
@@ -138,9 +139,9 @@ func TestApprovalTable(t *testing.T) {
 	t.Cleanup(gkconfig.Reset)
 	assert.NoErr(t, gkconfig.Set("tools.auto_allow", []string{"srv/srv_*"}))
 	assert.NoErr(t, gkconfig.Set("tools.read_only_allow", []string{"srv/srv_*"}))
-	runGate, err := newCLIMCPGate(false, tools.ApprovalModeDefault)
+	runGate, err := newCLIMCPGate(appconfig.ResolveWorkspacePath(), false, tools.ApprovalModeDefault)
 	assert.Require(t, assert.NoErr(t, err))
-	readOnlyGate, err := newCLIMCPGate(true, tools.ApprovalModeDefault)
+	readOnlyGate, err := newCLIMCPGate(appconfig.ResolveWorkspacePath(), true, tools.ApprovalModeDefault)
 	assert.Require(t, assert.NoErr(t, err))
 	// This table covers the old approval matrix; the scoped persistence path has
 	// dedicated coverage and is intentionally disabled for the matrix answers.

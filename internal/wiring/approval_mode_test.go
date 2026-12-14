@@ -10,8 +10,8 @@ import (
 
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
-
 	appconfig "github.com/inhere/suga/internal/config"
+
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/api"
 	"github.com/inhere/suga/pkg/agentcore/memory"
@@ -155,10 +155,10 @@ func TestTrustPolicyApprover(t *testing.T) {
 		assert.ErrIs(t, newPolicyApprover(plain).Decide(context.Background(), call, mcp), tools.ErrDenied)
 	})
 	t.Run("the dispatch gate follows the tier", func(t *testing.T) {
-		gate, err := newCLIMCPGate(false, tools.ApprovalModeTrust)
+		gate, err := newCLIMCPGate(appconfig.ResolveWorkspacePath(), false, tools.ApprovalModeTrust)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.NoErr(t, gate.Decide(context.Background(), agentcore.ToolCall{Name: "query"}, newServerStubTool("srv", "query")))
-		readOnlyGate, err := newCLIMCPGate(true, tools.ApprovalModeTrust)
+		readOnlyGate, err := newCLIMCPGate(appconfig.ResolveWorkspacePath(), true, tools.ApprovalModeTrust)
 		assert.Require(t, assert.NoErr(t, err))
 		assert.ErrIs(t, readOnlyGate.Decide(context.Background(), agentcore.ToolCall{Name: "query"}, newServerStubTool("srv", "query")), tools.ErrDenied)
 	})
