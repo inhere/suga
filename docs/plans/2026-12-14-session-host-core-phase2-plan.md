@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 宿主核心二期 实施计划
 
-> 状态：Approved 0.3（用户 2026-12-14：“批准实施计划 0.3”；批准不含执行授权与外部动作）
+> 状态：Approved 0.3（用户 2026-12-14：“批准实施计划 0.3”）/ COMPLETE（v0.68.0）
 >
 > 关联 issue：suga-g7rp；设计 [宿主核心二期设计](../design/2026-12-14-session-host-core-phase2-design.md)（Approved 0.3）
 
@@ -341,6 +341,16 @@ func WithDir(dir string) Option // hook 子进程的 cmd.Dir；不设 = 现状
 - T07（`e4cd8777`，合并 `6418a047`）：chat 只经 `Session.Run` 驱动（新增 `chat/loop_front.go`）；`chat_turn.go` 519→282 行、`chat_loop.go` 295→165 行；删 `chat_delivery.go` 与 chat 侧 held/结算/hooks/Stop/lostReply/计数；`ExitHooks` 换新形状，`close.go` 去掉中间态分支；`host.AppendContext` 导出供 chat 拼 `!!`；`OpenOptions.ApprovalMode` 由 chat 传入。容器全量 ptye2e 4 批共 108 PASS；Windows autocrlf clone 全量 ptye2e 109 PASS（1007s，job-20261214-170757-96e50b0b）；合并前 Windows host/chat/acpserver/cli/wiring 全包通过。基线断言未改。反向验证 3 项成立（去掉宿主 `SetBusy` 只有 `TestChatResumeLive` 失败）。单测断言改动：`errExitChat` 三处改为断言 Run 返回 nil 且会话关闭；`TestGoChainStopCodes` 投递子用例因真实循环会接着处理投递改为 `>=2` 并断言第三次请求为投递。用户可见变化（D10）：投递/任务/Stop 回复开启的回合 `turn_input` 来源由 followup 改为 send/task/stop_hook，T09 写 CHANGELOG。
 - T08（`acb35db3`，合并 `93e03e4e`）：新增 `internal/cli/session_dir_test.go`（603 行），未改实现。同进程两个会话（目录 A、B，进程目录 C，配置 workspace W）：shell 目录、A 的 deny 只作用于 A、A 写 C 触发一次 `outside_dir` 提问、项目规则来源、hook 子进程与事件 cwd、登记 Cwd/Slot、A 的项目 agent 只在 A 的枚举中；`Dir` 为空时与现状一致。容器与 Windows 均通过。反向验证 4 项成立。替代观测：派发项目 agent 改为断言 agent 工具 schema 的 enum。
 - T09：CHANGELOG“[未发布]”已写（`4924046c`）；本计划改动的 Go 文件无超过 1000 行；suga-verify `wf-2612141735-5e9751`（commit `4924046c`）staticcheck 报 `host/testfront_test.go` 两处（未用方法、S1038），`32be230a` 修复（Corrective）；重跑 `wf-2612141806-7635db`（commit `32be230a`）6 步全部 done：linux-race、fmt-vet-staticcheck、linux-ci-sim、windows、staticcheck、smoke-chat。T07 之后只有测试文件改动，两平台全量 ptye2e 以 T07 与 suga-verify 的 smoke-chat/windows 为准。反向验证汇总（各任务已做，去掉即失败、恢复后通过）：`SetBusy`（T07，`TestChatResumeLive`）；行到达打断 Stop 等待（T05，`TestInboxLineInterruptsStopWait`）；push 标志（T06 `TestRunTurnPush`、T07 `TestChatHostChar2PushKeepsHeld`）；PreToolUse 装配（T04，`TestChatPretool/deny`）；`CanAsk` 条件（T04，`TestHostAsker`）；ID 生成（T04，并发 ID 用例）；提前返回结算（T06，`TestRunTurnEarlyReturn`）；`OpenCLI` 不覆盖工作区（T02、T08）；审批规则按工作区（T02、T08）；目录外边界取工作区（T02、T08）；`CanAsk` 每次调用取值（T04）；Exited 时忽略 push（T06）；取消回合后仍取 follow_up（T06，监督复核）；退出告警计宿主丢弃插话（T07，`TestChatHostCharSecondCtrlC`）；hook 目录（T02、T08）。
+- T10（用户 2026-12-14 授权“批准”）：主机 fetch 远端无新提交；`c299ee55` docs: release v0.68.0，附注 tag `v0.68.0`，`git push --atomic origin main v0.68.0`（远端 main `c299ee55`）；CI Unit-Tests、Tag-release success（CI_OK）；按 tag 临时 worktree `make install`（主机 `suga 0.68.0 (c299ee55)`）、`make build-all`、上传内网（latest.yaml 0.68.0）、worktree 已删；gofer 配置重载在主机 job 内返回 403，改由容器调用成功（rev 2）。suga-acp 冒烟：带 gofer 注入规则时模型调用 `shell_exec` 触发审批，无人审批 600s 超时并按 `job_ended` 取消（job-20261214-212051-de8c0bd8）；`--no-rules` 重跑回复 READY（job-20261214-213122-fa34a00a）。
+
+### 完成总结
+
+- 主旨：会话循环与回合驱动下沉为 `host.Session.Run`，PreToolUse 门与审批提问进宿主，`Question.ID`/`State` 补齐，会话按自己的目录组装；终端 chat 行为不变。
+- 最终状态：`COMPLETE`；v0.68.0 已发布、安装、上传。
+- 自主决策：T01 去掉 Ctrl-U 步骤（suga-9lzw）；T06 步骤 1 按 chat 原顺序；T04 `CanAsk` 反向验证由宿主单测守住；T09 修 staticcheck；重载改由容器调用。
+- 提交：30 个（`8e039adc..c299ee55`，含合并与文档）。
+- 耗时：首末提交 2026-12-13 20:35 → 2026-12-14 04:27（UTC-8）。
+- 剩余：web 设计按二期修订为 0.8（suga-lrqy）；未配 `TaskWake` 的会话任务结束不即时发 State（web 修订时评估）。
 
 ## 回滚与恢复
 
