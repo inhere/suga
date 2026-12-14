@@ -2,6 +2,8 @@
 # suga web 设计
 
 > 状态：Draft 0.7 / 待评审与人工计划批准
+>
+> 关联 issue：suga-lrqy（web）、suga-p5rx（会话浏览）；前置：suga-g7rp（宿主核心二期）
 
 ## 修订记录
 
