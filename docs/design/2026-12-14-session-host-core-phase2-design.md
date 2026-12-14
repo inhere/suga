@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # 宿主核心二期设计
 
-> 状态：Draft 0.3 / 待人工计划批准
+> 状态：Approved 0.3（用户 2026-12-14 经 gofer web：“批准，进入计划”）
 >
 > 关联 issue：suga-g7rp；一期 suga-5ih1（v0.67.0）；后续使用方 suga-lrqy（web）
 
@@ -338,8 +338,8 @@ type TurnReport struct {
 
 ## 待确认事项
 
-- Q1（推荐已写入，待用户确认）：ACP 保持一期接法（D7）；`suga run` 只换组装入口。
-- Q2（推荐已写入，待用户确认）：二期完成后单独发一个版本（推荐 v0.68.0）。它移动了 PreToolUse 与审批提问的路径，先在 gofer 与日常 chat 上真实使用一段时间，再做 web。
+- Q1（已确认，用户 2026-12-14 随设计批准）：ACP 保持一期接法（D7）；`suga run` 只换组装入口。
+- Q2（已确认，用户 2026-12-14 随设计批准）：二期完成后单独发一个版本（推荐 v0.68.0）。它移动了 PreToolUse 与审批提问的路径，先在 gofer 与日常 chat 上真实使用一段时间，再做 web。
 
 ## 结论与人工计划 Gate
 
