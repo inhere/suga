@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # 宿主核心二期 实施计划
 
-> 状态：Draft 0.3 / 待人工计划批准
+> 状态：Approved 0.3（用户 2026-12-14：“批准实施计划 0.3”；批准不含执行授权与外部动作）
 >
 > 关联 issue：suga-g7rp；设计 [宿主核心二期设计](../design/2026-12-14-session-host-core-phase2-design.md)（Approved 0.3）
 
@@ -322,7 +322,7 @@ func WithDir(dir string) Option // hook 子进程的 cmd.Dir；不设 = 现状
 
 ## 进度
 
-- gofer plan：批准后建一个 plan（`--project my-tools-dev`），T01–T10 各一个 todo（`--cwd inhere-tools/suga`，`--after prev`），派出的 job 都带 `--plan`。
+- gofer plan：`plan-2612141147-6d10ee`（已建）；批准后建一个 plan（`--project my-tools-dev`），T01–T10 各一个 todo（`--cwd inhere-tools/suga`，`--after prev`），派出的 job 都带 `--plan`。
 - 本节在实施中追加：每个任务的合并提交、验证命令与结果、反向验证记录、基线映射表（T01）、implementation discovery 分类记录；任务状态同步到 todo。
 
 ## 回滚与恢复
