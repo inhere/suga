@@ -68,12 +68,10 @@ func TestChatApprovalOutcomes(t *testing.T) {
 	}
 
 	t.Run("cancelled question ends only the turn", func(t *testing.T) {
-		bound := tools.NewBindableAsker()
-		// stdin is not a terminal, so Run leaves this test binding in place.
-		bound.Bind(askerFunc(func(context.Context, tools.Question) (string, error) { return "", tools.ErrAskCancelled }))
-		runner, repo, shell := newApprovalChatRunner(t, bound, shellCall("c1"), mock.Final("second turn answer"))
+		asker := askerFunc(func(context.Context, tools.Question) (string, error) { return "", tools.ErrAskCancelled })
+		runner, repo, shell := newApprovalChatRunner(t, asker, shellCall("c1"), mock.Final("second turn answer"))
 		var stdout, stderr bytes.Buffer
-		err := Run(context.Background(), runner, Options{Asker: bound},
+		err := Run(context.Background(), runner, Options{},
 			strings.NewReader("run it\nnext\n:quit\n"), &stdout, &stderr, nil)
 		assert.NoErr(t, err)
 		assert.StrContains(t, stdout.String(), "已取消")

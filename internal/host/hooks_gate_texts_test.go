@@ -1,4 +1,4 @@
-package chat
+package host
 
 import (
 	"context"
@@ -23,7 +23,7 @@ func TestToolGateModelTexts(t *testing.T) {
 		registry := tools.NewRegistry()
 		registry.Register(&gateTestTool{})
 		approval := tools.NewApproval(registry, tools.ApproverFunc(func(context.Context, agentcore.ToolCall, agentcore.Tool) error { return nil }))
-		approval.SetRewriter(newToolGate(gate, &gateTestRecorder{}, tr))
+		approval.SetRewriter(newToolGate(gate, &gateTestRecorder{}, "", tr))
 		_, err := approval.ExecuteTool(context.Background(), call)
 		assert.Require(t, assert.Err(t, err))
 		return err

@@ -6,10 +6,12 @@ import (
 	"time"
 
 	sugahooks "github.com/inhere/suga/internal/hooks"
+	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/internal/personal"
 	personalprocess "github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/pkg/agentcore/schedule"
 	"github.com/inhere/suga/pkg/agentcore/tasks"
+	"github.com/inhere/suga/pkg/agentcore/tools"
 )
 
 // OpenMode says how Open finds the session it hosts.
@@ -102,6 +104,21 @@ type OpenOptions struct {
 	// Frontend receives every notice; it may also implement ExitHooks and
 	// DeliveryHooks.
 	Frontend Frontend
+	// Asker is the runtime's approval asker; Open binds the session's own asker
+	// to it (questions go to Frontend.Ask with an ID, see askBinding) and Close
+	// unbinds it. nil binds nothing (ACP, run).
+	Asker *tools.BindableAsker
+	// CanAsk says, on every question, whether a person can answer it now; nil is
+	// false, so the question is refused with tools.ErrCannotAsk and the front
+	// end is not called.
+	CanAsk func() bool
+	// SetCallRewriter installs the pre-decision rewriter of the runtime's approval
+	// layer: Open hands it the PreToolUse gate when Hooks carries one. nil
+	// installs no gate.
+	SetCallRewriter func(tools.CallRewriter)
+	// Translator words the PreToolUse refusals the model reads; nil is the
+	// Chinese compatibility text.
+	Translator i18n.Translator
 }
 
 // ExitHooks is what a Frontend implements to take part in Session.Close: it

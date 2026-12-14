@@ -23,7 +23,8 @@ type termFrontend struct {
 	w io.Writer
 	// input is the input source writer; nil when the caller has none.
 	input io.Writer
-	// asker answers Ask; nil answers tools.ErrCannotAsk.
+	// asker answers Ask; nil answers tools.ErrCannotAsk. Set by bind, read by
+	// tool goroutines (guarded by mu).
 	asker tools.Asker
 
 	// exitCounts, exitLost and exitStep are the parts of the exit sequence only
@@ -47,11 +48,26 @@ var (
 )
 
 // bind gives a front end that was built before the screen existed (the host
-// opens the session first) the renderer and the input source its notices need.
-func (f *termFrontend) bind(render *Renderer, input io.Writer) {
+// opens the session first) the renderer and the input source its notices need,
+// and the asker that answers approval questions (nil without a terminal: nobody
+// can answer then).
+func (f *termFrontend) bind(render *Renderer, input io.Writer, asker tools.Asker) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.render, f.input = render, input
+	f.render, f.input, f.asker = render, input, asker
+}
+
+// canAsk is the host's CanAsk: a question can reach a person only while the bound
+// asker says so (a terminal whose input is not closed). Before bind it is false.
+func (f *termFrontend) canAsk() bool {
+	f.mu.Lock()
+	asker := f.asker
+	f.mu.Unlock()
+	if asker == nil {
+		return false
+	}
+	probe, ok := asker.(tools.AskProbe)
+	return !ok || probe.CanAsk()
 }
 
 // bindState gives the front end the state of the running chat: what a delivery
@@ -145,10 +161,13 @@ func (f *termFrontend) Notice(n host.Notice) {
 
 // Ask forwards to the bound asker; without one nobody can answer.
 func (f *termFrontend) Ask(ctx context.Context, q tools.Question) (string, error) {
-	if f.asker == nil {
+	f.mu.Lock()
+	asker := f.asker
+	f.mu.Unlock()
+	if asker == nil {
 		return "", tools.ErrCannotAsk
 	}
-	return f.asker.Ask(ctx, q)
+	return asker.Ask(ctx, q)
 }
 
 // State keeps the latest snapshot; chat does not read it before T17.

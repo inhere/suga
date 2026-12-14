@@ -27,7 +27,7 @@ func ExitWarning(what string, n int) Notice {
 //  1. the exit warnings (discarded queue, held session messages, follow-ups,
 //     inserted messages, "!!" results, a hook reply never delivered) and the
 //     SessionEnd hook, only for a session that was started;
-//  2. the front end unbinds its asker;
+//  2. the host unbinds the asker it bound (the front end is told the step too);
 //  3. the idle consolidation stops;
 //  4. the front end restores the terminal title and closes its input;
 //  5. the claim lock is released (idempotent) and the registry slot and the
@@ -83,6 +83,9 @@ func (s *Session) closeNow(reason string) {
 			s.hooks.Call(context.Background(), s.BaseEvent("SessionEnd"))
 		}
 	}
+	// The host gave the runtime's asker its binding, so the host takes it back; the
+	// front end still sees the step (it has nothing of its own to undo here).
+	s.unbindAsker()
 	exitStep(exit, StepUnbindAsker)
 	s.idle.Close()
 	exitStep(exit, StepRestoreTitle)

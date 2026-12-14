@@ -16,6 +16,7 @@ var forbidden = []string{
 	"internal/chat",
 	"internal/acpserver",
 	"internal/cli",
+	"internal/web",
 	"internal/wiring",
 	"pkg/chatui/lineedit",
 	"pkg/chatui/lineedit/pump",

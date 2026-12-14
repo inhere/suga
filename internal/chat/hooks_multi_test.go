@@ -12,8 +12,6 @@ import (
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
 	sugahooks "github.com/inhere/suga/internal/hooks"
-	"github.com/inhere/suga/pkg/agentcore"
-	agentcoreapi "github.com/inhere/suga/pkg/agentcore/api"
 )
 
 // multiHookEvent is the part of the event JSON the fake hook command reads.
@@ -221,27 +219,4 @@ func waitMultiHookLine(t *testing.T, path, line string) {
 		}
 	}
 	t.Fatalf("the hook log never got %q, it holds %v", line, multiHookLogLines(t, path))
-}
-
-// TestMultiHookGateTrace: a PreToolUse entry that fails is recorded under its
-// entry number by the tool gate (HF14).
-func TestMultiHookGateTrace(t *testing.T) {
-	t.Run("a failing PreToolUse entry names entry 0 and stays an error", func(t *testing.T) {
-		client, _ := newMultiHookClient(t, func() {
-			assert.Require(t, assert.NoErr(t, gkconfig.Set("hooks.pre_tool_use.tools", []string{"shell_*"})))
-		}, &multiHookSpec{label: "c0", mode: "fail"})
-		sink := &eventSink{}
-		gate := newToolGate(sugahooks.GateOf(client), sink, nil)
-
-		ctx := agentcoreapi.WithSessionID(testCtx(t), "s1")
-		_, err := gate.Rewrite(ctx, agentcore.ToolCall{Name: "shell_exec", Arguments: map[string]any{"command": "ls"}}, nil)
-		assert.Err(t, err)
-
-		events := sink.all()
-		assert.Require(t, assert.Len(t, events, 1))
-		assert.Eq(t, "PreToolUse", events[0].Name)
-		assert.Eq(t, "error", events[0].Status)
-		assert.Eq(t, 0, events[0].Attrs["entry"])
-		assert.Eq(t, filepath.Base(os.Args[0]), events[0].Attrs["program"])
-	})
 }

@@ -51,9 +51,10 @@ type Options struct {
 	Takeover bool
 	// FromID starts a NEW session that inherits state from this session.
 	FromID string
-	// Asker is where the chat approver asks before running a tool. Run binds
-	// the terminal input to it only when stdin is a terminal; left unbound,
-	// every tool that needs a confirmation is refused. May be nil.
+	// Asker is where the chat approver asks before running a tool. The host binds
+	// its own asker to it, which asks at the terminal only when stdin is a terminal
+	// and the input is still open; otherwise every tool that needs a confirmation
+	// is refused. May be nil.
 	Asker *tools.BindableAsker
 	// WriteTools tells the banner whether file_write/shell_exec are available.
 	WriteTools bool
@@ -226,13 +227,6 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 	if err != nil {
 		return err
 	}
-	// The PreToolUse hook gates tool calls through the approval layer, which runs
-	// it before its own decision (see hooks_gate.go). Take the gate from the
-	// client itself: the recording wrapper below only forwards Client, so
-	// GateOf on it would find no gate (the gate records its own trace events).
-	if gate := sugahooks.GateOf(hooks); gate != nil && opts.SetCallRewriter != nil {
-		opts.SetCallRewriter(newToolGate(gate, runner, opts.Translator))
-	}
 	// The terminal front end of the host session: it is built before the screen so
 	// that the notices of Open reach stderr, and bound to the renderer and the input
 	// once they exist.
@@ -295,6 +289,10 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 		},
 		Idle:     host.IdleOptions{After: opts.IdleAfter, MinRatio: opts.IdleMinRatio, ScheduleOptions: opts.scheduleOptions, Observer: opts.scheduleObserver},
 		Frontend: front,
+		// The host gates tool calls with the PreToolUse hook and routes approval
+		// questions to front.Ask, as long as front.canAsk says a person can answer.
+		Asker: opts.Asker, CanAsk: front.canAsk,
+		SetCallRewriter: opts.SetCallRewriter, Translator: opts.Translator,
 	})
 	if err != nil {
 		return claimRefusalOf(err, opts.Translator)
@@ -432,21 +430,18 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 	title := newTerminalTitle(opts.terminalTitleWriter(inputSource), stdout, opts.terminalTitleEnabled(color))
 	// The host owns the background idle consolidation; the notices it shows go
 	// through the front end, which now has a screen.
-	front.bind(render, inputSource)
-	askerBound := false
-	if opts.Asker != nil && inputSource.terminal != nil {
-		opts.Asker.Bind(chatAsker{source: inputSource, render: render, notifier: newChatNotifier(opts.Notify, opts.NotifyAfter, stdout, inputSource.terminal != nil)})
-		askerBound = true
+	// With a terminal the approval questions are answered at it (chatAsker); the
+	// host calls front.Ask for them once front.canAsk says a person can answer.
+	var asker tools.Asker
+	if inputSource.terminal != nil {
+		asker = chatAsker{source: inputSource, render: render, notifier: newChatNotifier(opts.Notify, opts.NotifyAfter, stdout, inputSource.terminal != nil)}
 	}
+	front.bind(render, inputSource, asker)
 	// The steps of the exit sequence only chat can do (host.Session.Close runs them
-	// at their place in the order): give the asker back, restore the terminal title
-	// and close the input source.
+	// at their place in the order): restore the terminal title and close the input
+	// source. The host gives the asker back itself.
 	front.exitStep = func(step string) {
 		switch step {
-		case host.StepUnbindAsker:
-			if askerBound {
-				opts.Asker.Bind(nil)
-			}
 		case host.StepRestoreTitle:
 			title.Restore()
 		case host.StepCloseInput:

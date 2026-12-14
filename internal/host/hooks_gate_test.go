@@ -1,11 +1,14 @@
-package chat
+package host
 
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
 	sugahooks "github.com/inhere/suga/internal/hooks"
 	"github.com/inhere/suga/internal/personal"
@@ -69,7 +72,7 @@ func TestToolGate(t *testing.T) {
 			return decide(c)
 		}))
 		recorder := &gateTestRecorder{}
-		approval.SetRewriter(newToolGate(gate, recorder, nil))
+		approval.SetRewriter(newToolGate(gate, recorder, "", nil))
 		return approval, tool, recorder
 	}
 	ctx := agentcoreapi.WithSessionID(context.Background(), "sess-1")
@@ -159,4 +162,33 @@ func TestToolGate(t *testing.T) {
 		assert.Eq(t, 0, len(gate.events))
 		assert.Eq(t, 0, len(recorder.events))
 	})
+}
+
+// TestMultiHookGateTrace: a PreToolUse entry that fails is recorded under its
+// entry number by the tool gate (HF14).
+func TestMultiHookGateTrace(t *testing.T) {
+	t.Run("a failing PreToolUse entry names entry 0 and stays an error", func(t *testing.T) {
+		client, _ := newMultiHookClient(t, func() {
+			assert.Require(t, assert.NoErr(t, gkconfig.Set("hooks.pre_tool_use.tools", []string{"shell_*"})))
+		}, &multiHookSpec{label: "c0", mode: "fail"})
+		sink := &eventSink{}
+		gate := newToolGate(sugahooks.GateOf(client), sink, "", nil)
+
+		ctx := agentcoreapi.WithSessionID(testCtx(t), "s1")
+		_, err := gate.Rewrite(ctx, agentcore.ToolCall{Name: "shell_exec", Arguments: map[string]any{"command": "ls"}}, nil)
+		assert.Err(t, err)
+
+		events := sink.all()
+		assert.Require(t, assert.Len(t, events, 1))
+		assert.Eq(t, "PreToolUse", events[0].Name)
+		assert.Eq(t, "error", events[0].Status)
+		assert.Eq(t, 0, events[0].Attrs["entry"])
+		assert.Eq(t, filepath.Base(os.Args[0]), events[0].Attrs["program"])
+	})
+}
+
+// gateHooks is a hook client that is also a tool gate (what GateOf looks for).
+type gateHooks struct {
+	*callHooks
+	*gateTestClient
 }
