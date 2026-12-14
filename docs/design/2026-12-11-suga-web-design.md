@@ -15,8 +15,8 @@
 | 0.4 | 2026-12-11 | Claude | 按用户意见修订（未另行评审，Gate 披露）：<br>- 构建产物不进 git，照 gofer 忽略 `internal/webui/dist`、只放占位页，`make build`/`install` 与 release 先构建前端（更正：0.1 把“产物提交进仓库”记成用户决定，实为我的推荐项里的一条）；<br>- 只在进入具体会话时轮询，会话列表不轮询；<br>- 手机布局进 P1；<br>- Q1 全部项目、Q2 IBM Plex、Q3 其余后置；<br>- 加原型 [2026-12-11-suga-web-prototype.html](2026-12-11-suga-web-prototype.html) |
 | 0.5 | 2026-12-11 | Claude | 按用户意见（“可以”，同意改流式）修订，未另行评审：会话详情的实时更新由轮询改为服务端推送的流（`GET /api/sessions/{id}/stream`，SSE 文本格式、fetch 读取）；服务端按会话检查新增并推送增量，断线按游标续传；P2 在同一条流上加逐字输出与待答项事件 |
 | 0.6 | 2026-12-12 | Claude | 按用户意见（“不分 2 期了，第一期就把 chat 加上”“工具、模型调用错误重点标注或单列”）修订：<br>- 不再分期，一期交付网页对话：`suga web` 进程自己跑回合（原 P3 路线 C），新建、续接会话，逐字显示思考与正文，网页回答审批与记忆确认，停止回合（原 P2 的界面）；0.5 列的“提问”待答项经核实不存在，删除；<br>- 原 P2 的“chat 进程内起 HTTP”（路线 B）取消：终端已开着的会话，网页仍只投递消息，另可“接到网页”（经 v0.66.0 的 takeover 请求让终端 chat 退出）；<br>- 网页跑的会话照 chat 登记进程记录、起会话 socket，`suga send`、gofer 投递与终端 `--resume` 的唯一性检查照常生效；<br>- 新增“问题”视图与错误标注：工具失败、模型调用失败与重试、拒绝、中断单列，会话列表与时间线、分析视图重点标出；<br>- 一个 `suga web` 进程跑多个网页会话：登记文件放宽为 `<pid>.<n>.json`、共用 socket 按 `session_id` 分发（D10）；`claimSession` 下沉到 `internal/personal` 供两种宿主共用；<br>- 待答项回答沿用 chat 的 `tools.Asker` 回答行语义（D11）；<br>- 暴露度仍为 Full，范围扩大后重新评审 |
-| 0.7 | 2026-12-14 | Claude | 宿主核心（suga v0.67.0，`docs/plans/2026-12-12-session-host-core-plan.md`）完成后按用户“基于 host 重写”修订；界面不变，后端改为 web 前端接 `internal/host`：<br>- 网页会话经 `host.Open`（Kind `web`、登记槽、持锁、唯一性检查、hooks、空闲整理、任务唤醒），`internal/webhost` 取消，web 前端实现 `host.Frontend`（R6S-2、R6G-5）；<br>- 待答项直接用 `tools.Question` 的 Kind、Options、Args、CallID，删除“拒绝并说明”（R6S-1、R6G-2、R6G-3）；<br>- 进程登记沿用宿主核心的多槽方案，D10 改写（R6S-3、R6S-4、R6S-5、R6G-7）；<br>- 新增 D13：chat 回合驱动里的非界面部分（hooks、held 消息、标题、Stop 判定、结算、空闲计时）下沉为 `host.Session.RunTurn`，chat 与 web 共用；<br>- 会话运行时由 `internal/cli` 用 `wiring.OpenCLI` 组装、经 `web.Deps` 注入（R6S-6、R6G-1）；<br>- 宿主取值按登记 Kind 判断，`batch` 改为“打开时发现会话锁被占”（R6S-12）；新装环境首个会话（R6S-14）；空闲释放不在后台任务运行时进行（R6S-13）；<br>- 会话列表取消 5s 轮询，琥珀点改由已打开会话的流带出（R6G-8）；问题计数口径统一并写明与 `AnalyzeTrace` 的关系（R6S-7、R6G-10）；错误文本与模型错误字段按实有字段描述（R6S-8）；origin `web` 进入 `session list` 默认（R6S-9）；<br>- GR109 写路径与反向验证补全（R6G-9） |
-| 0.8 | 2026-12-14 | Claude | 宿主核心二期（suga v0.68.0，[计划](../plans/2026-12-14-session-host-core-phase2-plan.md)）完成后按实际接口修订，界面不变：<br>- D13 由二期落地为整个会话循环 `host.Session.Run(LoopFront)`（不是 0.7 预想的单回合 `RunTurn`）；web 前端实现 `Frontend`、`LoopFront`、`InputSource` 三个接口，新增“web 前端的循环回调”对照表；Q4 随二期批准关闭；<br>- 运行时组装改用 `wiring.OpenSession(SessionSpec{Dir: cwd})`：每个网页会话按自己的 cwd 组装审批规则、目录外边界、项目规则、hook 目录与 agent 定义，同一进程多个目录的会话互不影响（二期 T08 已验收）；取消 0.7 的 `internal/cli/chat_session.go` 抽取；<br>- 回合中的 `follow_up` 排队改走 `LoopFront.TakeFollowUp`/`FollowUps`，计入 `State.Queue`；空闲发送仍经网页 InputSource；<br>- 待答项：`CanAsk` 在网页会话托管期间恒为 true，重连时按 `State.Waiting` 重发；`Question.ID` 为会话内 `q-<n>`；<br>- 时间线的 `turn_input` 按真实来源（keyboard/send/task/followup/stop_hook）显示；<br>- `internal/host`、`internal/chat` 不再列为本项改动；测试与反向验证随之改写 |
+| 0.7 | 2026-12-14 | Claude | 宿主核心（suga v0.67.0，[宿主核心计划](../plans/2026-12-12-session-host-core-plan.md)）完成后按用户“基于 host 重写”修订；界面不变，后端改为 web 前端接 `internal/host`：<br>- 网页会话经 `host.Open`（Kind `web`、登记槽、持锁、唯一性检查、hooks、空闲整理、任务唤醒），`internal/webhost` 取消，web 前端实现 `host.Frontend`（R6S-2、R6G-5）；<br>- 待答项直接用 `tools.Question` 的 Kind、Options、Args、CallID，删除“拒绝并说明”（R6S-1、R6G-2、R6G-3）；<br>- 进程登记沿用宿主核心的多槽方案，D10 改写（R6S-3、R6S-4、R6S-5、R6G-7）；<br>- 新增 D13：chat 回合驱动里的非界面部分（hooks、held 消息、标题、Stop 判定、结算、空闲计时）下沉为 `host.Session.RunTurn`，chat 与 web 共用；<br>- 会话运行时由 `internal/cli` 用 `wiring.OpenCLI` 组装、经 `web.Deps` 注入（R6S-6、R6G-1）；<br>- 宿主取值按登记 Kind 判断，`batch` 改为“打开时发现会话锁被占”（R6S-12）；新装环境首个会话（R6S-14）；空闲释放不在后台任务运行时进行（R6S-13）；<br>- 会话列表取消 5s 轮询，琥珀点改由已打开会话的流带出（R6G-8）；问题计数口径统一并写明与 `AnalyzeTrace` 的关系（R6S-7、R6G-10）；错误文本与模型错误字段按实有字段描述（R6S-8）；origin `web` 进入 `session list` 默认（R6S-9）；<br>- GR109 写路径与反向验证补全（R6G-9） |
+| 0.8 | 2026-12-14 | Claude | 宿主核心二期（suga v0.68.0，[计划](../plans/2026-12-14-session-host-core-phase2-plan.md)）完成后按实际接口修订，界面不变：<br>- D13 由二期落地为整个会话循环 `host.Session.Run(LoopFront)`（不是 0.7 预想的单回合 `RunTurn`）；web 前端实现 `Frontend`、`LoopFront`、`InputSource` 三个接口，新增“web 前端的循环回调”对照表；Q4 随二期批准关闭；<br>- 运行时组装改用 `wiring.OpenSession(SessionSpec{Dir: cwd})`：每个网页会话按自己的 cwd 组装审批规则、目录外边界、项目规则、hook 目录与 agent 定义，同一进程多个目录的会话互不影响（二期 T08 已验收）；取消 0.7 的 `internal/cli/chat_session.go` 抽取；<br>- 回合中的 `follow_up` 排队改走 `LoopFront.TakeFollowUp`/`FollowUps`，计入 `State.Queue`；空闲发送仍经网页 InputSource；<br>- 待答项：`CanAsk` 在网页会话托管期间恒为 true，重连时按 `State.Waiting` 重发；`Question.ID` 为会话内 `q-<n>`；<br>- 时间线的 `turn_input` 按真实来源（keyboard/send/task/followup/stop_hook）显示；<br>- `internal/host`、`internal/chat` 不再列为本项改动；测试与反向验证随之改写；<br>- 闭合 0.7 第 1 轮：R7S-1/R7G-1（`SessionSpec.Dir`）、R7S-2（PreToolUse 进宿主）、R7S-3（State、`Question.ID`、提问经宿主）、R7S-5（`Session.Run` 负责 Start、busy、Stop 等待、退出收尾；web 实现 `ExitHooks`）由二期解决；R7S-4、R7S-8 `Submit` 五种处置的映射，`returned` 不回填输入框；R7S-6、R7S-7、R7G-6、R7G-7、R7G-9 因 D13 与组装已由二期完成而不再适用；R7S-9 rule_persist 条件与空 `Reply`；R7S-10 run 拿不到锁列为已知行为；R7S-11 同会话打开单飞；R7G-2 网页时间线改名 `trace_timeline.go`；R7G-3 Notice 处理表与 `Run` 出错的处理；R7G-4 相对链接；建议项 R7S-12–15、R7G-5、R7G-8、R7G-10、R7G-11 采纳 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -33,7 +33,7 @@
 - 暴露度：Full。
   - suga 是公开 GitHub 仓库，有 `release.yml` 发布流水线与 `v0.x` tag（最新 `v0.68.0`）。
   - 本项新增本机 HTTP 监听，网页能发起回合、执行工具并回答审批，改变安全边界（SR1409：改变安全边界的候选走 Full）。
-- review budget：0.7 换了后端方案、0.8 按二期接口落实（0.7 未评审），对 0.8 重新做一轮两轴（spec、standards）评审，建新 ledger（scope-reset，从第 1 轮计）。第 1 轮全 PASS 即止；有 `CORE_BLOCKING` 时修订后做第 2 轮闭合确认。
+- review budget：0.7 换了后端方案，按 scope-reset 新开 ledger 从第 1 轮计；第 1 轮（0.7，[spec](../review/2026-12-11-suga-web/r07-spec-review.md)、[standards](../review/2026-12-11-suga-web/r07-standards-review.md)）两轴 BLOCKED，其 CORE_BLOCKING 由宿主核心二期（v0.68.0）解决、0.8 逐条闭合。对 0.8 做第 2 轮两轴闭合评审。
 - 停止条件：第 2 轮仍有 `CORE_BLOCKING` 时停下交给用户，不自动进第 3 轮。
 
 ## 背景与目标
@@ -84,6 +84,7 @@ suga 目前有三种查看会话的方式，都不方便回看历史：
 - 网页会话：由 `suga web` 进程经 `host.Open` 托管的会话：持有会话锁、占一个登记槽（Kind `web`）、有自己的会话 socket，与 chat 一样占住这个会话。
 - 宿主核心：`internal/host`（suga v0.68.0）。会话打开与关闭、登记与接管、输入合流与投递、会话循环与回合驱动、PreToolUse 门与审批提问、hooks、空闲整理、任务唤醒、State 快照都在这里。
 - 前端：把宿主核心接到某种界面上的代码，实现 `host.Frontend`（Event、Notice、Ask、State）；由 `Session.Run` 驱动的前端另实现 `host.LoopFront`（循环回调）与 `host.InputSource`（输入行）。现有 chat（终端，经 `Session.Run`）、ACP（经 `Submit`/`TakeQueued`），本项新增 web（经 `Session.Run`）。
+- 时间线（网页）：按事件归类的行（回合、模型调用、工具、审批等）。与现有 `internal/personal/timeline.go` 的 `BuildTimeline`（从条目推导“关键时刻”，供 `session_timeline` 工具、handoff 与 `suga inspect timeline` 用）不是一回事，两者不复用。
 - 宿主（会话头的 `host` 字段）：当前托管这个会话的进程与前端种类。
 - 待答项：经 `host.Frontend.Ask` 发出、需要人回答、回合会等着的 `tools.Question`：写工具审批、规则落盘追问、目录外访问、危险删除、回收站溢出、外部来源守卫、记忆写入确认，以及子 agent 经主会话发出的这些问题。
 - 接到网页：请终端 chat 让出会话（takeover 请求），由网页会话接着跑。
@@ -101,8 +102,8 @@ suga 目前有三种查看会话的方式，都不方便回看历史：
 - 新包 `internal/web`：HTTP 服务、只读 API、投递 API、token 校验，以及 web 前端（实现 `host.Frontend`，管理本进程的网页会话）；
 - 新包 `internal/webui`：嵌入前端构建产物；
 - 前端工程 `web/`：Vue 3 + Vite + TypeScript；
-- `suga inspect trace --web` 改为启动同一服务并打开时间线；
-- 删除 `internal/personal/traceweb.html` 与它的 node DOM 测试，改为 Go 生成 fixture、vitest 渲染检查（见“测试”）；
+- `suga inspect trace --web` 改为启动同一服务并打开时间线，能力与 `suga web` 完全相同（含网页对话），只是起始页不同；
+- 删除 `internal/personal/traceweb.html` 与它的 node DOM 测试，改为 Go 生成 fixture、vitest 渲染检查（见“测试”）；`traceweb.go` 里的 HTTP 部分（`//go:embed`、`ServeTraceView`、`traceQueryFrom`）一并删除，领域包 `personal` 不再含 HTTP 代码，`BuildTraceView*` 保留；
 - store 加两个只读查询：`EntriesPage`（按回合定边界的分页）与存根正文长度访问器；
 - 时间线归类、问题列表与摘要计算放在 `internal/personal`，与 `AnalyzeTrace` 同处；
 - store 加一个只读聚合：按会话统计错误数（会话列表用）；
@@ -121,7 +122,7 @@ suga 目前有三种查看会话的方式，都不方便回看历史：
 
 受影响项目：只有 suga。xhen 经 `pkg/sugasdk` 嵌入 suga，本项不改公开包（`tools.Question` 的结构化字段已随宿主核心发布）。
 
-归属（AGENTS.md 三项目分工）：suga web 是 suga 自己会话的查看器和第二输入面，和终端 chat、`inspect trace` 同属“会话与回合、trace”这一块，所以归 suga。
+归属（[AGENTS.md](../../AGENTS.md) 三项目分工）：suga web 是 suga 自己会话的查看器和第二输入面，和终端 chat、`inspect trace` 同属“会话与回合、trace”这一块，所以归 suga。
 
 - 它不是 xhen“与你本人对话的通道”：xhen 的主题会话经 sugasdk 嵌入 suga，xhen 若要网页界面，在 xhen 侧做。
 - 它也不是 gofer 的注意力面：gofer 控制台管 job、工单与跟进，不读 suga 的会话内部。
@@ -190,7 +191,7 @@ suga 目前有三种查看会话的方式，都不方便回看历史：
 其他：
 
 - 命令注册：`internal/cli/root.go:64-80`。`internal/wiring` 负责组装。
-- 现有分层守卫：`internal/decide`、`pkg/agentcore`、`pkg/chatui`、`codeintel` 的 `layering_test.go`。
+- 现有分层守卫：`internal/decide`、`pkg/agentcore`、`pkg/chatui`、`codeintel`、`internal/host`、`internal/wiring` 的 `layering_test.go`。
 - 参照项目 gofer：前端源码在 `web/`（Vue 3 + Vite + TS + vue-router + marked + dompurify + lucide + @fontsource），构建到 `internal/webui/dist`，由 `internal/webui/embed.go` 的 `//go:embed all:dist` 嵌入。gofer 的 dist 被 git 忽略，仓库里只放 `placeholder.html`；`go install` 装出的 gofer 只有占位页（`gofer/README.md:86-89`）。
 - suga 根 `.gitignore` 第 9 行是 `dist/`，已经会忽略 `internal/webui/dist`，与 gofer 做法一致。
 - 适用规范：
@@ -247,7 +248,7 @@ suga web 进程
 - 广播只在进程内：一个网页会话只绑一个 `host.Frontend`（web 前端），由它把事件分发给打开该会话的全部流，同一会话开多个标签都能收到；不跨进程。
 - 网页会话的登记、socket、deliver/status/ping/takeover 全部由宿主核心提供：`suga ps`、`suga send`、gofer 投递、终端 `--resume` 的拒绝与 `--takeover` 对网页会话同样有效。被接管时会话 ctx 以 `TakenOverError` 结束，web 前端关闭该会话（同 ACP 的 `watchTakeover`），页面显示“这个会话已被 pid N 接管”。
 - 运行时组装：每个网页会话一套 runtime，由 `internal/cli` 经 `web.Deps.OpenSession` 工厂调用 `wiring.OpenSession(SessionSpec{Dir: cwd, Options})` 组装（`Options` 与 `suga chat` 同为 ChatMode，带模型与审批档位），与 chat 同一组装与审批策略（D11）。`Dir` 取会话 cwd，审批规则、目录外边界、项目规则、hook 进程目录随会话走；工厂另按 cwd 加载可派发的 agent 定义（同 chat 的 `setDispatch`）。返回的 `wiring.Session` 已带 hooks、任务管理器与唤醒、空闲设置、模型列表与 `Setup`，web 原样交给 `host.Open`，不另抽函数。
-- 空闲释放：网页会话 State 为 idle、没有待答项、没有打开它的流、`Tasks.Running` 为 0，持续超过 `web.idle_release`（默认 30 分钟）时 `Session.Close`，释放 runtime、会话锁与登记槽，下次发送再打开。有后台任务在跑时不释放（R6S-13）。
+- 空闲释放：网页会话 State 为 idle、没有待答项、没有打开它的流、`Tasks.Running` 为 0，持续超过 30 分钟（`internal/web` 包内常量，一期不做配置键）时 `Session.Close`，释放 runtime、会话锁与登记槽，下次发送再打开。有后台任务在跑时不释放（R6S-13）。
 
 ### 代码组织
 
@@ -259,14 +260,14 @@ suga web 进程
 | `internal/cli/trace.go` | `inspect trace --web` 改为调用同一个服务，打开 `#/s/<id>/timeline` |
 | `internal/web/` | HTTP 与 DTO：`server.go`（监听、token、Host/Origin 校验、静态资源）、`api_sessions.go`、`api_entries.go`、`api_events.go`、`api_issues.go`、`api_deliver.go`、`api_chat.go`（发送、回答待答项、停止、接管）、`stream.go`、`dto.go`；web 前端：`hosts.go`（本进程网页会话表、打开与空闲释放、接管监视）、`frontend.go`（`host.Frontend` 实现、进程内广播）、`loop_front.go`（`host.LoopFront` 实现，见“web 前端的循环回调”）、`input.go`（网页 InputSource 与 follow-up 队列）、`pending.go`（待答项、先到先得、取消）；每个文件 ≤1000 行 |
 | `internal/host/`、`internal/chat/` | 不改：会话循环、回合驱动、提问转交与 State 已由二期提供（v0.68.0） |
-| `internal/personal/` | 新增 `timeline.go`（事件归类与时间线摘要）、`issues.go`（问题列表），与 `AnalyzeTrace` 同处，`inspect trace` 文本输出也复用问题列表 |
+| `internal/personal/` | 新增 `trace_timeline.go`（事件归类与时间线摘要，函数前缀 `TraceTimeline`，与现有 `BuildTimeline` 区分）、`issues.go`（问题列表），与 `AnalyzeTrace` 同处，`inspect trace` 文本输出也复用问题列表 |
 | `internal/personal/store/` | 新增只读查询 `EntriesPage`、存根正文长度访问器、按会话的错误计数，不改表结构；`session_origin.go` 加 `web` |
 | `internal/webui/` | `embed.go`（`//go:embed all:dist`）；`dist/` 被 git 忽略，仓库里只有 `dist/placeholder.html` |
 | `web/` | Vue 工程：`src/views`、`src/components`、`src/api`、`src/styles/tokens.css`、`src/i18n`，vitest 测试 |
 
-依赖方向：`cli → wiring`、`cli → web → host → personal、personal/store、personal/process`。
+依赖方向：`cli → wiring`、`cli → web`；`web → host、personal、personal/store、personal/process、internal/diffview、internal/webui`；`host → personal、personal/store、personal/process`。
 
-- `internal/web` 不 import `internal/cli`、`internal/chat`、`internal/wiring`、`internal/acpserver`，也不 import 终端包 `pkg/chatui/...`；新增 `internal/web/layering_test.go` 列出这份禁止清单（照 `internal/host/layering_test.go`）。`internal/host/layering_test.go` 的禁止清单加上 `internal/web`。
+- `internal/web` 不 import `internal/cli`、`internal/chat`、`internal/wiring`、`internal/acpserver`，也不 import 终端包 `pkg/chatui/...`；新增 `internal/web/layering_test.go` 列出这份禁止清单，对 `internal/chat`、`internal/wiring`、`internal/cli` 用 `go list -deps` 做传递检查（`internal/host/layering_test.go` 只对 chat 做传递检查，其余是直接 import）。`internal/host/layering_test.go` 的禁止清单加上 `internal/web`。
 - web 与 acpserver 都是 `host.Frontend` 的实现，宿主语义全部在 `internal/host`，两个前端只做各自协议的转换，不互相依赖。
 - trace 页面的读层（`BuildTraceViewSince`、`AnalyzeTrace`）留在 `internal/personal`，`internal/web` 调用它，不复制。
 - 环境加载与会话运行时经 `web.Deps` 注入，`internal/web` 不 import wiring。
@@ -369,15 +370,16 @@ sequenceDiagram
 
    每个事件带 `id: <seq>.<event id>`，就是续传游标。
 
-   会话由本进程托管（`host=web_self`）时，同一条流再加四类内存事件，来自 web 前端的进程内广播：
+   会话由本进程托管（`host=web_self`）时，同一条流再加五类内存事件，来自 web 前端的进程内广播：
    - `delta`：`{message_id, kind:"text"|"reasoning", text}`，逐字的正文与思考，按 `MessageID` 归到同一条消息，每 50ms 合并一次；
    - `tool`：工具开始与结束（call id、名称、参数摘要、状态、耗时），用于工具行实时变化；
    - `turn`：`turn_input`（实际进入回合的输入、来源、合并条数）与 `turn_end`（状态、错误类别与摘要）；
-   - `pending`：待答项出现与结束（见“待答项”）。
+   - `pending`：待答项出现与结束（见“待答项”）；
+   - `notice`：宿主的 Notice（种类加参数，页面按 i18n 键格式化），见“会话循环”的“Notice 处理”。
 
    `session` 事件在本进程会话上另带 `Frontend.State`：阶段（idle/turn/waiting/stop_wait）、等待中的问题、队列（插话、排队、held）、后台任务数。
 
-   这三类不带续传游标：断线重连后不补发历史增量，靠落库后的 `entries` 补齐最终内容；未结束的待答项在重连时由服务端重发一次当前状态。
+   这几类不带续传游标：断线重连后不补发历史增量，靠落库后的 `entries` 补齐最终内容；未结束的待答项在重连时由服务端重发一次当前状态。
 4. 断线、页面切到后台（`document.hidden`）时关闭连接。重连时带上最后收到的游标，服务端从游标之后补发，保证不漏不重。重连退避为 1s、2s、5s，最多 30s。
 5. 同一会话被多个标签页打开时，每条连接各自检查。本机单用户场景下连接数很少，不做共享。
 6. 会话头的“自动刷新”开关关掉时，页面断开流，只能手动刷新。
@@ -387,7 +389,7 @@ sequenceDiagram
 
 ### 时间线归类
 
-归类在 `internal/personal/timeline.go`，由事件加条目时间得出下列行类型；每类有固定图标与颜色（见“视觉”）：
+归类在 `internal/personal/trace_timeline.go`，由事件加条目时间得出下列行类型；每类有固定图标与颜色（见“视觉”）：
 
 | 行类型 | 来源 |
 |---|---|
@@ -410,7 +412,7 @@ sequenceDiagram
 
 未知 kind 归入“其他”，原样显示 kind 和 name，不丢弃。
 
-时间线摘要（回合数、模型调用数、工具调用数、审批等待总时长、错误数、最慢的工具、总费用）在 `timeline.go` 里计算：`AnalyzeTrace` 已有的字段直接取，没有的另算。费用一律取 model 事件的 `attrs.cost_usd`，与 `inspect stats` 口径一致，不按价格配置重算。
+时间线摘要（回合数、模型调用数、工具调用数、审批等待总时长、错误数、最慢的工具、总费用）在 `trace_timeline.go` 里计算：`AnalyzeTrace` 已有的字段直接取，没有的另算。费用一律取 model 事件的 `attrs.cost_usd`，与 `inspect stats` 口径一致，不按价格配置重算。
 
 ### 旧页面对照（验收项）
 
@@ -483,12 +485,20 @@ sequenceDiagram
    - web 前端以 `host.OpenNew`、origin `web`、`NewTitle` 同 chat 打开会话，第一条消息命名会话（宿主回合驱动内，与 chat 同一处理），然后同 3。
 2. 续接：会话 `host=none` 时，“发送”以 `host.OpenResume` 打开（`Claim:true`、`Takeover:false`、`Interactive:true`），再同 3。打开失败的映射：
    - `host.ClaimError`（另一进程刚开始托管）：409 `host_changed`，页面刷新会话头；
-   - `personal.ErrSessionHeldInProcess`：不会出现在 web 自己的会话上（本进程托管的会话直接走 3）；出现即 500 并写日志；
+   - 同一会话的打开在 web 前端按会话 ID 单飞：两个标签同时发送时，第二个请求等第一次打开完成后直接走 3（`web_self`），不再自己打开；
+   - `personal.ErrSessionHeldInProcess`（登记失败时 claim 不挡同进程的第二次打开）：按“已在本进程托管”处理，走 3，不返回 500；
    - 拿不到会话锁（`errors.Is(err, process.ErrSessionLocked)`，例如 `suga run` 回合中）：409 `session_busy`，页面提示“这个会话正被其他进程使用，稍后再试”；
    - 其他错误：500，原样显示并写日志（GR109）。
 3. 输入与回合：每个网页会话一个 goroutine 跑 `Session.Run(web LoopFront)`，与 chat 同一循环：宿主从网页 InputSource、投递、任务唤醒、Stop 等待中取下一个输入并驱动回合（D13）。
    - 空闲时“发送”经 InputSource 送一行，开始回合；
-   - 回合进行中，`steer` 经 `Session.Submit` 插入当前回合；`Submit` 返回 `Disposition=returned` 时：`Err` 为 `personal.ErrSteerQueueFull` 返回 429 `queue_full`，否则 409 `not_accepted`，都带原文，页面把文字放回输入框；
+   - 回合进行中，`steer` 经 `Session.Submit` 插入当前回合；五种处置的 HTTP 映射（`frontend.go` 的 `Disposition`）：
+     - `steered`：200，`disposition:"steered"`；
+     - `returned`：200，`disposition:"returned"`（`Err` 为 `personal.ErrSteerQueueFull` 时另带 `queue_full:true`）；回合没收下，宿主会在本回合正常结束后把它作为下一个输入运行，页面提示“这条会在本回合结束后运行”，**不放回输入框**（避免同一条执行两次，R7S-4）；
+     - `started`：HTTP 判定回合中、调用前回合已结束，`Submit` 不替调用方开回合：改走 InputSource 送一行，200 `disposition:"started"`；
+     - `queued`：200，`disposition:"queued"`；
+     - `rejected`：会话正在退出、被接管或空闲释放，409 `host_changed`，页面刷新会话头，文字留在输入框；
+     - 只有回合被取消或失败、宿主经 `LoopFront.ReturnSteers` 交回时，文字才放回输入框（与 chat 相同）；
+   - 空闲时选 `steer` 模式发送，按空闲处理（经 InputSource 开回合）；
    - 回合进行中的 `follow_up` 进 web 前端的 follow-up 队列，回合结束后宿主经 `LoopFront.TakeFollowUp` 取出立即开始下一回合（与 chat 的 Tab 排队相同，宿主核心不保留 follow-up 队列）；入队、出队后调 `Session.NotifyQueue`，`State.Queue` 经 `FollowUps` 带出排队数；队列上限 20 条，超出返回 429 `queue_full`；
    - 投递进来的消息（`suga send`、gofer）在空闲时直接开始回合（能力矩阵：web 空闲时开回合，不像 ACP 排队）；
    - 后台任务完成在空闲时唤醒一个回合（与 chat 相同）。
@@ -513,14 +523,28 @@ web 前端的循环回调（`host.LoopFront`）：
 | `InputError(err)` | Ctrl-C 两次退出、输入结束即退出 | 网页 InputSource 只在会话关闭时报错：返回 `LoopQuit` |
 | `Intercept(in)` | `:` 与 `!` 本地命令 | 不拦截，输入原样成为回合（网页一期不做斜杠命令，见 Q6） |
 | `PrepareTurn(req)` | 图片、`!!`/`:go` 的系统上下文 | 空（一期无图片附件） |
-| `TurnStarted(t)` | 终端模式、键盘插话 | 记下当前回合供“停止”取消；`t.SetSteerable` 照 chat |
-| `TurnInputEnded` | 收尾回合中的键盘输入 | 空 |
+| `TurnStarted(t)` | 终端模式、键盘插话（`SetSteerable(true)`） | 记下当前回合供“停止”取消；`t.SetSteerable(true)`，否则回合中 `suga send --steer` 只排到下一回合 |
+| `TurnInputEnded` | 收尾回合中的键盘输入（`CloseInput`） | `t.CloseInput()`，清掉当前回合引用 |
 | `AfterAnswer` | 显示答案、中途 Stop 判定（nudge） | 空（不做 nudge） |
 | `TurnEnded(rep)` | 渲染错误与状态行 | 把 `rep.Err` 与结果转成流的 `turn_end` 事件（错误不丢，GR109） |
 | `AfterTurn` | `:go` 链与自动推回 | 返回 nil（不推回） |
 | `ReturnSteers(texts)` | 放回输入行 | 经流的 `returned` 事件交给页面，放回输入框，提示“插话已退回” |
 
-其余由宿主提供，web 不另写：held 消息并入、hooks（UserPromptSubmit、PostToolUse、Stop 与 Stop 等待）、首条消息命名、空闲计时、投递结算、任务唤醒（`wiring.Session.TaskWake` 交给 `OpenOptions.TaskWake`，任务结束即时发 State）。
+web 前端另实现 `host.ExitHooks`（`Session.Close` 的退出序列）：`ExitCounts` 返回 follow-up 队列长度与 `false`（没有 `!!` 本地命令）；`ExitStep` 在 `StepCloseInput` 时关当前回合的输入，其余步骤不做事。退出告警（`exit_warning`）据此带出未运行的排队消息数。
+
+`Session.Run` 返回后：返回 nil 是正常结束（关闭、空闲释放、被接管）；返回错误时 web 前端写服务端日志、经流推 `notice`（错误文本）给页面，并关闭该会话（`Session.Close`、`wiring.Session.Close`），会话头回到 `host=none`，用户可再发送重新打开。
+
+Notice 处理（R7G-3）：
+
+| 类别 | Notice 种类 | web 的做法 |
+|---|---|---|
+| 写入失败 | `register_failed`、`interactive_mark_failed`、`name_save_failed`、`stop_background_failed` | 写服务端 Warn 日志，并经流推给页面（GR109） |
+| 用户应看到的状态 | `taken_over`、`took_over`、`steer_returned`、`steer_full`、`steer_waiting`、`steer_delivered`、`task_finished`、`idle_status`、`hook_notice`、`lost_reply`、`exit_warning`、`compaction`、`delivery_arrived`、`session_queued`、`name_taken` | 经流推给页面，显示在对话里的系统行 |
+| 会话头 | `title` | 更新会话头标题（同时推 `session` 事件） |
+
+所有种类都推给页面，不丢弃；新增种类默认按“用户应看到的状态”处理。
+
+其余由宿主提供，web 不另写：`Session.Start`（SessionStart hook、后台 Stop）、回合期间的 busy 标记（回合中拒绝接管）、Stop 等待的中断与 lost reply、`stop_hook_active`、`ExitPending` 后的收尾 `Close`、held 消息并入、hooks（UserPromptSubmit、PostToolUse、Stop 与 Stop 等待）、首条消息命名、空闲计时、投递结算、任务唤醒（`wiring.Session.TaskWake` 交给 `OpenOptions.TaskWake`，任务结束即时发 State）。
 
 ### 待答项
 
@@ -531,7 +555,7 @@ web 前端的循环回调（`host.LoopFront`）：
    - 子 agent 的问题经主会话发出，`source` 是子 agent 名（与 chat 相同）；
    - `OpenOptions.CanAsk` 在网页会话托管期间恒为 true：没有页面在看时问题也照常发出、等人回答（第 5 条），会话关闭后宿主已解绑，不会再问。
 2. 待答项经流的 `pending` 事件推给所有打开该会话的页面；页面回答后由 `POST pending/{qid} {reply}` 交回。`reply` 必须是该问题某个选项的 `Reply`，否则 400；Ask 返回它，后续由出处用原解析函数处理，网页不重新实现审批语义。
-3. “总是允许”之后，出处另发一个 rule_persist 问题（规则写到哪个文件），页面显示为第二张卡片，与终端的两步问答一致。
+3. “总是允许”或“总是拒绝”之后，配置打开规则落盘追问（`PersistAsk`）时，出处另发一个 rule_persist 问题（规则写到哪个文件），页面显示为第二张卡片，与终端的两步问答一致。选项里 `Reply` 为空串的默认项（只存在本会话）是合法回答：服务端按“是否等于某个选项的 `Reply`”校验，不按非空校验。
 4. 先到先得：同一会话多个标签同时回答时，第一个生效，其余收到 409，页面卡片变为“已在另一个标签回答”。
 5. 没有页面在看：待答项一直等，不超时自动拒绝（与终端一致）；会话列表上该会话亮琥珀点（经流带出，见“接口”）。用户关掉所有页面后，待答项仍在，下次打开时流按最近的 `State.Waiting`（问题 ID）重发对应待答项。
 6. 回合取消、`Session.Close` 或被接管时 Ask 的 ctx 结束，待答项以取消结束，Ask 返回 `tools.ErrAskCancelled`（与 chat 的 Ctrl-C 相同），页面卡片变为“已取消”。
@@ -556,11 +580,11 @@ web 前端的循环回调（`host.LoopFront`）：
    | 　shell 非 0 退出（工具失败的子类） | shell 工具的 tool 事件 status=ok 且 `attrs.exit_code` 非 0 | 同上，另显示退出码 |
    | 模型调用失败 | model 事件 status=error（每次 provider 尝试一条） | 模型名、尝试序号、错误首行、是否降级（`fallback`） |
    | 模型重试 | model 事件 `attrs.retries>0` | 重试次数、等待时长、`retry_reason` |
-   | 拒绝 | `denial` 事件，以及 tool 事件 status=denied | 被拒的工具与 error 文本 |
+   | 拒绝 | `denial` 事件（拒绝时事件 kind 即为 `denial`，不另有 status=denied 的 tool 事件） | 被拒的工具与 error 文本 |
    | 中断 | `tool_interrupted` 事件；回合事件 status 为 cancelled 或 error | 工具名或回合、原因 |
    | 其他事件错误 | 其余事件 status=error（hook、压缩、记忆等） | kind、name、错误首行 |
 
-   错误首行的取法：tool 事件的 error 为占位文本 `tool reported an error result`（`observe.go:357-359`）时，按 `attrs.call_id` 取对应 tool 条目的结果正文首行；其余取事件 error 字段首行。模型错误没有 HTTP 状态字段，只显示 error 文本，不另解析。拒绝原因没有结构化字段，原样显示 error 文本，不分类。
+   错误首行的取法：tool 事件的 error 为占位文本 `tool reported an error result`（`observe.go:360`）时，按 `attrs.call_id` 取对应 tool 条目的结果正文首行；其余取事件 error 字段首行。模型错误没有 HTTP 状态字段，只显示 error 文本，不另解析。拒绝原因没有结构化字段，原样显示 error 文本，不分类。
 
    同一工具同一错误首行在一个回合内重复多次时合并为一行并显示次数，展开看每一次；全文在检查器里看。
 
@@ -749,7 +773,7 @@ web 前端的循环回调（`host.LoopFront`）：
     - 出现时，输入框上方固定显示一张琥珀色卡片，会话浏览器里对应会话亮琥珀点，浏览器标签标题前加“●”；
     - 内容：工具名、问题文字（`Question.Prompt`、`Details`）、参数全文；有 `Args` 时显示 diff 预览（`internal/diffview` 的统一 diff）；
     - 按钮：逐项取 `Question.Options`（标签按 i18n 键翻译，颜色按 Category，Default 项为回车默认），不在前端写死选项；没有“拒绝并说明”（现有审批没有这种回答）；
-    - “总是允许”之后出现第二张卡片（规则写到哪里），与终端的两步问答一致；
+    - “总是允许”或“总是拒绝”之后按配置出现第二张卡片（规则写到哪里），与终端的两步问答一致；
     - 子 agent 的问题：卡片标题带来源（“子 agent：修复解析器”）；
     - 记忆写入确认：作用域与内容预览，按钮同样取自 Options；
     - 被别的标签先回答时，卡片变为“已在另一个标签回答”，2 秒后收起；回合停止、会话关闭或被接管时卡片变为“已取消”。
@@ -796,7 +820,7 @@ web 前端的循环回调（`host.LoopFront`）：
   - 网页会话的 runtime 与 chat 同一组装（受保护配置、沙箱、目录边界、注入防护都相同）。新建会话的 cwd 必须是已存在的目录，不在网页上创建目录。
   - 待答项只能由持 token 的页面回答；回答只能是该问题 `Options` 里的某个 `Reply`（服务端校验），再由出处按终端回答行解析。
   - 接到网页只对空闲的 chat、suga web 会话有效，复用宿主核心的 takeover 检查；ACP 会话不提供。
-- GR109：每条写路径的失败都返回给页面并写服务端日志；`Session.Close` 的释放失败由宿主核心记 Warn（现有行为），web 前端不吞错误。
+- GR109：每条写路径的失败都返回给页面并写服务端日志；`Session.Close` 的会话锁与登记槽释放失败由宿主核心记 Warn（现有行为；claim 锁释放失败不记日志，它只在打开期间短暂持有，下次打开会重试，可接受），web 前端不吞错误；宿主交给前端的写入失败类 Notice 按“Notice 处理”写日志并推给页面。
 - 浏览器关闭不等于会话停止：网页会话的回合在 `suga web` 进程里继续，待答项一直等。页面关闭后再打开能看到原状态；要停就点“停止”或退出 `suga web`。
 - `inspect trace --web` 现在没有 token，改造后加上，属于收紧。
 
@@ -805,12 +829,14 @@ web 前端的循环回调（`host.LoopFront`）：
 - 查看用只读句柄。网页会话的读写都经 `wiring.OpenSession` 组装的 runtime 与宿主核心，与 chat 相同，三层锁照常；`suga web` 本身不直写 store。
 - 新装环境（库还不存在）：`store.OpenReadOnly` 失败时会话列表为空、显示空状态，不报错；第一次新建会话由 `OpenSession` 工厂建库，之后只读句柄重新打开（R6S-14）。
 - 不改表结构、不迁移。新增的 origin 常量 `web` 只是取值，老版本读到未知 origin 按现有逻辑显示原值。
-- 进程登记用宿主核心已有的多槽格式，本项不改；老版本看不到槽 n≥1 的网页会话（宿主核心设计已说明）。
+- 进程登记用宿主核心已有的多槽格式，本项不改；第一个网页会话占槽 0（`<pid>.json`），老版本看得到并按 chat 处理，`--takeover` 照常发请求；槽 n≥1 的网页会话老版本看不到（宿主核心设计已说明）。
 - 读到存根时按需读 `bodies.jsonl`，不复制，不缓存到磁盘。
 
 运维：
 
 - `suga web` 是前台进程，Ctrl-C 退出，不做守护进程。
+- 已知行为（与 chat 相同）：网页续接的会话从打开到空闲释放一直持有会话锁，期间 `suga run --session`（如 gofer 派发）的回合拿不到锁而失败。会话头对 origin 为 run、acp 的历史会话在发送前提示“续接后在空闲释放前，后台 run 会拿不到这个会话”。
+- 资源：每个网页会话一套 runtime，各自启动配置的 MCP 服务器子进程和任务管理器；N 个网页会话就有 N 套，空闲释放（`Session.Close` 后 `wiring.Session.Close`，先停任务再关 runtime）回收。
 - 日志：启动地址（不含 token）、投递结果、网页会话的接管与释放、5xx 错误。
 - `suga web` 退出时停止其中所有回合（落库后退出，最多等 10s）；退出前若有回合在跑，终端提示“还有 N 个会话在运行，再按一次 Ctrl-C 停止并退出”。
 
@@ -834,7 +860,8 @@ web 前端的循环回调（`host.LoopFront`）：
   - `internal/personal` 的时间线归类覆盖每个行类型与未知 kind；问题列表覆盖全部类别、占位错误文本取条目首行、合并计数、含子 agent；问题数与错误事件数各自的期望值固定；
   - web 前端（`internal/web` 的 hosts/frontend/loop_front/input/pending）：多个网页会话各占一个槽且按各自 cwd 组装（两个目录的会话：shell 目录、审批规则、目录外提问各归各的，照二期 `internal/cli/session_dir_test.go`）、发送开始回合、回合中插话与 follow-up 排队（`State.Queue` 计数）、`ReturnSteers` 交回、`not_accepted` 退回、停止、待答项（Options 校验、先到先得、取消、重连重发、rule_persist 第二问）、空闲释放（有后台任务时不释放）、被接管后关闭、退出时 Close；用假模型驱动，不经 HTTP；
   - `internal/cli` 的 `web.Deps.OpenSession` 工厂：`Dir` 取会话 cwd、agent 定义按 cwd 加载；
-  - CLI 至少一个测试经 `app.Run([]string{"web", ...})` 真实分发（GR110），另测 `inspect trace --web` 的分发；
+  - 宿主接入（假模型，不经 HTTP）：网页回合中终端 `--takeover` 被拒（`takeover_busy`）；回合中排 follow_up 加同步 Stop hook 时，hook 的 block 回复不丢、只运行一次；SessionStart 与 SessionEnd hook 都执行；回合收尾窗口里插话得到 `returned`，只运行一次且页面不回填；回合结束与插话竞争得到 `started` 时改走输入行；rule_persist 选空 `Reply` 默认项被接受；`register_failed` 出现在流与日志里；两个请求同时打开同一会话只打开一次；
+  - CLI 至少一个测试经 `newCLI(...).RunWithArgs([]string{"web", "--no-open", ...})` 真实分发（GR110，web 命令阻塞，测试以 ctx 退出），另测 `inspect trace --web` 的分发；
   - `internal/web/layering_test.go` 守依赖方向（禁止清单见“代码组织”）；`internal/host/layering_test.go` 加 `internal/web`。
 - 契约 fixture：Go 测试用 `BuildTraceView`、各 API handler 生成 JSON fixture 写到 `web/src/__fixtures__/`，并比对仓库里的版本，不一致即失败（`-update` 重写）。vitest 用这些 fixture 渲染各视图。这样“Go 数据 → 页面渲染”的契约检查保留下来。
   - 输入用固定时钟与固定 id 构造的内存 store，不读本机环境；
@@ -848,7 +875,7 @@ web 前端的循环回调（`host.LoopFront`）：
   - `suga send` 投递到空闲的网页会话，直接开始回合；`suga ps` 列出网页会话（Kind web）；同一 `suga web` 里两个网页会话互不干扰；
   - 唯一性：网页会话开着时 `suga chat --resume` 被拒绝；`suga run` 回合中网页续接返回 `session_busy`；
   - 问题：假模型返回一次 5xx 后成功、一个工具失败，问题接口列出两条且类别正确。
-- 反向验证：去掉 token 校验、Host 校验、Origin 校验、待答项的 Options 校验（安全）；去掉 `Claim`（唯一性：网页会话开着时 chat 续开不再被拒）；去掉 `EntriesPage` 的下界计算、流的游标续传、待答项的先到先得、空闲释放的后台任务判断；工厂不传 `Dir`（两目录会话的审批规则串到一起）；`CanAsk` 改为“有页面在看才可问”（无页面时待答项不再等待）；`TakeFollowUp` 恒返回空（回合中排队的 follow_up 不再执行）；对应测试必须失败。
+- 反向验证：去掉 token 校验、Host 校验、Origin 校验、待答项的 Options 校验（安全）；去掉 `Claim`（唯一性：网页会话开着时 chat 续开不再被拒）；去掉 `EntriesPage` 的下界计算、流的游标续传、待答项的先到先得、空闲释放的后台任务判断；工厂不传 `Dir`（两目录会话的审批规则串到一起）；`CanAsk` 改为“有页面在看才可问”（无页面时待答项不再等待）；`TakeFollowUp` 恒返回空（回合中排队的 follow_up 不再执行）；`TurnStarted` 不调 `SetSteerable`（回合中 `send --steer` 不再插入）；`returned` 改回回填输入框（重复执行用例失败）；对应测试必须失败。
 - 前端：vitest 覆盖输入框按 `host` 切换（含 acp）、待答项卡片按 Options 渲染按钮与两步问答、逐字区按 message_id 归并并被落库条目替换、问题视图的分组与跳转。
 
 ## 决策
@@ -881,4 +908,4 @@ web 前端的循环回调（`host.LoopFront`）：
 
 ## 结论与人工计划 Gate
 
-本设计确定 suga web 的全部界面与一期（含网页对话与问题视图）的后端方案；0.7 把后端改为接宿主核心（v0.67.0），0.8 按二期（v0.68.0）的 `Session.Run`、`LoopFront`、`wiring.OpenSession` 与 State 落实，不再改 `internal/host` 与 `internal/chat`。0.7 未评审，对 0.8 做一轮两轴评审；评审通过后请求用户批准，批准只授权编写实施计划，不授权实施。
+本设计确定 suga web 的全部界面与一期（含网页对话与问题视图）的后端方案；0.7 把后端改为接宿主核心（v0.67.0），0.8 按二期（v0.68.0）的 `Session.Run`、`LoopFront`、`wiring.OpenSession` 与 State 落实并闭合 0.7 第 1 轮全部发现，不再改 `internal/host` 与 `internal/chat`。对 0.8 做第 2 轮两轴闭合评审；仍有 `CORE_BLOCKING` 时停下交用户决定。评审通过后请求用户批准，批准只授权编写实施计划，不授权实施。
