@@ -20,7 +20,7 @@
 - 思考模式：`RIGOROUS`。
 - 核心目标：按已批准设计 0.3，把会话循环与回合驱动下沉为 `host.Session.Run`，PreToolUse 门与审批提问转交进宿主，补齐 `Question.ID` 与 `State`，会话按自己的目录组装与登记；终端 chat 行为不变。
 - scope freeze：设计“范围与非目标”。ACP 不改接法，`suga run` 只换组装入口（设计 Q1 已确认）。
-- review budget：一轮两轴（spec、standards）评审；有 `CORE_BLOCKING` 时修订后第 2 轮闭合确认；仍有则停下交用户。第 1 轮：spec BLOCKED（P2S-1）、standards PASS；第 2 轮：P2S-1 闭合，新增 P2S-21 阻断；按预算停下交用户，0.3 为未复核修正。
+- review budget：一轮两轴（spec、standards）评审；有 `CORE_BLOCKING` 时修订后第 2 轮闭合确认；仍有则停下交用户。第 1 轮：spec BLOCKED（P2S-1）、standards PASS；第 2 轮：P2S-1 闭合，新增 P2S-21 阻断；按预算停下交用户，0.3 为未复核修正。用户选择跑第 3 轮闭合确认（[r3](../review/2026-12-14-host-core-phase2/plan-spec-review-r3.md)）：P2S-21~24 全部闭合，PASS；P2S-25（建议）随 T07 落实（接口一节已写 chat 丢弃 `Start()` 返回值，T06 已断言首回合只出现一次）。
 - 停止条件：同上；实施中出现设计未覆盖的用户可见变化即 `Semantic Amendment`，停并回到计划评审。
 
 ## 目标与完成定义
