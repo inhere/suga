@@ -77,6 +77,9 @@ func (s *Session) closeNow(reason string) {
 	started := s.started
 	s.mu.Unlock()
 	exit, _ := s.frontend.(ExitHooks)
+	// A Stop wait Run holds ends first: the reply it had already received counts as
+	// a lost reply in the warnings below.
+	s.interruptStopWait()
 	if started {
 		s.exitWarnings(exit)
 		if s.hooks != nil && s.id != "" {
@@ -127,6 +130,13 @@ func (s *Session) exitWarnings(exit ExitHooks) {
 	if exit != nil {
 		followUps, steersDropped, localPending = exit.ExitCounts()
 	}
+	driven := s.loop.isDriven()
+	if driven {
+		// Run counts the inserted messages it dropped itself. The front end's count
+		// (ExitCounts) only exists for the old chat loop and is 0 there anyway once
+		// Run drives; T07 removes the front end's count together with ExitLostReply.
+		steersDropped = s.loop.droppedSteers()
+	}
 	// Messages queued during a turn that never got their turn either (the session
 	// ended first): they are not persisted, so they go now.
 	if followUps > 0 {
@@ -145,9 +155,14 @@ func (s *Session) exitWarnings(exit ExitHooks) {
 		// dropped with the session (the commands themselves ran).
 		s.notice(ExitWarning(ExitLocalContext, 0))
 	}
-	if exit != nil {
-		if lost := exit.ExitLostReply(); lost != "" {
-			s.notice(Notice{Kind: NoticeExitWarning, Args: map[string]any{"what": ExitLostReply, "text": sugahooks.TruncateOutput(lost, 200)}})
-		}
+	lost := ""
+	if driven {
+		lost = s.loop.takeLostReply()
+	} else if exit != nil {
+		// The old chat loop keeps its own lost reply (removed with it in T07).
+		lost = exit.ExitLostReply()
+	}
+	if lost != "" {
+		s.notice(Notice{Kind: NoticeExitWarning, Args: map[string]any{"what": ExitLostReply, "text": sugahooks.TruncateOutput(lost, 200)}})
 	}
 }

@@ -3,9 +3,9 @@ package host
 import "github.com/inhere/suga/pkg/agentcore/tasks"
 
 // State is the whole snapshot of the session the front end reads (Frontend.State).
-// It is re-sent from every point where one of its parts changes (emitState); the
-// Stop wait phase and the front end's follow-up count belong to the session loop
-// and are not part of it yet.
+// It is re-sent from every point where one of its parts changes (emitState). The
+// Stop wait phase and the front end's follow-up count come from the session loop
+// (Run); without one the phase is never stop_wait and FollowUp is 0.
 
 // emitState builds the snapshot and hands it to the front end.
 //
@@ -47,18 +47,25 @@ func (s *Session) snapshot() State {
 	}
 	asking, turnActive, title := len(s.waiting) > 0, s.turnActive, s.title
 	s.stateMu.Unlock()
+	front, stopWait := s.loop.stateParts()
 	phase := PhaseIdle
 	switch {
 	case asking:
 		phase = PhaseWaiting
 	case turnActive:
 		phase = PhaseTurn
+	case stopWait:
+		phase = PhaseStopWait
 	}
 	st := State{
 		Phase: phase, Waiting: waiting,
 		Queue: Queue{Deliveries: s.inbox.Pending(), Held: s.HeldSessionCount()},
 		Session: SessionInfo{ID: s.id, Title: title, Model: s.runner.Model(),
 			Mode: s.opts.ApprovalMode, Cwd: s.cwd},
+	}
+	if front != nil {
+		// Called with no lock held: the front end's queue has a lock of its own.
+		st.Queue.FollowUp = front.FollowUps()
 	}
 	if turnActive {
 		s.mu.Lock()
