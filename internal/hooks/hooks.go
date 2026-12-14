@@ -161,6 +161,8 @@ type commandClient struct {
 	// extraEnv adds the variables suga exports to the hook command (the session
 	// and turn of the call); nil leaves the inherited environment alone.
 	extraEnv func(context.Context) []string
+	// dir is the working directory of the hook process; empty inherits suga's.
+	dir string
 	// entry is the position of the client in the configuration: 0 is the
 	// compatible hooks.command, a hooks.commands entry is its index plus 1.
 	entry int
@@ -176,6 +178,12 @@ type Option func(*commandClient)
 // are read at every call, so a session switch is followed.
 func WithExtraEnv(fn func(context.Context) []string) Option {
 	return func(c *commandClient) { c.extraEnv = fn }
+}
+
+// WithDir runs the hook command in dir (a session directory) instead of the
+// working directory suga itself was started in. Empty keeps the inherited one.
+func WithDir(dir string) Option {
+	return func(c *commandClient) { c.dir = dir }
 }
 
 // PostToolFilter selects the tools that send PostToolUse and the name they are sent as.
@@ -437,6 +445,7 @@ func (h *commandClient) call(parent context.Context, event Event, stop bool) (Re
 	input = append(input, '\n')
 	cmd := exec.CommandContext(ctx, h.argv[0], args...)
 	cmd.Env = hookEnv(ctx, event.SessionID, h.extraEnv)
+	cmd.Dir = h.dir // empty = inherit the process directory
 	cmd.Stdin = bytes.NewReader(input)
 	var stderr limitedBuffer
 	cmd.Stderr = &stderr

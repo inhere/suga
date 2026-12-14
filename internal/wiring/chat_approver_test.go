@@ -11,6 +11,7 @@ import (
 
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
+	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/pkg/agentcore"
 	agentcoreapi "github.com/inhere/suga/pkg/agentcore/api"
 	"github.com/inhere/suga/pkg/agentcore/tools"
@@ -92,7 +93,7 @@ func newChatApproval(t *testing.T, auto bool, asker tools.Asker) (*tools.Approva
 	for _, name := range []string{"gofer_issue_list", "gofer_issue_close"} {
 		registry.Register(newServerStubTool("gofer", name))
 	}
-	gate, err := newCLIMCPGate(false, tools.ApprovalModeDefault)
+	gate, err := newCLIMCPGate(appconfig.ResolveWorkspacePath(), false, tools.ApprovalModeDefault)
 	assert.Require(t, assert.NoErr(t, err))
 	return tools.NewApproval(registry, testChatApprover(gate, auto, asker, "/work", nil)), stubs
 }
