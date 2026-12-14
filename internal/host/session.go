@@ -79,6 +79,9 @@ type Session struct {
 	sessionHeld    []string
 	sessionHeldIDs []string
 
+	// loop is what Run keeps across turns (loop.go).
+	loop loopState
+
 	// stateMu guards what State reads that no other lock covers: the questions
 	// waiting for an answer (oldest first), whether a turn is between BeginTurn
 	// and End, and the title. It is a leaf lock: nothing is called under it.

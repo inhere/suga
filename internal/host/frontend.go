@@ -124,6 +124,9 @@ const (
 	// interrupted joins the next turn as context (Args["text"], cut to 200
 	// characters).
 	NoticeLostReply NoticeKind = "lost_reply"
+	// NoticeStopBackgroundFailed: the Stop hook could not start as a background
+	// task (no task slot), so the session waits for it instead (Args["error"]).
+	NoticeStopBackgroundFailed NoticeKind = "stop_background_failed"
 )
 
 // Values of Notice.Args["what"] for NoticeExitWarning.
