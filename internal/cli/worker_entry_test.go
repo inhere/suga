@@ -21,12 +21,12 @@ func TestWorkerEntry(t *testing.T) {
 	run := func(t *testing.T, args ...string) wiring.Options {
 		t.Helper()
 		var got wiring.Options
-		old := openCLI
-		openCLI = func(_ context.Context, opts wiring.Options) (*wiring.Runtime, error) {
-			got = opts
+		old := openSession
+		openSession = func(_ context.Context, spec wiring.SessionSpec) (*wiring.Session, error) {
+			got = spec.Options
 			return nil, errStop
 		}
-		t.Cleanup(func() { openCLI = old })
+		t.Cleanup(func() { openSession = old })
 		var stdout, stderr bytes.Buffer
 		err := newCLI(context.Background(), strings.NewReader(""), &stdout, &stderr).RunWithArgs(args)
 		assert.ErrIs(t, err, errStop)

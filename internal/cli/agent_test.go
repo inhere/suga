@@ -34,12 +34,12 @@ func agentOpen(t *testing.T, args ...string) (wiring.Options, string, error) {
 	t.Helper()
 	errStop := errors.New("stop before the runtime opens")
 	var got wiring.Options
-	old := openCLI
-	openCLI = func(_ context.Context, opts wiring.Options) (*wiring.Runtime, error) {
-		got = opts
+	old := openSession
+	openSession = func(_ context.Context, spec wiring.SessionSpec) (*wiring.Session, error) {
+		got = spec.Options
 		return nil, errStop
 	}
-	t.Cleanup(func() { openCLI = old })
+	t.Cleanup(func() { openSession = old })
 	var stdout, stderr bytes.Buffer
 	err := newCLI(context.Background(), strings.NewReader(""), &stdout, &stderr).RunWithArgs(args)
 	if errors.Is(err, errStop) {
@@ -114,7 +114,7 @@ func TestAgentFlag(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				got, _, err := agentOpen(t, "run", "--agent", name, "-p", "x")
 				assert.ErrMsgContains(t, err, want)
-				assert.Eq(t, "", got.Model+got.Agent.Name) // openCLI never ran
+				assert.Eq(t, "", got.Model+got.Agent.Name) // openSession never ran
 			})
 		}
 	})

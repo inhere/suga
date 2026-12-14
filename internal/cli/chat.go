@@ -10,23 +10,12 @@ import (
 	appconfig "github.com/inhere/suga/internal/config"
 	sugahooks "github.com/inhere/suga/internal/hooks"
 	"github.com/inhere/suga/internal/wiring"
-	"github.com/inhere/suga/pkg/agentcore/tasks"
 )
 
 // runChat starts the interactive REPL on an assembled runner.
 // The runtime's asker (chat approver questions) is bound by chat when stdin is a terminal.
-func runChat(ctx context.Context, runtime *wiring.Runtime, opts personalOptions, stdin io.Reader, stdout, stderr io.Writer,
-	taskManager *tasks.Manager, taskWake <-chan struct{}) error {
-	// The hook command runs with the session's variables too (SUGA_SESSION_ID,
-	// SUGA_SESSION_NAME and, inside a turn, SUGA_TURN_ID).
-	hooks, err := sugahooks.New(sugahooks.WithExtraEnv(runtime.SessionEnv))
-	if err != nil {
-		return err
-	}
-	idle, err := appconfig.ReadIdleSettings()
-	if err != nil {
-		return err
-	}
+func runChat(ctx context.Context, sess *wiring.Session, opts personalOptions, stdin io.Reader, stdout, stderr io.Writer) error {
+	runtime := sess.Runtime
 	diffLines, err := appconfig.ChatDiffLines()
 	if err != nil {
 		return err
@@ -61,8 +50,8 @@ func runChat(ctx context.Context, runtime *wiring.Runtime, opts personalOptions,
 	if err != nil {
 		return err
 	}
-	modelOptions := make([]chat.ModelOption, 0, len(runtime.ModelOptions()))
-	for _, option := range runtime.ModelOptions() {
+	modelOptions := make([]chat.ModelOption, 0, len(sess.Models))
+	for _, option := range sess.Models {
 		modelOptions = append(modelOptions, chat.ModelOption{Provider: option.Provider, Model: option.Model,
 			Thinking: option.Thinking, ContextWindow: option.ContextWindow, MaxOutputTokens: option.MaxOutputTokens})
 	}
@@ -135,8 +124,8 @@ func runChat(ctx context.Context, runtime *wiring.Runtime, opts personalOptions,
 		// and the fold limit that names the :code command.
 		CodeHighlight: appconfig.ChatCodeHighlightEnabled(),
 		CodeMaxLines:  codeMaxLines,
-		IdleAfter:     idle.After, IdleMinRatio: idle.MinRatio,
-		Tasks: taskManager, TaskWake: taskWake, StopBackground: sugahooks.StopBackground(), Notify: notify, NotifyAfter: notifyAfter,
+		IdleAfter:     sess.Idle.After, IdleMinRatio: sess.Idle.MinRatio,
+		Tasks: sess.Tasks, TaskWake: sess.TaskWake, StopBackground: sugahooks.StopBackground(), Notify: notify, NotifyAfter: notifyAfter,
 		ModelOptions: modelOptions, ModelSwitch: modelSwitch,
 		SetupSession: opts.setupSession,
 		// The session's added directories (:add-dir/:dirs/:rm-dir): the handle
@@ -156,7 +145,7 @@ func runChat(ctx context.Context, runtime *wiring.Runtime, opts personalOptions,
 		// :bg starts a read-only fork of this conversation in the background; nil
 		// (agents disabled) leaves the command saying so.
 		StartFork: runtime.StartFork,
-	}, stdin, stdout, stderr, hooks)
+	}, stdin, stdout, stderr, sess.Hooks)
 }
 
 // chatSkillInfos adapts the runtime's skill listing to chat's own type (chat
