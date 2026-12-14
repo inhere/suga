@@ -325,6 +325,13 @@ func WithDir(dir string) Option // hook 子进程的 cmd.Dir；不设 = 现状
 - gofer plan：`plan-2612141147-6d10ee`（已建）；批准后建一个 plan（`--project my-tools-dev`），T01–T10 各一个 todo（`--cwd inhere-tools/suga`，`--after prev`），派出的 job 都带 `--plan`。
 - 本节在实施中追加：每个任务的合并提交、验证命令与结果、反向验证记录、基线映射表（T01）、implementation discovery 分类记录；任务状态同步到 todo。
 
+
+### 实施记录
+
+- 2026-12-14 实施前 baseline：Git root `inhere-tools/suga`，branch `main`，HEAD `8e039adc`；`git status --short` 仅 ` M .gofer/tracker/issues.jsonl`（suga-g7rp 认领）。
+- T01（分支 `h2/t01`：`5e807ca0` 子 agent、`0038b120` 监督修正）：新增 `chat_host_char2_test.go`（472 行）、`chat_host_char2_signal_test.go`、`chat_host_char2_interrupt_{unix,windows}_test.go`，未改现有文件。容器 `-run TestChatHostChar2 -v` 7 个用例 PASS；Windows autocrlf clone 回放 7 个 PASS（job-20261214-123853-4d413c93）。首次 Windows 回放 `SteerHandBack/cancelled` 失败在 Ctrl-U 清行，属已登记缺陷 suga-9lzw、不在基线内，`0038b120` 去掉该步（Operational Discovery）。
+  基线映射：1 `TestChatHostChar2PushKeepsHeld`；2 `chat_steer_test.go` steerNextTurn/steerSend + `TestChatHostChar2SteerHandBack`；3 `TestChatHostChar2StopWaitTab`（Tab 在回合中排队，Stop 等待时输入行不接受 Tab）；4、6 `TestChatHostChar2HookFlow`（SessionEnd 另见 `TestChatHostCharExitOrder`）；5 `chat_pretool_test.go` TestChatPretool/deny；7 `chat_resume_live_test.go` TestChatResumeLive；8 `chat_spinner_test.go`（OSC 0 标题）；9 `TestChatToolCtrlC/steering off` + `TestChatHostChar2SteeringOffSend`；10 `TestChatHostCharSecondCtrlC`；11 `TestChatHostChar2PipedWriteDenied`（另有 `chat_approval_test.go` non-tty）；12 `TestChatHostChar2SigintMidTurn`；13（有终端审批 y/n）`chat_smoke_test.go` approval accepts and rejects file write。
+
 ## 回滚与恢复
 
 - 每个任务一个合并提交，恢复点即上一个任务的合并提交；任务失败时不合并，在 worktree 内修复或丢弃分支重派；已合并的任务需撤回时用 `git revert -m 1 <合并提交>`。
