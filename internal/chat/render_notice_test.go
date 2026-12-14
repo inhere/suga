@@ -44,6 +44,8 @@ func TestFormatNoticeEveryKind(t *testing.T) {
 		{"exit steers", notice(host.NoticeExitWarning, map[string]any{"what": host.ExitSteersDropped, "n": 4}), sinkWriter, "Warning: 4 inserted message(s) were not run on exit."},
 		{"exit local", notice(host.NoticeExitWarning, map[string]any{"what": host.ExitLocalContext}), sinkWriter, "Warning: local command results (!!) were not sent to the model and were discarded."},
 		{"exit lost reply", notice(host.NoticeExitWarning, map[string]any{"what": host.ExitLostReply, "text": "reply"}), sinkWriter, "Warning: hook reply was not delivered: reply"},
+		{"lost reply", notice(host.NoticeLostReply, map[string]any{"text": "late reply"}), sinkWriter, "Note: delivering hook reply received while interrupting: late reply"},
+		{"title", notice(host.NoticeTitle, map[string]any{"title": "fix the bug"}), sinkNone, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

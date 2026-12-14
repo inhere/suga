@@ -75,11 +75,33 @@ type Inbox struct {
 	// exit); set only with taskWake, since without wake_on_exit chat starts no
 	// turn for a notice.
 	taskPending func() bool
+	// onChange tells the session its queue or task state changed (guarded by mu;
+	// called without it).
+	onChange func()
 }
 
 // NewInbox returns an empty Inbox.
 func NewInbox() *Inbox {
 	return &Inbox{deliveries: make(chan Queued, 8), exit: make(chan struct{})}
+}
+
+// SetOnChange sets the function the Inbox calls, with no lock held, after the
+// queue changed (a delivery was queued, taken, held or discarded) or a task end
+// woke it; the session sends its State from it.
+func (i *Inbox) SetOnChange(fn func()) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.onChange = fn
+}
+
+// changed calls the onChange function; the caller holds no lock.
+func (i *Inbox) changed() {
+	i.mu.Lock()
+	fn := i.onChange
+	i.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
 }
 
 // SetTasks wires the background task wake-up (see the fields of Inbox).
@@ -178,6 +200,13 @@ func (i *Inbox) Next(ctx context.Context, src InputSource, stop StopWait) (NextR
 		// Prefer a byte already observed by the reader over a simultaneous Stop result.
 		select {
 		case in := <-src.Lines():
+			// A completed line also ends a Stop wait that is still open, so a front
+			// end that sends no Activity before its lines (a web client) interrupts
+			// it as well; the chat's keys always arrive as Activity first, which has
+			// already ended the wait (stop is nil by now), so nothing changes there.
+			if stop != nil {
+				res.interrupt(stop)
+			}
 			return i.line(src, res, in), nil
 		case <-src.Activity():
 			res.interrupt(stop)
@@ -192,11 +221,20 @@ func (i *Inbox) Next(ctx context.Context, src InputSource, stop StopWait) (NextR
 			}
 			continue
 		case delivery := <-deliveries:
-			return i.delivered(&res, stop, delivery), nil
+			out := i.delivered(&res, stop, delivery)
+			i.changed()
+			return out, nil
 		default:
 		}
 		select {
 		case in := <-src.Lines():
+			// A completed line also ends a Stop wait that is still open, so a front
+			// end that sends no Activity before its lines (a web client) interrupts
+			// it as well; the chat's keys always arrive as Activity first, which has
+			// already ended the wait (stop is nil by now), so nothing changes there.
+			if stop != nil {
+				res.interrupt(stop)
+			}
 			return i.line(src, res, in), nil
 		case <-src.Activity():
 			res.interrupt(stop)
@@ -222,7 +260,9 @@ func (i *Inbox) Next(ctx context.Context, src InputSource, stop StopWait) (NextR
 			}
 			continue
 		case delivery := <-deliveries:
-			return i.delivered(&res, stop, delivery), nil
+			out := i.delivered(&res, stop, delivery)
+			i.changed()
+			return out, nil
 		case <-exit:
 			// The exit began while waiting: look again, without deliveries or wake-ups.
 			continue
@@ -241,6 +281,7 @@ func (i *Inbox) TakeQueued() (res NextResult, ok bool) {
 	select {
 	case first := <-deliveries:
 		i.takeDelivery(&res, first)
+		i.changed()
 		return res, true
 	default:
 		return res, false
@@ -280,6 +321,9 @@ func (i *Inbox) taskWoke(res *NextResult, stop StopWait) (NextResult, bool) {
 	if notice != nil {
 		text = notice()
 	}
+	// A task ended (the wake-up): the running count changed whether or not its
+	// notice is still there to start a turn.
+	i.changed()
 	if text == "" {
 		return NextResult{}, false
 	}

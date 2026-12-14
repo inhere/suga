@@ -429,3 +429,33 @@ func TestVerifyDeliveryImages(t *testing.T) {
 	_, err = VerifyDeliveryImages("", sessionID, []personalprocess.ImageRef{good})
 	assert.ErrIs(t, err, personalprocess.ErrImageRejected)
 }
+
+// A completed line interrupts an open Stop wait on its own: a front end that
+// sends no Activity before its lines (a web client) still cuts the wait short.
+func TestInboxLineInterruptsStopWait(t *testing.T) {
+	t.Run("a line without Activity", func(t *testing.T) {
+		in := NewInbox()
+		src := newFakeSource()
+		stop := newFakeStop()
+		stop.reply = "late reply"
+		src.lines <- Input{Text: "typed", Mode: ModeFollowUp, Source: SourceKeyboard}
+		res, err := next(t, in, src, stop)
+		assert.NoErr(t, err)
+		assert.Eq(t, 1, stop.interrupted)
+		assert.True(t, res.Interrupted)
+		assert.Eq(t, "late reply", res.Lost)
+		assert.True(t, res.HasInput)
+		assert.Eq(t, "typed", res.Input.Text)
+		assert.False(t, res.StopDone)
+	})
+
+	t.Run("a line without a Stop wait is not an interruption", func(t *testing.T) {
+		in := NewInbox()
+		src := newFakeSource()
+		src.lines <- Input{Text: "typed", Mode: ModeFollowUp, Source: SourceKeyboard}
+		res, err := next(t, in, src, nil)
+		assert.NoErr(t, err)
+		assert.False(t, res.Interrupted)
+		assert.Eq(t, "", res.Lost)
+	})
+}
