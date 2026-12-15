@@ -258,10 +258,20 @@ func TestTraceCommandPrintsSessionTimeline(t *testing.T) {
 	t.Run("turn filter with json", func(t *testing.T) {
 		out := run("inspect", "trace", "trace-s1", "--turn", "t2", "--json")
 		lines := strings.Split(strings.TrimSpace(out), "\n")
-		assert.Eq(t, 1, len(lines))
+		assert.Eq(t, 2, len(lines))
 		var row map[string]any
 		assert.NoErr(t, json.Unmarshal([]byte(lines[0]), &row))
 		assert.Eq(t, "denial", row["kind"])
+		// The trailing issue line carries the selected turn's denial only.
+		var issuesLine map[string]any
+		assert.NoErr(t, json.Unmarshal([]byte(lines[1]), &issuesLine))
+		assert.Eq(t, "issues", issuesLine["kind"])
+		assert.Eq(t, float64(1), issuesLine["total"])
+		issues, _ := issuesLine["issues"].([]any)
+		assert.Require(t, assert.Len(t, issues, 1))
+		issue, _ := issues[0].(map[string]any)
+		assert.Eq(t, "denial", issue["category"])
+		assert.Eq(t, "t2", issue["turn_id"])
 	})
 	t.Run("unknown session", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
