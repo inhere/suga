@@ -408,20 +408,16 @@ func TestStreamBroadcast(t *testing.T) {
 		fast, cancelFast := b.Subscribe("s")
 		defer cancelFast()
 		var got int
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			for range fast {
-				got++
-			}
-		}()
-
 		finished := make(chan struct{})
 		go func() {
 			defer close(finished)
 			for i := 0; i < subQueueSize*3; i++ {
 				b.Publish("s", streamEvent{Name: "delta", Data: json.RawMessage(`{}`)})
-				time.Sleep(50 * time.Microsecond) // let the fast reader keep up
+				// Read the fast subscriber in lockstep so it never falls behind:
+				// the outcome does not depend on scheduling (no sleeps).
+				if _, ok := <-fast; ok {
+					got++
+				}
 			}
 		}()
 		select {
@@ -439,8 +435,7 @@ func TestStreamBroadcast(t *testing.T) {
 		assert.Eq(t, subQueueSize, n)
 		cancelSlow() // after drop: idempotent
 		cancelFast()
-		<-done
-		assert.True(t, got > subQueueSize, "fast subscriber kept receiving past the queue size")
+		assert.Eq(t, subQueueSize*3, got, "fast subscriber received every event")
 		assert.Eq(t, 0, b.subscribers("s"))
 	})
 }
