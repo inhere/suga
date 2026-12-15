@@ -293,7 +293,7 @@ func TestSessionsOriginDefault(t *testing.T) {
 	assert.Require(t, assert.NoErr(t, err))
 	ctx := context.Background()
 	now := time.Now()
-	seeds := []struct{ id, origin string }{{"o-chat", "chat"}, {"o-legacy", ""}, {"o-run", "run"}, {"o-acp", "acp"}}
+	seeds := []struct{ id, origin string }{{"o-chat", "chat"}, {"o-legacy", ""}, {"o-run", "run"}, {"o-acp", "acp"}, {"o-web", "web"}}
 	for i, sd := range seeds {
 		meta := map[string]any{}
 		if sd.origin != "" {
@@ -304,22 +304,24 @@ func TestSessionsOriginDefault(t *testing.T) {
 	}
 	assert.Require(t, assert.NoErr(t, repo.Close()))
 
-	t.Run("default lists chat and sessions without origin", func(t *testing.T) {
-		assert.Eq(t, []string{"o-chat", "o-legacy"}, listed(t, ctx))
+	t.Run("default lists chat, web and sessions without origin", func(t *testing.T) {
+		assert.Eq(t, []string{"o-chat", "o-legacy", "o-web"}, listed(t, ctx))
 	})
 	t.Run("--origin all lists every origin", func(t *testing.T) {
-		assert.Eq(t, []string{"o-chat", "o-legacy", "o-run", "o-acp"}, listed(t, ctx, "--origin", "all"))
+		assert.Eq(t, []string{"o-chat", "o-legacy", "o-run", "o-acp", "o-web"}, listed(t, ctx, "--origin", "all"))
 	})
 	t.Run("a single origin filters", func(t *testing.T) {
 		assert.Eq(t, []string{"o-run"}, listed(t, ctx, "--origin", "run"))
 		assert.Eq(t, []string{"o-acp"}, listed(t, ctx, "--origin", "acp"))
+		assert.Eq(t, []string{"o-web"}, listed(t, ctx, "--origin", "web"))
 		assert.Eq(t, []string{"o-chat", "o-legacy"}, listed(t, ctx, "--origin", "chat"))
 	})
 }
 
 func TestOriginWanted(t *testing.T) {
-	t.Run("the default is chat, sessions without an origin included", func(t *testing.T) {
+	t.Run("the default is chat and web, sessions without an origin included", func(t *testing.T) {
 		assert.True(t, originWanted("chat", "", false))
+		assert.True(t, originWanted("web", "", false))
 		assert.True(t, originWanted("", "", false))
 		assert.False(t, originWanted("run", "", false))
 		assert.False(t, originWanted("agent", "", false))
@@ -327,12 +329,15 @@ func TestOriginWanted(t *testing.T) {
 	t.Run("--agents adds sub-agent sessions, not run or acp", func(t *testing.T) {
 		assert.True(t, originWanted("agent", "", true))
 		assert.True(t, originWanted("chat", "", true))
+		assert.True(t, originWanted("web", "", true))
 		assert.False(t, originWanted("run", "", true))
 		assert.False(t, originWanted("acp", "", true))
 	})
 	t.Run("all and a named origin", func(t *testing.T) {
 		assert.True(t, originWanted("acp", "all", false))
 		assert.True(t, originWanted("run", "run", false))
+		assert.True(t, originWanted("web", "web", false))
 		assert.False(t, originWanted("chat", "run", true))
+		assert.False(t, originWanted("chat", "web", true))
 	})
 }

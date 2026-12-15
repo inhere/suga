@@ -66,7 +66,7 @@ type OpenOptions struct {
 	// TurnRunner makes the Runner of each turn; nil means every turn uses Runner
 	// (chat, run). ACP passes a factory that opens a runtime per turn.
 	TurnRunner func(ctx context.Context) (*personal.Runner, func() error, error)
-	// Origin is personal.OriginChat, OriginRun or OriginACP.
+	// Origin is personal.OriginChat, OriginRun, OriginACP or OriginWeb.
 	Origin string
 	Mode   OpenMode
 	// SessionID is the target session (OpenResume, OpenSessionID) or the id of
@@ -86,7 +86,7 @@ type OpenOptions struct {
 	// chat prints the session id, the context notices and runs SetupSession here.
 	// A failure ends Open. nil skips it.
 	BeforeClaim func(ctx context.Context, info OpenInfo) error
-	// Kind is the registry Kind: "chat" or "acp".
+	// Kind is the registry Kind: "chat", "acp" or "web".
 	Kind string
 	// Register registers the session in the process registry (`suga ps`,
 	// `suga send`), HoldLock takes the session lock for the session's lifetime and
@@ -158,6 +158,11 @@ type DeliveryHooks interface {
 // KindChat is the registry Kind of a terminal chat (OpenOptions.Kind), so a
 // front end names it without importing the registry package.
 const KindChat = personalprocess.KindChat
+
+// KindWeb is the registry Kind of a session a web front end hosts
+// (OpenOptions.Kind), so the front end names it without importing the registry
+// package.
+const KindWeb = personalprocess.KindWeb
 
 var (
 	// ErrDiscarded is the settlement of a delivery or inserted message the session

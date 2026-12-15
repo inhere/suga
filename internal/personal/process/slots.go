@@ -18,6 +18,9 @@ import (
 // registers).
 const KindChat = "chat"
 
+// KindWeb is the Record.Kind of a session a `suga web` process hosts.
+const KindWeb = "web"
+
 // slotTag is the file name part of a slot: empty for slot 0 (so the names of a
 // single-session process do not change), ".<n>" for a slot n>=1.
 func slotTag(slot int) string {
