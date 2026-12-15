@@ -10,12 +10,13 @@ import (
 // Session origins (design 0.3, 会话来源). An entry point names itself when it
 // creates a session, so `suga data gc --retention` can keep interactive sessions
 // longer than the ones a batch job or an editor integration started. The
-// constants are re-exported here so the chat, run and ACP entry points do not
-// have to reach into the store package for them.
+// constants are re-exported here so the chat, run, web and ACP entry points do
+// not have to reach into the store package for them.
 const (
 	OriginChat  = store.OriginChat
 	OriginRun   = store.OriginRun
 	OriginACP   = store.OriginACP
+	OriginWeb   = store.OriginWeb
 	OriginAgent = store.OriginAgent
 	OriginSDK   = store.OriginSDK
 )

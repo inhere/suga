@@ -156,4 +156,10 @@ func TestSessionOriginHelpers(t *testing.T) {
 		assert.Eq(t, "", SessionOrigin(Session{}))
 		assert.True(t, InteractiveSession(Session{}), "a session from before meta.origin is kept longer")
 	})
+
+	t.Run("web sessions are interactive", func(t *testing.T) {
+		web := Session{Meta: map[string]any{MetaOrigin: OriginWeb}}
+		assert.Eq(t, OriginWeb, SessionOrigin(web))
+		assert.True(t, InteractiveSession(web), "a session created in suga web is interactive")
+	})
 }

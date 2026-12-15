@@ -8,11 +8,13 @@ const (
 	// MetaOrigin is the session meta key holding the entry point.
 	MetaOrigin = "origin"
 	// OriginChat is an interactive `suga chat`, OriginRun a one-shot
-	// `suga run`, OriginACP a session an editor created over ACP,
-	// OriginAgent a sub-agent session and OriginSDK an embedded SDK session.
+	// `suga run`, OriginACP a session an editor created over ACP, OriginWeb a
+	// session created in the browser (`suga web`), OriginAgent a sub-agent
+	// session and OriginSDK an embedded SDK session.
 	OriginChat  = "chat"
 	OriginRun   = "run"
 	OriginACP   = "acp"
+	OriginWeb   = "web"
 	OriginAgent = "agent"
 	OriginSDK   = "sdk"
 	// MetaPinned marks a session that an embedding host still references. GC
@@ -41,9 +43,9 @@ func SessionUsedInteractively(sess Session) bool {
 }
 
 // InteractiveSession reports whether the retention rules count a session as
-// interactive: created by a chat, continued by a chat, or created before
-// meta.origin existed. A historical session is deliberately treated as
-// interactive, that is as the class with the longer period.
+// interactive: created by a chat or by the web front end, continued by a chat,
+// or created before meta.origin existed. A historical session is deliberately
+// treated as interactive, that is as the class with the longer period.
 func InteractiveSession(sess Session) bool {
 	if SessionUsedInteractively(sess) {
 		return true
@@ -52,7 +54,9 @@ func InteractiveSession(sess Session) bool {
 	case OriginRun, OriginACP, OriginAgent, OriginSDK:
 		return false
 	default:
-		return true // chat, and any session from before the key existed
+		// chat, web (a person drives the session in the browser) and any session
+		// from before the key existed.
+		return true
 	}
 }
 

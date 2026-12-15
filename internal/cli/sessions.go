@@ -29,9 +29,9 @@ type sessionsOptions struct {
 	// agents lists sub-agent sessions too (kept out by default: they belong
 	// to the session that started them).
 	agents bool
-	// origin keeps only the sessions of one entry point (chat, run, acp or agent);
-	// "all" lists every origin; empty means chat (older sessions without an
-	// origin count as chat), plus sub-agent sessions with --agents.
+	// origin keeps only the sessions of one entry point (chat, run, acp, web or
+	// agent); "all" lists every origin; empty means chat and web (older sessions
+	// without an origin count as chat), plus sub-agent sessions with --agents.
 	origin string
 	// pin keeps only sessions explicitly marked as pinned.
 	pin bool
@@ -63,7 +63,7 @@ func newSessionListCommand(ctx context.Context, stdout, stderr io.Writer) *capp.
 	cmd.BoolVar(&opts.all, "all", false, "list sessions of every directory (default: the current directory only)")
 	cmd.BoolVar(&opts.asJSON, "json", false, "write a JSON array")
 	cmd.BoolVar(&opts.agents, "agents", false, "list sub-agent sessions too (each names its parent session)")
-	cmd.StringVar(&opts.origin, "origin", "", "only sessions this entry point created: chat, run, acp or agent; default chat (sessions without an origin count as chat); 'all' lists every origin")
+	cmd.StringVar(&opts.origin, "origin", "", "only sessions this entry point created: chat, run, acp, web or agent; default chat and web (sessions without an origin count as chat); 'all' lists every origin")
 	cmd.BoolVar(&opts.pin, "pin", false, "only pinned sessions")
 	cmd.AddArg("keywords", "keywords, like --query", false, nil, true)
 	return cmd
@@ -209,10 +209,10 @@ func listSessionRows(ctx context.Context, opts sessionsOptions, now time.Time) (
 			continue
 		}
 		// Origin: --origin names one entry point, --origin all every one of them.
-		// No --origin means chat, plus the sub-agent sessions (origin agent) when
-		// --agents asks for them; run and ACP sessions stay out. A session without
-		// meta.origin (created by an older suga) counts as chat so an upgrade does
-		// not hide it.
+		// No --origin means chat and web, plus the sub-agent sessions (origin
+		// agent) when --agents asks for them; run and ACP sessions stay out. A
+		// session without meta.origin (created by an older suga) counts as chat so
+		// an upgrade does not hide it.
 		if !originWanted(store.SessionOrigin(s), opts.origin, opts.agents) {
 			continue
 		}
@@ -448,7 +448,8 @@ func orDash(s string) string {
 }
 
 // originWanted reports whether a session of origin is listed for the --origin
-// value want ("" = the default) and --agents.
+// value want ("" = the default) and --agents. The default lists chat and web
+// sessions (a session without meta.origin counts as chat).
 func originWanted(origin, want string, agents bool) bool {
 	if origin == "" {
 		origin = store.OriginChat // an older session without meta.origin
@@ -457,7 +458,7 @@ func originWanted(origin, want string, agents bool) bool {
 	case "all":
 		return true
 	case "":
-		return origin == store.OriginChat || agents && origin == store.OriginAgent
+		return origin == store.OriginChat || origin == store.OriginWeb || agents && origin == store.OriginAgent
 	}
 	return origin == want
 }
