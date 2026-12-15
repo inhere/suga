@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # suga web 一期 实施计划
 
-> 状态：Draft 0.2 / 待人工计划批准
+> 状态：Draft 0.3 / 待人工计划批准
 >
 > 关联 issue：suga-lrqy（web）、suga-p5rx（会话浏览）；设计 [suga web 设计](../design/2026-12-11-suga-web-design.md)（Approved 1.1）
 
@@ -11,6 +11,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-14 | Claude | 初稿：8 个波次 24 个任务；先只读后端与 HTTP，再流、网页会话宿主（含 R9S-1 输入锁）、投递与接管，然后前端工程与构建、旧页面对照删除，最后端到端与完成 Gate |
 | 0.2 | 2026-12-14 | Claude | 按第 1 轮评审（[spec](../review/2026-12-14-suga-web-plan/plan-spec-review.md) BLOCKED、[standards](../review/2026-12-14-suga-web-plan/plan-standards-review.md) PASS）修订，修法均回到代码核对：<br>- WPS-1：T13 `Run` 返回后第一步 `runReturned()`；web 自己发起 `Close` 前 `beginClose()` 置 closed（T11、T13）；T14 发送遇自身释放时等释放完再开；加阻塞 SessionEnd hook 用例与反向验证；<br>- WPS-2：新建与续接都调 `setDispatch`（T10），加项目 agent 定义按目录的用例与反向验证；<br>- WPS-3：收尾窗口改用“follow_up 加阻塞 UserPromptSubmit hook”构造；Stop 等待中发送另写 `started` 断言（T11、T14）；<br>- WPS-4：`Claim` 反向验证改为“网页续接得 `host_changed`、接管成功；去掉后变 `session_busy`、接管失败”（T14、T22）；<br>- WPS-5：分开停止信号 ctx 与会话基础 ctx（接口、T05、T07、T13），加“退出时回合 cancelled 而非 Interrupted”用例；<br>- WPS-6：`web.ErrNoStore` 由 `deps.go` 定义，cli 按 `fs.ErrNotExist` 映射（T05–T07、T10）；<br>- WPS-7：`--json` 末尾追加一行 `kind:"issues"`，`--turn` 下只含本回合（T04）；<br>- WPS-8：`suga web [session]` 经新增 `personal.ResolveSessionSelector` 解析（T06、T07）；<br>- WPS-9：`openBrowser` 改为包级变量（T07）；<br>- WPS-10：T21 grep 排除 `_test.go`；T02 用现有用例名；T07 测试文件改为新增；<br>- WPS-11：`turn_end` 只由 `Event(EventTurnEnd)` 产生，`TurnEnded` 只写日志（T11、T12），加“恰好一条”用例；<br>- WPS-12：`carryResume` 拆成 `carryResumeModel` 与 `carryAgent`，基线用例经 `RunWithArgs` 加 `openSession` 替身（T09）；<br>- WPS-13–22 建议：13、14、15、16、17、18、19、20、21、22 均采纳（见各任务）；<br>- WPG-1：`host_or_non_offline_action=REQUIRED` 并写覆盖面；WPG-2：T22 加 `TestWebCtrlC`；WPG-3：T17/T18 按文件跑、T21 去掉前端检查；WPG-4：`IN` 按 `?` 占位；<br>- WPG-5–10：T24 只跑 suga-verify 加它不含的检查；行数命令加 `--diff-filter=d`；CAP-06/15 列内容修正；layering 加 `internal/hooks`（非测试）；T08 直接用计数器；输入证据与 baseline 更新 |
+| 0.3 | 2026-12-14 | Claude | 按第 2 轮评审（[spec](../review/2026-12-14-suga-web-plan/plan-spec-review-r2.md) PASS、[standards](../review/2026-12-14-suga-web-plan/plan-standards-review-r2.md) PASS）的纠正项：WPG2-1 T13 收尾用例与反向验证按被接管、服务退出拆成两条（分别守 `runReturned`、`beginClose`）；WPS2-1 T04 同步更新 `TestTraceCommand/turn_filter_with_json` 的行数断言；WPG2-2 补 CAP-16（会话选择器）；采纳 WPS2-3 `beginClose` 锁内复核空闲、WPG2-3 单条 `turn_end` 反向验证。0.3 未再经评审，在计划 Gate 披露 |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -37,7 +38,7 @@
 
 ## 范围、排除项与授权
 
-范围（与设计“代码组织”一致）：`internal/web/`（新）、`internal/webui/`（新）、`web/`（新，自 `spike/web-ui/` 迁入）、`internal/cli/`（`web.go`、`trace.go`、续接沿用抽取、OpenSession 工厂、`sessions.go` 的默认来源）、`internal/personal/`（`trace_timeline.go`、`issues.go`、`session_origin.go` 常量、`shortname.go` 选择器解析、`traceweb.go` 删 HTTP 部分）、`internal/personal/store/`（只读查询、存根长度访问器、错误计数、`session_origin.go`）、`internal/personal/process/slots.go`（`KindWeb`）、`internal/host/open_options.go`（`KindWeb` 别名与注释）、`test/ptye2e/`、`Makefile`、`.gitignore`、`.github/workflows/go.yml`、`.github/workflows/release.yml`、README（中英）、`docs/usage/`、`CHANGELOG.md`、删除 `spike/`。
+范围（与设计“代码组织”一致；另含闭合 WPS-8 新增的 `internal/personal/shortname.go`，见 CAP-16）：`internal/web/`（新）、`internal/webui/`（新）、`web/`（新，自 `spike/web-ui/` 迁入）、`internal/cli/`（`web.go`、`trace.go`、续接沿用抽取、OpenSession 工厂、`sessions.go` 的默认来源）、`internal/personal/`（`trace_timeline.go`、`issues.go`、`session_origin.go` 常量、`shortname.go` 选择器解析、`traceweb.go` 删 HTTP 部分）、`internal/personal/store/`（只读查询、存根长度访问器、错误计数、`session_origin.go`）、`internal/personal/process/slots.go`（`KindWeb`）、`internal/host/open_options.go`（`KindWeb` 别名与注释）、`test/ptye2e/`、`Makefile`、`.gitignore`、`.github/workflows/go.yml`、`.github/workflows/release.yml`、README（中英）、`docs/usage/`、`CHANGELOG.md`、删除 `spike/`。
 
 排除：
 
@@ -83,6 +84,7 @@
 | CAP-13 | 投递与接管 | `process.ScanDir`/`ResolveScan`/`Send`、`OpenOptions.Takeover` | 是 | none | DIRECT_REUSE | none | 不改 socket 格式 |
 | CAP-14 | 待答项 diff | `internal/diffview` | 是 | none | DIRECT_REUSE | none | 与终端同一份 |
 | CAP-15 | 流传输 | 仓库无 SSE 实现；第三方 SSE 库 | 是：stdlib `net/http` + `http.Flusher` | none（handler 写在 `internal/web/stream.go`） | DIRECT_REUSE | none | 不加依赖 |
+| CAP-16 | 会话选择器（完整 id / 唯一前缀 / 短名） | `process.Resolve`（只解析在线登记的会话）；`personal.ResolveSessionID`（只按 id 前缀）；chat 的 `-r` 选择器（交互式） | 否：前两者不覆盖离线会话的短名，选择器是交互 UI | 在 `internal/personal` 原位扩展：新增 `shortname.go` 的 `ResolveSessionSelector`，内部先调 `ResolveSessionID` | OWNER_EXTENSION | 离线会话按 meta `short_name` 解析无现成函数 | 只此一处实现；`ResolveSessionID` 不复制 |
 
 ### New module candidates
 
@@ -315,7 +317,7 @@ HTTP 错误码（`{error:{code,message}}`）：400 `bad_request`/`invalid_reply`
 
 ### T04 personal：问题列表与 inspect trace 问题一节
 
-- 文件: 新增 `internal/personal/issues.go`、`issues_test.go`；`internal/cli/trace.go`（文本输出末尾“问题”一节、`--json` 末尾问题行；不动 `--web`、`--analyze`、`--transcript` 分支）；新增 `internal/cli/trace_issues_test.go`。
+- 文件: 新增 `internal/personal/issues.go`、`issues_test.go`；`internal/cli/trace.go`（文本输出末尾“问题”一节、`--json` 末尾问题行；不动 `--web`、`--analyze`、`--transcript` 分支）；新增 `internal/cli/trace_issues_test.go`；改 `internal/cli/commands_test.go`（`TestTraceCommand/turn_filter_with_json` 现断言恰好 1 行，改为事件行 1 行加末尾 `kind:"issues"` 行，并断言该行含本回合的 denial）。
 - 动作:
   1. `BuildIssues` 按设计“问题与错误”1 的七类口径；错误首行：tool 事件 error 为 `tool reported an error result` 时按 `attrs.call_id` 取 tool 条目正文首行（存根先 Hydrate），其余取 error 首行；同回合同工具同首行合并计数；`Counts` 为合并前条数；
   2. `LoadIssues` 读事件与条目，`withAgents` 时并入子会话（`ParentSession` 关系）并带子会话 id；
@@ -430,8 +432,8 @@ HTTP 错误码（`{error:{code,message}}`）：400 `bad_request`/`invalid_reply`
   4. 空闲释放：每分钟检查，State idle、无待答项、无订阅流、`Tasks.List(id)` 无运行中任务，持续 30 分钟（包内常量）→ 表锁内标“释放中” → 锁外 `loopFront.beginClose()` 再 `Session.Close(CloseExit)`；发送遇“释放中”（含查表后 `Submit` 才得 `errHostChanged`、表中该会话为“释放中”的情形）等释放完成后重新打开一次；
   5. 服务退出：对每个会话先 `beginClose()`，再**并发**调用 `Close(CloseExit)`（空闲会话的 SessionEnd hook 在调用方 goroutine 同步执行，逐个调用会超过上限），并发等 `Done` 最多 10s；之后由 `Serve` 取消会话基础 ctx；
   6. `web_self` 的 `host` 结构补 `Frontend.State` 与当前待答项；`RunningTurns()` 统计 State 阶段为 turn/waiting 的本进程会话数。
-- 验证: `go test ./internal/web/ -run 'TestHosts' -race -v`（新增；假模型、工厂替身、假 hook 客户端）：两个会话各占一个槽、cwd 各自；单飞（两个并发发送只打开一次）；五类打开错误映射（含同进程第二次打开走 `ErrSessionHeldInProcess` 而非 `session_busy`）；`Run` 三类分类；`Run` 以错误返回后会话锁与登记槽释放、`host` 回 `none`、再发送重新打开（错误注入点实施时选定并记入进度）；**收尾期间发送不丢**：SessionEnd hook 阻塞时，被接管（或服务退出）后 hook 执行期间发送得 `errHostChanged`，不得 `started`；空闲释放（注入短时长），释放期间发送等释放完后重新打开并运行一次；有后台任务时不释放；被接管后关闭；退出时回合中的会话以 `turn_end` cancelled 结束（经 `Close`，非 Interrupted），多个空闲会话并发 Close 在 10s 内完成；`RunningTurns` 计数。反向验证：去掉空闲释放的后台任务判断（有任务用例失败）；把 `runReturned()` 挪回收尾最后并去掉 `beginClose()`（阻塞 SessionEnd hook 期间发送得 `started`，用例失败）。
-- 完成标准: 用例与 2 项反向验证通过；`Session.Close` 不在 `hMu` 内调用（代码审查加用例：释放中另一会话的 HTTP 请求不被阻塞）。
+- 验证: `go test ./internal/web/ -run 'TestHosts' -race -v`（新增；假模型、工厂替身、假 hook 客户端）：两个会话各占一个槽、cwd 各自；单飞（两个并发发送只打开一次）；五类打开错误映射（含同进程第二次打开走 `ErrSessionHeldInProcess` 而非 `session_busy`）；`Run` 三类分类；`Run` 以错误返回后会话锁与登记槽释放、`host` 回 `none`、再发送重新打开（错误注入点实施时选定并记入进度）；**收尾期间发送不丢**，两条用例：(a) 被接管——SessionEnd hook 阻塞时，`Run` 以 `TakenOverError` 返回后、hook 执行期间发送得 `errHostChanged`，不得 `started`；(b) 服务退出——空闲会话 SessionEnd hook 阻塞时，`beginClose()` 后、`Close` 执行期间发送得 `errHostChanged`；`beginClose()` 在锁内复核 turn/wrapping，非空闲则放弃本次空闲释放（用例：释放判定后到达的发送使释放放弃、回合照常运行）；空闲释放（注入短时长），释放期间发送等释放完后重新打开并运行一次；有后台任务时不释放；被接管后关闭；退出时回合中的会话以 `turn_end` cancelled 结束（经 `Close`，非 Interrupted），多个空闲会话并发 Close 在 10s 内完成；`RunningTurns` 计数。反向验证：去掉空闲释放的后台任务判断（有任务用例失败）；只把 `runReturned()` 挪回收尾最后（用例 (a) 得 `started` 而失败）；只去掉 `beginClose()`（用例 (b) 得 `started` 而失败）；去掉 `beginClose` 的锁内复核（放弃释放用例失败）。
+- 完成标准: 用例与 4 项反向验证通过；`Session.Close` 不在 `hMu` 内调用（代码审查加用例：释放中另一会话的 HTTP 请求不被阻塞）。
 - 依赖: T10、T12。
 
 ### T14 对话接口与宿主接入用例
@@ -441,7 +443,7 @@ HTTP 错误码（`{error:{code,message}}`）：400 `bad_request`/`invalid_reply`
   1. `POST /api/sessions {cwd, model?, approval?, text}`：cwd 必须存在且为已知项目或绝对路径；model、approval 取 `/api/info` 列出值；新建后首条经 `webInput`，返回会话 id；
   2. `POST /api/sessions/{id}/messages {text, mode}`：mode 只收 `follow_up`/`steer`，text 非空且 ≤900KB；`host=none` 走 T13 打开后 T11 `Submit`；`web_self` 直接 `Submit`（遇自身释放按 T13 动作 4 重开）；`chat`/`web_other`/`acp` 交 T15；返回 `{disposition, message_id?, queue_full?}`；
   3. `POST /pending/{qid} {reply}`→T12 `Answer`；`POST /stop`→T11 `Stop`，非 `web_self` 409 `not_web_self`，`web_self` 空闲时 200 `{stopped:false}`、有回合时 200 `{stopped:true}`；
-  4. 宿主接入用例（假模型，不经 HTTP 驱动宿主、经 HTTP 驱动输入）：网页回合中终端 `--takeover` 被拒（`takeover_busy`）；回合中排 follow_up 加同步 Stop hook 时 hook 的 block 回复不丢、只运行一次；SessionStart 与 SessionEnd hook 都执行；收尾窗口（follow_up 加阻塞的 UserPromptSubmit hook）插话得 `input_busy`、文字留在输入框，放行后再发只运行一次；Stop 等待中（异步 Stop hook 未返回）发送得 `started` 并打断等待；回合中插话未被收下得 `returned`、只运行一次且不回填；回合中 `POST /stop` 后 `turn_end` cancelled、未收下的插话经 `ReturnSteers` 回填；一个回合的流里恰好一条 `turn_end`；**R9S-1 三条路径**（follow_up 后紧接下一回合、退回插话成回合、回合中退出）在 HTTP 层各一条 10s 超时用例；`hooks.stop_background` 打开时 Stop hook 在后台、State 不进 stop_wait；rule_persist 选空 `Reply` 被接受；`register_failed` 出现在流与日志（走续接路径：先订阅该会话的流，再发送触发打开；新建时页面尚无该 id 的流）；网页会话 PreToolUse hook 拦截生效；回合中 `suga send --steer` 插入当前回合；终端 chat（测试进程内第二个宿主，`Kind chat`、`Claim`）开着某会话时网页续接得 409 `host_changed`、`POST /takeover` 在其空闲时成功；网页会话开着时第二个宿主续开被拒（正向用例）。
+  4. 宿主接入用例（假模型，不经 HTTP 驱动宿主、经 HTTP 驱动输入）：网页回合中终端 `--takeover` 被拒（`takeover_busy`）；回合中排 follow_up 加同步 Stop hook 时 hook 的 block 回复不丢、只运行一次；SessionStart 与 SessionEnd hook 都执行；收尾窗口（follow_up 加阻塞的 UserPromptSubmit hook）插话得 `input_busy`、文字留在输入框，放行后再发只运行一次；Stop 等待中（异步 Stop hook 未返回）发送得 `started` 并打断等待；回合中插话未被收下得 `returned`、只运行一次且不回填；回合中 `POST /stop` 后 `turn_end` cancelled、未收下的插话经 `ReturnSteers` 回填；一个回合的流里恰好一条 `turn_end`（反向验证：在 `TurnEnded` 里也推 `turn_end`，用例失败）；**R9S-1 三条路径**（follow_up 后紧接下一回合、退回插话成回合、回合中退出）在 HTTP 层各一条 10s 超时用例；`hooks.stop_background` 打开时 Stop hook 在后台、State 不进 stop_wait；rule_persist 选空 `Reply` 被接受；`register_failed` 出现在流与日志（走续接路径：先订阅该会话的流，再发送触发打开；新建时页面尚无该 id 的流）；网页会话 PreToolUse hook 拦截生效；回合中 `suga send --steer` 插入当前回合；终端 chat（测试进程内第二个宿主，`Kind chat`、`Claim`）开着某会话时网页续接得 409 `host_changed`、`POST /takeover` 在其空闲时成功；网页会话开着时第二个宿主续开被拒（正向用例）。
 - 验证: `go test ./internal/web/ -run 'TestAPIChat|TestHostIntegration' -race -v`（均新增）。反向验证：`TurnStarted` 不调 `SetSteerable`（send --steer 用例失败）；`returned` 改回回填（重复执行用例失败）；`host.Open` 不传 `SetCallRewriter`（PreToolUse 用例失败）；网页一侧不传 `Claim`（网页续接从 `host_changed` 变成 `session_busy`、接管失败，用例失败），各自失败。
 - 完成标准: 用例与 4 项反向验证通过；W4 末 `go test -race ./...` 与 Windows `go test ./internal/web/ ./internal/cli/` 通过。
 - 依赖: T13。
@@ -584,7 +586,7 @@ HTTP 错误码（`{error:{code,message}}`）：400 `bad_request`/`invalid_reply`
 | R9S-1 输入锁（风险） | T11、T14 | 三条卡死路径超时用例；长锁写法反向验证 |
 | `Run` 返回与自发关闭期间发送不丢（WPS-1） | T11、T13 | 阻塞 SessionEnd hook 用例；`runReturned` 顺序反向验证 |
 | 网页会话加载可派发 agent 定义（设计“架构”，WPS-2） | T09、T10 | 新建会话项目定义用例；去掉 `setDispatch` 反向验证 |
-| 单一 `turn_end` | T11、T12、T14 | 恰好一条用例 |
+| 单一 `turn_end` | T11、T12、T14 | 恰好一条用例与反向验证 |
 | 安全：回环、token、Host、Origin、CSP、1MB | T05 | 服务用例 |
 | 安全：token 不进日志与文件 | T05、T07 | 日志缓冲断言 |
 | 安全：渲染（Streamdown harden、无原始 HTML） | T17 | vitest XSS 用例 |
