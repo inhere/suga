@@ -51,6 +51,7 @@ type chatRig struct {
 	allHooks []*fakeHooks
 	reqs     []string // the texts of the scripted model requests, in call order
 	notDir   string
+	waits    []*openWait
 }
 
 func newChatRig(t *testing.T) *chatRig {
@@ -156,7 +157,40 @@ func (c *chatRig) factory(_ context.Context, req OpenRequest) (*Runtime, error) 
 	return &Runtime{Options: o, Close: func() error { c.closes.Add(1); return nil }}, nil
 }
 
-func (c *chatRig) releaseAll() { c.releaseHooks() }
+func (c *chatRig) releaseAll() {
+	c.releaseHooks()
+	c.mu.Lock()
+	for _, w := range c.waits {
+		w.once.Do(func() { close(w.done) })
+	}
+	c.mu.Unlock()
+}
+
+// openWait is a Stop hook wait that never answers by itself; reply is what
+// Interrupt hands back (the reply the hook already had). It is closed at the end
+// of the test so no goroutine waits for it.
+type openWait struct {
+	stopWait
+	once sync.Once
+}
+
+func (c *chatRig) openWait(reply string) *openWait {
+	w := &openWait{stopWait: stopWait{done: make(chan sugahooks.Result), lost: reply}}
+	c.mu.Lock()
+	c.waits = append(c.waits, w)
+	c.mu.Unlock()
+	return w
+}
+
+// stops hands the Stop waits to the fake hook client of the n-th session.
+func (c *chatRig) stops(n int, waits ...*openWait) {
+	hk := c.hooksOf(n)
+	hk.mu.Lock()
+	defer hk.mu.Unlock()
+	for _, w := range waits {
+		hk.stops = append(hk.stops, &w.stopWait)
+	}
+}
 
 // hooksOf is the fake hook client of the n-th opened session (0 is the first).
 func (c *chatRig) hooksOf(n int) *fakeHooks {
