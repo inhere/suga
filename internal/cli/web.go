@@ -173,9 +173,13 @@ func webInfo(_ context.Context, version string) (web.Info, error) {
 	if err != nil {
 		return web.Info{}, err
 	}
+	// An incomplete model configuration must not take the browsing pages down:
+	// the list stays empty (the page says so) and opening a session reports the
+	// configuration error itself.
 	models, def, err := webModels()
 	if err != nil {
-		return web.Info{}, err
+		slog.Warn("web info: model list unavailable", "err", err)
+		models, def = []string{}, ""
 	}
 	return web.Info{Version: version, SugaHome: home, StartDir: startDir, Lang: webLanguage(),
 		Models: models, DefaultModel: def, Approvals: webApprovals()}, nil
