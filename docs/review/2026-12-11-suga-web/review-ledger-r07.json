@@ -1027,11 +1027,17 @@
  "open_core_blockers": [
   "R9S-1"
  ],
- "status": "BLOCKED",
+ "status": "RISK_ACCEPTED",
  "continuation_approvals": [
   {
    "round": 3,
    "evidence": "用户 2026-12-14（web）：“可以，输入独占锁，另外的提示输入中拒绝掉”"
   }
- ]
+ ],
+ "risk_acceptance": {
+  "evidence": "用户 2026-12-14（web 回复）对第 3 轮三选一答“1”：接受 R9S-1 风险、按建议修订到 1.0、不评第 4 轮，计划风险一节转为任务",
+  "accepted_blocker_ids": [
+   "R9S-1"
+  ]
+ }
 }
