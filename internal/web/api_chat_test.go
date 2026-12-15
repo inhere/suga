@@ -155,10 +155,13 @@ func TestAPIChatMessagesResumeAndDeliver(t *testing.T) {
 		chat, err := c.openChat("", false)
 		assert.Require(t, assert.NoErr(t, err))
 		resp := c.message(chat.sess.ID(), "hello", host.ModeFollowUp)
-		// T15 implements the delivery; until then it is answered, never opened here.
-		assert.Eq(t, 501, resp.status, string(resp.body))
+		assert.Eq(t, 200, resp.status, string(resp.body))
+		got := decodeJSON[deliverResponse](t, resp.body)
+		assert.NotEmpty(t, got.MessageID)
+		// The web side only delivered over the socket; it never opened the session.
 		assert.Eq(t, int32(0), c.calls.Load())
 		assert.Nil(t, c.s.hosts.Hosted(chat.sess.ID()))
+		c.waitFor("the chat to receive the delivered message", func() bool { return c.modelCalls() >= 1 })
 	})
 }
 

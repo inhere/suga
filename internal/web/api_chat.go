@@ -21,12 +21,12 @@ const maxMessageBytes = 900 * 1024
 // Error codes of the chat endpoints (see the shared list in errors.go and
 // hosts.go).
 const (
-	codeInputBusy      = "input_busy"
-	codeQueueFull      = "queue_full"
-	codeInvalidReply   = "invalid_reply"
-	codeAnswered       = "answered"
-	codeNotWebSelf     = "not_web_self"
-	codeNotImplemented = "not_implemented"
+	codeInputBusy         = "input_busy"
+	codeQueueFull         = "queue_full"
+	codeInvalidReply      = "invalid_reply"
+	codeAnswered          = "answered"
+	codeNotWebSelf        = "not_web_self"
+	codeNotTakeoverTarget = "not_takeover_target"
 )
 
 // registerChatAPI mounts the write endpoints of the web chat (T14).
@@ -230,15 +230,8 @@ func (s *Server) handleMessage(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, outcomeResponse("", out))
 	default:
-		s.deliverMessage(w, r, id, body.Text, mode, hd)
+		s.deliverMessage(w, r, id, body.Text, mode)
 	}
-}
-
-// deliverMessage sends the text to a session another process hosts. T15 fills
-// this in; until then such a send is answered as not implemented, and nothing is
-// opened here.
-func (s *Server) deliverMessage(w http.ResponseWriter, _ *http.Request, _, _ string, _ host.InputMode, _ hostDTO) {
-	s.writeError(w, http.StatusNotImplemented, codeNotImplemented, errors.New("delivery to another host is not available yet"))
 }
 
 type pendingBody struct {
@@ -304,8 +297,8 @@ func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleTakeover is POST /api/sessions/{id}/takeover: open the session here and
-// ask its live owner to leave. T15 adds the refusal of hosts that cannot be
-// taken over.
+// ask its live owner to leave. ACP sessions belong to the client that started
+// them, so they cannot be taken over.
 func (s *Server) handleTakeover(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	repo, ok := s.openStore(w, r)
@@ -317,6 +310,10 @@ func (s *Server) handleTakeover(w http.ResponseWriter, r *http.Request) {
 	}
 	sess, ok := s.requireSession(w, r, repo, id)
 	if !ok {
+		return
+	}
+	if hd := s.newHostScan().of(id); hd.Kind == HostACP {
+		s.writeError(w, http.StatusConflict, codeNotTakeoverTarget, errors.New("an acp session cannot be taken over"))
 		return
 	}
 	if _, err := s.hosts.Takeover(r.Context(), OpenRequest{Cwd: sess.Cwd, ResumeID: id}); err != nil {
