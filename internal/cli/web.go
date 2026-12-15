@@ -138,8 +138,8 @@ func openWebStore() (*store.Store, error) {
 }
 
 // webDeps assembles the process-side dependencies of the web server shared by
-// `suga web` and `inspect trace --web`. OpenSession is filled by the web
-// session factory (T10).
+// `suga web` and `inspect trace --web`. OpenSession is the web session
+// factory (web_session.go).
 func webDeps(version string) (web.Deps, error) {
 	processRoot, err := localProcessRoot()
 	if err != nil {
@@ -148,6 +148,7 @@ func webDeps(version string) (web.Deps, error) {
 	return web.Deps{
 		OpenStore:   openWebStore,
 		ProcessRoot: processRoot,
+		OpenSession: webOpenSession,
 		Info: func(ctx context.Context) (web.Info, error) {
 			return webInfo(ctx, version)
 		},
@@ -161,9 +162,8 @@ func webDeps(version string) (web.Deps, error) {
 }
 
 // webInfo builds the GET /api/info payload from the local configuration: the
-// binary version, SUGA_HOME, the start directory and the resolved UI language.
-// The model list, default model and approval tiers are filled by the session
-// factory task (T10).
+// binary version, SUGA_HOME, the start directory, the resolved UI language, the
+// switchable models with the default one, and the approval tiers.
 func webInfo(_ context.Context, version string) (web.Info, error) {
 	home, err := appconfig.ResolveSugaHome()
 	if err != nil {
@@ -173,7 +173,16 @@ func webInfo(_ context.Context, version string) (web.Info, error) {
 	if err != nil {
 		return web.Info{}, err
 	}
-	return web.Info{Version: version, SugaHome: home, StartDir: startDir, Lang: webLanguage()}, nil
+	// An incomplete model configuration must not take the browsing pages down:
+	// the list stays empty (the page says so) and opening a session reports the
+	// configuration error itself.
+	models, def, err := webModels()
+	if err != nil {
+		slog.Warn("web info: model list unavailable", "err", err)
+		models, def = []string{}, ""
+	}
+	return web.Info{Version: version, SugaHome: home, StartDir: startDir, Lang: webLanguage(),
+		Models: models, DefaultModel: def, Approvals: webApprovals()}, nil
 }
 
 // webLanguage resolves the configured UI language to its concrete language
