@@ -167,18 +167,9 @@ func runPersonalWithOptions(ctx context.Context, mode string, opts personalOptio
 	}
 	// A resumed chat follows the session's selected model unless --model was
 	// explicitly supplied. Read it before assembling the provider runtime.
-	if mode == "chat" && opts.Model == "" && opts.FromID == "" {
-		resumeID := opts.ResumeID
-		if resumeID == "" {
-			resumeID = opts.SessionID
-		}
-		if resumeID != "" {
-			ref, readErr := wiring.SessionModelReference(ctx, resumeID)
-			if readErr == nil {
-				opts.Model = ref
-			} else if !errors.Is(readErr, personal.ErrSessionNotFound) {
-				return readErr
-			}
+	if mode == "chat" {
+		if err := carryResumeModel(ctx, &opts); err != nil {
+			return err
 		}
 	}
 	// A session continued in another directory is asked about (chat at a
@@ -204,13 +195,7 @@ func runPersonalWithOptions(ctx context.Context, mode string, opts personalOptio
 	if err != nil {
 		return err
 	}
-	if err := opts.applyAgent(ctx, stderr, dirs, agentWorkspace); err != nil {
-		return err
-	}
-	// The definitions the agent tool may dispatch are loaded once per process
-	// (the schema is then stable for the whole chat/run session) and after
-	// applyAgent, which replaces opts.agent (design 方案 4).
-	if err := opts.setDispatch(agentWorkspace); err != nil {
+	if err := carryAgent(ctx, &opts, agentWorkspace, stderr, dirs); err != nil {
 		return err
 	}
 	wopts := opts.wiringOptions(mode)
