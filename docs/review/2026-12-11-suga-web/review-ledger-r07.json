@@ -4,14 +4,15 @@
  "candidate_progression": "DOCUMENT_REVISION",
  "candidate": {
   "git_root": "<WP>/inhere-tools/suga",
-  "commit": "0ab884f51b220d7831b2f627c6622cb95843fd13",
+  "commit": "df2bac539bfb3b0cd2d92759e18df6b21dd53a56",
   "subject_path": "docs/design/2026-12-11-suga-web-design.md",
-  "document_revision": "0.8"
+  "document_revision": "0.9"
  },
  "author_id": "author-main",
  "required_rounds": [
   1,
-  2
+  2,
+  3
  ],
  "required_sections": [
   "修订记录",
@@ -765,6 +766,243 @@
     }
    ],
    "verdict": "BLOCKED"
+  },
+  {
+   "round": 3,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "df2bac539bfb3b0cd2d92759e18df6b21dd53a56",
+    "subject_path": "docs/design/2026-12-11-suga-web-design.md",
+    "document_revision": "0.9"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r3",
+   "session_id": "reviewer-standards-r3-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-11-suga-web-design.md",
+    "docs/review/2026-12-11-suga-web/r09-standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-11-suga-web/r09-standards-review.md",
+    "source_report_commit_oid": "fd6de24f02fd71891b31482c77f151c2c908c4ed",
+    "source_report_blob_oid": "5daf98bab9ce08f1fbd65c73bf3b7c6e11dea4af",
+    "direct_repo_paths": [
+     "docs/design/2026-12-11-suga-web-design.md",
+     "docs/review/2026-12-11-suga-web/r09-standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只绑回环加每次启动的 token",
+    "网页会话的写入全部经宿主核心与 runtime，web 不直写 store",
+    "web 不 import cli/chat/wiring/acpserver"
+   ],
+   "findings": [
+    {
+     "finding_id": "R9G-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Run 出错返回时未 Close",
+     "impact": "Run 出错返回时未 Close",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R9G-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "续接抽取边界与 chat 基线",
+     "impact": "续接抽取边界与 chat 基线",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "R9G-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "停止条件与 Gate 表述停在 0.8",
+     "impact": "停止条件与 Gate 表述停在 0.8",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "R9G-4",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R9G-5",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 3,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "df2bac539bfb3b0cd2d92759e18df6b21dd53a56",
+    "subject_path": "docs/design/2026-12-11-suga-web-design.md",
+    "document_revision": "0.9"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r3",
+   "session_id": "reviewer-spec-r3-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-11-suga-web-design.md",
+    "docs/review/2026-12-11-suga-web/r09-spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-11-suga-web/r09-spec-review.md",
+    "source_report_commit_oid": "fd6de24f02fd71891b31482c77f151c2c908c4ed",
+    "source_report_blob_oid": "8d3c5cb60c4a23a25a23616bd280639863c061c1",
+    "direct_repo_paths": [
+     "docs/design/2026-12-11-suga-web-design.md",
+     "docs/review/2026-12-11-suga-web/r09-spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只绑回环加每次启动的 token",
+    "网页会话的写入全部经宿主核心与 runtime，web 不直写 store",
+    "web 不 import cli/chat/wiring/acpserver"
+   ],
+   "findings": [
+    {
+     "finding_id": "R9S-1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "输入锁未写放锁点，循环内连续回合与回合中退出会卡死",
+     "impact": "[SAFETY_OR_FEASIBILITY] 输入锁未写放锁点",
+     "recommendation": "短锁加 wrapping/closed 状态",
+     "core_acceptance": "网页会话不卡死",
+     "necessary_causal_chain": [
+      "不修→下一回合 TurnStarted 或 ExitStep 重入锁卡死，锁与登记不释放"
+     ],
+     "minimal_owner": [
+      "短锁加状态字段与锁顺序"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "R9S-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Run 出错返回时无人 Close",
+     "impact": "Run 出错返回时无人 Close",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R9S-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "两条测试与输入锁矛盾",
+     "impact": "两条测试与输入锁矛盾",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "R9S-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "续接抽取范围含 guardResumeCwd",
+     "impact": "续接抽取范围含 guardResumeCwd",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R9S-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "缺 StopBackground 与 ApprovalMode",
+     "impact": "缺 StopBackground 与 ApprovalMode",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R9S-6",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "BLOCKED"
   }
  ],
  "dependency_edges": [
@@ -787,10 +1025,7 @@
   "web 不 import cli/chat/wiring/acpserver"
  ],
  "open_core_blockers": [
-  "R8S-1",
-  "R8S-2",
-  "R8S-3",
-  "R8G-1"
+  "R9S-1"
  ],
  "status": "BLOCKED",
  "continuation_approvals": [
