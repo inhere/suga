@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # suga web 设计
 
-> 状态：Approved 1.1（用户 2026-12-14：“批准设计 1.1，进入写实施计划阶段”；批准只授权编写实施计划，不授权实施）（评审 ledger：RISK_ACCEPTED，接受 R9S-1）
+> 状态：Approved 1.1（用户 2026-12-14：“批准设计，进入写实施计划阶段”；评审 ledger RISK_ACCEPTED，接受 R9S-1）
 >
 > 关联 issue：suga-lrqy（web）、suga-p5rx（会话浏览）；前置：suga-g7rp（宿主核心二期，已随 v0.68.0 完成）
 
