@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # suga web 一期 实施计划
-> 状态：Approved 0.3（用户 2026-12-15：“已批；开始实施吧”）
-> 状态：Draft 0.3 / 待人工计划批准
+
+> 状态：Approved 0.3（用户 2026-12-15：“已批；开始实施吧”）/ 实施中
 >
 > 关联 issue：suga-lrqy（web）、suga-p5rx（会话浏览）；设计 [suga web 设计](../design/2026-12-11-suga-web-design.md)（Approved 1.1）
 
