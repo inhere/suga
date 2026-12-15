@@ -5,6 +5,7 @@ on:
       - 'go.mod'
       - '**.go'
       - '**.yml'
+      - 'web/**'
   push:
     branches: # Only trigger branch pushes; tag pushes are ignored.
       - '**'
@@ -12,8 +13,41 @@ on:
       - 'go.mod'
       - '**.go'
       - '**.yml'
+      - 'web/**'
 
 jobs:
+
+  web:
+    name: Web front end
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v7
+
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v4
+      with:
+        version: 12
+
+    - name: Setup Node
+      uses: actions/setup-node@v5
+      with:
+        node-version: 24
+        cache: pnpm
+        cache-dependency-path: web/pnpm-lock.yaml
+
+    - name: Install dependencies
+      run: pnpm -C web install --frozen-lockfile
+
+    - name: Typecheck
+      run: pnpm -C web typecheck
+
+    - name: Run tests
+      run: pnpm -C web test
+
+    - name: Build
+      run: pnpm -C web build
 
   test:
     name: Test on go ${{ matrix.go_version }} and ${{ matrix.os }}
