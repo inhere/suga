@@ -363,3 +363,10 @@ func (r *rig) sendWhenOpen(text string) SubmitOutcome {
 	r.t.Fatalf("send %q was refused as busy for %v", text, hangLimit)
 	return SubmitOutcome{}
 }
+
+// idle reports that no turn is current and the wrap-up window is over.
+func (r *rig) idle() bool {
+	r.lf.inMu.Lock()
+	defer r.lf.inMu.Unlock()
+	return r.lf.turn == nil && !r.lf.wrapping
+}

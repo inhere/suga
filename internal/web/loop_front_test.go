@@ -98,7 +98,7 @@ func TestLoopFrontStop(t *testing.T) {
 	assert.Eq(t, [][]string{{"steer that will not be taken"}}, returned)
 	mu.Unlock()
 	// Back to idle: Stop has nothing to cancel, a send starts a new turn.
-	r.eventually("idle", func() bool { return !r.lf.Stop() })
+	r.eventually("idle", r.idle)
 	r.sendWhenOpen("next")
 	r.waitTurnEnds(2)
 	assert.Eq(t, []string{"go", "next"}, r.fe.turnInputs())
@@ -175,4 +175,105 @@ func TestLoopFrontClosedRefuses(t *testing.T) {
 		assert.True(t, w.lf.BeforeRead(false)) // and ends at the next read
 		assert.True(t, w.lf.beginClose())
 	})
+}
+
+// TestLoopFrontNoDeadlock covers the three paths on which the first written form
+// of the input lock (held from TurnInputEnded to the next read) hung the session
+// (R9S-1). Each waits at most hangLimit; a hang fails the test with a timeout.
+func TestLoopFrontNoDeadlock(t *testing.T) {
+	// 1: turn N wraps up with a follow-up queued and turn N+1 starts at once, with
+	// no read in between (TurnStarted must not wait for a lock the loop holds).
+	t.Run("follow_up then next turn", func(t *testing.T) {
+		var r *rig
+		var mid SubmitOutcome
+		r = newRig(t, []modelStep{
+			then(func() { r.send("follow-up", host.ModeFollowUp) }, say("r1")),
+			then(func() { mid = r.send("typed during turn two", host.ModeSteer) }, say("r2")),
+			say("r3"), // the steer, should the turn have handed it back
+		}, nil)
+		r.run()
+		r.send("first", host.ModeFollowUp)
+		r.waitTurnEnds(2)
+		assert.Eq(t, host.DispositionSteered, mid.Disposition)
+		assert.Eq(t, "follow-up", r.fe.turnInputs()[1])
+		// Whether the steer was taken or came back as a third turn, nothing is
+		// stuck: the session goes idle and takes the next send.
+		r.eventually("idle", func() bool { return r.idle() && len(r.fe.turnEnds()) >= 2 })
+		r.sendWhenOpen("after")
+		r.eventually("the send to run", func() bool { return containsStr(r.fe.turnInputs(), "after") })
+	})
+
+	// 2: a steer the turn did not take comes back and runs as the next turn at
+	// once (steerTurnOf, again without a read in between); sends before and
+	// after it start do not block.
+	t.Run("returned steer becomes a turn", func(t *testing.T) {
+		var r *rig
+		var overflow, during SubmitOutcome
+		r = newRig(t, []modelStep{
+			then(func() {
+				for i := 0; i < 8; i++ {
+					r.send("s", host.ModeSteer)
+				}
+				overflow = r.send("overflow", host.ModeSteer)
+			}, say("r1")),
+			then(func() { during = r.send("typed during the returned turn", host.ModeFollowUp) }, say("r2")),
+			say("r3"), say("r4"),
+		}, nil)
+		r.run()
+		r.send("first", host.ModeFollowUp)
+		r.waitTurnEnds(3)
+		assert.Eq(t, host.DispositionReturned, overflow.Disposition)
+		assert.Eq(t, host.DispositionQueued, during.Disposition)
+		inputs := r.fe.turnInputs()
+		assert.Contains(t, inputs[1], "overflow")
+		assert.Eq(t, "typed during the returned turn", inputs[2])
+		r.sendWhenOpen("after")
+		r.eventually("the send to run", func() bool { return containsStr(r.fe.turnInputs(), "after") })
+	})
+
+	// 3: the session leaves while a turn runs; the exit sequence runs on the loop
+	// goroutine right after the turn's wrap-up (ExitStep must not wait for a lock
+	// that goroutine holds).
+	t.Run("exit during a turn", func(t *testing.T) {
+		started := make(chan struct{})
+		r := newRig(t, []modelStep{then(func() { close(started) }, untilCancelled)}, nil)
+		r.run()
+		r.send("go", host.ModeFollowUp)
+		<-started
+		// The way the table closes a session: mark it, then Close (during a turn
+		// Close only begins the exit; the loop goroutine finishes it).
+		r.lf.markClosing()
+		r.sess.Close(host.CloseExit)
+		assert.NoErr(t, r.waitDone())
+		assert.Eq(t, 0, r.slots())
+		_, err := r.lf.Submit("too late", host.ModeFollowUp)
+		assert.Eq(t, errHostChanged, err)
+		ends := r.fe.turnEnds()
+		assert.Require(t, assert.Len(t, ends, 1))
+		assert.Eq(t, "cancelled", ends[0].Status)
+	})
+
+	// 3b: the same without the web side marking anything first: ExitStep alone
+	// closes the door.
+	t.Run("exit during a turn closes by ExitStep", func(t *testing.T) {
+		started := make(chan struct{})
+		r := newRig(t, []modelStep{then(func() { close(started) }, untilCancelled)}, nil)
+		r.run()
+		r.send("go", host.ModeFollowUp)
+		<-started
+		r.sess.Close(host.CloseExit)
+		assert.NoErr(t, r.waitDone())
+		assert.Eq(t, 0, r.slots())
+		_, err := r.lf.Submit("too late", host.ModeSteer)
+		assert.Eq(t, errHostChanged, err)
+	})
+}
+
+func containsStr(list []string, want string) bool {
+	for _, s := range list {
+		if s == want {
+			return true
+		}
+	}
+	return false
 }
