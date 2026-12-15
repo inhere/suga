@@ -64,6 +64,8 @@ type streamSessionPayload struct {
 	Session         sessionHeaderDTO `json:"session"`
 	Host            hostDTO          `json:"host"`
 	PendingSessions []string         `json:"pending_sessions"`
+	// State is the web front end's latest State of a session this process hosts.
+	State *stateDTO `json:"state,omitempty"`
 }
 
 // handleStream is GET /api/sessions/{id}/stream?since_seq=&after_id=: a
@@ -147,7 +149,31 @@ type streamState struct {
 	lastStatus  string
 	lastPending []string
 	lastHeader  []byte
+	lastState   []byte // the front end State the last session event carried
 	headerReady bool
+}
+
+// stateKey is the encoded front end State (nil when the session has none), to
+// notice a change of it between two checks.
+func (st *streamState) stateKey() []byte {
+	fe := st.front()
+	if fe == nil {
+		return nil
+	}
+	snap, ok := fe.StateSnapshot()
+	if !ok {
+		return nil
+	}
+	b, _ := json.Marshal(snap)
+	return b
+}
+
+// front is the web front end of the session when this process hosts it.
+func (st *streamState) front() *frontend {
+	if st.s.frontOf == nil {
+		return nil
+	}
+	return st.s.frontOf(st.id)
 }
 
 // pending is this process's sessions waiting for an answer (never nil).
@@ -158,6 +184,16 @@ func (st *streamState) run(ctx context.Context) {
 	live, cancelSub := st.s.bcast.Subscribe(st.id)
 	defer cancelSub()
 
+	// A page that connects gets every open question and the retained returned
+	// text again (subscribed first, so nothing published meanwhile is missed; a
+	// question may then arrive twice and the page dedupes it by qid).
+	if fe := st.front(); fe != nil {
+		for _, ev := range fe.replay() {
+			if !st.write(ev.Name, "", ev.Data) {
+				return
+			}
+		}
+	}
 	// The first check also sends the current session header.
 	if !st.check(ctx, true) {
 		return
@@ -242,7 +278,8 @@ func (st *streamState) check(ctx context.Context, first bool) bool {
 		changed = true
 	}
 	pending := st.pending()
-	if !changed && st.headerReady && host == st.lastHost && sess.Status == st.lastStatus && slices.Equal(pending, st.lastPending) {
+	if !changed && st.headerReady && host == st.lastHost && sess.Status == st.lastStatus && slices.Equal(pending, st.lastPending) &&
+		bytes.Equal(st.stateKey(), st.lastState) {
 		return true
 	}
 	return st.pushSession(ctx, host, pending)
@@ -349,11 +386,18 @@ func (st *streamState) pushSession(ctx context.Context, host hostDTO, pending []
 	if err != nil {
 		return st.fail(ctx, err)
 	}
-	data, err := json.Marshal(streamSessionPayload{Session: hdr, Host: host, PendingSessions: pending})
+	payload := streamSessionPayload{Session: hdr, Host: host, PendingSessions: pending}
+	if fe := st.front(); fe != nil {
+		if snap, ok := fe.StateSnapshot(); ok {
+			payload.State = &snap
+		}
+	}
+	data, err := json.Marshal(payload)
 	if err != nil {
 		return st.fail(ctx, err)
 	}
 	st.lastHost, st.lastStatus, st.lastPending = host, st.sess.Status, pending
+	st.lastState = st.stateKey()
 	if st.headerReady && bytes.Equal(data, st.lastHeader) {
 		return true
 	}

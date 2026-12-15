@@ -74,6 +74,10 @@ type Server struct {
 	// pendingSessions lists the sessions of this process that wait for an
 	// answer; the session event carries it. Set by the front end in T12.
 	pendingSessions func() []string
+	// frontOf finds the web front end of a session this process hosts (nil =
+	// none); the stream replays its open questions and returned text and adds
+	// its State. Set by the session table in T13.
+	frontOf func(sessionID string) *frontend
 }
 
 // NewServer validates addr (loopback only), binds it and prepares the
