@@ -1,0 +1,118 @@
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@source "../../node_modules/streamdown/dist/*.js";
+
+/* ---------- 设计令牌（设计“视觉方向”色表）：深色默认，浅色覆盖同名变量 ---------- */
+:root {
+  --bg: #12141c; --surface: #191c26; --surface-2: #1e2230; --sunken: #0d0f15;
+  --line: #272b38; --line-strong: #353a4b;
+  --ink: #e4e6ef; --ink-2: #a3a8ba; --ink-3: #737891;
+  --accent: #8f93f5; --accent-soft: #252848; --accent-ink: #0e1030;
+  --run: #6aa7ea; --need: #edb54e; --done: #5dbe8f; --fail: #ec7a6d;
+  --on-need: #231700;
+  --run-soft: #16243a; --need-soft: #33280f; --done-soft: #132a20; --fail-soft: #361a18;
+  /* 事件类型色（时间线图标与耗时条） */
+  --model: #b59cf0; --read: #6aa7ea; --write: #5dbe8f; --shell: #e0a86a; --agent: #e58fc4; --mark: #9aa0b4;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #f3f4f8; --surface: #ffffff; --surface-2: #f8f9fc; --sunken: #e9ebf2;
+  --line: #d9dce6; --line-strong: #c3c7d4;
+  --ink: #1a1d29; --ink-2: #4a4f63; --ink-3: #767b90;
+  --accent: #4d52c9; --accent-soft: #e3e4fa; --accent-ink: #ffffff;
+  --run: #2b69b0; --need: #9a6500; --done: #1e7a55; --fail: #b6382f;
+  --on-need: #ffffff;
+  --run-soft: #e2edf8; --need-soft: #fcf0d3; --done-soft: #dff1e7; --fail-soft: #fae4e1;
+  --model: #6e4fc4; --read: #2b69b0; --write: #1e7a55; --shell: #a0601e; --agent: #b0407f; --mark: #6a7086;
+  color-scheme: light;
+}
+
+/* 语义变量 -> Tailwind 颜色。shadcn 组件用的 background/card/primary/border 等都映射到上面的 token */
+@theme inline {
+  --font-sans: "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface-2);
+  --color-popover-foreground: var(--ink);
+  --color-muted: var(--surface-2);
+  --color-muted-foreground: var(--ink-2);
+  --color-sunken: var(--sunken);
+  --color-border: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-input: var(--line);
+  --color-ring: var(--accent);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-ink);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-run: var(--run); --color-run-soft: var(--run-soft);
+  --color-need: var(--need); --color-need-soft: var(--need-soft); --color-on-need: var(--on-need);
+  --color-done: var(--done); --color-done-soft: var(--done-soft);
+  --color-fail: var(--fail); --color-fail-soft: var(--fail-soft);
+  --color-k-model: var(--model); --color-k-read: var(--read); --color-k-write: var(--write);
+  --color-k-shell: var(--shell); --color-k-agent: var(--agent); --color-k-mark: var(--mark);
+  --radius-chip: 5px; --radius-ctl: 8px; --radius-panel: 12px;
+  --text-xs: 12px; --text-sm: 13px; --text-base: 14px; --text-lg: 16px; --text-xl: 20px; --text-2xl: 26px;
+}
+
+@layer base {
+  * { border-color: var(--line); }
+  html, body, #root { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 14px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  kbd { font: 11px var(--font-mono); color: var(--ink-3); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; background: var(--surface); }
+}
+
+/* 深浅色切换：shiki token 同时带两套颜色变量 */
+[data-theme="dark"] .md [data-streamdown="code-block-body"] span { color: var(--shiki-dark, inherit); }
+[data-theme="light"] .md [data-streamdown="code-block-body"] span { color: var(--shiki-light, inherit); }
+
+/* ---------- Streamdown 渲染的 markdown ---------- */
+.md { font-size: 14px; max-width: 72ch; }
+.md > div > * + * { margin-top: .6em; }
+.md p { margin: 0; }
+.md ol, .md ul { margin: .4em 0; padding-left: 1.4em; }
+.md ol { list-style: decimal; } .md ul { list-style: disc; }
+.md li::marker { color: var(--accent); }
+.md h1, .md h2, .md h3, .md h4 { font-weight: 600; margin: .8em 0 .3em; font-size: 1.02em; }
+.md a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.md strong { font-weight: 600; }
+.md :not(pre) > code { font-family: var(--font-mono); font-size: .88em; background: var(--sunken); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.md [data-streamdown="code-block"] { margin: .7em 0; background: var(--sunken) !important; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; padding: 0 !important; }
+.md [data-streamdown="code-block-header"] { display: flex; justify-content: space-between; padding: 3px 12px; font-size: 11px; color: var(--ink-3); font-family: var(--font-mono); border-bottom: 1px solid var(--line); background: transparent !important; text-transform: none; }
+.md [data-streamdown="code-block-body"] { background: transparent !important; border: 0 !important; padding: 10px 14px !important; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; overflow: auto; }
+.md [data-streamdown="code-block-body"] code { font-family: var(--font-mono); font-size: 12.5px; background: none; border: 0; padding: 0; }
+.md [data-streamdown="code-block-actions"] button { color: var(--ink-3); }
+.md table { border-collapse: collapse; font-size: 13px; margin: .6em 0; }
+.md th, .md td { border: 1px solid var(--line); padding: 3px 10px; text-align: left; }
+.md th { background: var(--surface-2); font-weight: 600; }
+.md blockquote { border-left: 3px solid var(--line-strong); margin: .5em 0; padding-left: 12px; color: var(--ink-2); }
+
+/* ---------- 回合脊线：竖线 + 节点 + 耗时细条 ---------- */
+.spine-line::before { content: ""; position: absolute; left: 15px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.cursor::after { content: "▍"; color: var(--accent); margin-left: 2px; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes pulse-dot { 50% { opacity: .3; } }
+.pulse { animation: pulse-dot 1.4s ease-in-out infinite; }
+/* 唯一的主动动效：新节点淡入 */
+@keyframes node-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.node-in { animation: node-in 260ms cubic-bezier(.2,.7,.2,1); }
+@keyframes badge-flash { 0%,100% { box-shadow: 0 0 0 0 transparent; } 40% { box-shadow: 0 0 0 4px var(--fail-soft); } }
+.flash { animation: badge-flash 900ms ease-out 1; }
+
+/* 减少动效：全部关闭 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
