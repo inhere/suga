@@ -150,6 +150,30 @@ func TestLoopFrontClosedRefuses(t *testing.T) {
 		_, err := r.lf.Submit("x", host.ModeSteer)
 		assert.Eq(t, errHostChanged, err)
 	})
+	t.Run("beginClose gives up while a started line has not become a turn", func(t *testing.T) {
+		// No session runs here: the test plays the host and takes the line, so the
+		// queue is empty while no turn has started yet (the gap a release could
+		// fall into after the send already answered "started").
+		lf := newLoopFront(nil)
+		defer lf.q.close()
+		out, err := lf.Submit("hello", host.ModeFollowUp)
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Eq(t, host.DispositionStarted, out.Disposition)
+		select {
+		case <-lf.source().Lines():
+		case <-time.After(5 * time.Second):
+			t.Fatal("the line never reached the host side")
+		}
+		// The forwarder clears its in-flight mark right after the hand-over.
+		deadline := time.Now().Add(5 * time.Second)
+		for lf.q.count() != 0 && time.Now().Before(deadline) {
+			time.Sleep(time.Millisecond)
+		}
+		assert.Require(t, assert.Eq(t, 0, lf.q.count()))
+		assert.False(t, lf.beginClose(), "a started line must keep the session open")
+		_, err = lf.Submit("still open", host.ModeFollowUp)
+		assert.NoErr(t, err)
+	})
 	t.Run("beginClose gives up when the session is not idle", func(t *testing.T) {
 		r := newRig(t, nil, nil)
 		// A send that came in after the idle verdict: unread line.
