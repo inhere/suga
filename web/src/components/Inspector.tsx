@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Copy, ExternalLink, X } from "lucide-react";
 import { useEntryBody, useTrace } from "@/api/query";
-import type { Entry, TraceEvent } from "@/api/types";
+import type { TraceViewEntry, TraceViewEvent } from "@/api/types";
 import { zh } from "@/i18n/zh";
 import { fmtMs, kb } from "@/lib/format";
 import { fullTime } from "@/lib/time";
@@ -30,19 +30,19 @@ function copyText(t: string): void {
   }
 }
 
-function EntryRaw({ entry }: { entry: Entry }) {
+function EntryRaw({ entry }: { entry: TraceViewEntry }) {
   const raw = entry.raw ?? entry;
   return <pre className="rounded-ctl border border-border bg-sunken p-3 font-mono text-xs whitespace-pre-wrap">{JSON.stringify(raw, null, 2)}</pre>;
 }
 
-function EntryTabs({ sessionId, entry }: { sessionId: string; entry: Entry }) {
+function EntryTabs({ sessionId, entry }: { sessionId: string; entry: TraceViewEntry }) {
   const [tab, setTab] = useState<Tab>("args");
   const [chunks, setChunks] = useState(1);
   const resultRequested = tab === "result";
   const bodyQ = useEntryBody(sessionId, resultRequested ? entry.seq : undefined);
   const body = bodyQ.data;
   const fullText = body?.content || body?.reasoning || entry.content || "";
-  const fullLen = body?.full_len ?? entry.full_len ?? fullText.length;
+  const fullLen = body?.full_len ?? fullText.length;
   const big = fullText.length > BIG;
   const shownText = big ? fullText.slice(0, chunks * CHUNK) : fullText;
   const shownBytes = big ? Math.min(fullText.length, chunks * CHUNK) : fullText.length;
@@ -118,7 +118,7 @@ function EntryTabs({ sessionId, entry }: { sessionId: string; entry: Entry }) {
   );
 }
 
-function EventDetail({ sessionId, event }: { sessionId: string; event: TraceEvent }) {
+function EventDetail({ sessionId, event }: { sessionId: string; event: TraceViewEvent }) {
   const attrs = event.attrs ?? {};
   const child = (["child_session_id", "agent_session_id", "session_id"] as const).map((k) => attrs[k]).find((v): v is string => typeof v === "string" && !!v);
   return (

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Ban, CircleX, GitBranch, OctagonX, RefreshCw, TriangleAlert, Wrench } from "lucide-react";
 import { useEvents, useIssues } from "@/api/query";
-import type { Issue, IssueReport } from "@/api/types";
+import type { Issue, IssueReport, SessionEvent } from "@/api/types";
 import { zh } from "@/i18n/zh";
 import { clockTime, fullTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -47,7 +47,7 @@ function issueDetail(i: Issue): string {
   if (i.exit_code !== undefined) bits.push(zh.issues.exit(i.exit_code));
   if (i.category === "model_failed") bits.push(zh.issues.attempt(i.attempt ?? 1, i.fallback));
   if (i.category === "model_retry") {
-    bits.push(zh.issues.retries(i.first_line.replace(/^retries=/, "") || "0"));
+    bits.push(zh.issues.retries((i.first_line ?? "").replace(/^retries=/, "") || "0"));
     bits.push(zh.issues.wait(((i.retry_wait_ms ?? 0) / 1000).toFixed(1), i.retry_reason ?? ""));
   }
   return bits.filter(Boolean).join(" · ");

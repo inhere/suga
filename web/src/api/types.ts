@@ -1,5 +1,6 @@
-// API 数据模型：按设计“接口”表与计划“接口”一节的形状约定（snake_case JSON）。
-// 后端尚未全部实现，这些类型随实现对齐；前端各视图只通过这些类型访问数据。
+// API 数据模型：以后端 Go 结构体的 json tag 为准（internal/web/dto.go、stream.go、internal/personal 的
+// trace_timeline.go / issues.go / traceweb.go）。字段可选性对应 Go 的 omitempty；没有 omitempty 的字段
+// 后端始终输出。前端各视图只通过这些类型访问数据。
 
 export type OriginKind = "chat" | "run" | "acp" | "agent" | "sdk" | "web";
 export type HostKind = "none" | "web_self" | "chat" | "web_other" | "acp";
@@ -20,25 +21,31 @@ export interface ModelOption {
   default?: boolean;
 }
 
+// projectDTO（GET /api/projects 的 projects 项）。
 export interface Project {
-  path: string;
-  name?: string;
+  cwd: string;
   session_count: number;
   updated_at: string;
   running: boolean;
 }
 
+export interface ProjectsResponse {
+  projects: Project[];
+}
+
+// hostDTO：当前宿主的快照。kind/pid/state/deliverable/takeoverable 来自 Go；
+// frontend（T13/T14 的 web_self 扩展）与 pending 目前 Go 端尚未输出，保留可选供后续接口使用。
 export interface SessionHost {
   kind: HostKind;
   pid?: number;
   state?: string;
-  deliverable?: boolean;
-  takeoverable?: boolean;
+  deliverable: boolean;
+  takeoverable: boolean;
   frontend?: FrontendState;
   pending?: PendingItem[];
 }
 
-/** host 字段兼容字符串与对象两种形态（便于后端实现调整时前端少改）。 */
+/** host 字段兼容对象（Go hostDTO）与字符串两种形态（旧假数据/便于实现调整时前端少改）。 */
 export type HostField = SessionHost | HostKind;
 
 export function hostKind(host: HostField | undefined | null): HostKind {
@@ -48,56 +55,59 @@ export function hostKind(host: HostField | undefined | null): HostKind {
 }
 
 export function hostInfo(host: HostField | undefined | null): SessionHost {
-  if (!host) return { kind: "none" };
-  if (typeof host === "string") return { kind: host };
+  if (!host) return { kind: "none", deliverable: false, takeoverable: false };
+  if (typeof host === "string") return { kind: host, deliverable: false, takeoverable: false };
   return { ...host, kind: host.kind || "none" };
 }
 
+// usageDTO（会话头 usage；Go 无 omitempty，字段始终输出）。
 export interface UsageSummary {
-  input_tokens?: number;
-  output_tokens?: number;
-  cache_read_tokens?: number;
-  cache_write_tokens?: number;
-  cost_usd?: number;
-  duration_ms?: number;
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+  cost_usd: number;
 }
 
+// sessionItemDTO（GET /api/sessions 的 sessions 项）。
 export interface SessionListItem {
   id: string;
-  short_name?: string;
   title: string;
   cwd: string;
   status: string;
-  origin?: OriginKind | string;
-  parent_id?: string;
-  created_at?: string;
-  updated_at: string;
-  host: HostField;
-  children: number;
-  error_count: number;
-  has_pending?: boolean;
-  model?: string;
-}
-
-export interface SessionInfo {
-  id: string;
+  origin: OriginKind | string;
   short_name?: string;
-  title: string;
-  cwd: string;
-  status: string;
-  origin?: OriginKind | string;
-  parent_id?: string;
+  parent?: string;
   created_at: string;
   updated_at: string;
-  turns?: number;
-  turn_count?: number;
+  host: SessionHost;
+  children: number;
+  error_count: number;
+}
+
+export interface SessionsResponse {
+  sessions: SessionListItem[];
+  /** 下一页游标；到末页时 Go 省略该字段。 */
+  next_before?: string;
+}
+
+// sessionHeaderDTO（GET /api/sessions/{id} 与流 session 事件的 session）。
+export interface SessionInfo {
+  id: string;
+  title: string;
+  cwd: string;
+  status: string;
+  origin?: OriginKind | string;
+  short_name?: string;
+  parent?: string;
   model?: string;
-  usage?: UsageSummary;
-  issues?: number;
-  issues_total?: number;
-  error_count?: number;
-  host: HostField;
-  children?: number;
+  created_at: string;
+  updated_at: string;
+  turns: number;
+  usage: UsageSummary;
+  issue_count: number;
+  host: SessionHost;
 }
 
 export interface FrontendState {
@@ -147,11 +157,12 @@ export interface PendingItem {
 
 // ---------- 条目与事件 ----------
 
+// entryDTO（entries 列表、增量、流 entries 与 /entries/{seq}/body）。
 export interface Entry {
   seq: number;
   turn_id?: string;
   type: string;
-  time: string;
+  created_at: string;
   role?: string;
   content?: string;
   reasoning?: string;
@@ -165,24 +176,21 @@ export interface Entry {
   raw?: unknown;
   truncated?: boolean;
   full_len?: number;
-  /** 逐字输出（delta）的 message_id；条目落库后据此替换逐字区。 */
-  message_id?: string;
 }
 
+// entriesResponse（GET /api/sessions/{id}/entries）；next_before_seq 为 0 时 Go 省略。
 export interface EntryPage {
   entries: Entry[];
-  next_before_seq: number;
+  next_before_seq?: number;
 }
 
-export interface EntryBody {
-  seq: number;
-  type?: string;
-  content?: string;
-  reasoning?: string;
-  raw?: unknown;
-  truncated?: boolean;
-  full_len?: number;
+export interface EntriesResponse {
+  entries: Entry[];
+  next_before_seq?: number;
 }
+
+/** 单条全文接口返回的同样是 entryDTO。 */
+export type EntryBody = Entry;
 
 export interface EntriesParams {
   before_seq?: number;
@@ -195,7 +203,33 @@ export interface EntrySeqsParams {
   since_event?: number;
 }
 
-export interface TraceEvent {
+// eventDTO（GET /api/sessions/{id}/events 与流 events 事件）：时间字段是 started_at，
+// 带 session_id，没有关联条目列表（关联条目只在时间线行与 TraceView 里）。
+export interface SessionEvent {
+  id: number;
+  session_id?: string;
+  turn_id?: string;
+  kind: string;
+  name: string;
+  status: string;
+  started_at: string;
+  duration_ms: number;
+  ttft_ms?: number;
+  input_tokens?: number;
+  output_tokens?: number;
+  cache_read_tokens?: number;
+  cache_write_tokens?: number;
+  error?: string;
+  attrs?: Record<string, unknown>;
+}
+
+export interface EventsResponse {
+  events: SessionEvent[];
+}
+
+// webEvent（GET /api/sessions/{id}/trace 的 TraceView.events）：时间字段是 start，带 entries；
+// 与 /events 的 eventDTO 是不同形状，分开类型。
+export interface TraceViewEvent {
   id: number;
   turn_id?: string;
   kind: string;
@@ -236,11 +270,11 @@ export type TraceTimelineKind =
 export interface TraceTimelineRow {
   kind: TraceTimelineKind;
   event_id: number;
-  session_id: string;
+  session_id?: string;
   turn_id?: string;
   event_kind: string;
   name: string;
-  status: string;
+  status?: string;
   error?: string;
   source?: string;
   started_at: string;
@@ -261,7 +295,7 @@ export interface TraceTimelineSummary {
   tool_errors: number;
   model_errors: number;
   retries: number;
-  slowest_tool: string;
+  slowest_tool?: string;
   slowest_tool_ms: number;
   cost_usd: number;
 }
@@ -284,12 +318,12 @@ export type IssueCategory =
 
 export interface Issue {
   category: IssueCategory;
-  session_id: string;
+  session_id?: string;
   turn_id?: string;
-  event_ids: number[];
+  event_ids?: number[];
   count: number;
-  object: string;
-  first_line: string;
+  object?: string;
+  first_line?: string;
   exit_code?: number;
   attempt?: number;
   fallback?: boolean;
@@ -411,10 +445,30 @@ export interface TraceViewSession {
   meta?: Record<string, unknown>;
 }
 
+// traceEntry（TraceView.entries）：时间字段是 time，没有 truncated/full_len；
+// 条目列表接口的 entryDTO 是另一个形状。
+export interface TraceViewEntry {
+  seq: number;
+  turn_id?: string;
+  type: string;
+  time: string;
+  role?: string;
+  content?: string;
+  reasoning?: string;
+  call_id?: string;
+  tool?: string;
+  args?: Record<string, unknown>;
+  is_error?: boolean;
+  batch?: string;
+  notice?: boolean;
+  steer?: boolean;
+  raw?: unknown;
+}
+
 export interface TraceView {
   session: TraceViewSession;
-  events: TraceEvent[];
-  entries: Entry[];
+  events: TraceViewEvent[];
+  entries: TraceViewEntry[];
   analysis: TraceAnalysis;
   delta?: boolean;
 }
@@ -518,11 +572,23 @@ export interface NoticePayload {
   text?: string;
 }
 
+// 流 session 事件载荷（streamSessionPayload）：session/host/pending_sessions 在 Go 中
+// 都没有 omitempty；state 是设计约定的 Frontend.State，当前 Go streamSessionPayload 尚未输出。
 export interface SessionStreamPayload {
-  session?: SessionInfo;
-  pending_sessions?: string[];
+  session: SessionInfo;
+  host: SessionHost;
+  pending_sessions: string[];
   state?: FrontendState;
-  host?: HostField;
+}
+
+// 流 entries / events 事件载荷（streamEntriesPayload / streamEventsPayload）。
+export interface EntriesStreamPayload {
+  entries: Entry[];
+}
+
+export interface EventsStreamPayload {
+  events: SessionEvent[];
+  timeline: TraceTimelineRow[];
 }
 
 export interface StreamCursor {

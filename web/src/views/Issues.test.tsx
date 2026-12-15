@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { Issues } from "./Issues";
 import { routeFetch, renderWithQuery } from "@/test/helpers";
 import { getUiState, resetUi } from "@/layout/ui-store";
-import type { IssueReport, TraceEvent } from "@/api/types";
+import type { IssueReport, SessionEvent } from "@/api/types";
 
 afterEach(() => {
   resetUi();
@@ -50,15 +50,15 @@ const report: IssueReport = {
   total: 4,
 };
 
-const events: TraceEvent[] = [
-  { id: 1, turn_id: "t1", kind: "turn", name: "turn", status: "completed", start: "2026-12-14T10:00:00Z", duration_ms: 1000 },
-  { id: 2, turn_id: "t2", kind: "turn", name: "turn", status: "failed", start: "2026-12-14T10:01:00Z", duration_ms: 1000 },
+const events: SessionEvent[] = [
+  { id: 1, turn_id: "t1", kind: "turn", name: "turn", status: "completed", started_at: "2026-12-14T10:00:00Z", duration_ms: 1000 },
+  { id: 2, turn_id: "t2", kind: "turn", name: "turn", status: "failed", started_at: "2026-12-14T10:01:00Z", duration_ms: 1000 },
 ];
 
 function setup() {
   return routeFetch({
     "/api/sessions/s1/issues": () => report,
-    "/api/sessions/s1/events": () => events,
+    "/api/sessions/s1/events": () => ({ events }),
   });
 }
 
@@ -100,7 +100,7 @@ describe("Issues", () => {
   it("shows empty state when no issues", async () => {
     routeFetch({
       "/api/sessions/s1/issues": () => ({ issues: [], counts: {}, total: 0 }),
-      "/api/sessions/s1/events": () => [],
+      "/api/sessions/s1/events": () => ({ events: [] }),
     });
     renderWithQuery(<Issues sessionId="s1" />);
     expect(await screen.findByText("这个会话没有记录到错误。")).toBeTruthy();

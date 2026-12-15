@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useTrace } from "@/api/query";
-import type { Entry, TraceEvent } from "@/api/types";
+import type { TraceViewEntry, TraceViewEvent } from "@/api/types";
 import { zh } from "@/i18n/zh";
 import { fmtTok } from "@/lib/format";
 import { clockTime } from "@/lib/time";
@@ -58,7 +58,7 @@ interface CompactionRaw {
   reason?: string;
 }
 
-function compactionRaw(e: Entry): CompactionRaw {
+function compactionRaw(e: TraceViewEntry): CompactionRaw {
   const raw = (e.raw ?? {}) as Record<string, unknown>;
   return {
     context: (raw.context as Record<string, string> | undefined) ?? undefined,
@@ -82,7 +82,7 @@ export function ContextView({ sessionId }: { sessionId: string }) {
   if (traceQ.isLoading) return <p className="p-6 text-sm text-ink-3">{zh.loading}</p>;
   if (traceQ.isError) return <p className="p-6 text-sm text-fail">{(traceQ.error as Error)?.message || zh.errors.internal}</p>;
 
-  const userKind = (e: Entry) => (e.notice ? "后台任务通知" : e.steer ? "插话" : "用户输入");
+  const userKind = (e: TraceViewEntry) => (e.notice ? "后台任务通知" : e.steer ? "插话" : "用户输入");
 
   return (
     <div className="px-6 py-4 max-md:px-3">
@@ -220,4 +220,4 @@ export function contextAttrSum(attrs: Record<string, unknown>, key: string): num
   return num(attrs[key]);
 }
 
-export type { TraceEvent };
+export type { TraceViewEvent };

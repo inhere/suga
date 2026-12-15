@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { ApiError } from "@/api/client";
 import { useCreateSession, useInfo, useProjects } from "@/api/query";
-import { sessionHash } from "@/layout/nav";
+import { sessionHash, projectLabel } from "@/layout/nav";
 import { errorMessage, zh } from "@/i18n/zh";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -38,7 +38,7 @@ export function NewSession({ open, onClose, defaultCwd, onCreated }: NewSessionP
   // 打开时补齐默认目录（当前浏览的项目，或启动目录）
   useEffect(() => {
     if (!open) return;
-    setCwd((prev) => prev || defaultCwd || projects[0]?.path || info?.start_dir || "");
+    setCwd((prev) => prev || defaultCwd || projects[0]?.cwd || info?.start_dir || "");
   }, [open, defaultCwd, projects, info?.start_dir]);
 
   function submit(e?: FormEvent) {
@@ -100,8 +100,8 @@ export function NewSession({ open, onClose, defaultCwd, onCreated }: NewSessionP
             />
             <datalist id={`${ids}-projects`}>
               {projects.map((p) => (
-                <option key={p.path} value={p.path}>
-                  {p.name || p.path}
+                <option key={p.cwd} value={p.cwd}>
+                  {projectLabel(p.cwd)}
                 </option>
               ))}
             </datalist>
@@ -109,16 +109,16 @@ export function NewSession({ open, onClose, defaultCwd, onCreated }: NewSessionP
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {projects.map((p) => (
                   <button
-                    key={p.path}
+                    key={p.cwd}
                     type="button"
-                    title={p.path}
-                    onClick={() => setCwd(p.path)}
+                    title={p.cwd}
+                    onClick={() => setCwd(p.cwd)}
                     className={cn(
                       "rounded-full border px-2 py-0.5 text-xs",
-                      cwd === p.path ? "border-transparent bg-accent-soft text-foreground" : "border-border text-ink-2 hover:text-foreground",
+                      cwd === p.cwd ? "border-transparent bg-accent-soft text-foreground" : "border-border text-ink-2 hover:text-foreground",
                     )}
                   >
-                    {p.name || p.path}
+                    {projectLabel(p.cwd)}
                   </button>
                 ))}
               </div>

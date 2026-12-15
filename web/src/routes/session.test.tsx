@@ -28,7 +28,10 @@ const session: SessionInfo = {
   status: "open",
   created_at: "2026-12-14T00:00:00Z",
   updated_at: "2026-12-14T01:00:00Z",
-  host: { kind: "web_self", frontend: { phase: "turn" } },
+  turns: 0,
+  usage: { calls: 0, input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, cost_usd: 0 },
+  issue_count: 0,
+  host: { kind: "web_self", deliverable: false, takeoverable: false, frontend: { phase: "turn" } },
 };
 
 function renderPage() {
@@ -62,8 +65,8 @@ function setup(issuesTotalRef: { value: number }) {
         total: n,
       };
     }
-    if (u.pathname === "/api/sessions/s1/entries") return { entries: [], next_before_seq: 0 };
-    if (u.pathname === "/api/sessions/s1/events") return [];
+    if (u.pathname === "/api/sessions/s1/entries") return { entries: [] };
+    if (u.pathname === "/api/sessions/s1/events") return { events: [] };
     if (u.pathname === "/api/sessions/s1/stream") {
       stream = sseResponse([], { signal: init?.signal ?? undefined });
       return stream.response;
@@ -86,7 +89,10 @@ describe("SessionPage stream updates", () => {
       getStream()!.push(
         sseFrame(
           "events",
-          [{ id: 501, turn_id: "t1", kind: "tool", name: "shell_exec", status: "error", start: "2026-12-14T10:01:00Z", duration_ms: 10, error: "boom" }],
+          {
+            events: [{ id: 501, session_id: "s1", turn_id: "t1", kind: "tool", name: "shell_exec", status: "error", started_at: "2026-12-14T10:01:00Z", duration_ms: 10, error: "boom" }],
+            timeline: [],
+          },
           "0.2",
         ),
       );
@@ -117,7 +123,10 @@ describe("SessionPage stream updates", () => {
       getStream()!.push(
         sseFrame(
           "events",
-          [{ id: 601, turn_id: "t1", kind: "tool", name: "shell_exec", status: "error", start: "2026-12-14T10:01:00Z", duration_ms: 10, error: "boom" }],
+          {
+            events: [{ id: 601, session_id: "s1", turn_id: "t1", kind: "tool", name: "shell_exec", status: "error", started_at: "2026-12-14T10:01:00Z", duration_ms: 10, error: "boom" }],
+            timeline: [],
+          },
           "0.2",
         ),
       );

@@ -18,10 +18,12 @@ function setup(createResult: { id: string } = { id: "n1" }) {
       };
     }
     if (u.pathname === "/api/projects") {
-      return [
-        { path: "/work/demo", name: "demo", session_count: 1, updated_at: "2026-12-14T10:00:00Z", running: false },
-        { path: "/work/notes", name: "notes", session_count: 2, updated_at: "2026-12-13T10:00:00Z", running: false },
-      ];
+      return {
+        projects: [
+          { cwd: "/work/demo", session_count: 1, updated_at: "2026-12-14T10:00:00Z", running: false },
+          { cwd: "/work/notes", session_count: 2, updated_at: "2026-12-13T10:00:00Z", running: false },
+        ],
+      };
     }
     if (u.pathname === "/api/sessions" && init?.method === "POST") return createResult;
     return undefined;
@@ -61,7 +63,7 @@ describe("NewSession", () => {
     await screen.findByRole("option", { name: "haiku-5" });
     const cwd = screen.getByLabelText("目录") as HTMLInputElement;
     await waitFor(() => expect(cwd.value).toBe("/work/demo"));
-    fireEvent.click(screen.getByRole("button", { name: "notes" }));
+    fireEvent.click(screen.getByRole("button", { name: "work/notes" }));
     expect(cwd.value).toBe("/work/notes");
     fireEvent.change(screen.getByLabelText("第一条消息"), { target: { value: "第一条" } });
     fireEvent.click(screen.getByRole("button", { name: "开始会话" }));

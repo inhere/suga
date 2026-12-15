@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { CircleCheck, CircleX } from "lucide-react";
 import { useEnv, useEvents } from "@/api/query";
-import type { EnvView, TraceEvent } from "@/api/types";
+import type { EnvView, SessionEvent } from "@/api/types";
 import { zh } from "@/i18n/zh";
 import { fmtTok } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,7 @@ function str(v: unknown): string {
   return typeof v === "string" ? v : v == null ? "" : String(v);
 }
 
-function lastEvent(events: TraceEvent[], kind: string): TraceEvent | undefined {
+function lastEvent(events: SessionEvent[], kind: string): SessionEvent | undefined {
   for (let i = events.length - 1; i >= 0; i--) if (events[i].kind === kind) return events[i];
   return undefined;
 }
@@ -37,7 +37,7 @@ interface CheckRow {
 }
 
 /** 与会话记录核对：会话最后一回合的 turn_context/context 与本机当前配置。 */
-export function envChecks(events: TraceEvent[], env: EnvView): CheckRow[] {
+export function envChecks(events: SessionEvent[], env: EnvView): CheckRow[] {
   const e = env as Rec;
   const tc = rec(lastEvent(events, "turn_context")?.attrs);
   const ctx = rec(lastEvent(events, "context")?.attrs);

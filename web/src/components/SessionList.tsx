@@ -44,7 +44,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 export function sessionDisplayStatus(item: SessionListItem): StatusFilter {
   const h = hostInfo(item.host);
   const phase = h.frontend?.phase;
-  const pending = item.has_pending || (h.pending ?? []).some((p) => !p.state || p.state === "open") || phase === "waiting";
+  const pending = (h.pending ?? []).some((p) => !p.state || p.state === "open") || phase === "waiting";
   if (pending) return "need";
   if (item.status === "running" || (h.kind === "web_self" && phase === "turn")) return "running";
   if (item.status === "archived") return "archived";
@@ -71,13 +71,13 @@ export function groupSessions(projects: Project[], sessions: SessionListItem[]):
   const sortedProjects = [...projects].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   let order = 0;
   for (const p of sortedProjects) {
-    const k = groupKey(p.path);
+    const k = groupKey(p.cwd);
     seen.add(k);
     const list = byCwd.get(k) ?? [];
     if (list.length === 0) continue;
     groups.push({
-      path: p.path,
-      label: p.name || projectLabel(p.path),
+      path: p.cwd,
+      label: projectLabel(p.cwd),
       sessions: list,
       running: list.some((s) => sessionDisplayStatus(s) === "running"),
       order: order++,
@@ -95,7 +95,7 @@ export function groupSessions(projects: Project[], sessions: SessionListItem[]):
     });
   }
   // 已知项目按接口给出的最近更新顺序；未知目录按最近会话时间倒序排在后面
-  const known = groups.filter((g) => sortedProjects.some((p) => groupKey(p.path) === groupKey(g.path)));
+  const known = groups.filter((g) => sortedProjects.some((p) => groupKey(p.cwd) === groupKey(g.path)));
   const extra = groups.filter((g) => !known.includes(g)).sort((a, b) => b.order - a.order);
   return [...known, ...extra].map(({ order: _order, ...g }) => g);
 }
@@ -303,7 +303,7 @@ export function SessionList({ onPick, onCollapse }: { onPick?: () => void; onCol
         <NewSession
           open={newOpen}
           onClose={() => setNewOpen(false)}
-          defaultCwd={projectsQ.data?.[0]?.path}
+          defaultCwd={projectsQ.data?.[0]?.cwd}
           onCreated={(id) => {
             setNewOpen(false);
             onPick?.();

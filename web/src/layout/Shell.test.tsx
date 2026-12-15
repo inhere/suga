@@ -27,8 +27,8 @@ afterEach(() => {
 describe("Shell layout breakpoints", () => {
   it("desktop shows sidebar and main; tablet hides sidebar and shows drawer; mobile single column", async () => {
     routeFetch({
-      "/api/projects": () => [],
-      "/api/sessions": () => [],
+      "/api/projects": () => ({ projects: [] }),
+      "/api/sessions": () => ({ sessions: [] }),
     });
     Object.defineProperty(window, "innerWidth", { writable: true, configurable: true, value: 1400 });
     window.location.hash = "#/s/s1/conversation";
@@ -59,8 +59,8 @@ describe("Shell layout breakpoints", () => {
 
   it("Escape closes the inspector selection", async () => {
     routeFetch({
-      "/api/projects": () => [],
-      "/api/sessions": () => [],
+      "/api/projects": () => ({ projects: [] }),
+      "/api/sessions": () => ({ sessions: [] }),
       "/api/sessions/s1/trace": () => ({ session: {}, events: [], entries: [], analysis: {} }),
     });
     setWidth(1400);

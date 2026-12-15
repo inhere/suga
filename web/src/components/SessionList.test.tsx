@@ -19,8 +19,8 @@ afterEach(() => {
 });
 
 const projects: Project[] = [
-  { path: "/work/demo-api", name: "work/demo-api", session_count: 3, updated_at: "2026-12-14T10:00:00Z", running: true },
-  { path: "/work/notes", name: "work/notes", session_count: 1, updated_at: "2026-12-13T10:00:00Z", running: false },
+  { cwd: "/work/demo-api", session_count: 3, updated_at: "2026-12-14T10:00:00Z", running: true },
+  { cwd: "/work/notes", session_count: 1, updated_at: "2026-12-13T10:00:00Z", running: false },
 ];
 
 const sessions: SessionListItem[] = [
@@ -31,11 +31,11 @@ const sessions: SessionListItem[] = [
     cwd: "/work/demo-api",
     status: "open",
     origin: "web",
+    created_at: "2026-12-14T09:00:00Z",
     updated_at: "2026-12-14T10:00:00Z",
-    host: { kind: "web_self", frontend: { phase: "waiting" } },
+    host: { kind: "web_self", deliverable: false, takeoverable: false, frontend: { phase: "waiting" } },
     children: 1,
     error_count: 2,
-    has_pending: true,
   },
   {
     id: "s2def",
@@ -44,8 +44,9 @@ const sessions: SessionListItem[] = [
     cwd: "/work/demo-api",
     status: "running",
     origin: "chat",
+    created_at: "2026-12-14T09:00:00Z",
     updated_at: "2026-12-14T09:55:00Z",
-    host: { kind: "chat", pid: 42 },
+    host: { kind: "chat", pid: 42, deliverable: true, takeoverable: true },
     children: 0,
     error_count: 0,
   },
@@ -56,9 +57,10 @@ const sessions: SessionListItem[] = [
     cwd: "/work/demo-api",
     status: "open",
     origin: "agent",
-    parent_id: "s1abc",
+    parent: "s1abc",
+    created_at: "2026-12-14T09:30:00Z",
     updated_at: "2026-12-14T09:50:00Z",
-    host: "none",
+    host: { kind: "none", deliverable: false, takeoverable: false },
     children: 0,
     error_count: 0,
   },
@@ -69,8 +71,9 @@ const sessions: SessionListItem[] = [
     cwd: "/work/notes",
     status: "archived",
     origin: "run",
+    created_at: "2026-12-13T09:00:00Z",
     updated_at: "2026-12-13T10:00:00Z",
-    host: "none",
+    host: { kind: "none", deliverable: false, takeoverable: false },
     children: 0,
     error_count: 0,
   },
@@ -79,7 +82,7 @@ const sessions: SessionListItem[] = [
 function setup(list: SessionListItem[] = sessions) {
   return mockFetch((url) => {
     const u = new URL(url, "http://localhost");
-    if (u.pathname === "/api/projects") return projects;
+    if (u.pathname === "/api/projects") return { projects };
     if (u.pathname === "/api/sessions") {
       let rows = list;
       const q = u.searchParams.get("q")?.toLowerCase();
@@ -87,7 +90,7 @@ function setup(list: SessionListItem[] = sessions) {
       if (u.searchParams.get("agents") !== "1") rows = rows.filter((s) => s.origin !== "agent");
       if (u.searchParams.get("errors") === "1") rows = rows.filter((s) => s.error_count > 0);
       if (u.searchParams.get("origin")) rows = rows.filter((s) => s.origin === u.searchParams.get("origin"));
-      return rows;
+      return { sessions: rows };
     }
     return undefined;
   });

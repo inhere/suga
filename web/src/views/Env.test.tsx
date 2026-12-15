@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { EnvView } from "./Env";
 import { routeFetch, renderWithQuery } from "@/test/helpers";
-import type { EnvView as EnvData, TraceEvent } from "@/api/types";
+import type { EnvView as EnvData, SessionEvent } from "@/api/types";
 
 const env: EnvData = {
   workspace: "/work/demo",
@@ -25,14 +25,14 @@ const env: EnvData = {
   mcp_servers: [{ id: "docs", command: "docs-mcp", args: ["--stdio"], env_keys: ["DOCS_TOKEN"] }],
 };
 
-const events: TraceEvent[] = [
+const events: SessionEvent[] = [
   {
     id: 1,
     turn_id: "t1",
     kind: "turn_context",
     name: "turn_context",
     status: "ok",
-    start: "2026-12-14T10:00:00Z",
+    started_at: "2026-12-14T10:00:00Z",
     duration_ms: 0,
     attrs: { version: "v0.69.0", provider: "openai", model: "gpt-5", rules_hash: "abcdef1234567899", mode: "allow_write" },
   },
@@ -42,7 +42,7 @@ const events: TraceEvent[] = [
     kind: "context",
     name: "context",
     status: "ok",
-    start: "2026-12-14T10:00:01Z",
+    started_at: "2026-12-14T10:00:01Z",
     duration_ms: 0,
     attrs: { tool_names: ["shell_exec", "read_file"], skills_total: 1, skills_listed: 1, skills_named: 0, skills_preloaded: 0 },
   },
@@ -51,7 +51,7 @@ const events: TraceEvent[] = [
 function setup() {
   return routeFetch({
     "/api/sessions/s1/env": () => env,
-    "/api/sessions/s1/events": () => events,
+    "/api/sessions/s1/events": () => ({ events }),
   });
 }
 
@@ -84,7 +84,7 @@ describe("EnvView", () => {
   it("falls back to raw JSON when the env shape is unknown", async () => {
     routeFetch({
       "/api/sessions/s1/env": () => ({ anything: { nested: 1 } }),
-      "/api/sessions/s1/events": () => [],
+      "/api/sessions/s1/events": () => ({ events: [] }),
     });
     renderWithQuery(<EnvView sessionId="s1" />);
     expect(await screen.findByText("本机环境（原始数据）")).toBeTruthy();

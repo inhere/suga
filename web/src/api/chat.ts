@@ -119,28 +119,20 @@ export function mergeDelta(list: StreamingMessage[], delta: DeltaPayloadLike): S
   return out;
 }
 
-/** 条目携带的 message_id（顶层或 raw 里）。 */
-export function entryMessageId(e: Entry): string | undefined {
-  if (e.message_id) return e.message_id;
-  const raw = e.raw;
-  if (raw && typeof raw === "object") {
-    const m = (raw as Record<string, unknown>).message_id;
-    if (typeof m === "string" && m) return m;
-  }
-  return undefined;
-}
-
-/** 落库的 assistant/tool 条目到达后，从逐字区移除对应 message_id 的消息。 */
+/** 条目不带 message_id（Go entryDTO 没有该字段）；用已落库的 assistant 条目正文/思考与逐字区内容对应。 */
 export function reconcileStreaming(list: StreamingMessage[], entries: Entry[]): StreamingMessage[] {
   if (!list.length || !entries.length) return list;
-  const landed = new Set<string>();
-  for (const e of entries) {
-    if (e.type !== "assistant" && e.type !== "tool") continue;
-    const id = entryMessageId(e);
-    if (id) landed.add(id);
-  }
-  if (!landed.size) return list;
-  const out = list.filter((m) => !landed.has(m.messageId));
+  const landed = entries.filter((e) => e.type === "assistant");
+  if (!landed.length) return list;
+  const landedText = landed.map((e) => e.content ?? "").filter(Boolean);
+  const landedReasoning = landed.map((e) => e.reasoning ?? "").filter(Boolean);
+  const matches = (part: string, pool: string[]) => pool.some((x) => x === part || x.startsWith(part) || part.startsWith(x));
+  // 正文/思考在库里可能是分开的两条 assistant 条目：正文非空时以正文落库为准，只有思考时以思考落库为准。
+  const out = list.filter((m) => {
+    if (m.text) return !matches(m.text, landedText);
+    if (m.reasoning) return !matches(m.reasoning, landedReasoning);
+    return true;
+  });
   return out.length === list.length ? list : out;
 }
 
@@ -216,17 +208,12 @@ const DELIVERY_PREFIX = "[来自 web]";
 export interface DeliveryPlaceholder {
   key: string;
   text: string;
-  messageId?: string;
   status: "waiting" | "timeout";
 }
 
-/** 新条目是否为这条投递落库后的 user 条目（`[来自 web]` 前缀 + 正文相同，或 message_id 相同）。 */
-export function deliveryEntryMatches(entry: Entry, p: Pick<DeliveryPlaceholder, "text" | "messageId">): boolean {
+/** 新条目是否为这条投递落库后的 user 条目（`[来自 web]` 前缀 + 正文相同）。 */
+export function deliveryEntryMatches(entry: Entry, p: Pick<DeliveryPlaceholder, "text">): boolean {
   if (entry.type !== "user") return false;
-  if (p.messageId) {
-    const mid = entryMessageId(entry);
-    if (mid && mid === p.messageId) return true;
-  }
   const content = entry.content ?? "";
   if (!content.startsWith(DELIVERY_PREFIX)) return false;
   const body = content.slice(DELIVERY_PREFIX.length).replace(/^\s/, "");
@@ -253,7 +240,7 @@ let deliveryKeySeq = 0;
 /** 投递占位管理：发送后显示“已送达，等待回合”，匹配到落库条目即移除，120s 未出现标记超时。 */
 export function useDeliveryPlaceholders(): {
   placeholders: DeliveryPlaceholder[];
-  add: (text: string, messageId?: string) => DeliveryPlaceholder;
+  add: (text: string) => DeliveryPlaceholder;
   resolve: (entries: Entry[]) => void;
 } {
   const [placeholders, setPlaceholders] = useState<DeliveryPlaceholder[]>([]);
@@ -267,9 +254,9 @@ export function useDeliveryPlaceholders(): {
     };
   }, []);
 
-  const add = useCallback((text: string, messageId?: string): DeliveryPlaceholder => {
+  const add = useCallback((text: string): DeliveryPlaceholder => {
     const key = `delivery-${++deliveryKeySeq}`;
-    const item: DeliveryPlaceholder = { key, text, messageId, status: "waiting" };
+    const item: DeliveryPlaceholder = { key, text, status: "waiting" };
     setPlaceholders((prev) => [...prev, item]);
     const timer = setTimeout(() => {
       timers.current.delete(key);

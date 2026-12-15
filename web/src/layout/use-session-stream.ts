@@ -19,10 +19,10 @@ import type {
   NoticePayload,
   PendingItem,
   PendingPayload,
+  SessionEvent,
   SessionInfo,
   SessionStreamPayload,
   ToolPayload,
-  TraceEvent,
   TurnPayload,
 } from "@/api/types";
 
@@ -38,8 +38,8 @@ export function mergeBySeq(base: Entry[], extra: Entry[]): Entry[] {
   return [...m.values()].sort((a, b) => a.seq - b.seq);
 }
 
-export function mergeByID(base: TraceEvent[], extra: TraceEvent[]): TraceEvent[] {
-  const m = new Map<number, TraceEvent>();
+export function mergeByID(base: SessionEvent[], extra: SessionEvent[]): SessionEvent[] {
+  const m = new Map<number, SessionEvent>();
   for (const e of base) m.set(e.id, e);
   for (const e of extra) m.set(e.id, e);
   return [...m.values()].sort((a, b) => a.id - b.id);
@@ -56,7 +56,7 @@ export function upsertPending(list: PendingItem[], item: Partial<PendingItem> & 
 export interface SessionStreamState {
   status: StreamStatus;
   liveEntries: Entry[];
-  liveEvents: TraceEvent[];
+  liveEvents: SessionEvent[];
   host?: HostField;
   state?: FrontendState;
   pending: PendingItem[];
@@ -69,7 +69,7 @@ export function useSessionStream(sessionId: string | undefined, autoRefresh: boo
   const qc = useQueryClient();
   const [status, setStatus] = useState<StreamStatus>("closed");
   const [liveEntries, setLiveEntries] = useState<Entry[]>([]);
-  const [liveEvents, setLiveEvents] = useState<TraceEvent[]>([]);
+  const [liveEvents, setLiveEvents] = useState<SessionEvent[]>([]);
   const [host, setHost] = useState<HostField | undefined>(undefined);
   const [state, setState] = useState<FrontendState | undefined>(undefined);
   const [pending, setPending] = useState<PendingItem[]>([]);

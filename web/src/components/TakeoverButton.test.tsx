@@ -15,7 +15,7 @@ describe("TakeoverButton", () => {
   it("is hidden for acp/web_self/none and busy chat hosts, shown for idle chat and web_other", () => {
     const cases: { host: HostField; shown: boolean }[] = [
       { host: { kind: "acp", pid: 3, deliverable: true, takeoverable: true }, shown: false },
-      { host: { kind: "web_self" }, shown: false },
+      { host: { kind: "web_self", deliverable: false, takeoverable: false }, shown: false },
       { host: "none", shown: false },
       { host: { kind: "chat", pid: 1, deliverable: true, takeoverable: false }, shown: false },
       { host: { kind: "chat", pid: 1, deliverable: true, takeoverable: true }, shown: true },
