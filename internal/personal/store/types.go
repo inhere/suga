@@ -197,6 +197,22 @@ type Entry struct {
 // buildToolBodyStub), not the bytes the row had before it moved.
 func (e Entry) Stub() bool { return e.bodyRef != "" }
 
+// StubBodyLen returns the byte length of the entry JSON that moved to the
+// session body file (body_ref's Len, the whole entry JSON rather than the text
+// of its content; the page shows it as an approximate size). It returns (0,
+// false) for an inline entry, a stub whose body was already restored by a
+// reader, or a body_ref that does not parse: the page then shows no length.
+func (e Entry) StubBodyLen() (int64, bool) {
+	if e.bodyRef == "" {
+		return 0, false
+	}
+	ref, err := parseBodyRef(e.bodyRef)
+	if err != nil || ref.Empty() {
+		return 0, false
+	}
+	return ref.Len, true
+}
+
 // NewEntry is the input form of Entry for AppendEntries.
 type NewEntry struct {
 	TurnID string
