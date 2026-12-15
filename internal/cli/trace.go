@@ -6,9 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
-	"os/signal"
-	"runtime"
 	"strconv"
 	"strings"
 
@@ -16,10 +13,9 @@ import (
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/internal/personal/store"
-	"github.com/inhere/suga/internal/wiring"
 )
 
-func newTraceCommand(ctx context.Context, stdout, stderr io.Writer) *capp.Cmd {
+func newTraceCommand(ctx context.Context, stdout, stderr io.Writer, version string) *capp.Cmd {
 	var traceTurn, traceAddr, traceOut string
 	var traceJSON, traceAnalyze, traceWeb, traceTranscript, traceNoReasoning bool
 	var traceMaxObservation int
@@ -29,7 +25,7 @@ func newTraceCommand(ctx context.Context, stdout, stderr io.Writer) *capp.Cmd {
 			if traceTranscript {
 				return fmt.Errorf("--transcript and --web both choose an output: use one of them")
 			}
-			return runTraceWeb(ctx, stdout, sessionID, traceAddr)
+			return runTraceWeb(ctx, stdout, sessionID, traceAddr, version)
 		}
 		return runTrace(ctx, stdout, sessionID, traceOptions{
 			turnID: traceTurn, asJSON: traceJSON, analyze: traceAnalyze,
@@ -236,58 +232,4 @@ func runTraceTranscript(ctx context.Context, out io.Writer, repo *store.Store, s
 		return err
 	}
 	return f.Close()
-}
-
-// runTraceWeb serves the session timeline page until ctx ends (Ctrl-C).
-func runTraceWeb(ctx context.Context, out io.Writer, sessionID, addr string) error {
-	if addr == "" {
-		addr = "127.0.0.1:0"
-	}
-	dbPath, err := appconfig.ResolveCoreStorePath()
-	if err != nil {
-		return err
-	}
-	// A read-only page must not create or migrate the store: an uninitialized
-	// or missing session store is an error, not something to write.
-	repo, err := store.OpenReadOnly(dbPath)
-	if err != nil {
-		return fmt.Errorf("trace --web: %w", err)
-	}
-	defer repo.Close()
-	view, err := personal.BuildTraceView(ctx, repo, sessionID)
-	if err != nil {
-		return err
-	}
-	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
-	defer stop()
-	// Loaded per request: the page refreshes (and polls /api/session with its
-	// own since_seq / since_event while the session runs), so it shows new
-	// steps without re-sending the old ones.
-	load := func(ctx context.Context, q personal.TraceQuery) (*personal.TraceView, error) {
-		return personal.BuildTraceViewSince(ctx, repo, sessionID, q)
-	}
-	// The environment a session in its directory would get now; read per
-	// request, so an edited config shows on reload.
-	env := func(context.Context) (any, error) { return wiring.LoadLocalEnv(view.Session.Cwd) }
-	return personal.ServeTraceView(ctx, addr, load, env, func(url string) {
-		fmt.Fprintf(out, "trace of %s: %s (Ctrl-C to stop)\n", sessionID, url)
-		openBrowser(url)
-	})
-}
-
-// openBrowser opens url in the default browser, best-effort.
-func openBrowser(url string) {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
-	case "darwin":
-		cmd = exec.Command("open", url)
-	default:
-		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
-			return // no desktop: the printed URL is enough
-		}
-		cmd = exec.Command("xdg-open", url)
-	}
-	_ = cmd.Start()
 }

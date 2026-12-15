@@ -73,7 +73,8 @@ func New(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, build B
 		newInitCommand(stdout, stderr),
 		newVersionCommand(stdout, stderr, build),
 		newACPCommand(ctx, stdin, stdout, stderr),
-		newInspectCommand(ctx, stdout, stderr),
+		newInspectCommand(ctx, stdout, stderr, build.Version),
+		newWebCommand(ctx, stdout, stderr, build),
 		newMemoryCommand(ctx, stdout, stderr),
 		newDataCommand(ctx, stdin, stdout, stderr, build.Version),
 		newDecideCommand(ctx, stdin, stdout, stderr),
@@ -84,11 +85,11 @@ func New(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, build B
 // newInspectCommand builds the `inspect` group: the session diagnosis commands
 // (trace, stats, export, manifest) that used to sit at the top level. The group
 // only holds subcommands, the leaves keep their own flags.
-func newInspectCommand(ctx context.Context, stdout, stderr io.Writer) *capp.Cmd {
+func newInspectCommand(ctx context.Context, stdout, stderr io.Writer, version string) *capp.Cmd {
 	inspect := capp.NewCmd("inspect", "Inspect sessions: trace / stats / export / manifest / rules / timeline")
 	inspect.SetOutput(stderr)
 	inspect.Add(
-		newTraceCommand(ctx, stdout, stderr),
+		newTraceCommand(ctx, stdout, stderr, version),
 		newStatsCommand(ctx, stdout, stderr),
 		newExportCommand(ctx, stdout, stderr),
 		newManifestCommand(ctx, stdout, stderr),
