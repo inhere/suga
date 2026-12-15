@@ -1,12 +1,11 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { Outlet } from "@tanstack/react-router";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isUnauthorized, subscribeUnauthorized } from "@/api/client";
 import { zh } from "@/i18n/zh";
 import DevSwitcher from "@/__fixtures__/dev/DevSwitcher";
+import { Shell } from "@/layout/Shell";
 import type { HostKind } from "@/api/types";
 
-// 根布局（T16 最小骨架）：提供 Outlet、401 失效提示与 DEV 开发切换器。
-// 三栏布局、会话列表与检查器由 T17 的 src/layout/** 替换本组件中的呈现部分。
+// 根布局：401 失效提示、三栏壳（src/layout/Shell.tsx）与 DEV 开发切换器。
 
 function useUnauthorized(): boolean {
   return useSyncExternalStore(subscribeUnauthorized, isUnauthorized, () => false);
@@ -28,7 +27,7 @@ export default function RootLayout() {
           {zh.authInvalid}
         </div>
       )}
-      <Outlet />
+      <Shell />
       {import.meta.env.DEV && (
         <DevSwitcher host={devHost} onHostChange={setDevHost} simBusy={simBusy} onSimBusyChange={setSimBusy} />
       )}
