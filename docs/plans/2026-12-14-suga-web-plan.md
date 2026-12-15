@@ -548,6 +548,15 @@ HTTP 错误码（`{error:{code,message}}`）：400 `bad_request`/`invalid_reply`
 - gofer plan：批准后建一个 plan（`--project my-tools-dev`），T01–T24 各一个 todo（`--cwd inhere-tools/suga`，`--after prev`），派出的 job 都带 `--plan`。
 - 本节在实施中追加：实施前重新记录 workspace baseline（HEAD、status）；每个任务的合并提交、验证命令与结果（含所跑用例名）、反向验证记录、T09 基线映射、T20 旧检查映射、T21 对照表、implementation discovery 分类记录；任务状态同步到 todo。
 
+实施记录（2026-12-15）：
+
+- baseline：Git root `inhere-tools/suga`，branch `main`，HEAD `10d69aa0`，`git status --short` 仅 `.gofer/tracker/issues.jsonl`（preserved，不属本计划）。gofer plan `plan-2612151604-842610`。每个任务在 `.worktrees/web-tNN`（分支 `web/tNN`）实施，审查后主机 `merge --no-ff`，合并前后跑 focused 与 Windows 用例。
+- T01 `a8c9b9da`、T02 `32d8c0c4`、T03 `3dd66091`、T05 `10d8b7bf`、T04 `3691f333`、T09 `938decf2`（基线回放：`TestChatResumeCarry` 6 例在 `3691f333` 上通过，抽取后不改断言通过；Windows 通过）、T16 `09aafaec`、T06 `869d07ff`、T07 `3e06e10c`、T17 `28888015`、T08 `64372799`、T10 `7bfd212e`、T11 `9368b724`（R9S-1：`TestLoopFrontNoDeadlock` 三条路径各 10s 超时，改回跨回调长持后三条均超时失败）、T18 `1bc97320`、T12 `3a3ab8b2`、T13 `2381925a`。各任务反向验证均为断言失败，记录在对应 job 报告。
+- Operational Discovery：T08 新增 `store.LastEventID`；T11 新增 `loopFront.markClosing()`（服务退出时回合中也先拒绝发送，`beginClose` 在回合中返回 false 覆盖不到）；T10 模型列表读不出时 `/api/info` 返回空列表（不报 500）；T13 监听出错分支也调 `closeSessions`。
+- Corrective（T08 审查）：`TestStreamBroadcast` 依赖 50µs 间隔，改为同步读取（`f4ab22f1`）。
+- Corrective（T13 审查，T11 owner 内）：`beginClose` 窄窗口——已回 `started` 的一行被宿主取走、`TurnStarted` 前队列为 0，空闲释放会关闭会话丢掉该行（WPS2-3 要防的情形）。加 `starting` 标记（`Submit` 置、`TurnStarted` 清，`beginClose` 检查），用例 `beginClose gives up while a started line has not become a turn`，去掉检查即失败（`136d0a6b`）。
+- Corrective（T16–T18 owner 内）：前端类型字段与后端 JSON 不一致（项目 `cwd`/`path`、条目 `created_at`/`time`、事件 `started_at`/`start`、`parent`/`parent_id`、`issue_count`/`issues` 等）。以 Go json tag 为准只改前端（fix1，`5e1a6664`）；逐接口对照脚本复核一致。T12 流载荷差异（notice 无 text、pending 无 `other_tab`/`args`、内存 session 事件只含 `state`）留 T20 契约 fixture 核对。
+
 ## 回滚与恢复
 
 - 每个任务一个合并提交，恢复点即上一个任务的合并提交；任务失败不合并，在 worktree 内修复或丢弃分支重派；已合并的需撤回用 `git revert -m 1 <合并提交>`。
