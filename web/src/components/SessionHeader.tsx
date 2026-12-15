@@ -10,6 +10,7 @@ import { sessionHash, VIEWS, type ViewName } from "@/layout/nav";
 import type { Bp } from "@/lib/media";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/Status";
+import { TakeoverButton } from "@/components/TakeoverButton";
 
 // 会话头：标题、cwd、回合数、token、费用、耗时、模型、问题计数徽标；
 // 视图切换、自动刷新、宿主与阶段、复制 id/续接命令、刷新、返回父会话、三档布局的导航按钮。
@@ -164,6 +165,7 @@ export function SessionHeader({ session, view, issuesTotal, host, state, bp, onR
           ))}
         </nav>
         <div className="flex flex-wrap items-center justify-end gap-1.5 pb-1.5">
+          <TakeoverButton sessionId={session.id} host={host} />
           <label className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-ink-2">
             <input type="checkbox" className="accent-[var(--accent)]" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
             {zh.header.autoRefresh}

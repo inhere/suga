@@ -9,6 +9,7 @@ import { projectLabel, sessionHash } from "@/layout/nav";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { StatusIcon, normalizeStatus } from "@/components/Status";
+import { NewSession } from "@/components/NewSession";
 
 // 会话浏览器：搜索（/ 聚焦）、项目分组（目录最后两级，悬停完整路径，按最近更新排序）、
 // 状态/来源/子 agent/只看错误筛选、错误事件数、待答项琥珀点、空状态；窗口聚焦与手动刷新时重载。
@@ -107,6 +108,7 @@ export function SessionList({ onPick, onCollapse }: { onPick?: () => void; onCol
   const [agents, setAgents] = useState(false);
   const [onlyErr, setOnlyErr] = useState(false);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [newOpen, setNewOpen] = useState(false);
   const qRef = useRef<HTMLInputElement>(null);
 
   const params = useMemo(
@@ -166,6 +168,13 @@ export function SessionList({ onPick, onCollapse }: { onPick?: () => void; onCol
         <span className="size-[22px] shrink-0 rounded-md" style={{ background: "conic-gradient(from 210deg, var(--accent), var(--run), var(--accent))" }} />
         <b className="text-base tracking-wide">suga</b>
         <span className="flex-1" />
+        <button
+          type="button"
+          onClick={() => setNewOpen(true)}
+          className="rounded-ctl border border-border px-2 py-0.5 text-xs text-ink-2 hover:bg-muted hover:text-foreground"
+        >
+          {zh.list.newSession}
+        </button>
         <button type="button" aria-label={zh.refresh} title={zh.refresh} onClick={refresh} className="grid size-7 place-items-center rounded-ctl text-ink-2 hover:bg-muted">
           <RefreshCw className="size-4" />
         </button>
@@ -290,6 +299,18 @@ export function SessionList({ onPick, onCollapse }: { onPick?: () => void; onCol
           );
         })}
       </div>
+      {newOpen && (
+        <NewSession
+          open={newOpen}
+          onClose={() => setNewOpen(false)}
+          defaultCwd={projectsQ.data?.[0]?.path}
+          onCreated={(id) => {
+            setNewOpen(false);
+            onPick?.();
+            window.location.hash = sessionHash(id, "conversation");
+          }}
+        />
+      )}
     </nav>
   );
 }
