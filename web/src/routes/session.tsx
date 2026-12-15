@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 import { useParams, useSearch } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useIssues, useSession } from "@/api/query";
-import { hostInfo, type HostField } from "@/api/types";
+import { hostInfo, type HostField, type NoticePayload } from "@/api/types";
+import { returnedSteerTexts, useDeliveryPlaceholders } from "@/api/chat";
 import { zh } from "@/i18n/zh";
 import { useBreakpoint } from "@/lib/media";
 import { useUi } from "@/layout/ui-store";
@@ -10,6 +11,9 @@ import { useSessionStream } from "@/layout/use-session-stream";
 import { isViewName, type ViewName } from "@/layout/nav";
 import { SessionHeader } from "@/components/SessionHeader";
 import { Conversation } from "@/components/Conversation";
+import { Composer } from "@/components/Composer";
+import { PendingCards } from "@/components/PendingCards";
+import { DeliveryPlaceholders, StreamingTurn } from "@/components/StreamingTurn";
 import { Timeline } from "@/views/Timeline";
 import { Issues } from "@/views/Issues";
 import { ContextView } from "@/views/Context";
@@ -18,6 +22,12 @@ import { EnvView } from "@/views/Env";
 
 // 会话详情路由（#/s/$id/$view）：会话头 + 当前视图；实时流（自动刷新打开时）驱动条目/事件增量、
 // 宿主与阶段状态，并在 events 事件到达时刷新问题与时间线。
+// 对话视图底部是待答项卡片 + 输入框（T18）；逐字区与投递占位在落库条目/匹配到达后替换。
+
+function noticeLine(n: NoticePayload & { key?: number }): string {
+  if (n.text) return n.text;
+  return zh.chat.notice[n.kind] ?? n.kind;
+}
 
 export default function SessionRoute() {
   const { id, view } = useParams({ strict: false }) as { id?: string; view?: string };
@@ -35,13 +45,32 @@ export function SessionPage({ sessionId, view, ev }: { sessionId: string; view: 
   const autoRefresh = useUi((s) => s.autoRefresh);
   const stream = useSessionStream(sessionId, autoRefresh);
   const scroller = useRef<HTMLDivElement>(null);
+  const delivery = useDeliveryPlaceholders();
 
   const session = sessionQ.data;
   const host: HostField | undefined = stream.host ?? session?.host;
+  // 页面阶段以 stream 里 session 事件的 State 为准
   const state = stream.state ?? hostInfo(session?.host).frontend;
 
-  // 对话视图：流来新条目时滚到底
-  const combo = `${stream.liveEntries.length}:${stream.liveEvents.length}`;
+  // 投递占位：新条目里有 [来自 web] 前缀且正文相同（或 message_id 相同）时替换占位
+  useEffect(() => {
+    delivery.resolve(stream.liveEntries);
+  }, [stream.liveEntries, delivery.resolve]);
+
+  // steer_returned notice 交回的文字：取最近一条
+  let restoreText: { nonce: number; text: string } | null = null;
+  for (let i = stream.notices.length - 1; i >= 0; i--) {
+    const n = stream.notices[i];
+    const texts = returnedSteerTexts(n);
+    if (texts.length) {
+      restoreText = { nonce: n.key, text: texts.join("\n") };
+      break;
+    }
+  }
+
+  // 对话视图：流来新条目/逐字/工具行时滚到底
+  const streamingChars = stream.streaming.reduce((n, m) => n + m.reasoning.length + m.text.length, 0);
+  const combo = `${stream.liveEntries.length}:${stream.liveEvents.length}:${streamingChars}:${stream.liveTools.length}:${delivery.placeholders.length}`;
   useEffect(() => {
     if (view === "conversation" && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
   }, [view, combo]);
@@ -78,7 +107,13 @@ export function SessionPage({ sessionId, view, ev }: { sessionId: string; view: 
       />
       <div ref={scroller} className="min-h-0 flex-1 overflow-auto" tabIndex={-1}>
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1100px]">
-          {view === "conversation" && <Conversation sessionId={sessionId} extraEntries={stream.liveEntries} extraEvents={stream.liveEvents} />}
+          {view === "conversation" && (
+            <>
+              <Conversation sessionId={sessionId} extraEntries={stream.liveEntries} extraEvents={stream.liveEvents} />
+              <StreamingTurn streaming={stream.streaming} tools={stream.liveTools} />
+              <DeliveryPlaceholders items={delivery.placeholders} />
+            </>
+          )}
           {view === "timeline" && <Timeline sessionId={sessionId} ev={ev} />}
           {view === "issues" && <Issues sessionId={sessionId} />}
           {view === "context" && <ContextView sessionId={sessionId} />}
@@ -86,6 +121,28 @@ export function SessionPage({ sessionId, view, ev }: { sessionId: string; view: 
           {view === "env" && <EnvView sessionId={sessionId} />}
         </main>
       </div>
+      {view === "conversation" && (
+        <div className="shrink-0">
+          {stream.notices.length > 0 && (
+            <div className="max-h-24 overflow-auto border-t border-border bg-card/60 px-4 py-1.5 text-xs text-ink-3 max-md:px-3">
+              {stream.notices.map((n) => (
+                <div key={n.key} role="status" data-notice={n.kind}>
+                  {noticeLine(n)}
+                </div>
+              ))}
+            </div>
+          )}
+          <PendingCards sessionId={sessionId} items={stream.pending} />
+          <Composer
+            sessionId={sessionId}
+            host={host}
+            state={state}
+            origin={session.origin}
+            restoreText={restoreText}
+            onDelivered={(text, messageId) => delivery.add(text, messageId)}
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -165,6 +165,8 @@ export interface Entry {
   raw?: unknown;
   truncated?: boolean;
   full_len?: number;
+  /** 逐字输出（delta）的 message_id；条目落库后据此替换逐字区。 */
+  message_id?: string;
 }
 
 export interface EntryPage {
@@ -458,9 +460,12 @@ export interface SendMessageRequest {
 export type Disposition = "steered" | "returned" | "started" | "queued";
 
 export interface SendMessageResponse {
-  disposition: Disposition;
+  disposition?: Disposition;
   message_id?: string;
   queue_full?: boolean;
+  /** 投递接口（chat/web_other/acp 托管）返回的字段；与 disposition 二选一。 */
+  queued?: boolean;
+  steered?: boolean;
 }
 
 export interface AnswerPendingRequest {
