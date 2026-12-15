@@ -42,6 +42,13 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
 		return
 	}
+	items := eventDTOs(events)
+	writeJSON(w, http.StatusOK, eventsResponse{Events: items})
+}
+
+// eventDTOs converts stored events; the events endpoint and the live stream
+// share it.
+func eventDTOs(events []store.Event) []eventDTO {
 	items := make([]eventDTO, 0, len(events))
 	for _, e := range events {
 		items = append(items, eventDTO{
@@ -52,7 +59,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			Error: e.Error, Attrs: e.Attrs,
 		})
 	}
-	writeJSON(w, http.StatusOK, eventsResponse{Events: items})
+	return items
 }
 
 // handleTimeline classifies a session's events into timeline rows and sums

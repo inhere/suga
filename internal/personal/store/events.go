@@ -103,6 +103,17 @@ func (s *Store) ListEvents(ctx context.Context, f EventFilter) ([]Event, error) 
 	return out, rows.Err()
 }
 
+// LastEventID returns the highest events id of the session itself (sub-agent
+// sessions excluded), 0 when it has none. The web stream polls it as a cheap
+// "anything new" check (served by the session_id index).
+func (s *Store) LastEventID(ctx context.Context, sessionID string) (int64, error) {
+	var id int64
+	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) FROM events WHERE session_id = ?`, sessionID).Scan(&id); err != nil {
+		return 0, fmt.Errorf("read the last event id: %w", err)
+	}
+	return id, nil
+}
+
 // UpdateEventEntrySeq fills the sequence of a pending injected entry after the
 // next turn stores it. The event is written when undo completes, while the
 // entry itself is deliberately deferred until the user starts another turn.

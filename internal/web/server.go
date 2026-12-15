@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/inhere/suga/internal/webui"
@@ -62,6 +63,17 @@ type Server struct {
 	// (web_self, including sessions whose registration failed). The session
 	// table sets it in T13; nil means no local sessions.
 	localHost func(sessionID string) (hostDTO, bool)
+
+	// bcast is the in-process subscription table of the live stream; the web
+	// front end (T12) publishes the in-memory events of its sessions to it.
+	bcast        *broadcaster
+	streamTiming streamTiming
+	// streamActive counts running stream handlers (tests assert it returns to
+	// zero instead of using a goroutine-leak library).
+	streamActive atomic.Int64
+	// pendingSessions lists the sessions of this process that wait for an
+	// answer; the session event carries it. Set by the front end in T12.
+	pendingSessions func() []string
 }
 
 // NewServer validates addr (loopback only), binds it and prepares the
@@ -84,7 +96,7 @@ func NewServer(ctx context.Context, deps Deps, addr string) (*Server, error) {
 	}
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
 
-	s := &Server{deps: deps, ln: ln, port: port, api: http.NewServeMux()}
+	s := &Server{deps: deps, ln: ln, port: port, api: http.NewServeMux(), bcast: newBroadcaster(), streamTiming: defaultStreamTiming}
 	s.log = deps.Logger
 	if s.log == nil {
 		s.log = slog.New(slog.NewTextHandler(io.Discard, nil))
