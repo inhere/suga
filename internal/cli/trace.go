@@ -2,12 +2,15 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"os/signal"
 	"runtime"
+	"strconv"
+	"strings"
 
 	"github.com/gookit/goutil/cflag/capp"
 	appconfig "github.com/inhere/suga/internal/config"
@@ -99,7 +102,112 @@ func runTrace(ctx context.Context, out io.Writer, sessionID string, opts traceOp
 	if err != nil {
 		return err
 	}
-	return personal.WriteTrace(out, events, plans, opts.asJSON)
+	// Tool entries resolve the generic placeholder error of failed tool events
+	// into the first line of the tool result (see personal.BuildIssues). They
+	// follow the same turn filter as the events.
+	toolEntries, err := repo.ListEntries(ctx, sessionID, store.EntryFilter{Types: []string{store.EntryTool}, TurnID: opts.turnID})
+	if err != nil {
+		return err
+	}
+	report := personal.BuildIssues(events, toolEntries)
+	if err := personal.WriteTrace(out, events, plans, opts.asJSON); err != nil {
+		return err
+	}
+	// The issue section (text) or line (JSON) ends the output.
+	return writeTraceIssues(out, report, opts.asJSON)
+}
+
+// traceIssuesRow is the trailing JSON line of `inspect trace --json`: the
+// issue list of the shown events with per-class counts before merging.
+type traceIssuesRow struct {
+	Kind   string                         `json:"kind"`
+	Issues []personal.Issue               `json:"issues"`
+	Counts map[personal.IssueCategory]int `json:"counts"`
+	Total  int                            `json:"total"`
+}
+
+// traceIssueCategories is the fixed header order of the issue classes.
+var traceIssueCategories = []personal.IssueCategory{
+	personal.IssueToolFailed, personal.IssueShellExit, personal.IssueModelFailed,
+	personal.IssueModelRetry, personal.IssueDenial, personal.IssueInterrupted, personal.IssueOther,
+}
+
+// writeTraceIssues appends the issue report to `inspect trace`: as a text
+// section (a header with per-class counts, then one line per issue) or as one
+// trailing JSON line, always emitted even when there are no issues.
+func writeTraceIssues(w io.Writer, report personal.IssueReport, asJSON bool) error {
+	if asJSON {
+		row := traceIssuesRow{Kind: "issues", Issues: report.Issues, Counts: report.Counts, Total: report.Total}
+		if row.Issues == nil {
+			row.Issues = []personal.Issue{}
+		}
+		if row.Counts == nil {
+			row.Counts = map[personal.IssueCategory]int{}
+		}
+		return json.NewEncoder(w).Encode(row)
+	}
+	header := fmt.Sprintf("issues  %d total", report.Total)
+	var cats []string
+	for _, cat := range traceIssueCategories {
+		if n := report.Counts[cat]; n > 0 {
+			cats = append(cats, fmt.Sprintf("%s=%d", cat, n))
+		}
+	}
+	if len(cats) > 0 {
+		header += ": " + strings.Join(cats, " ")
+	}
+	if _, err := fmt.Fprintln(w, header); err != nil {
+		return err
+	}
+	for _, iss := range report.Issues {
+		if _, err := fmt.Fprintln(w, traceIssueLine(iss)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// traceIssueLine renders one issue: time category object count and the fields
+// that apply (exit code, model attempt and fallback, retry wait and reason,
+// error first line or retry count), then the turn and the event ids.
+func traceIssueLine(iss personal.Issue) string {
+	parts := []string{
+		iss.At.Local().Format("2006-01-02T15:04:05.000"), string(iss.Category), iss.Object,
+		fmt.Sprintf("count=%d", iss.Count),
+	}
+	if iss.ExitCode != nil {
+		parts = append(parts, fmt.Sprintf("exit=%d", *iss.ExitCode))
+	}
+	if iss.Attempt > 0 {
+		parts = append(parts, fmt.Sprintf("attempt=%d", iss.Attempt))
+	}
+	if iss.Fallback {
+		parts = append(parts, "fallback")
+	}
+	if iss.RetryWaitMs > 0 {
+		parts = append(parts, fmt.Sprintf("wait=%dms", iss.RetryWaitMs))
+	}
+	if iss.RetryReason != "" {
+		parts = append(parts, "reason="+iss.RetryReason)
+	}
+	if iss.FirstLine != "" {
+		if iss.Category == personal.IssueModelRetry {
+			parts = append(parts, iss.FirstLine) // the retry count text (retries=N)
+		} else {
+			parts = append(parts, "err="+iss.FirstLine)
+		}
+	}
+	if iss.TurnID != "" {
+		parts = append(parts, "turn="+iss.TurnID)
+	}
+	if len(iss.EventIDs) > 0 {
+		ids := make([]string, len(iss.EventIDs))
+		for i, id := range iss.EventIDs {
+			ids[i] = strconv.FormatInt(id, 10)
+		}
+		parts = append(parts, "ev="+strings.Join(ids, ","))
+	}
+	return strings.Join(parts, " ")
 }
 
 // runTraceTranscript renders the entries the model saw as text: one labelled
