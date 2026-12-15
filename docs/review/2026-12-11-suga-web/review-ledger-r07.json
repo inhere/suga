@@ -1,0 +1,802 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "<WP>/inhere-tools/suga",
+  "commit": "0ab884f51b220d7831b2f627c6622cb95843fd13",
+  "subject_path": "docs/design/2026-12-11-suga-web-design.md",
+  "document_revision": "0.8"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1,
+  2
+ ],
+ "required_sections": [
+  "修订记录",
+  "背景与目标",
+  "名词",
+  "范围与非目标",
+  "已确认事实与规范",
+  "总体方案",
+  "架构",
+  "关键流程",
+  "安全、数据、运维与回滚",
+  "决策",
+  "待确认事项",
+  "结论与人工计划 Gate"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "0465fc70c3fdf577fba4b907d350028b3e3baa6e",
+    "subject_path": "docs/design/2026-12-11-suga-web-design.md",
+    "document_revision": "0.7"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-11-suga-web-design.md",
+    "docs/review/2026-12-11-suga-web/r07-standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-11-suga-web/r07-standards-review.md",
+    "source_report_commit_oid": "0575facedb3e9bd0119ec66b376f1015a98beb5e",
+    "source_report_blob_oid": "d66f1f6f75c056590b7f0a0b800f3a1ef8fab881",
+    "direct_repo_paths": [
+     "docs/design/2026-12-11-suga-web-design.md",
+     "docs/review/2026-12-11-suga-web/r07-standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只绑回环加每次启动的 token",
+    "网页会话的写入全部经宿主核心与 runtime，web 不直写 store",
+    "web 不 import cli/chat/wiring/acpserver"
+   ],
+   "findings": [
+    {
+     "finding_id": "R7G-1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "OpenCLI 不能按会话 cwd 组装",
+     "impact": "[SAFETY_OR_FEASIBILITY] OpenCLI 不能按会话 cwd 组装",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "会话目录正确",
+     "necessary_causal_chain": [
+      "不修→工具在错误目录执行"
+     ],
+     "minimal_owner": [
+      "调用方给定工作区"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "R7G-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "timeline.go 重名",
+     "impact": "timeline.go 重名",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "R7G-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Notice 处理未写",
+     "impact": "Notice 处理未写",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R7G-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "文档引用未链接",
+     "impact": "文档引用未链接",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "R7G-5",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R7G-6",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R7G-7",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R7G-8",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R7G-9",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R7G-10",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R7G-11",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "0465fc70c3fdf577fba4b907d350028b3e3baa6e",
+    "subject_path": "docs/design/2026-12-11-suga-web-design.md",
+    "document_revision": "0.7"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-11-suga-web-design.md",
+    "docs/review/2026-12-11-suga-web/r07-spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-11-suga-web/r07-spec-review.md",
+    "source_report_commit_oid": "0575facedb3e9bd0119ec66b376f1015a98beb5e",
+    "source_report_blob_oid": "570b834e3f4130bb9f2ac13be9b5c2a3970fb078",
+    "direct_repo_paths": [
+     "docs/design/2026-12-11-suga-web-design.md",
+     "docs/review/2026-12-11-suga-web/r07-spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只绑回环加每次启动的 token",
+    "网页会话的写入全部经宿主核心与 runtime，web 不直写 store",
+    "web 不 import cli/chat/wiring/acpserver"
+   ],
+   "findings": [
+    {
+     "finding_id": "R7S-1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "网页会话不能按会话 cwd 组装",
+     "impact": "[SAFETY_OR_FEASIBILITY] 网页会话不能按会话 cwd 组装",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "会话目录正确",
+     "necessary_causal_chain": [
+      "不修→工具在错误目录执行"
+     ],
+     "minimal_owner": [
+      "OpenSession 支持 Dir"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "R7S-2",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "PreToolUse hook 在网页会话不执行",
+     "impact": "[SAFETY_OR_FEASIBILITY] PreToolUse hook 在网页会话不执行",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "用户拦截生效",
+     "necessary_causal_chain": [
+      "不修→拦截失效"
+     ],
+     "minimal_owner": [
+      "门进宿主"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "R7S-3",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "State、Question.ID、提问转交不存在",
+     "impact": "[SAFETY_OR_FEASIBILITY] State、Question.ID、提问转交不存在",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "审批可寻址",
+     "necessary_causal_chain": [
+      "不修→审批一律被拒"
+     ],
+     "minimal_owner": [
+      "宿主提供"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "R7S-4",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "插话退回回填导致重复执行",
+     "impact": "[SAFETY_OR_FEASIBILITY] 插话退回回填导致重复执行",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "消息只执行一次",
+     "necessary_causal_chain": [
+      "不修→同一指令执行两次"
+     ],
+     "minimal_owner": [
+      "returned 不回填"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "R7S-5",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "会话循环职责未分配",
+     "impact": "[SAFETY_OR_FEASIBILITY] 会话循环职责未分配",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "接管与收尾正确",
+     "necessary_causal_chain": [
+      "不修→回合被杀、等待泄漏"
+     ],
+     "minimal_owner": [
+      "Session.Run"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "R7S-6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "D13 划分缺项",
+     "impact": "D13 划分缺项",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R7S-7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "工厂抽取内容位置",
+     "impact": "工厂抽取内容位置",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R7S-8",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Submit 处置不全",
+     "impact": "Submit 处置不全",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R7S-9",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "rule_persist 条件",
+     "impact": "rule_persist 条件",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R7S-10",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "run 拿不到锁",
+     "impact": "run 拿不到锁",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R7S-11",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "同会话并发打开",
+     "impact": "同会话并发打开",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R7S-12",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R7S-13",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R7S-14",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R7S-15",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "0ab884f51b220d7831b2f627c6622cb95843fd13",
+    "subject_path": "docs/design/2026-12-11-suga-web-design.md",
+    "document_revision": "0.8"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r2",
+   "session_id": "reviewer-standards-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-11-suga-web-design.md",
+    "docs/review/2026-12-11-suga-web/r08-standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-11-suga-web/r08-standards-review.md",
+    "source_report_commit_oid": "c27a43375dd31c19c47ceffd0810b4a88cdd9daf",
+    "source_report_blob_oid": "813c23cd126de97847a690d0df58c3f8fdef7d6a",
+    "direct_repo_paths": [
+     "docs/design/2026-12-11-suga-web-design.md",
+     "docs/review/2026-12-11-suga-web/r08-standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只绑回环加每次启动的 token",
+    "网页会话的写入全部经宿主核心与 runtime，web 不直写 store",
+    "web 不 import cli/chat/wiring/acpserver"
+   ],
+   "findings": [
+    {
+     "finding_id": "R8G-1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "host.Open 缺 SetCallRewriter",
+     "impact": "[SAFETY_OR_FEASIBILITY] host.Open 缺 SetCallRewriter",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "用户拦截生效",
+     "necessary_causal_chain": [
+      "不修→PreToolUse 拦截失效"
+     ],
+     "minimal_owner": [
+      "传 SetCallRewriter"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "R8G-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Run 返回值",
+     "impact": "Run 返回值",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R8G-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "缺新 ledger",
+     "impact": "缺新 ledger",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "R8G-4",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R8G-5",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R8G-6",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    },
+    {
+     "finding_id": "R8G-7",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "0ab884f51b220d7831b2f627c6622cb95843fd13",
+    "subject_path": "docs/design/2026-12-11-suga-web-design.md",
+    "document_revision": "0.8"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r2",
+   "session_id": "reviewer-spec-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/design/2026-12-11-suga-web-design.md",
+    "docs/review/2026-12-11-suga-web/r08-spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-11-suga-web/r08-spec-review.md",
+    "source_report_commit_oid": "c27a43375dd31c19c47ceffd0810b4a88cdd9daf",
+    "source_report_blob_oid": "dbb010ccf9cce9ac8751f56dd4d9297c5bf1f3ca",
+    "direct_repo_paths": [
+     "docs/design/2026-12-11-suga-web-design.md",
+     "docs/review/2026-12-11-suga-web/r08-spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "背景与目标",
+    "名词",
+    "范围与非目标",
+    "已确认事实与规范",
+    "总体方案",
+    "架构",
+    "关键流程",
+    "安全、数据、运维与回滚",
+    "决策",
+    "待确认事项",
+    "结论与人工计划 Gate"
+   ],
+   "dependency_edges": [
+    {
+     "from": "总体方案",
+     "to": "架构"
+    },
+    {
+     "from": "总体方案",
+     "to": "关键流程"
+    },
+    {
+     "from": "决策",
+     "to": "结论与人工计划 Gate"
+    }
+   ],
+   "global_invariants": [
+    "只绑回环加每次启动的 token",
+    "网页会话的写入全部经宿主核心与 runtime，web 不直写 store",
+    "web 不 import cli/chat/wiring/acpserver"
+   ],
+   "findings": [
+    {
+     "finding_id": "R8S-1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "收尾窗口插话丢失、follow_up 卡住",
+     "impact": "[SAFETY_OR_FEASIBILITY] 收尾窗口插话丢失、follow_up 卡住",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "消息不丢",
+     "necessary_causal_chain": [
+      "不修→插话既不运行也不退回"
+     ],
+     "minimal_owner": [
+      "输入独占锁"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "R8S-2",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "host.Open 缺 SetCallRewriter",
+     "impact": "[SAFETY_OR_FEASIBILITY] host.Open 缺 SetCallRewriter",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "用户拦截生效",
+     "necessary_causal_chain": [
+      "不修→PreToolUse 拦截失效"
+     ],
+     "minimal_owner": [
+      "传 SetCallRewriter"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "R8S-3",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "续接不做 agent 收窄与模型沿用",
+     "impact": "[SAFETY_OR_FEASIBILITY] 续接不做 agent 收窄与模型沿用",
+     "recommendation": "按报告建议修订设计",
+     "core_acceptance": "权限不放宽",
+     "necessary_causal_chain": [
+      "不修→只读 agent 拿到写工具"
+     ],
+     "minimal_owner": [
+      "共用续接函数"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "R8S-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Run 返回值分类",
+     "impact": "Run 返回值分类",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R8S-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "State.Waiting 只带最后一个",
+     "impact": "State.Waiting 只带最后一个",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R8S-6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "空闲释放任务计数过期",
+     "impact": "空闲释放任务计数过期",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R8S-7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "InputSource 阻塞",
+     "impact": "InputSource 阻塞",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R8S-8",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "退回文字丢失",
+     "impact": "退回文字丢失",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R8S-9",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "Setup 经 BeforeClaim",
+     "impact": "Setup 经 BeforeClaim",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R8S-10",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "会话 ctx",
+     "impact": "会话 ctx",
+     "recommendation": "按报告建议修订设计",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "R8S-11",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订设计"
+    }
+   ],
+   "verdict": "BLOCKED"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "总体方案",
+   "to": "架构"
+  },
+  {
+   "from": "总体方案",
+   "to": "关键流程"
+  },
+  {
+   "from": "决策",
+   "to": "结论与人工计划 Gate"
+  }
+ ],
+ "global_invariants": [
+  "只绑回环加每次启动的 token",
+  "网页会话的写入全部经宿主核心与 runtime，web 不直写 store",
+  "web 不 import cli/chat/wiring/acpserver"
+ ],
+ "open_core_blockers": [
+  "R8S-1",
+  "R8S-2",
+  "R8S-3",
+  "R8G-1"
+ ],
+ "status": "BLOCKED",
+ "continuation_approvals": [
+  {
+   "round": 3,
+   "evidence": "用户 2026-12-14（web）：“可以，输入独占锁，另外的提示输入中拒绝掉”"
+  }
+ ]
+}
