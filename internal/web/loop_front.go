@@ -57,6 +57,13 @@ type loopFront struct {
 	inMu     sync.Mutex
 	turn     *host.Turn
 	wrapping bool // a turn's input just ended; the next turn or read has not begun
+	// starting: a send answered "started" pushed a line that has not become a
+	// turn yet. Once the forwarder handed the line to the host the queue count is
+	// 0 and turn is still nil until TurnStarted, so beginClose checks this flag:
+	// a release decided in that gap would close the session and drop the line.
+	// One flag (not a count) because the host may merge several lines into one
+	// turn; lines still queued are covered by the queue count.
+	starting bool
 	closed   bool
 }
 
@@ -124,6 +131,7 @@ func (l *loopFront) Submit(text string, mode host.InputMode) (SubmitOutcome, err
 	if err := l.q.push(host.Input{Text: text, Mode: host.ModeFollowUp, Source: host.SourceKeyboard}); err != nil {
 		return SubmitOutcome{}, err
 	}
+	l.starting = true
 	return SubmitOutcome{Disposition: host.DispositionStarted}, nil
 }
 
@@ -182,7 +190,7 @@ func (l *loopFront) beginClose() bool {
 	if l.closed {
 		return true
 	}
-	if l.turn != nil || l.wrapping || l.q.count() > 0 {
+	if l.turn != nil || l.wrapping || l.starting || l.q.count() > 0 {
 		return false
 	}
 	l.closed = true
@@ -230,6 +238,7 @@ func (l *loopFront) TurnStarted(t *host.Turn) {
 	l.inMu.Lock()
 	l.turn = t
 	l.wrapping = false
+	l.starting = false
 	l.inMu.Unlock()
 }
 

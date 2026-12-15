@@ -78,6 +78,10 @@ type Server struct {
 	// none); the stream replays its open questions and returned text and adds
 	// its State. Set by the session table in T13.
 	frontOf func(sessionID string) *frontend
+
+	// hosts is the table of the web sessions this process hosts (T13); it
+	// installs the hooks above.
+	hosts *hostTable
 }
 
 // NewServer validates addr (loopback only), binds it and prepares the
@@ -105,6 +109,8 @@ func NewServer(ctx context.Context, deps Deps, addr string) (*Server, error) {
 	if s.log == nil {
 		s.log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
+	s.hosts = newHostTable(s)
+	s.hosts.install()
 	s.token = hex.EncodeToString(raw[:])
 	s.tokenSum = sha256.Sum256([]byte(s.token))
 	s.baseCtx, s.baseCancel = context.WithCancel(context.WithoutCancel(ctx))
@@ -152,7 +158,7 @@ func (s *Server) URL(path string) string {
 func (s *Server) BaseContext() context.Context { return s.baseCtx }
 
 // RunningTurns is the number of web-session turns running in this process.
-func (s *Server) RunningTurns() int { return 0 }
+func (s *Server) RunningTurns() int { return s.hosts.runningTurns() }
 
 // Serve blocks until stop is done, then shuts down in order: streams are
 // closed, web sessions are closed (up to 10s), the base context is cancelled.
@@ -161,10 +167,18 @@ func (s *Server) Serve(stop context.Context) error {
 	s.log.Info("suga web listening", "addr", s.ln.Addr().String())
 	errc := make(chan error, 1)
 	go func() { errc <- s.srv.Serve(s.ln) }()
+	idleCtx, stopIdle := context.WithCancel(context.Background())
+	defer stopIdle()
+	go s.hosts.idleLoop(idleCtx)
 
 	select {
 	case err := <-errc:
 		s.streamCancel()
+		if s.closeSessions != nil {
+			sessCtx, sessCancel := context.WithTimeout(context.Background(), closeTimeout)
+			s.closeSessions(sessCtx)
+			sessCancel()
+		}
 		s.baseCancel()
 		if errors.Is(err, http.ErrServerClosed) {
 			return nil
@@ -173,6 +187,7 @@ func (s *Server) Serve(stop context.Context) error {
 	case <-stop.Done():
 	}
 
+	stopIdle()
 	s.streamCancel()
 	shutCtx, cancel := context.WithTimeout(context.Background(), closeTimeout)
 	defer cancel()

@@ -86,6 +86,8 @@ type fakeHooks struct {
 	entered chan string
 	// stops are the Stop waits to hand out in order (none: one that is over).
 	stops []*stopWait
+	// onCall, when set, runs at the start of every Call.
+	onCall func(name string)
 }
 
 func newFakeHooks() *fakeHooks {
@@ -96,7 +98,11 @@ func (h *fakeHooks) Call(_ context.Context, ev sugahooks.Event) sugahooks.Respon
 	h.mu.Lock()
 	h.events = append(h.events, ev)
 	gate := h.block[ev.Name]
+	onCall := h.onCall
 	h.mu.Unlock()
+	if onCall != nil {
+		onCall(ev.Name)
+	}
 	if gate != nil {
 		select {
 		case h.entered <- ev.Name:
