@@ -558,6 +558,7 @@ HTTP 错误码（`{error:{code,message}}`）：400 `bad_request`/`invalid_reply`
 ## 人工 Gate
 
 - 计划批准（本计划）；批准请求附设计评审仪式成本（3 轮、评审报告 1312 行、被评设计约 930 行）与本计划评审 ledger 的轮数与结果。设计 ledger 为 `RISK_ACCEPTED`，计划批准须核对“风险”一节对 R9S-1 的处理（T11、T14）与 W-5 的用例构造更正。
+- 计划评审结果：[review ledger](../review/2026-12-14-suga-web-plan/review-ledger.json) `PASS`，2 轮（第 1 轮 spec BLOCKED：WPS-1、WPS-2；第 2 轮两轴 PASS），评审报告 831 行、被评计划 629 行。0.3 是按第 2 轮纠正项（均 `user_visible_effect: false`）所做的未复核修订，ledger 候选停在 0.2（`b3eee19d`）。
 - 当前执行请求：批准后开始实施的明确指示。
 - 外部动作 Gate（不在本计划内）：push main 与 tag `v0.69.0` 到 GitHub、CI 实跑、主机安装、上传内网、重载 gofer；发版另行授权，批准时逐项列出目标。
 

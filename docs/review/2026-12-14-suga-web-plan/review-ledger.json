@@ -1,0 +1,711 @@
+{
+ "artifact_type": "review_ledger",
+ "schema_version": "2.2.0",
+ "candidate_progression": "DOCUMENT_REVISION",
+ "candidate": {
+  "git_root": "<WP>/inhere-tools/suga",
+  "commit": "b3eee19d537b8b6ec2c881c18ebd5635ea64ec6b",
+  "subject_path": "docs/plans/2026-12-14-suga-web-plan.md",
+  "document_revision": "0.2"
+ },
+ "author_id": "author-main",
+ "required_rounds": [
+  1,
+  2
+ ],
+ "required_sections": [
+  "修订记录",
+  "思考模式与评审预算",
+  "目标与完成定义",
+  "范围、排除项与授权",
+  "输入与批准证据",
+  "Capability Discovery",
+  "前置检查与 fail-closed 条件",
+  "波次与依赖",
+  "接口（其他任务依赖，签名以此为准）",
+  "风险（含设计评审被接受的 R9S-1）",
+  "任务",
+  "进度",
+  "回滚与恢复",
+  "人工 Gate",
+  "可追溯性",
+  "完成 Gate 与剩余工作"
+ ],
+ "required_axes": [
+  "Standards/Governance",
+  "Spec/Executability"
+ ],
+ "receipts": [
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "09bfb52e81f45a397cb72012cafca18a9990eecc",
+    "subject_path": "docs/plans/2026-12-14-suga-web-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r1",
+   "session_id": "reviewer-standards-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-14-suga-web-plan.md",
+    "docs/review/2026-12-14-suga-web-plan/plan-standards-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-14-suga-web-plan/plan-standards-review.md",
+    "source_report_commit_oid": "a986585a6427ba05d45d28b5db5b1bbde8c6ae47",
+    "source_report_blob_oid": "45b974199a70c640f0726263a46d3105ebbbfdca",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-14-suga-web-plan.md",
+     "docs/review/2026-12-14-suga-web-plan/plan-standards-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "思考模式与评审预算",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "接口（其他任务依赖，签名以此为准）",
+    "风险（含设计评审被接受的 R9S-1）",
+    "任务",
+    "进度",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "接口（其他任务依赖，签名以此为准）",
+     "to": "任务"
+    },
+    {
+     "from": "风险（含设计评审被接受的 R9S-1）",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    }
+   ],
+   "global_invariants": [
+    "只绑回环加每次启动的 token",
+    "网页会话的写入全部经宿主核心与 runtime，web 不直写 store",
+    "web 不 import cli/chat/wiring/acpserver/hooks",
+    "R9S-1 输入锁为短锁加 wrapping/closed"
+   ],
+   "findings": [
+    {
+     "finding_id": "WPG-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "第 1 轮纠正项 WPG-1",
+     "impact": "第 1 轮纠正项 WPG-1",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "WPG-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "第 1 轮纠正项 WPG-2",
+     "impact": "第 1 轮纠正项 WPG-2",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "WPG-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "第 1 轮纠正项 WPG-3",
+     "impact": "第 1 轮纠正项 WPG-3",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "WPG-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "第 1 轮纠正项 WPG-4",
+     "impact": "第 1 轮纠正项 WPG-4",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "WPG-5",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPG-6",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPG-7",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPG-8",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPG-9",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPG-10",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 1,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "09bfb52e81f45a397cb72012cafca18a9990eecc",
+    "subject_path": "docs/plans/2026-12-14-suga-web-plan.md",
+    "document_revision": "0.1"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r1",
+   "session_id": "reviewer-spec-r1-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-14-suga-web-plan.md",
+    "docs/review/2026-12-14-suga-web-plan/plan-spec-review.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-14-suga-web-plan/plan-spec-review.md",
+    "source_report_commit_oid": "a986585a6427ba05d45d28b5db5b1bbde8c6ae47",
+    "source_report_blob_oid": "159c0e4df005fdab92c4967df7e01f289699ea58",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-14-suga-web-plan.md",
+     "docs/review/2026-12-14-suga-web-plan/plan-spec-review.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "思考模式与评审预算",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "接口（其他任务依赖，签名以此为准）",
+    "风险（含设计评审被接受的 R9S-1）",
+    "任务",
+    "进度",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "接口（其他任务依赖，签名以此为准）",
+     "to": "任务"
+    },
+    {
+     "from": "风险（含设计评审被接受的 R9S-1）",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    }
+   ],
+   "global_invariants": [
+    "只绑回环加每次启动的 token",
+    "网页会话的写入全部经宿主核心与 runtime，web 不直写 store",
+    "web 不 import cli/chat/wiring/acpserver/hooks",
+    "R9S-1 输入锁为短锁加 wrapping/closed"
+   ],
+   "findings": [
+    {
+     "finding_id": "WPS-1",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "收尾期间发送得 started 却不运行",
+     "impact": "[SAFETY_OR_FEASIBILITY] 收尾期间发送得 started 却不运行",
+     "recommendation": "按报告建议修订计划",
+     "core_acceptance": "消息不丢",
+     "necessary_causal_chain": [
+      "不修→Run 返回后 SessionEnd hook 期间的发送静默丢失"
+     ],
+     "minimal_owner": [
+      "runReturned 前置与 beginClose"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "WPS-2",
+     "severity": "HIGH",
+     "disposition": "CORE_BLOCKING",
+     "evidence": "新建网页会话不 setDispatch",
+     "impact": "[SAFETY_OR_FEASIBILITY] 新建网页会话不 setDispatch",
+     "recommendation": "按报告建议修订计划",
+     "core_acceptance": "agent 定义可派发",
+     "necessary_causal_chain": [
+      "不修→新建会话派不了用户与项目 agent"
+     ],
+     "minimal_owner": [
+      "carryAgent 对新建会话"
+     ],
+     "user_visible_effect": true,
+     "deletion_alternative": "PASS",
+     "scope_effect": []
+    },
+    {
+     "finding_id": "WPS-3",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "第 1 轮纠正项 WPS-3",
+     "impact": "第 1 轮纠正项 WPS-3",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "WPS-4",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "第 1 轮纠正项 WPS-4",
+     "impact": "第 1 轮纠正项 WPS-4",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "WPS-5",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "第 1 轮纠正项 WPS-5",
+     "impact": "第 1 轮纠正项 WPS-5",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "WPS-6",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "第 1 轮纠正项 WPS-6",
+     "impact": "第 1 轮纠正项 WPS-6",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "WPS-7",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "第 1 轮纠正项 WPS-7",
+     "impact": "第 1 轮纠正项 WPS-7",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "WPS-8",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "第 1 轮纠正项 WPS-8",
+     "impact": "第 1 轮纠正项 WPS-8",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "WPS-9",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "第 1 轮纠正项 WPS-9",
+     "impact": "第 1 轮纠正项 WPS-9",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "WPS-10",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "第 1 轮纠正项 WPS-10",
+     "impact": "第 1 轮纠正项 WPS-10",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "WPS-11",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "第 1 轮纠正项 WPS-11",
+     "impact": "第 1 轮纠正项 WPS-11",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": true
+    },
+    {
+     "finding_id": "WPS-12",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "第 1 轮纠正项 WPS-12",
+     "impact": "第 1 轮纠正项 WPS-12",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "WPS-13",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPS-14",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPS-15",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPS-16",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPS-17",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPS-18",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPS-19",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPS-20",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPS-21",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPS-22",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "BLOCKED"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "b3eee19d537b8b6ec2c881c18ebd5635ea64ec6b",
+    "subject_path": "docs/plans/2026-12-14-suga-web-plan.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Standards/Governance",
+   "reviewer_id": "reviewer-standards-r2",
+   "session_id": "reviewer-standards-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-14-suga-web-plan.md",
+    "docs/review/2026-12-14-suga-web-plan/plan-standards-review-r2.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-14-suga-web-plan/plan-standards-review-r2.md",
+    "source_report_commit_oid": "36581afae1fdd1d8ecc1f41ae96aab6707f8a9ba",
+    "source_report_blob_oid": "6ded6aab22066e0c9e6c91fabd77f554e48c109d",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-14-suga-web-plan.md",
+     "docs/review/2026-12-14-suga-web-plan/plan-standards-review-r2.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "思考模式与评审预算",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "接口（其他任务依赖，签名以此为准）",
+    "风险（含设计评审被接受的 R9S-1）",
+    "任务",
+    "进度",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "接口（其他任务依赖，签名以此为准）",
+     "to": "任务"
+    },
+    {
+     "from": "风险（含设计评审被接受的 R9S-1）",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    }
+   ],
+   "global_invariants": [
+    "只绑回环加每次启动的 token",
+    "网页会话的写入全部经宿主核心与 runtime，web 不直写 store",
+    "web 不 import cli/chat/wiring/acpserver/hooks",
+    "R9S-1 输入锁为短锁加 wrapping/closed"
+   ],
+   "findings": [
+    {
+     "finding_id": "WPG2-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "T13 两种关闭路径合并为一项反向验证",
+     "impact": "T13 两种关闭路径合并为一项反向验证",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "WPG2-2",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "会话选择器缺 Capability Discovery 行",
+     "impact": "会话选择器缺 Capability Discovery 行",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "WPG2-3",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPG2-4",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  },
+  {
+   "round": 2,
+   "candidate": {
+    "git_root": "<WP>/inhere-tools/suga",
+    "commit": "b3eee19d537b8b6ec2c881c18ebd5635ea64ec6b",
+    "subject_path": "docs/plans/2026-12-14-suga-web-plan.md",
+    "document_revision": "0.2"
+   },
+   "axis": "Spec/Executability",
+   "reviewer_id": "reviewer-spec-r2",
+   "session_id": "reviewer-spec-r2-session",
+   "author_id": "author-main",
+   "coordinator_relationship": "INDEPENDENT",
+   "actual_read_scope": [
+    "docs/plans/2026-12-14-suga-web-plan.md",
+    "docs/review/2026-12-14-suga-web-plan/plan-spec-review-r2.md"
+   ],
+   "scope_evidence": {
+    "projection_contract": "inhere-dev-standards://review-read-scope/v1",
+    "source_report": "docs/review/2026-12-14-suga-web-plan/plan-spec-review-r2.md",
+    "source_report_commit_oid": "36581afae1fdd1d8ecc1f41ae96aab6707f8a9ba",
+    "source_report_blob_oid": "57413c2328c72738c50a9e774db3cc22c166d36b",
+    "direct_repo_paths": [
+     "docs/plans/2026-12-14-suga-web-plan.md",
+     "docs/review/2026-12-14-suga-web-plan/plan-spec-review-r2.md"
+    ],
+    "expanded_repo_manifests": [],
+    "external_inputs": []
+   },
+   "sections": [
+    "修订记录",
+    "思考模式与评审预算",
+    "目标与完成定义",
+    "范围、排除项与授权",
+    "输入与批准证据",
+    "Capability Discovery",
+    "前置检查与 fail-closed 条件",
+    "波次与依赖",
+    "接口（其他任务依赖，签名以此为准）",
+    "风险（含设计评审被接受的 R9S-1）",
+    "任务",
+    "进度",
+    "回滚与恢复",
+    "人工 Gate",
+    "可追溯性",
+    "完成 Gate 与剩余工作"
+   ],
+   "dependency_edges": [
+    {
+     "from": "接口（其他任务依赖，签名以此为准）",
+     "to": "任务"
+    },
+    {
+     "from": "风险（含设计评审被接受的 R9S-1）",
+     "to": "任务"
+    },
+    {
+     "from": "任务",
+     "to": "可追溯性"
+    }
+   ],
+   "global_invariants": [
+    "只绑回环加每次启动的 token",
+    "网页会话的写入全部经宿主核心与 runtime，web 不直写 store",
+    "web 不 import cli/chat/wiring/acpserver/hooks",
+    "R9S-1 输入锁为短锁加 wrapping/closed"
+   ],
+   "findings": [
+    {
+     "finding_id": "WPS2-1",
+     "severity": "MEDIUM",
+     "disposition": "CORE_CORRECTIVE",
+     "evidence": "--json issues 行使既有用例行数断言失败",
+     "impact": "--json issues 行使既有用例行数断言失败",
+     "recommendation": "按报告建议修订计划",
+     "user_visible_effect": false
+    },
+    {
+     "finding_id": "WPS2-2",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPS2-3",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPS2-4",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    },
+    {
+     "finding_id": "WPS2-5",
+     "severity": "LOW",
+     "disposition": "DEFERRED_ENHANCEMENT",
+     "evidence": "建议",
+     "impact": "建议",
+     "recommendation": "按报告建议修订计划"
+    }
+   ],
+   "verdict": "PASS"
+  }
+ ],
+ "dependency_edges": [
+  {
+   "from": "接口（其他任务依赖，签名以此为准）",
+   "to": "任务"
+  },
+  {
+   "from": "风险（含设计评审被接受的 R9S-1）",
+   "to": "任务"
+  },
+  {
+   "from": "任务",
+   "to": "可追溯性"
+  }
+ ],
+ "global_invariants": [
+  "只绑回环加每次启动的 token",
+  "网页会话的写入全部经宿主核心与 runtime，web 不直写 store",
+  "web 不 import cli/chat/wiring/acpserver/hooks",
+  "R9S-1 输入锁为短锁加 wrapping/closed"
+ ],
+ "open_core_blockers": [],
+ "status": "PASS"
+}
