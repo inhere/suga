@@ -122,6 +122,7 @@ func NewServer(ctx context.Context, deps Deps, addr string) (*Server, error) {
 		s.ui, _ = webui.Handler()
 	}
 	s.registerReadAPI()
+	s.registerChatAPI()
 	s.srv = &http.Server{
 		Handler:           s.handler(),
 		ReadHeaderTimeout: 10 * time.Second,
