@@ -1,0 +1,397 @@
+package web
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/inhere/suga/internal/personal"
+	"github.com/inhere/suga/internal/personal/store"
+)
+
+const (
+	// defaultSessionsLimit is the page size of GET /api/sessions when limit is
+	// not given; maxSessionsLimit caps a requested limit.
+	defaultSessionsLimit = 100
+	maxSessionsLimit     = 500
+)
+
+// registerReadAPI mounts the read-only API of the first phase (T06). Write
+// endpoints (messages, pending, stop, takeover, stream) are registered by the
+// later tasks that implement them.
+func (s *Server) registerReadAPI() {
+	s.api.HandleFunc("GET /api/info", s.handleInfo)
+	s.api.HandleFunc("GET /api/projects", s.handleProjects)
+	s.api.HandleFunc("GET /api/sessions", s.handleSessions)
+	s.api.HandleFunc("GET /api/sessions/{id}", s.handleSession)
+	s.api.HandleFunc("GET /api/sessions/{id}/entries", s.handleEntries)
+	s.api.HandleFunc("GET /api/sessions/{id}/entries/{seq}/body", s.handleEntryBody)
+	s.api.HandleFunc("GET /api/sessions/{id}/events", s.handleEvents)
+	s.api.HandleFunc("GET /api/sessions/{id}/timeline", s.handleTimeline)
+	s.api.HandleFunc("GET /api/sessions/{id}/issues", s.handleIssues)
+	s.api.HandleFunc("GET /api/sessions/{id}/trace", s.handleTrace)
+	s.api.HandleFunc("GET /api/sessions/{id}/env", s.handleEnv)
+}
+
+// openStore opens a fresh read-only store for one request (never cached: a
+// store created by a later web session becomes visible on the next request).
+// A missing database (ErrNoStore) is not an error: it returns (nil, true) so
+// the caller shows the empty new-install state. Any other failure is written
+// as a 500 and returns ok=false.
+func (s *Server) openStore(w http.ResponseWriter, r *http.Request) (repo *store.Store, ok bool) {
+	if s.deps.OpenStore == nil {
+		s.writeError(w, http.StatusInternalServerError, codeInternal, errors.New("session store is not configured"))
+		return nil, false
+	}
+	repo, err := s.deps.OpenStore()
+	if err == nil {
+		return repo, true
+	}
+	if errors.Is(err, ErrNoStore) {
+		return nil, true
+	}
+	// A store file that exists but cannot be opened (for example an
+	// uninitialized file) is an abnormal state: report the raw error as a 500.
+	s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+	return nil, false
+}
+
+// requireSession loads a session header for a session-scoped endpoint. Without
+// a store (fresh install) or with an unknown id it answers 404.
+func (s *Server) requireSession(w http.ResponseWriter, r *http.Request, repo *store.Store, id string) (store.Session, bool) {
+	if repo == nil {
+		s.writeError(w, http.StatusNotFound, codeNotFound, store.ErrSessionNotFound)
+		return store.Session{}, false
+	}
+	sess, err := repo.GetSession(r.Context(), id)
+	if err == nil {
+		return sess, true
+	}
+	if errors.Is(err, store.ErrSessionNotFound) {
+		s.writeError(w, http.StatusNotFound, codeNotFound, store.ErrSessionNotFound)
+		return store.Session{}, false
+	}
+	s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+	return store.Session{}, false
+}
+
+// parseQueryInt reads an optional integer query parameter. present is false
+// when the parameter is absent or empty; a non-integer value is an error.
+func parseQueryInt(r *http.Request, name string) (value int64, present bool, err error) {
+	raw := r.URL.Query().Get(name)
+	if raw == "" {
+		return 0, false, nil
+	}
+	n, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return 0, true, fmt.Errorf("invalid %s %q", name, raw)
+	}
+	return n, true, nil
+}
+
+// parseQueryBool reads an optional boolean query parameter: "1", "true" or
+// "yes" are true, anything else (including absent) is false.
+func parseQueryBool(r *http.Request, name string) bool {
+	switch strings.ToLower(strings.TrimSpace(r.URL.Query().Get(name))) {
+	case "1", "true", "yes":
+		return true
+	}
+	return false
+}
+
+func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
+	if s.deps.Info == nil {
+		s.writeError(w, http.StatusInternalServerError, codeInternal, errors.New("server info is not configured"))
+		return
+	}
+	info, err := s.deps.Info(r.Context())
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, info)
+}
+
+// handleProjects groups sessions by cwd (SameDir normalization) and reports
+// each project's size, latest update and whether any session is running. Sub-
+// agent sessions are always left out of the projects view.
+func (s *Server) handleProjects(w http.ResponseWriter, r *http.Request) {
+	repo, ok := s.openStore(w, r)
+	if !ok {
+		return
+	}
+	if repo == nil {
+		writeJSON(w, http.StatusOK, projectsResponse{Projects: []projectDTO{}})
+		return
+	}
+	defer repo.Close()
+
+	all, err := repo.ListSessions(r.Context())
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+		return
+	}
+	hosts := s.newHostScan()
+	projects := make([]projectDTO, 0)
+	for _, sess := range all {
+		if store.IsAgentSession(sess) {
+			continue
+		}
+		idx := -1
+		for i := range projects {
+			if personal.SameDir(projects[i].Cwd, sess.Cwd) {
+				idx = i
+				break
+			}
+		}
+		if idx < 0 {
+			projects = append(projects, projectDTO{Cwd: personal.NormalizeDir(sess.Cwd), SessionCount: 1, UpdatedAt: sess.UpdatedAt})
+			idx = len(projects) - 1
+		} else {
+			projects[idx].SessionCount++
+			if sess.UpdatedAt.After(projects[idx].UpdatedAt) {
+				projects[idx].UpdatedAt = sess.UpdatedAt
+			}
+		}
+		if sess.Status == store.SessionRunning || hosts.of(sess.ID).Kind != HostNone {
+			projects[idx].Running = true
+		}
+	}
+	sort.SliceStable(projects, func(i, j int) bool {
+		if !projects[i].UpdatedAt.Equal(projects[j].UpdatedAt) {
+			return projects[i].UpdatedAt.After(projects[j].UpdatedAt)
+		}
+		return projects[i].Cwd < projects[j].Cwd
+	})
+	writeJSON(w, http.StatusOK, projectsResponse{Projects: projects})
+}
+
+// sessionCursor is the (updated_at, id) pagination cursor of GET /api/sessions.
+func sessionCursor(s store.Session) string {
+	return s.UpdatedAt.UTC().Format(time.RFC3339Nano) + "|" + s.ID
+}
+
+// parseSessionCursor reads a cursor produced by sessionCursor: the timestamp
+// up to the first '|' and the rest as the id (an id may contain one).
+func parseSessionCursor(raw string) (time.Time, string, error) {
+	stamp, id, ok := strings.Cut(raw, "|")
+	if !ok || stamp == "" || id == "" {
+		return time.Time{}, "", fmt.Errorf("invalid before cursor %q", raw)
+	}
+	at, err := time.Parse(time.RFC3339Nano, stamp)
+	if err != nil {
+		return time.Time{}, "", fmt.Errorf("invalid before cursor %q", raw)
+	}
+	return at, id, nil
+}
+
+// handleSessions lists sessions newest first (updated_at desc, id desc) with
+// the filters of the design interface: cwd, q (title, id prefix, short name),
+// status, origin, agents (include sub-agent sessions), errors=1 (only sessions
+// with error events) and the (updated_at, id) before cursor with limit.
+func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	limit := int64(defaultSessionsLimit)
+	if v, present, err := parseQueryInt(r, "limit"); err != nil {
+		s.writeError(w, http.StatusBadRequest, codeBadRequest, err)
+		return
+	} else if present {
+		if v <= 0 {
+			s.writeError(w, http.StatusBadRequest, codeBadRequest, errors.New("limit must be positive"))
+			return
+		}
+		limit = v
+		if limit > maxSessionsLimit {
+			limit = maxSessionsLimit
+		}
+	}
+	var (
+		beforeAt time.Time
+		beforeID string
+	)
+	if raw := q.Get("before"); raw != "" {
+		at, id, err := parseSessionCursor(raw)
+		if err != nil {
+			s.writeError(w, http.StatusBadRequest, codeBadRequest, err)
+			return
+		}
+		beforeAt, beforeID = at, id
+	}
+
+	repo, ok := s.openStore(w, r)
+	if !ok {
+		return
+	}
+	if repo == nil {
+		writeJSON(w, http.StatusOK, sessionsResponse{Sessions: []sessionItemDTO{}})
+		return
+	}
+	defer repo.Close()
+
+	all, err := repo.ListSessions(r.Context())
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+		return
+	}
+	childCount := childSessionCounts(all)
+	wantCwd, wantQ, wantStatus, wantOrigin := q.Get("cwd"), strings.TrimSpace(q.Get("q")), q.Get("status"), q.Get("origin")
+	withAgents, onlyErrors := parseQueryBool(r, "agents"), parseQueryBool(r, "errors")
+
+	candidates := make([]store.Session, 0, len(all))
+	for _, sess := range all {
+		if store.IsAgentSession(sess) && !withAgents {
+			continue
+		}
+		if wantCwd != "" && (sess.Cwd == "" || !personal.SameDir(sess.Cwd, wantCwd)) {
+			continue
+		}
+		if wantStatus != "" && sess.Status != wantStatus {
+			continue
+		}
+		if wantOrigin != "" && wantOrigin != "all" && sessionOriginOf(sess) != wantOrigin {
+			continue
+		}
+		if wantQ != "" && !sessionMatchesQuery(sess, wantQ) {
+			continue
+		}
+		if !beforeAt.IsZero() {
+			if sess.UpdatedAt.After(beforeAt) {
+				continue
+			}
+			if sess.UpdatedAt.Equal(beforeAt) && sess.ID >= beforeID {
+				continue
+			}
+		}
+		candidates = append(candidates, sess)
+	}
+	sort.SliceStable(candidates, func(i, j int) bool {
+		if !candidates[i].UpdatedAt.Equal(candidates[j].UpdatedAt) {
+			return candidates[i].UpdatedAt.After(candidates[j].UpdatedAt)
+		}
+		return candidates[i].ID > candidates[j].ID
+	})
+
+	counts := map[string]int{}
+	if len(candidates) > 0 {
+		ids := make([]string, 0, len(candidates))
+		for _, sess := range candidates {
+			ids = append(ids, sess.ID)
+		}
+		counts, err = repo.SessionErrorEventCounts(r.Context(), ids)
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+			return
+		}
+	}
+	if onlyErrors {
+		filtered := candidates[:0]
+		for _, sess := range candidates {
+			if counts[sess.ID] > 0 {
+				filtered = append(filtered, sess)
+			}
+		}
+		candidates = filtered
+	}
+
+	nextBefore := ""
+	if int64(len(candidates)) > limit {
+		candidates = candidates[:limit]
+		nextBefore = sessionCursor(candidates[len(candidates)-1])
+	}
+	hosts := s.newHostScan()
+	items := make([]sessionItemDTO, 0, len(candidates))
+	for _, sess := range candidates {
+		items = append(items, sessionItemDTO{
+			ID: sess.ID, Title: personal.SessionTitle(sess.Title), Cwd: sess.Cwd, Status: sess.Status,
+			Origin: store.SessionOrigin(sess), ShortName: personal.SessionShortNameOf(sess),
+			Parent: store.ParentSession(sess), CreatedAt: sess.CreatedAt, UpdatedAt: sess.UpdatedAt,
+			Host: hosts.of(sess.ID), Children: childCount[sess.ID], ErrorCount: counts[sess.ID],
+		})
+	}
+	writeJSON(w, http.StatusOK, sessionsResponse{Sessions: items, NextBefore: nextBefore})
+}
+
+// sessionOriginOf returns the compared origin of a session: a session from
+// before the meta key existed counts as chat (same rule as the CLI listing).
+func sessionOriginOf(sess store.Session) string {
+	if origin := store.SessionOrigin(sess); origin != "" {
+		return origin
+	}
+	return store.OriginChat
+}
+
+// sessionMatchesQuery reports whether q matches the session's title (contains,
+// case-insensitive), id prefix or short name (case-insensitive contains).
+func sessionMatchesQuery(sess store.Session, q string) bool {
+	lower := strings.ToLower(q)
+	if strings.Contains(strings.ToLower(personal.SessionTitle(sess.Title)), lower) {
+		return true
+	}
+	if strings.HasPrefix(strings.ToLower(sess.ID), lower) {
+		return true
+	}
+	if name := personal.SessionShortNameOf(sess); name != "" && strings.Contains(strings.ToLower(name), lower) {
+		return true
+	}
+	return false
+}
+
+// childSessionCounts counts the sub-agent sessions of each parent from one
+// session listing.
+func childSessionCounts(all []store.Session) map[string]int {
+	out := map[string]int{}
+	for _, sess := range all {
+		if parent := store.ParentSession(sess); parent != "" {
+			out[parent]++
+		}
+	}
+	return out
+}
+
+// handleSession returns the session header: title, cwd, status, turns, usage
+// and cost total (with sub-agent sessions), origin, parent, issue count and
+// the host view.
+func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
+	repo, ok := s.openStore(w, r)
+	if !ok {
+		return
+	}
+	if repo != nil {
+		defer repo.Close()
+	}
+	id := r.PathValue("id")
+	sess, ok := s.requireSession(w, r, repo, id)
+	if !ok {
+		return
+	}
+	turns, err := repo.CountTurns(r.Context(), id)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+		return
+	}
+	usage, err := repo.SumUsageTree(r.Context(), id)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+		return
+	}
+	issues, err := personal.LoadIssues(r.Context(), repo, id, false)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+		return
+	}
+	model, _ := sess.Meta["model"].(string)
+	writeJSON(w, http.StatusOK, sessionHeaderDTO{
+		ID: sess.ID, Title: personal.SessionTitle(sess.Title), Cwd: sess.Cwd, Status: sess.Status,
+		Origin: store.SessionOrigin(sess), ShortName: personal.SessionShortNameOf(sess),
+		Parent: store.ParentSession(sess), Model: model, CreatedAt: sess.CreatedAt, UpdatedAt: sess.UpdatedAt,
+		Turns: turns,
+		Usage: usageDTO{Calls: usage.Calls, InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens,
+			CacheReadTokens: usage.CacheReadTokens, CacheWriteTokens: usage.CacheWriteTokens, CostUSD: usage.CostUSD},
+		IssueCount: issues.Total,
+		Host:       s.newHostScan().of(id),
+	})
+}

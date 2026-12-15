@@ -57,6 +57,11 @@ type Server struct {
 	// closeSessions closes every web session and waits for them (set by the
 	// session table, T13). It must honor ctx.
 	closeSessions func(ctx context.Context)
+
+	// localHost reports the host view of a session this process hosts
+	// (web_self, including sessions whose registration failed). The session
+	// table sets it in T13; nil means no local sessions.
+	localHost func(sessionID string) (hostDTO, bool)
 }
 
 // NewServer validates addr (loopback only), binds it and prepares the
@@ -94,6 +99,7 @@ func NewServer(ctx context.Context, deps Deps, addr string) (*Server, error) {
 	} else {
 		s.ui, _ = webui.Handler()
 	}
+	s.registerReadAPI()
 	s.srv = &http.Server{
 		Handler:           s.handler(),
 		ReadHeaderTimeout: 10 * time.Second,
