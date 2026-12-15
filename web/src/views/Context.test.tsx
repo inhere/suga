@@ -53,8 +53,8 @@ describe("ContextView", () => {
     expect(screen.getAllByText(/工具定义/).length).toBeGreaterThan(0);
     expect(screen.getByText(/约 4\.0k tokens/)).toBeTruthy();
     expect(screen.getAllByText(/入 1\.0k · 缓存 600 · 出 200/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/把 source 放到行末/)).toBeTruthy();
-    expect(screen.getAllByText(new RegExp(clockTime("2026-12-14T10:00:00Z"))).length).toBeGreaterThan(0);
+    expect(await screen.findByText(/把 source 放到行末/)).toBeTruthy();
+    expect(screen.getByText(new RegExp(`回合 1.*${clockTime("2026-12-14T10:00:00Z")}.*用户输入`))).toBeTruthy();
     expect(screen.getByText(/保留摘要/)).toBeTruthy();
   });
 });
