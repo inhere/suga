@@ -362,7 +362,7 @@ func newFrontRig(t *testing.T, steps []modelStep) *frontRig {
 
 func (r *frontRig) run() {
 	go func() {
-		_ = r.sess.Run(r.fe.loopFront)
+		_ = r.sess.Run(r.fe)
 		r.fe.runReturned()
 		r.sess.Close(host.CloseExit)
 		<-r.sess.Done()
