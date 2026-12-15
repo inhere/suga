@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -35,6 +36,7 @@ func (s *Server) registerReadAPI() {
 	s.api.HandleFunc("GET /api/sessions/{id}/issues", s.handleIssues)
 	s.api.HandleFunc("GET /api/sessions/{id}/trace", s.handleTrace)
 	s.api.HandleFunc("GET /api/sessions/{id}/env", s.handleEnv)
+	s.api.HandleFunc("GET /api/sessions/{id}/stream", s.handleStream)
 }
 
 // openStore opens a fresh read-only store for one request (never cached: a
@@ -368,23 +370,32 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	turns, err := repo.CountTurns(r.Context(), id)
+	hdr, err := s.sessionHeader(r.Context(), repo, sess, s.newHostScan().of(id))
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
 		return
 	}
-	usage, err := repo.SumUsageTree(r.Context(), id)
+	writeJSON(w, http.StatusOK, hdr)
+}
+
+// sessionHeader builds the GET /api/sessions/{id} payload; the stream's
+// session event sends the same DTO, so the page has one header shape.
+func (s *Server) sessionHeader(ctx context.Context, repo *store.Store, sess store.Session, host hostDTO) (sessionHeaderDTO, error) {
+	id := sess.ID
+	turns, err := repo.CountTurns(ctx, id)
 	if err != nil {
-		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
-		return
+		return sessionHeaderDTO{}, err
 	}
-	issues, err := personal.LoadIssues(r.Context(), repo, id, false)
+	usage, err := repo.SumUsageTree(ctx, id)
 	if err != nil {
-		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
-		return
+		return sessionHeaderDTO{}, err
+	}
+	issues, err := personal.LoadIssues(ctx, repo, id, false)
+	if err != nil {
+		return sessionHeaderDTO{}, err
 	}
 	model, _ := sess.Meta["model"].(string)
-	writeJSON(w, http.StatusOK, sessionHeaderDTO{
+	return sessionHeaderDTO{
 		ID: sess.ID, Title: personal.SessionTitle(sess.Title), Cwd: sess.Cwd, Status: sess.Status,
 		Origin: store.SessionOrigin(sess), ShortName: personal.SessionShortNameOf(sess),
 		Parent: store.ParentSession(sess), Model: model, CreatedAt: sess.CreatedAt, UpdatedAt: sess.UpdatedAt,
@@ -392,6 +403,6 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 		Usage: usageDTO{Calls: usage.Calls, InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens,
 			CacheReadTokens: usage.CacheReadTokens, CacheWriteTokens: usage.CacheWriteTokens, CostUSD: usage.CostUSD},
 		IssueCount: issues.Total,
-		Host:       s.newHostScan().of(id),
-	})
+		Host:       host,
+	}, nil
 }
