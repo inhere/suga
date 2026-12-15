@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { Inspector } from "./Inspector";
 import { routeFetch, renderWithQuery } from "@/test/helpers";
 import { resetUi } from "@/layout/ui-store";
+import { fullTime } from "@/lib/time";
 import type { TraceView } from "@/api/types";
 
 afterEach(() => {
@@ -43,7 +44,6 @@ const trace: TraceView = {
       args: { command: "go test ./..." },
       content: "short",
       is_error: true,
-      full_len: 230000,
     },
   ],
   analysis: {} as TraceView["analysis"],
@@ -53,7 +53,7 @@ function setup() {
   const big = "a".repeat(220 * 1024);
   return routeFetch({
     "/api/sessions/s1/trace": () => trace,
-    "/api/sessions/s1/entries/7/body": () => ({ seq: 7, content: big, full_len: 230000 }),
+    "/api/sessions/s1/entries/7/body": () => ({ seq: 7, type: "tool", created_at: "2026-12-14T10:00:00Z", content: big, full_len: 230000 }),
   });
 }
 
@@ -93,6 +93,7 @@ describe("Inspector", () => {
     setup();
     renderWithQuery(<Harness initial={{ sessionId: "s1", kind: "event", id: "9" }} />);
     expect(await screen.findByText("exit status 2")).toBeTruthy();
+    expect(screen.getByText(fullTime("2026-12-14T10:00:00Z"))).toBeTruthy();
     expect(screen.getByText(/"exit_code": 2/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "#7" }));
     expect(await screen.findByRole("tab", { name: "参数" })).toBeTruthy();

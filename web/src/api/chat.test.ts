@@ -46,10 +46,10 @@ describe("composer mode", () => {
   });
 
   it("only offers takeover for idle chat and web_other hosts, never acp", () => {
-    expect(canTakeoverHost({ kind: "chat", pid: 1, takeoverable: true })).toBe(true);
-    expect(canTakeoverHost({ kind: "web_other", pid: 2, takeoverable: true })).toBe(true);
-    expect(canTakeoverHost({ kind: "chat", pid: 1, takeoverable: false })).toBe(false);
-    expect(canTakeoverHost({ kind: "acp", pid: 3, takeoverable: true })).toBe(false);
+    expect(canTakeoverHost({ kind: "chat", pid: 1, deliverable: true, takeoverable: true })).toBe(true);
+    expect(canTakeoverHost({ kind: "web_other", pid: 2, deliverable: true, takeoverable: true })).toBe(true);
+    expect(canTakeoverHost({ kind: "chat", pid: 1, deliverable: true, takeoverable: false })).toBe(false);
+    expect(canTakeoverHost({ kind: "acp", pid: 3, deliverable: true, takeoverable: true })).toBe(false);
     expect(canTakeoverHost("web_self")).toBe(false);
     expect(canTakeoverHost("none")).toBe(false);
   });
@@ -58,8 +58,8 @@ describe("composer mode", () => {
     expect(turnActive({ phase: "turn" })).toBe(true);
     expect(turnActive({ phase: "waiting" })).toBe(true);
     expect(turnActive({ phase: "idle" })).toBe(false);
-    expect(turnActive(undefined, { kind: "chat", frontend: { phase: "turn" } })).toBe(true);
-    expect(turnActive({ phase: "idle" }, { kind: "chat", frontend: { phase: "turn" } })).toBe(false);
+    expect(turnActive(undefined, { kind: "chat", deliverable: true, takeoverable: true, frontend: { phase: "turn" } })).toBe(true);
+    expect(turnActive({ phase: "idle" }, { kind: "chat", deliverable: true, takeoverable: true, frontend: { phase: "turn" } })).toBe(false);
   });
 });
 
@@ -109,17 +109,15 @@ describe("streaming deltas", () => {
     ]);
   });
 
-  it("removes streaming messages replaced by landed entries with the same message_id", () => {
+  it("removes streaming messages when their text landed as an assistant entry", () => {
     const list: StreamingMessage[] = [
       { messageId: "m1", reasoning: "", text: "你好" },
       { messageId: "m2", reasoning: "", text: "还在流" },
     ];
-    const landed: Entry[] = [
-      { seq: 1, type: "assistant", time: "2026-12-14T10:00:00Z", content: "你好", message_id: "m1" },
-    ];
+    const landed: Entry[] = [{ seq: 1, type: "assistant", created_at: "2026-12-14T10:00:00Z", content: "你好" }];
     expect(reconcileStreaming(list, landed)).toEqual([{ messageId: "m2", reasoning: "", text: "还在流" }]);
-    // 条目没有 message_id 时不动逐字区
-    expect(reconcileStreaming(list, [{ seq: 2, type: "assistant", time: "2026-12-14T10:00:01Z", content: "x" }])).toBe(list);
+    // 落库条目与逐字内容不同（例如还在流）时不动逐字区
+    expect(reconcileStreaming(list, [{ seq: 2, type: "assistant", created_at: "2026-12-14T10:00:01Z", content: "x" }])).toBe(list);
   });
 });
 
@@ -129,7 +127,7 @@ describe("live tools", () => {
     tools = upsertLiveTool(tools, { call_id: "c1", name: "shell_exec", args_summary: "go test", status: "running" });
     tools = upsertLiveTool(tools, { call_id: "c1", name: "shell_exec", status: "ok", duration_ms: 2100 });
     expect(tools).toEqual([{ callId: "c1", name: "shell_exec", argsSummary: "go test", status: "ok", durationMs: 2100 }]);
-    expect(reconcileLiveTools(tools, [{ seq: 3, type: "tool", time: "2026-12-14T10:00:00Z", tool: "shell_exec", call_id: "c1" }])).toEqual([]);
+    expect(reconcileLiveTools(tools, [{ seq: 3, type: "tool", created_at: "2026-12-14T10:00:00Z", tool: "shell_exec", call_id: "c1" }])).toEqual([]);
   });
 });
 
@@ -145,18 +143,17 @@ describe("notices", () => {
 });
 
 describe("delivery placeholders", () => {
-  it("matches entries by [来自 web] prefix and identical text or by message_id", () => {
-    const p = { text: "发给终端的话", messageId: undefined };
-    expect(deliveryEntryMatches({ seq: 1, type: "user", time: "", content: "[来自 web] 发给终端的话" }, p)).toBe(true);
-    expect(deliveryEntryMatches({ seq: 1, type: "user", time: "", content: "[来自 web] 别的内容" }, p)).toBe(false);
-    expect(deliveryEntryMatches({ seq: 1, type: "assistant", time: "", content: "[来自 web] 发给终端的话" }, p)).toBe(false);
-    expect(deliveryEntryMatches({ seq: 1, type: "user", time: "", content: "[来自 web] 换了正文", message_id: "mid" }, { text: "x", messageId: "mid" })).toBe(true);
+  it("matches entries by [来自 web] prefix and identical text", () => {
+    const p = { text: "发给终端的话" };
+    expect(deliveryEntryMatches({ seq: 1, type: "user", created_at: "", content: "[来自 web] 发给终端的话" }, p)).toBe(true);
+    expect(deliveryEntryMatches({ seq: 1, type: "user", created_at: "", content: "[来自 web] 别的内容" }, p)).toBe(false);
+    expect(deliveryEntryMatches({ seq: 1, type: "assistant", created_at: "", content: "[来自 web] 发给终端的话" }, p)).toBe(false);
 
     const list = [
       { key: "a", text: "发给终端的话", status: "waiting" as const },
       { key: "b", text: "另一条", status: "waiting" as const },
     ];
-    const entries: Entry[] = [{ seq: 3, type: "user", time: "", content: "[来自 web] 发给终端的话" }];
+    const entries: Entry[] = [{ seq: 3, type: "user", created_at: "", content: "[来自 web] 发给终端的话" }];
     const { remaining, matched } = matchDeliveryEntries(list, entries);
     expect(matched.map((m) => m.key)).toEqual(["a"]);
     expect(remaining.map((m) => m.key)).toEqual(["b"]);
@@ -178,16 +175,16 @@ describe("delivery placeholders", () => {
     expect(result.current.placeholders[0].status).toBe("timeout");
 
     act(() => {
-      result.current.add("第二条", "msg-2");
+      result.current.add("第二条");
       result.current.add("第三条");
     });
     act(() => {
-      result.current.resolve([{ seq: 9, type: "user", time: "", content: "[来自 web] 第二条", message_id: "msg-2" }]);
+      result.current.resolve([{ seq: 9, type: "user", created_at: "", content: "[来自 web] 第二条" }]);
     });
     expect(result.current.placeholders.map((p) => p.text)).toEqual(["第一条", "第三条"]);
 
     act(() => {
-      result.current.resolve([{ seq: 10, type: "user", time: "", content: "[来自 web] 第三条" }]);
+      result.current.resolve([{ seq: 10, type: "user", created_at: "", content: "[来自 web] 第三条" }]);
     });
     expect(result.current.placeholders.map((p) => p.text)).toEqual(["第一条"]);
   });

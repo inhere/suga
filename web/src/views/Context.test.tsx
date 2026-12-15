@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen } from "@testing-library/react";
 import { ContextView } from "./Context";
 import { routeFetch, renderWithQuery } from "@/test/helpers";
+import { clockTime } from "@/lib/time";
 import type { TraceView } from "@/api/types";
 
 const trace: TraceView = {
@@ -53,6 +54,7 @@ describe("ContextView", () => {
     expect(screen.getByText(/约 4\.0k tokens/)).toBeTruthy();
     expect(screen.getAllByText(/入 1\.0k · 缓存 600 · 出 200/).length).toBeGreaterThan(0);
     expect(screen.getByText(/把 source 放到行末/)).toBeTruthy();
+    expect(screen.getAllByText(new RegExp(clockTime("2026-12-14T10:00:00Z"))).length).toBeGreaterThan(0);
     expect(screen.getByText(/保留摘要/)).toBeTruthy();
   });
 });

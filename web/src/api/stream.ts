@@ -5,7 +5,21 @@
 import { reportUnauthorized } from "./client";
 import { ApiError } from "./client";
 import { getToken } from "./token";
-import type { Entry, SSEEvent, SessionInfo, StreamCursor, TraceEvent, TraceTimelineRow } from "./types";
+import type {
+  DeltaPayload,
+  EntriesStreamPayload,
+  Entry,
+  EventsStreamPayload,
+  NoticePayload,
+  PendingPayload,
+  SessionEvent,
+  SessionStreamPayload,
+  SSEEvent,
+  StreamCursor,
+  ToolPayload,
+  TraceTimelineRow,
+  TurnPayload,
+} from "./types";
 
 // ---------- SSE 解析 ----------
 
@@ -127,16 +141,18 @@ export function nextBackoffMs(attempt: number): number {
 
 export type StreamStatus = "connecting" | "open" | "reconnecting" | "closed" | "unauthorized";
 
+// 流载荷形状按 Go 的 streamEntriesPayload / streamEventsPayload / streamSessionPayload；
+// 内存事件（delta/tool/turn/pending/notice）按设计约定。
 export interface StreamPayloads {
-  entries: Entry[] | { entries: Entry[] };
-  events: TraceEvent[] | { events: TraceEvent[]; timeline?: TraceTimelineRow[] };
-  session: { session?: SessionInfo; pending_sessions?: string[]; state?: unknown };
+  entries: EntriesStreamPayload | Entry[];
+  events: EventsStreamPayload | SessionEvent[];
+  session: SessionStreamPayload;
   ping: unknown;
-  delta: { message_id: string; kind: "text" | "reasoning"; text: string };
-  tool: Record<string, unknown>;
-  turn: Record<string, unknown>;
-  pending: Record<string, unknown>;
-  notice: { kind: string; params?: Record<string, unknown>; text?: string };
+  delta: DeltaPayload;
+  tool: ToolPayload;
+  turn: TurnPayload;
+  pending: PendingPayload;
+  notice: NoticePayload;
 }
 
 export interface SessionStreamOptions {
@@ -376,14 +392,14 @@ export function connectSessionStream(opts: SessionStreamOptions): StreamControll
   };
 }
 
-/** 把 events 流载荷（数组或 {events, timeline}）归一成数组。 */
-export function streamEventsOf(payload: unknown): { events: TraceEvent[]; timeline: TraceTimelineRow[] } {
-  if (Array.isArray(payload)) return { events: payload as TraceEvent[], timeline: [] };
-  const p = payload as { events?: TraceEvent[]; timeline?: TraceTimelineRow[] } | undefined;
+/** 把 events 流载荷（Go 形状 {events, timeline}，或旧数组形态）归一成数组。 */
+export function streamEventsOf(payload: unknown): { events: SessionEvent[]; timeline: TraceTimelineRow[] } {
+  if (Array.isArray(payload)) return { events: payload as SessionEvent[], timeline: [] };
+  const p = payload as { events?: SessionEvent[]; timeline?: TraceTimelineRow[] } | undefined;
   return { events: p?.events ?? [], timeline: p?.timeline ?? [] };
 }
 
-/** 把 entries 流载荷（数组或 {entries}）归一成数组。 */
+/** 把 entries 流载荷（Go 形状 {entries}，或旧数组形态）归一成数组。 */
 export function streamEntriesOf(payload: unknown): Entry[] {
   if (Array.isArray(payload)) return payload as Entry[];
   const p = payload as { entries?: Entry[] } | undefined;

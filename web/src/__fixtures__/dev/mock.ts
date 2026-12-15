@@ -4,27 +4,29 @@ import type {
   EntryBody,
   EntryPage,
   EnvView,
-  HostField,
   Issue,
   IssueCategory,
   IssueReport,
+  SessionEvent,
+  SessionHost,
   SessionInfo,
   SessionListItem,
   TimelineResponse,
   TraceAnalysis,
-  TraceEvent,
   TraceTimelineKind,
   TraceTimelineRow,
   TraceView,
+  TraceViewEntry,
+  TraceViewEvent,
 } from "@/api/types";
 import { buildRich, buildSmall } from "./rich";
 
 // 开发假数据的唯一标记：正式构建在 import.meta.env.DEV 为 false 时不打包本模块，产物中不含它。
 export const DEV_MOCK_MARKER = "__SUGA_DEV_MOCK__";
 export const projects: Project[] = [
-  { id: "p1", path: "~/work/demo-api", name: "work/demo-api" },
-  { id: "p2", path: "~/work/acme-shop", name: "work/acme-shop" },
-  { id: "p3", path: "~/work/notes-cli", name: "work/notes-cli" },
+  { id: "p1", cwd: "~/work/demo-api" },
+  { id: "p2", cwd: "~/work/acme-shop" },
+  { id: "p3", cwd: "~/work/notes-cli" },
 ];
 
 const M = "sonnet-5";
@@ -102,21 +104,33 @@ const NOW = Date.now();
 const isoAt = (hoursAgo: number) => new Date(NOW - hoursAgo * 3600_000).toISOString();
 
 function cwdOf(m: SessionMeta): string {
-  return projects.find((p) => p.id === m.project)?.path ?? projects[0].path;
+  return projects.find((p) => p.id === m.project)?.cwd ?? projects[0].cwd;
 }
 
-function hostFieldOf(m: SessionMeta): HostField {
+// hostDTO：Go 的字段是 kind/pid?/state?/deliverable/takeoverable；frontend 阶段供页面演示待答项状态。
+function hostFieldOf(m: SessionMeta): SessionHost {
   switch (m.host) {
     case "web_self":
-      return { kind: "web_self", frontend: { phase: m.hasPending ? "waiting" : m.status === "running" ? "turn" : "idle" } };
+      return {
+        kind: "web_self",
+        deliverable: false,
+        takeoverable: false,
+        frontend: { phase: m.hasPending ? "waiting" : m.status === "running" ? "turn" : "idle" },
+      };
     case "chat":
-      return { kind: "chat", pid: m.hostPid, deliverable: true, takeoverable: !m.hostBusy, frontend: { phase: m.hostBusy ? "turn" : "idle" } };
+      return {
+        kind: "chat",
+        pid: m.hostPid,
+        deliverable: true,
+        takeoverable: !m.hostBusy,
+        frontend: { phase: m.hostBusy ? "turn" : "idle" },
+      };
     case "web_other":
       return { kind: "web_other", pid: m.hostPid, deliverable: true, takeoverable: true };
     case "acp":
       return { kind: "acp", pid: m.hostPid, deliverable: true, takeoverable: false };
     default:
-      return "none";
+      return { kind: "none", deliverable: false, takeoverable: false };
   }
 }
 
@@ -137,41 +151,47 @@ function sessionInfoOf(id: string): SessionInfo | undefined {
     cwd: cwdOf(m),
     status: m.status === "running" ? "running" : "open",
     origin: m.origin,
-    parent_id: m.parent,
+    parent: m.parent,
     created_at: createdAt,
     updated_at: updatedAtOf(id),
     turns: ses.turns.length,
     model: m.model,
     usage: usageOf(ses),
-    issues: issuesOf(id).total,
-    error_count: errorCount(id),
+    issue_count: issuesOf(id).total,
     host: hostFieldOf(m),
-    children: childCount(id),
   };
 }
 
 function usageOf(ses: Session): SessionInfo["usage"] {
-  let input = 0,
+  let calls = 0,
+    input = 0,
     output = 0,
     cache = 0,
-    cost = 0,
-    dur = 0;
+    cacheWrite = 0,
+    cost = 0;
   for (const t of ses.turns)
     for (const it of t.items) {
       if (it.kind === "model") {
+        calls += 1;
         input += it.inTok;
         output += it.outTok;
         cache += it.cacheTok;
         cost += it.cost;
-        dur += it.ms;
-      } else if ("ms" in it) dur += it.ms;
+      }
     }
-  return { input_tokens: input, output_tokens: output, cache_read_tokens: cache, cost_usd: cost, duration_ms: dur };
+  return {
+    calls,
+    input_tokens: input,
+    output_tokens: output,
+    cache_read_tokens: cache,
+    cache_write_tokens: cacheWrite,
+    cost_usd: cost,
+  };
 }
 
 interface BuiltSession {
   entries: Entry[];
-  events: TraceEvent[];
+  events: TraceViewEvent[];
   modelsByTurn: Map<string, { inTok: number; tok: number; cost: number; reasoningChars: number; textChars: number; retries: number; retryWait: number; failed: number; ttft: number; calls: number }>;
 }
 
@@ -189,7 +209,7 @@ function buildSession(id: string): BuiltSession | undefined {
   let seq = 0;
   let evID = 0;
   const entries: Entry[] = [];
-  const events: TraceEvent[] = [];
+  const events: TraceViewEvent[] = [];
   const modelsByTurn = new Map<string, { inTok: number; tok: number; cost: number; reasoningChars: number; textChars: number; retries: number; retryWait: number; failed: number; ttft: number; calls: number }>();
   const t0 = NOW - 3 * 3600_000;
   let clock = t0;
@@ -197,8 +217,8 @@ function buildSession(id: string): BuiltSession | undefined {
     clock += 5000;
     return new Date(clock).toISOString();
   };
-  const addEvent = (ev: Omit<TraceEvent, "id" | "start"> & { start?: string }): TraceEvent => {
-    const full: TraceEvent = { ...ev, id: ++evID, start: ev.start ?? at() };
+  const addEvent = (ev: Omit<TraceViewEvent, "id" | "start"> & { start?: string }): TraceViewEvent => {
+    const full: TraceViewEvent = { ...ev, id: ++evID, start: ev.start ?? at() };
     events.push(full);
     return full;
   };
@@ -214,7 +234,7 @@ function buildSession(id: string): BuiltSession | undefined {
       seq: userSeq,
       turn_id: tid,
       type: "user",
-      time: turnStart,
+      created_at: turnStart,
       content: turn.input.text,
       steer: turn.input.src === "followup" ? true : undefined,
       notice: turn.input.src === "task" ? true : undefined,
@@ -258,12 +278,12 @@ function buildSession(id: string): BuiltSession | undefined {
         case "think": {
           mt.reasoningChars += it.text.length;
           turnMs += it.ms;
-          entries.push({ seq: ++seq, turn_id: tid, type: "assistant", time: at(), reasoning: it.text });
+          entries.push({ seq: ++seq, turn_id: tid, type: "assistant", created_at: at(), reasoning: it.text });
           break;
         }
         case "reply": {
           mt.textChars += it.text.length;
-          entries.push({ seq: ++seq, turn_id: tid, type: "assistant", time: at(), content: it.text });
+          entries.push({ seq: ++seq, turn_id: tid, type: "assistant", created_at: at(), content: it.text });
           break;
         }
         case "tool": {
@@ -280,7 +300,7 @@ function buildSession(id: string): BuiltSession | undefined {
             seq: eSeq,
             turn_id: tid,
             type: "tool",
-            time: at(),
+            created_at: at(),
             tool: it.name,
             call_id: callID,
             args,
@@ -309,7 +329,7 @@ function buildSession(id: string): BuiltSession | undefined {
             seq: eSeq,
             turn_id: tid,
             type: "tool",
-            time: at(),
+            created_at: at(),
             tool: "agent",
             call_id: `c${eSeq}`,
             args: { title: it.title },
@@ -343,13 +363,13 @@ function buildSession(id: string): BuiltSession | undefined {
           break;
         case "injected": {
           const eSeq = ++seq;
-          entries.push({ seq: eSeq, turn_id: tid, type: "user", time: at(), content: `[${it.label}] ${it.text}`, steer: it.tone === "steer" });
+          entries.push({ seq: eSeq, turn_id: tid, type: "user", created_at: at(), content: `[${it.label}] ${it.text}`, steer: it.tone === "steer" });
           if (it.tone === "steer") addEvent({ turn_id: tid, kind: "steer", name: it.label, status: "ok", start: at(), duration_ms: 0, attrs: { source: it.label }, entries: [eSeq] });
           break;
         }
         case "divider": {
           const eSeq = ++seq;
-          entries.push({ seq: eSeq, turn_id: tid, type: it.type, time: at(), content: it.detail, raw: { summary: it.detail } });
+          entries.push({ seq: eSeq, turn_id: tid, type: it.type, created_at: at(), content: it.detail, raw: { summary: it.detail } });
           if (it.type === "compaction") addEvent({ turn_id: tid, kind: "compaction", name: "compaction", status: "ok", start: at(), duration_ms: 0, attrs: { reason: "context" }, entries: [eSeq] });
           break;
         }
@@ -376,7 +396,7 @@ function buildSession(id: string): BuiltSession | undefined {
   return res;
 }
 
-function timelineKindOf(e: TraceEvent): TraceTimelineKind {
+function timelineKindOf(e: TraceViewEvent): TraceTimelineKind {
   switch (e.kind) {
     case "turn":
     case "turn_input":
@@ -460,8 +480,10 @@ function issuesOf(id: string): IssueReport {
       const key = `${cat}|${i.turn_id}|${i.object}|${i.first_line}`;
       const ex = merged.get(key);
       if (ex) {
-        ex.event_ids.push(evID);
-        ex.count = ex.event_ids.length;
+        const ids = ex.event_ids ?? [];
+        ids.push(evID);
+        ex.event_ids = ids;
+        ex.count = ids.length;
         return;
       }
     }
@@ -589,6 +611,48 @@ function analysisOf(id: string): TraceAnalysis {
   return base;
 }
 
+// eventDTO（/events 与流 events）：started_at + session_id，没有关联条目列表。
+function sessionEventOf(id: string, e: TraceViewEvent): SessionEvent {
+  return {
+    id: e.id,
+    session_id: id,
+    turn_id: e.turn_id,
+    kind: e.kind,
+    name: e.name,
+    status: e.status,
+    started_at: e.start,
+    duration_ms: e.duration_ms,
+    ttft_ms: e.ttft_ms,
+    input_tokens: e.input_tokens,
+    output_tokens: e.output_tokens,
+    cache_read_tokens: e.cache_read_tokens,
+    cache_write_tokens: e.cache_write_tokens,
+    error: e.error,
+    attrs: e.attrs,
+  };
+}
+
+// traceEntry（TraceView.entries）：时间字段是 time，没有 truncated/full_len。
+function traceEntryOf(e: Entry): TraceViewEntry {
+  return {
+    seq: e.seq,
+    turn_id: e.turn_id,
+    type: e.type,
+    time: e.created_at,
+    role: e.role,
+    content: e.content,
+    reasoning: e.reasoning,
+    call_id: e.call_id,
+    tool: e.tool,
+    args: e.args,
+    is_error: e.is_error,
+    batch: e.batch,
+    notice: e.notice,
+    steer: e.steer,
+    raw: e.raw,
+  };
+}
+
 function traceOf(id: string): TraceView | undefined {
   const info = sessionInfoOf(id);
   const b = buildSession(id);
@@ -596,14 +660,14 @@ function traceOf(id: string): TraceView | undefined {
   return {
     session: { id: info.id, title: info.title, cwd: info.cwd, status: info.status, created_at: info.created_at, updated_at: info.updated_at },
     events: b.events,
-    entries: b.entries,
+    entries: b.entries.map(traceEntryOf),
     analysis: analysisOf(id),
   };
 }
 
 function envOf(): EnvView {
   return {
-    workspace: projects[0].path,
+    workspace: projects[0].cwd,
     manifest: {
       version: "v0.69.0-mock",
       models: { main: { provider: "mock", model: "sonnet-5" } },
@@ -624,8 +688,8 @@ function envOf(): EnvView {
     skills_stats: { listed: env.skills.length, named: 0, preloaded: 0, total: env.skills.length },
     skills_text: `skills:\n${env.skills.join("\n")}`,
     rules: { file: "AGENTS.md", files: [
-      { path: `${projects[0].path}/AGENTS.md`, exists: true, bytes: 128 },
-      { path: `${projects[0].path}/CLAUDE.md`, exists: false, bytes: 0 },
+      { path: `${projects[0].cwd}/AGENTS.md`, exists: true, bytes: 128 },
+      { path: `${projects[0].cwd}/CLAUDE.md`, exists: false, bytes: 0 },
     ], text: "# 项目规则（mock）", hash: "0000000000000000" },
     hooks: { enabled: true, off: false, config: env.hooks.join("\n") },
     mcp_servers: env.mcp.map(([id]) => ({ id, command: id === "docs-search" ? "docs-mcp" : "issue-mcp", args: ["--stdio"], env_keys: [] })),
@@ -662,23 +726,21 @@ function listSessions(url: URL): SessionListItem[] {
     cwd: cwdOf(m),
     status: m.status === "running" ? "running" : "open",
     origin: m.origin,
-    parent_id: m.parent,
+    parent: m.parent,
     created_at: isoAt(12),
     updated_at: updatedAtOf(m.id),
     host: hostFieldOf(m),
     children: childCount(m.id),
     error_count: errorCount(m.id),
-    has_pending: m.hasPending || m.status === "need",
-    model: m.model,
   }));
 }
 
 function handleApi(url: URL, init?: RequestInit): Response | Promise<Response> | undefined {
   const p = url.pathname;
   const method = (init?.method ?? "GET").toUpperCase();
-  if (p === "/api/info") return json({ version: "v0.69.0-mock", suga_home: "~/.suga", start_dir: projects[0].path, lang: "zh", models: ["sonnet-5", "haiku-5"], default_model: "sonnet-5", approvals: ["normal", "strict", "auto-edit"] });
-  if (p === "/api/projects") return json(projects.map((pr, i) => ({ path: pr.path, name: pr.name, session_count: sessionMetas.filter((m) => m.project === pr.id).length, updated_at: isoAt(i * 0.3), running: sessionMetas.some((m) => m.project === pr.id && m.status === "running") })));
-  if (p === "/api/sessions" && method === "GET") return json(listSessions(url));
+  if (p === "/api/info") return json({ version: "v0.69.0-mock", suga_home: "~/.suga", start_dir: projects[0].cwd, lang: "zh", models: ["sonnet-5", "haiku-5"], default_model: "sonnet-5", approvals: ["normal", "strict", "auto-edit"] });
+  if (p === "/api/projects") return json({ projects: projects.map((pr, i) => ({ cwd: pr.cwd, session_count: sessionMetas.filter((m) => m.project === pr.id).length, updated_at: isoAt(i * 0.3), running: sessionMetas.some((m) => m.project === pr.id && m.status === "running") })) });
+  if (p === "/api/sessions" && method === "GET") return json({ sessions: listSessions(url) });
   const m = p.match(/^\/api\/sessions\/([^/]+)(?:\/(.*))?$/);
   if (!m) return undefined;
   const id = decodeURIComponent(m[1]);
@@ -688,7 +750,7 @@ function handleApi(url: URL, init?: RequestInit): Response | Promise<Response> |
     const b = buildSession(id);
     if (!b) return json({ error: { code: "not_found", message: "session not found" } }, 404);
     const since = Number(url.searchParams.get("since_seq") ?? 0);
-    const page: EntryPage = { entries: since > 0 ? b.entries.filter((e) => e.seq > since) : b.entries, next_before_seq: 0 };
+    const page: EntryPage = { entries: since > 0 ? b.entries.filter((e) => e.seq > since) : b.entries };
     return json(page);
   }
   const body = rest.match(/^entries\/(\d+)\/body$/);
@@ -696,14 +758,15 @@ function handleApi(url: URL, init?: RequestInit): Response | Promise<Response> |
     const b = buildSession(id);
     const entry = b?.entries.find((e) => e.seq === Number(body[1]));
     if (!entry) return json({ error: { code: "not_found", message: "entry not found" } }, 404);
-    const out: EntryBody = { seq: entry.seq, type: entry.type, content: entry.content, reasoning: entry.reasoning, raw: entry.raw, full_len: entry.full_len, truncated: false };
+    const out: EntryBody = { ...entry, truncated: false };
     return json(out);
   }
   if (rest === "events") {
     const b = buildSession(id);
     if (!b) return json({ error: { code: "not_found", message: "session not found" } }, 404);
     const after = Number(url.searchParams.get("after_id") ?? 0);
-    return json(after > 0 ? b.events.filter((e) => e.id > after) : b.events);
+    const rows = (after > 0 ? b.events.filter((e) => e.id > after) : b.events).map((e) => sessionEventOf(id, e));
+    return json({ events: rows });
   }
   if (rest === "timeline") {
     if (!buildSession(id)) return json({ error: { code: "not_found", message: "session not found" } }, 404);

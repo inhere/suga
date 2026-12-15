@@ -6,7 +6,7 @@ import { routeFetch, renderWithQuery } from "@/test/helpers";
 describe("BodyPage", () => {
   it("loads the full entry body with the API client and shows truncated marker", async () => {
     const fetchMock = routeFetch({
-      "/api/sessions/s1/entries/9/body": () => ({ seq: 9, content: "完整正文内容", full_len: 4000000, truncated: true }),
+      "/api/sessions/s1/entries/9/body": () => ({ seq: 9, type: "tool", created_at: "2026-12-14T10:00:00Z", content: "完整正文内容", full_len: 4000000, truncated: true }),
     });
     renderWithQuery(<BodyPage sessionId="s1" seq={9} />);
     expect(await screen.findByText("完整正文内容")).toBeTruthy();

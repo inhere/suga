@@ -8,24 +8,28 @@ import type {
   CreateSessionRequest,
   CreateSessionResponse,
   EntriesParams,
+  EntriesResponse,
   Entry,
   EntryBody,
   EntryPage,
   EntrySeqsParams,
   EnvView,
   EventsParams,
+  EventsResponse,
   Info,
   IssueReport,
   Project,
+  ProjectsResponse,
   SendMessageRequest,
   SendMessageResponse,
+  SessionEvent,
   SessionInfo,
   SessionListParams,
   SessionListItem,
+  SessionsResponse,
   StopResponse,
   TakeoverResponse,
   TimelineResponse,
-  TraceEvent,
   TraceView,
 } from "./types";
 
@@ -47,10 +51,14 @@ export const queryKeys = {
 // ---------- 请求函数 ----------
 
 export const getInfo = () => apiGet<Info>("/api/info");
-export const getProjects = () => apiGet<Project[]>("/api/projects");
+// GET /api/projects 返回 {projects: [...]}，这里拆成数组供视图直接使用。
+export function getProjects(): Promise<Project[]> {
+  return apiGet<ProjectsResponse>("/api/projects").then((r) => r.projects ?? []);
+}
 
+// GET /api/sessions 返回 {sessions: [...], next_before?}。
 export function getSessions(params: SessionListParams = {}): Promise<SessionListItem[]> {
-  return apiGet<SessionListItem[]>("/api/sessions", {
+  return apiGet<SessionsResponse>("/api/sessions", {
     cwd: params.cwd,
     q: params.q,
     status: params.status,
@@ -59,32 +67,34 @@ export function getSessions(params: SessionListParams = {}): Promise<SessionList
     errors: params.errors ? 1 : undefined,
     before: params.before,
     limit: params.limit,
-  });
+  }).then((r) => r.sessions ?? []);
 }
 
 export const getSession = (id: string) => apiGet<SessionInfo>(`/api/sessions/${encodeURIComponent(id)}`);
 
-export function getEntries(id: string, params: EntriesParams = {}): Promise<EntryPage | Entry[]> {
-  return apiGet<EntryPage | Entry[]>(`/api/sessions/${encodeURIComponent(id)}/entries`, params);
+// entries 接口（分页与增量）都返回 {entries: [...], next_before_seq?}。
+export function getEntries(id: string, params: EntriesParams = {}): Promise<EntriesResponse> {
+  return apiGet<EntriesResponse>(`/api/sessions/${encodeURIComponent(id)}/entries`, params);
 }
 
 export function getEntriesPage(id: string, beforeSeq = 0, turns = 20): Promise<EntryPage> {
-  return apiGet<EntryPage>(`/api/sessions/${encodeURIComponent(id)}/entries`, { before_seq: beforeSeq, turns });
+  return getEntries(id, { before_seq: beforeSeq, turns });
 }
 
 export function getEntriesSince(id: string, sinceSeq: number): Promise<Entry[]> {
-  return apiGet<Entry[]>(`/api/sessions/${encodeURIComponent(id)}/entries`, { since_seq: sinceSeq });
+  return getEntries(id, { since_seq: sinceSeq }).then((r) => r.entries ?? []);
 }
 
 export function getEntryBody(id: string, seq: number): Promise<EntryBody> {
   return apiGet<EntryBody>(`/api/sessions/${encodeURIComponent(id)}/entries/${seq}/body`);
 }
 
-export function getEvents(id: string, params: EventsParams = {}): Promise<TraceEvent[]> {
-  return apiGet<TraceEvent[]>(`/api/sessions/${encodeURIComponent(id)}/events`, {
+// GET /api/sessions/{id}/events 返回 {events: [...]}（eventDTO：started_at、session_id）。
+export function getEvents(id: string, params: EventsParams = {}): Promise<SessionEvent[]> {
+  return apiGet<EventsResponse>(`/api/sessions/${encodeURIComponent(id)}/events`, {
     after_id: params.after_id,
     with_agents: params.with_agents ? 1 : undefined,
-  });
+  }).then((r) => r.events ?? []);
 }
 
 export function getTimeline(id: string, withAgents = false): Promise<TimelineResponse> {

@@ -53,14 +53,17 @@ describe("StreamingTurn", () => {
       origin: "web",
       created_at: "2026-12-14T00:00:00Z",
       updated_at: "2026-12-14T01:00:00Z",
-      host: { kind: "web_self", frontend: { phase: "turn" } },
+      turns: 0,
+      usage: { calls: 0, input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, cost_usd: 0 },
+      issue_count: 0,
+      host: { kind: "web_self", deliverable: false, takeoverable: false, frontend: { phase: "turn" } },
     };
     let stream: ReturnType<typeof sseResponse> | null = null;
     mockFetch((url, init) => {
       const u = new URL(url, "http://localhost");
       if (u.pathname === "/api/sessions/s1") return info;
-      if (u.pathname === "/api/sessions/s1/entries") return { entries: [], next_before_seq: 0 };
-      if (u.pathname === "/api/sessions/s1/events") return [];
+      if (u.pathname === "/api/sessions/s1/entries") return { entries: [] };
+      if (u.pathname === "/api/sessions/s1/events") return { events: [] };
       if (u.pathname === "/api/sessions/s1/issues") return { issues: [], counts: {}, total: 0 };
       if (u.pathname === "/api/sessions/s1/stream") {
         stream = sseResponse([], { signal: init?.signal ?? undefined });
@@ -95,31 +98,32 @@ describe("StreamingTurn", () => {
     expect(await screen.findByText("成功")).toBeTruthy();
     expect(screen.getByText("2.1s")).toBeTruthy();
 
-    // 条目落库（带同一个 message_id）后，逐字区被落库条目替换
+    // 条目落库后，用正文与逐字区内容对应，逐字区被落库条目替换（Go 的 entryDTO 没有 message_id）
     act(() => {
       stream!.push(
-        sseFrame("entries", [
-          {
-            seq: 7,
-            turn_id: "t1",
-            type: "assistant",
-            time: "2026-12-14T10:00:00Z",
-            content: "落库后的回复",
-            message_id: "m1",
-          },
-          {
-            seq: 8,
-            turn_id: "t1",
-            type: "tool",
-            time: "2026-12-14T10:00:01Z",
-            tool: "shell_exec",
-            call_id: "c1",
-            content: "ok",
-          },
-        ]),
+        sseFrame("entries", {
+          entries: [
+            {
+              seq: 7,
+              turn_id: "t1",
+              type: "assistant",
+              created_at: "2026-12-14T10:00:00Z",
+              content: "你好",
+            },
+            {
+              seq: 8,
+              turn_id: "t1",
+              type: "tool",
+              created_at: "2026-12-14T10:00:01Z",
+              tool: "shell_exec",
+              call_id: "c1",
+              content: "ok",
+            },
+          ],
+        }),
       );
     });
-    expect(await screen.findByText("落库后的回复")).toBeTruthy();
+    expect(await screen.findByText("你好")).toBeTruthy();
     await waitFor(() => expect(screen.queryByTestId("streaming-turn")).toBeNull());
   });
 });

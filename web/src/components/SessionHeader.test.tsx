@@ -68,9 +68,17 @@ describe("SessionHeader", () => {
     updated_at: "2026-12-14T01:00:00Z",
     turns: 3,
     model: "sonnet-5",
-    usage: { input_tokens: 1200, output_tokens: 300, cost_usd: 0.012 },
-    host: { kind: "web_self", frontend: { phase: "turn" } },
-    parent_id: "p0",
+    usage: {
+      calls: 2,
+      input_tokens: 1200,
+      output_tokens: 300,
+      cache_read_tokens: 0,
+      cache_write_tokens: 0,
+      cost_usd: 0.012,
+    },
+    issue_count: 2,
+    host: { kind: "web_self", deliverable: false, takeoverable: false, frontend: { phase: "turn" } },
+    parent: "p0",
   };
 
   it("renders host, phase, stats, views, parent link and issue badge", () => {

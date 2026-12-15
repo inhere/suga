@@ -5,7 +5,7 @@ import { Composer } from "./Composer";
 import { SessionPage } from "@/routes/session";
 import { createTestQueryClient, mockFetch, renderWithQuery, sseFrame, sseResponse } from "@/test/helpers";
 import { resetUi } from "@/layout/ui-store";
-import type { HostField, SessionInfo } from "@/api/types";
+import type { HostField, SessionHost, SessionInfo } from "@/api/types";
 
 afterEach(() => {
   resetUi();
@@ -175,7 +175,7 @@ describe("Composer", () => {
 
 // ---------- 与 SessionPage 的接入 ----------
 
-function sessionInfo(host: HostField): SessionInfo {
+function sessionInfo(host: SessionHost): SessionInfo {
   return {
     id: "s1",
     short_name: "sg-1",
@@ -185,6 +185,9 @@ function sessionInfo(host: HostField): SessionInfo {
     origin: "web",
     created_at: "2026-12-14T00:00:00Z",
     updated_at: "2026-12-14T01:00:00Z",
+    turns: 0,
+    usage: { calls: 0, input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, cost_usd: 0 },
+    issue_count: 0,
     host,
   };
 }
@@ -194,8 +197,8 @@ function renderSessionPage(info: SessionInfo) {
   const fetchMock = mockFetch((url, init) => {
     const u = new URL(url, "http://localhost");
     if (u.pathname === "/api/sessions/s1") return info;
-    if (u.pathname === "/api/sessions/s1/entries") return { entries: [], next_before_seq: 0 };
-    if (u.pathname === "/api/sessions/s1/events") return [];
+    if (u.pathname === "/api/sessions/s1/entries") return { entries: [] };
+    if (u.pathname === "/api/sessions/s1/events") return { events: [] };
     if (u.pathname === "/api/sessions/s1/issues") return { issues: [], counts: {}, total: 0 };
     if (u.pathname === "/api/sessions/s1/stream") {
       stream = sseResponse([], { signal: init?.signal ?? undefined });
@@ -217,7 +220,7 @@ function renderSessionPage(info: SessionInfo) {
 
 describe("SessionPage chat wiring", () => {
   it("takes the page phase from the stream session State, shows pending cards and restores steer_returned text", async () => {
-    const { getStream } = renderSessionPage(sessionInfo({ kind: "web_self", frontend: { phase: "idle" } }));
+    const { getStream } = renderSessionPage(sessionInfo({ kind: "web_self", deliverable: false, takeoverable: false, frontend: { phase: "idle" } }));
     expect(await screen.findByText("网页会话")).toBeTruthy();
     await waitFor(() => expect(getStream()).not.toBeNull());
     expect(screen.queryByRole("button", { name: "停止" })).toBeNull();
@@ -267,11 +270,11 @@ describe("SessionPage chat wiring", () => {
     expect(await screen.findByText("已送达，等待回合")).toBeTruthy();
 
     act(() => {
-      getStream()!.push(
-        sseFrame("entries", [
-          { seq: 5, turn_id: "t1", type: "user", time: "2026-12-14T10:00:00Z", content: "[来自 web] 发给终端" },
-        ]),
-      );
+      getStream()!.push(sseFrame("entries", {
+        entries: [
+          { seq: 5, turn_id: "t1", type: "user", created_at: "2026-12-14T10:00:00Z", content: "[来自 web] 发给终端" },
+        ],
+      }));
     });
     await waitFor(() => expect(screen.queryByText("已送达，等待回合")).toBeNull());
     expect(await screen.findByText("发给终端")).toBeTruthy();

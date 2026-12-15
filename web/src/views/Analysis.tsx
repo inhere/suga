@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useTrace } from "@/api/query";
-import type { CountItem, TraceAnalysis, TraceEvent } from "@/api/types";
+import type { CountItem, TraceAnalysis, TraceViewEvent } from "@/api/types";
 import { zh } from "@/i18n/zh";
 import { fmtCost, fmtMs, fmtTok } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -47,7 +47,7 @@ function jsonText(v: unknown): string {
   }
 }
 
-function totalCost(events: TraceEvent[]): number {
+function totalCost(events: TraceViewEvent[]): number {
   let cost = 0;
   for (const e of events) {
     if (e.kind !== "model") continue;

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Brain, Clock, GitBranch, Link2, Workflow } from "lucide-react";
 import { useEntriesPage, useEvents } from "@/api/query";
-import type { Entry, TraceEvent } from "@/api/types";
+import type { Entry, SessionEvent } from "@/api/types";
 import { zh } from "@/i18n/zh";
 import { fmtMs } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -23,8 +23,8 @@ function mergeEntries(base: Entry[], extra: Entry[]): Entry[] {
   return [...m.values()].sort((a, b) => a.seq - b.seq);
 }
 
-function mergeEvents(base: TraceEvent[], extra: TraceEvent[]): TraceEvent[] {
-  const m = new Map<number, TraceEvent>();
+function mergeEvents(base: SessionEvent[], extra: SessionEvent[]): SessionEvent[] {
+  const m = new Map<number, SessionEvent>();
   for (const e of base) m.set(e.id, e);
   for (const e of extra) if (!m.has(e.id)) m.set(e.id, e);
   return [...m.values()].sort((a, b) => a.id - b.id);
@@ -194,7 +194,7 @@ export function Conversation({
 }: {
   sessionId: string;
   extraEntries?: Entry[];
-  extraEvents?: TraceEvent[];
+  extraEvents?: SessionEvent[];
 }) {
   const entriesQ = useEntriesPage(sessionId, 0, 20);
   const eventsQ = useEvents(sessionId, {});

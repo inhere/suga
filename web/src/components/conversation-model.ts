@@ -1,4 +1,4 @@
-import type { Entry, TraceEvent } from "@/api/types";
+import type { Entry, SessionEvent } from "@/api/types";
 import type { ToolView } from "@/components/ToolRow";
 
 // 把 API 的 entries 与 events 组装成对话视图的回合块：
@@ -116,7 +116,7 @@ function numField(obj: unknown, keys: string[]): number | undefined {
   return undefined;
 }
 
-function attrsOf(e: TraceEvent | undefined): Record<string, unknown> {
+function attrsOf(e: SessionEvent | undefined): Record<string, unknown> {
   return (e?.attrs ?? {}) as Record<string, unknown>;
 }
 
@@ -138,7 +138,7 @@ export function mapTurnStatus(status: string | undefined): ConversationTurn["sta
 }
 
 /** turn_id -> 1-based 回合号（按 turn 事件出现顺序），供问题视图与时间线显示“回合 N”。 */
-export function turnNumbers(events: TraceEvent[]): Map<string, number> {
+export function turnNumbers(events: { id: number; kind: string; turn_id?: string }[]): Map<string, number> {
   const m = new Map<string, number>();
   let n = 0;
   for (const e of [...events].sort((a, b) => a.id - b.id)) {
@@ -150,15 +150,12 @@ export function turnNumbers(events: TraceEvent[]): Map<string, number> {
   return m;
 }
 
-function matchToolEvent(entry: Entry, toolEvents: TraceEvent[]): TraceEvent | undefined {
-  // 先按 call_id 匹配
+function matchToolEvent(entry: Entry, toolEvents: SessionEvent[]): SessionEvent | undefined {
+  // 按 attrs.call_id 匹配（eventDTO 没有 entries 关联条目列表）
   if (entry.call_id) {
-    const byCall = toolEvents.find((e) => attrsOf(e).call_id === entry.call_id || e.name === entry.tool && attrsOf(e).call_id === entry.call_id);
+    const byCall = toolEvents.find((e) => attrsOf(e).call_id === entry.call_id || (e.name === entry.tool && attrsOf(e).call_id === entry.call_id));
     if (byCall) return byCall;
   }
-  // 再按事件关联的条目 seq
-  const bySeq = toolEvents.find((e) => (e.entries ?? []).includes(entry.seq));
-  if (bySeq) return bySeq;
   return undefined;
 }
 
@@ -186,11 +183,11 @@ function dividerOf(entry: Entry): DividerView | null {
 /**
  * 组装对话回合列表。extraEntries/extraEvents 来自流的增量，按 seq/id 去重合并。
  */
-export function buildConversation(entries: Entry[], events: TraceEvent[]): ConversationTurn[] {
+export function buildConversation(entries: Entry[], events: SessionEvent[]): ConversationTurn[] {
   const sortedEv = [...events].sort((a, b) => a.id - b.id);
-  const turnEv = new Map<string, TraceEvent>();
-  const modelEvents = new Map<string, TraceEvent[]>();
-  const toolEvents = new Map<string, TraceEvent[]>();
+  const turnEv = new Map<string, SessionEvent>();
+  const modelEvents = new Map<string, SessionEvent[]>();
+  const toolEvents = new Map<string, SessionEvent[]>();
   for (const e of sortedEv) {
     if (!e.turn_id) continue;
     if (e.kind === "turn") {
@@ -231,7 +228,7 @@ export function buildConversation(entries: Entry[], events: TraceEvent[]): Conve
       turnId: g.turnId,
       index: idx,
       status: mapTurnStatus(ev?.status),
-      start: g.entries[0]?.time ?? ev?.start,
+      start: g.entries[0]?.created_at ?? ev?.started_at,
       durationMs: ev?.duration_ms ?? 0,
       source: strField(attrsOf(ev), ["source", "input_source"]),
       items: [],
@@ -249,12 +246,12 @@ export function buildConversation(entries: Entry[], events: TraceEvent[]): Conve
     }
 
     // 先按时间排事件，给脊线画耗时条（模型、工具、子 agent 与审批等待）
-    const turnStart = Date.parse(g.entries[0]?.time ?? ev?.start ?? "") || 0;
+    const turnStart = Date.parse(g.entries[0]?.created_at ?? ev?.started_at ?? "") || 0;
     const allEvs = sortedEv.filter((e) => e.turn_id === g.turnId && ["model", "tool", "task", "denial", "tool_interrupted"].includes(e.kind));
     const bars: SpineBar[] = [];
     for (const e of allEvs) {
       const a = attrsOf(e);
-      const started = Date.parse(e.start) || turnStart;
+      const started = Date.parse(e.started_at) || turnStart;
       const off = Math.max(0, started - turnStart);
       const waitMs = numField(a, ["approval_wait_ms"]) ?? 0;
       if (e.kind === "tool" && e.name === "agent") {

@@ -52,7 +52,7 @@ export function SessionPage({ sessionId, view, ev }: { sessionId: string; view: 
   // 页面阶段以 stream 里 session 事件的 State 为准
   const state = stream.state ?? hostInfo(session?.host).frontend;
 
-  // 投递占位：新条目里有 [来自 web] 前缀且正文相同（或 message_id 相同）时替换占位
+  // 投递占位：新条目里有 [来自 web] 前缀且正文相同时替换占位
   useEffect(() => {
     delivery.resolve(stream.liveEntries);
   }, [stream.liveEntries, delivery.resolve]);
@@ -139,7 +139,7 @@ export function SessionPage({ sessionId, view, ev }: { sessionId: string; view: 
             state={state}
             origin={session.origin}
             restoreText={restoreText}
-            onDelivered={(text, messageId) => delivery.add(text, messageId)}
+            onDelivered={(text) => delivery.add(text)}
           />
         </div>
       )}

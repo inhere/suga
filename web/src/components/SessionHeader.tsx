@@ -3,7 +3,7 @@ import { ArrowLeft, Copy, Menu, PanelLeftOpen, RefreshCw, TriangleAlert, Unplug 
 import type { FrontendState, HostField, SessionInfo } from "@/api/types";
 import { hostInfo, hostKind } from "@/api/types";
 import { zh, hostLabel } from "@/i18n/zh";
-import { fmtCost, fmtMs, fmtTok } from "@/lib/format";
+import { fmtCost, fmtTok } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useUi, setUi, clearSelection } from "@/layout/ui-store";
 import { sessionHash, VIEWS, type ViewName } from "@/layout/nav";
@@ -93,18 +93,18 @@ export function SessionHeader({ session, view, issuesTotal, host, state, bp, onR
           ? zh.phase.stop_wait
           : "";
   const uiStatus = pendingOpen ? "need" : kind === "web_self" && phase === "turn" ? "running" : session.status;
-  const turns = session.turn_count ?? session.turns ?? 0;
-  const usage = session.usage ?? {};
-  const totalTok = (usage.input_tokens ?? 0) + (usage.output_tokens ?? 0) + (usage.cache_read_tokens ?? 0) + (usage.cache_write_tokens ?? 0);
+  const turns = session.turns;
+  const usage = session.usage;
+  const totalTok = usage.input_tokens + usage.output_tokens + usage.cache_read_tokens + usage.cache_write_tokens;
   const resumeSelector = session.short_name || session.id;
   const resumeCmd = `suga chat --resume ${resumeSelector}`;
 
   return (
     <header className="border-b border-border bg-background px-6 pt-3.5 max-md:px-3">
-      {session.parent_id && (
-        <a href={sessionHash(session.parent_id, "conversation")} className="mb-1 inline-flex items-center gap-1 text-xs text-accent hover:underline">
+      {session.parent && (
+        <a href={sessionHash(session.parent, "conversation")} className="mb-1 inline-flex items-center gap-1 text-xs text-accent hover:underline">
           <ArrowLeft className="size-3" />
-          {zh.header.backToParent(session.parent_id)}
+          {zh.header.backToParent(session.parent)}
         </a>
       )}
       <div className="flex items-start gap-2.5">
@@ -133,8 +133,7 @@ export function SessionHeader({ session, view, issuesTotal, host, state, bp, onR
         </button>
         <span>{zh.header.turns(turns)}</span>
         <span>{zh.header.tokens(fmtTok(totalTok))}</span>
-        {usage.cost_usd !== undefined && <span>{fmtCost(usage.cost_usd)}</span>}
-        {usage.duration_ms !== undefined && <span>{fmtMs(usage.duration_ms)}</span>}
+        {fmtCost(usage.cost_usd)}
         {session.model && <span className="font-mono text-xs">{session.model}</span>}
         <span className="inline-flex items-center gap-1">
           <Unplug className="size-3 text-ink-3" />

@@ -6,7 +6,7 @@ export type Origin = "chat" | "run" | "acp" | "agent" | "sdk" | "web";
 export type Host = "none" | "web_self" | "chat" | "web_other" | "acp" | "locked";
 export type TurnSrc = "keyboard" | "send" | "task" | "followup" | "stop_hook" | "prompt";
 
-export interface Project { id: string; path: string; name: string }
+export interface Project { id: string; cwd: string }
 
 export interface SessionMeta {
   id: string;
