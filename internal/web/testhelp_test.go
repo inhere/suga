@@ -283,8 +283,18 @@ func newRig(t *testing.T, steps []modelStep, hooks *fakeHooks) *rig {
 	r := &rig{t: t, sess: sess, lf: lf, fe: fe, model: model, hooks: hooks, root: root, runErr: make(chan error, 1)}
 	t.Cleanup(func() {
 		// A test that failed halfway must not leave the loop behind.
-		lf.markClosing()
-		sess.Close(host.CloseExit)
+		// Bounded: with a deadlocked loop front this would hang the cleanup and
+		// hide the failure message behind a package timeout.
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			lf.markClosing()
+			sess.Close(host.CloseExit)
+		}()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+		}
 	})
 	return r
 }
