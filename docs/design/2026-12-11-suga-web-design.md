@@ -1,7 +1,7 @@
 <!-- template_id: design; template_version: 1.2.0 -->
 # suga web 设计
 
-> 状态：Draft 1.0 / 待人工计划批准（评审 ledger：RISK_ACCEPTED，接受 R9S-1）
+> 状态：Draft 1.1 / 待人工计划批准（评审 ledger：RISK_ACCEPTED，接受 R9S-1）
 >
 > 关联 issue：suga-lrqy（web）、suga-p5rx（会话浏览）；前置：suga-g7rp（宿主核心二期，已随 v0.68.0 完成）
 
@@ -19,6 +19,7 @@
 | 0.8 | 2026-12-14 | Claude | 宿主核心二期（suga v0.68.0，[计划](../plans/2026-12-14-session-host-core-phase2-plan.md)）完成后按实际接口修订，界面不变：<br>- D13 由二期落地为整个会话循环 `host.Session.Run(LoopFront)`（不是 0.7 预想的单回合 `RunTurn`）；web 前端实现 `Frontend`、`LoopFront`、`InputSource` 三个接口，新增“web 前端的循环回调”对照表；Q4 随二期批准关闭；<br>- 运行时组装改用 `wiring.OpenSession(SessionSpec{Dir: cwd})`：每个网页会话按自己的 cwd 组装审批规则、目录外边界、项目规则、hook 目录与 agent 定义，同一进程多个目录的会话互不影响（二期 T08 已验收）；取消 0.7 的 `internal/cli/chat_session.go` 抽取；<br>- 回合中的 `follow_up` 排队改走 `LoopFront.TakeFollowUp`/`FollowUps`，计入 `State.Queue`；空闲发送仍经网页 InputSource；<br>- 待答项：`CanAsk` 在网页会话托管期间恒为 true，重连时按 `State.Waiting` 重发；`Question.ID` 为会话内 `q-<n>`；<br>- 时间线的 `turn_input` 按真实来源（keyboard/send/task/followup/stop_hook）显示；<br>- `internal/host`、`internal/chat` 不再列为本项改动；测试与反向验证随之改写；<br>- 闭合 0.7 第 1 轮：R7S-1/R7G-1（`SessionSpec.Dir`）、R7S-2（PreToolUse 进宿主）、R7S-3（State、`Question.ID`、提问经宿主）、R7S-5（`Session.Run` 负责 Start、busy、Stop 等待、退出收尾；web 实现 `ExitHooks`）由二期解决；R7S-4、R7S-8 `Submit` 五种处置的映射，`returned` 不回填输入框；R7S-6、R7S-7、R7G-6、R7G-7、R7G-9 因 D13 与组装已由二期完成而不再适用；R7S-9 rule_persist 条件与空 `Reply`；R7S-10 run 拿不到锁列为已知行为；R7S-11 同会话打开单飞；R7G-2 网页时间线改名 `trace_timeline.go`；R7G-3 Notice 处理表与 `Run` 出错的处理；R7G-4 相对链接；建议项 R7S-12–15、R7G-5、R7G-8、R7G-10、R7G-11 采纳 |
 | 0.9 | 2026-12-14 | Claude | 0.8 第 2 轮（[spec](../review/2026-12-11-suga-web/r08-spec-review.md)、[standards](../review/2026-12-11-suga-web/r08-standards-review.md)）两轴 BLOCKED 后修订，用户 2026-12-14 选择再评一轮（“可以，输入独占锁，另外的提示输入中拒绝掉”）：<br>- 输入独占锁（R8S-1，用户定）：网页会话的提交与回合收尾窗口共用一把锁，拿不到即拒绝（409 `input_busy`，提示“正在处理上一条输入”），不排队、不吞；<br>- `host.Open` 补 `SetCallRewriter`、`Translator`，PreToolUse 门在网页会话生效（R8S-2、R8G-1）；<br>- 续接时照 chat 沿用会话的模型与 agent（`resumeAgent`、`SessionModelReference`），抽为 chat 与 web 共用的函数（R8S-3）；<br>- `Session.Run` 返回值按被接管、自己发起的关闭、其他错误分类（R8S-4、R8G-2）；<br>- 重连重发全部未结束待答项与最近一次退回的文字（R8S-5、R8S-8）；空闲释放现查任务管理器，并先标“释放中”（R8S-6、R8S-11）；InputSource 有界不阻塞（R8S-7）；`Setup` 经 `BeforeClaim`（R8S-9）；会话用服务级 ctx（R8S-10）；<br>- 细节：`Intercept` 返回值、`queued` 当前不出现、`ExitStep` 关 InputSource、广播不阻塞、cwd 不存在返回 409、`KindWeb` 与注释作为 `internal/host` 唯一改动（R8S-11、R8G-4）；流事件与处置名统一、行号与依赖方向更正（R8G-5、R8G-6）；新建 review ledger（R8G-3） |
 | 1.0 | 2026-12-14 | Claude | 第 3 轮（[spec](../review/2026-12-11-suga-web/r09-spec-review.md) BLOCKED、[standards](../review/2026-12-11-suga-web/r09-standards-review.md) PASS）后，用户选择接受 R9S-1 的风险、不评第 4 轮（“1”），按报告建议修订（未复核）：<br>- 输入独占锁改为短锁加 `wrapping`/`closed` 状态，写明锁顺序，补卡死用例（R9S-1）；<br>- `Run` 返回后一律先 `Session.Close`，`wiring.Session.Close` 出错记日志（R9S-2、R9G-1）；<br>- 续接只抽沿用模型、`applyAgent`、`setDispatch` 三步，`guardResumeCwd` 留在 chat，补 chat 基线（R9S-4、R9G-2）；<br>- `host.Open` 补 `Origin`、`ApprovalMode`、`StopBackground`（R9S-5）；<br>- 与输入锁矛盾的测试改写（R9S-3）；停止条件、Gate、hooks 列表、layering 表述更新（R9G-3）；<br>- 建议项：`ExitCounts` 计入未读行、`cwd_missing` 预检、释放的 Close 在表锁外、`KindWeb` 定义在 `personal/process`、依赖补 `pkg/agentcore/tasks`（R9S-6、R9G-5）；评审报告按轮命名（r07/r08/r09），因 scope-reset 后每轮两轴各一份、保留历史便于 ledger 引用（R9G-4） |
+| 1.1 | 2026-12-14 | Claude | 按用户意见（“suga 也可以调整下不一定要使用 gofer 一样的，选最优最合适的”）把前端栈从 Vue 3 改为与 xhen 网页同栈的 React 19 + Tailwind v4 + shadcn/ui（Base UI）+ TanStack + Streamdown（D2 改写，含理由与备选）；markdown 渲染与安全一节随之由 marked + DOMPurify 改为 Streamdown 的流式渲染与 harden 选项；视觉方向、界面、后端不变。用户指示的修订，未另行评审（Gate 披露） |
 
 > 仅语义变化递增版本；纯 identity/provenance/元数据纠正沿用原版本，并在 Git/进度记录中留痕。
 
@@ -57,7 +58,7 @@ suga 目前有三种查看会话的方式，都不方便回看历史：
 12-11 用户恢复 `suga-lrqy` 并定了方向：
 
 - 会话浏览器加输入框；
-- 前端用 Vue 3 + Vite + TypeScript；
+- 前端用 React 19 + TypeScript + Vite + Tailwind v4 + shadcn/ui（Base UI 底座），与 xhen 网页同栈（D2）；
 - 新增 `suga web` 子命令，`inspect trace --web` 的页面并进来。
 
 12-12 用户改为不分期：网页对话一期就做；并要求 trace 分析把工具、模型调用的错误重点标注或单列。
@@ -103,7 +104,7 @@ suga 目前有三种查看会话的方式，都不方便回看历史：
 - 新子命令 `suga web`；
 - 新包 `internal/web`：HTTP 服务、只读 API、投递 API、token 校验，以及 web 前端（实现 `host.Frontend`，管理本进程的网页会话）；
 - 新包 `internal/webui`：嵌入前端构建产物；
-- 前端工程 `web/`：Vue 3 + Vite + TypeScript；
+- 前端工程 `web/`：React 19 + TypeScript + Vite + Tailwind v4 + shadcn/ui（Base UI 底座）；
 - `suga inspect trace --web` 改为启动同一服务并打开时间线，能力与 `suga web` 完全相同（含网页对话），只是起始页不同；
 - 删除 `internal/personal/traceweb.html` 与它的 node DOM 测试，改为 Go 生成 fixture、vitest 渲染检查（见“测试”）；`traceweb.go` 里的 HTTP 部分（`//go:embed`、`ServeTraceView`、`traceQueryFrom`）一并删除，领域包 `personal` 不再含 HTTP 代码，`BuildTraceView*` 保留；
 - store 加两个只读查询：`EntriesPage`（按回合定边界的分页）与存根正文长度访问器；
@@ -194,7 +195,8 @@ suga 目前有三种查看会话的方式，都不方便回看历史：
 
 - 命令注册：`internal/cli/root.go:64-80`。`internal/wiring` 负责组装。
 - 现有分层守卫：`internal/decide`、`pkg/agentcore`、`pkg/chatui`、`codeintel`、`internal/host`、`internal/wiring` 的 `layering_test.go`。
-- 参照项目 gofer：前端源码在 `web/`（Vue 3 + Vite + TS + vue-router + marked + dompurify + lucide + @fontsource），构建到 `internal/webui/dist`，由 `internal/webui/embed.go` 的 `//go:embed all:dist` 嵌入。gofer 的 dist 被 git 忽略，仓库里只放 `placeholder.html`；`go install` 装出的 gofer 只有占位页（`gofer/README.md:86-89`）。
+- 参照项目 xhen（前端栈）：xhen 仓库的网页一期设计（2026-12-14） 的 W1 选 React 19 + TS + Vite + Tailwind v4 + shadcn/ui（Base UI）+ TanStack Router/Query + Streamdown + Lucide，原型（xhen 提交 e1abbf6、3d557e0）验证了三主题界面、流式 markdown 与对话卡片可行。suga 网页与 xhen 网页渲染的是同一种 suga 会话（工具调用、审批、逐字回复）。
+- 参照项目 gofer（构建与嵌入方式）：前端源码在 `web/`（Vue 3 + Vite + TS + vue-router + marked + dompurify + lucide + @fontsource），构建到 `internal/webui/dist`，由 `internal/webui/embed.go` 的 `//go:embed all:dist` 嵌入。gofer 的 dist 被 git 忽略，仓库里只放 `placeholder.html`；`go install` 装出的 gofer 只有占位页（`gofer/README.md:86-89`）。
 - suga 根 `.gitignore` 第 9 行是 `dist/`，已经会忽略 `internal/webui/dist`，与 gofer 做法一致。
 - 适用规范：
   - SR1403、SR1405 / SR1405.1、SR1410（最小充分；不建跨进程事件总线）；
@@ -228,7 +230,7 @@ suga 目前有三种查看会话的方式，都不方便回看历史：
 ## 架构
 
 ```text
-浏览器（Vue SPA，hash 路由）
+浏览器（React SPA，hash 路由）
    │  GET /assets/*（无需 token）
    │  /api/*（Authorization: Bearer <token>）
    ▼
@@ -270,7 +272,7 @@ suga web 进程
 | `internal/personal/` | 新增 `trace_timeline.go`（事件归类与时间线摘要，函数前缀 `TraceTimeline`，与现有 `BuildTimeline` 区分）、`issues.go`（问题列表），与 `AnalyzeTrace` 同处，`inspect trace` 文本输出也复用问题列表 |
 | `internal/personal/store/` | 新增只读查询 `EntriesPage`、存根正文长度访问器、按会话的错误计数，不改表结构；`session_origin.go` 加 `web` |
 | `internal/webui/` | `embed.go`（`//go:embed all:dist`）；`dist/` 被 git 忽略，仓库里只有 `dist/placeholder.html` |
-| `web/` | Vue 工程：`src/views`、`src/components`、`src/api`、`src/styles/tokens.css`、`src/i18n`，vitest 测试 |
+| `web/` | React 工程（pnpm）：`src/routes`（TanStack Router，hash 路由）、`src/components`（`ui/` 下为 shadcn 生成的组件，代码进仓库）、`src/api`（fetch 封装、TanStack Query、流读取）、`src/styles/tokens.css`（Tailwind v4 `@theme` 语义变量）、`src/i18n`；vitest + Testing Library 测试 |
 
 依赖方向：`cli → wiring`、`cli → web`；`web → host、personal、personal/store、personal/process、pkg/agentcore/tools、pkg/agentcore/tasks、internal/diffview、internal/webui`；`host → personal、personal/store、personal/process、internal/hooks、internal/i18n`。
 
@@ -633,7 +635,7 @@ Notice 处理（R7G-3）：
 
 时间线视图就是这条脊线的展开版。其余部分保持安静、克制。
 
-色彩：深色为默认，浅色在 `[data-theme="light"]` 覆盖同名变量，做法与 gofer 一致。
+色彩：深色为默认，浅色在 `[data-theme="light"]` 覆盖同名变量（与 gofer 同一做法）；变量写在 Tailwind v4 的 `@theme` 里，shadcn 的组件变量全部映射到下表的语义变量，组件不写死颜色。视觉方向是 suga 自己的，不沿用 xhen 的三套主题。
 
 - 状态色语义与 gofer 一致，在两个工具之间切换时颜色含义不变：运行=蓝，等人=琥珀，完成=绿，失败=红。
 - 底色和强调色与 gofer 区分：gofer 是青绿石板色；suga 用蓝灰墨色，强调色是长春花蓝。
@@ -741,7 +743,7 @@ Notice 处理（R7G-3）：
    - 工具行一行显示：图标、名称、参数摘要（Mono 字体，截断）、状态、耗时。点击在检查器里打开；行内可展开前 4KB；失败的工具行红色左边线，行内显示错误首行；
    - 回合内有模型调用失败或重试时，脊线节点旁出现红色或琥珀色小标，悬停显示“模型调用失败 1 次，重试 2 次，等待 8.4s”；
    - `agent` 工具行显示子会话标题与结论摘要，带“打开子会话”；
-   - 回复用 markdown 渲染（marked 加 DOMPurify），代码块有复制按钮；
+   - 回复用 Streamdown 渲染：逐字输出时未闭合的代码块、列表、表格按未完成状态显示，不整段重解析、不闪；代码高亮用 Shiki 按需加载语言、JavaScript 正则引擎（不用 WASM，满足 CSP）；代码块有复制按钮；
    - 压缩、分段交接、计划、rewind 显示为横贯的分隔标记，可展开看摘要；
    - 长内容：超过 4KB 或存根的条目显示截断标记与“展开全文（共 N KB）”。全文超过 200KB 时在检查器里按 64KB 分块追加显示（虚拟滚动后置）。
 
@@ -829,7 +831,7 @@ Notice 处理（R7G-3）：
 - 每次启动生成随机 token，所有 API 都要；Host 校验防 DNS 重绑定；POST 校验 Origin；CSP 禁止外部脚本与外部连接。
 - token 不写进 suga 的任何文件，不进日志；打印的地址里带 token 是为了打开页面，与 Jupyter 的做法相同。
 - 浏览器把 token 存在该 origin 的 localStorage 里，会留在浏览器配置目录。残余风险：同一端口上之后起的其他本机服务能读到旧 token，但它已随 suga web 进程退出失效；本机其他用户读不到当前用户的浏览器配置。可以接受。
-- 渲染：模型输出与工具结果经 DOMPurify，markdown 不允许原始 HTML 里的脚本、事件属性与外部图片。工具输出按纯文本显示。
+- 渲染：模型输出经 Streamdown 渲染，关闭原始 HTML（不渲染 markdown 里的 HTML 标签，脚本、事件属性因此不会出现），图片与链接只放行同源与 `http`/`https` 链接、外部图片不加载（Streamdown 的 harden 选项）；不使用 `dangerouslySetInnerHTML`。工具输出按纯文本显示。
 - 写路径有四条：投递、网页对话（新建、续接、插话、停止）、回答待答项、接到网页；另有服务端自己的写入：空闲释放与退出时的 `Session.Close`（释放登记与锁、结算排队投递）。
   - 能力上限与本机终端相同：拿到 token 的人等价于能在本机终端运行 `suga chat`、`suga send`。token 只在打印的地址里出现，只绑回环，防线是 token、Host、Origin 三项，与 0.5 相同。
   - 网页对话的工具审批与 chat 同一套策略（`wiring.OpenSession` 组装的 `chatApprover`，规则按会话 cwd），审批档位只能取 chat 已有的值，网页不新增放宽审批的开关；“总是允许”写入的规则文件与终端相同。
@@ -892,12 +894,18 @@ Notice 处理（R7G-3）：
   - 唯一性：网页会话开着时 `suga chat --resume` 被拒绝；`suga run` 回合中网页续接返回 `session_busy`；
   - 问题：假模型返回一次 5xx 后成功、一个工具失败，问题接口列出两条且类别正确。
 - 反向验证：去掉 token 校验、Host 校验、Origin 校验、待答项的 Options 校验（安全）；去掉 `Claim`（唯一性：网页会话开着时 chat 续开不再被拒）；去掉 `EntriesPage` 的下界计算、流的游标续传、待答项的先到先得、空闲释放的后台任务判断；工厂不传 `Dir`（两目录会话的审批规则串到一起）；`CanAsk` 改为“有页面在看才可问”（无页面时待答项不再等待）；`TakeFollowUp` 恒返回空（回合中排队的 follow_up 不再执行）；`TurnStarted` 不调 `SetSteerable`（回合中 `send --steer` 不再插入）；`returned` 改回回填输入框（重复执行用例失败）；去掉输入独占锁（收尾窗口插话丢失、follow_up 卡住的用例失败）；`host.Open` 不传 `SetCallRewriter`（网页会话 PreToolUse 拦截用例失败）；续接不调 `applyAgent`（只读 agent 会话的工具集用例失败）；对应测试必须失败。
-- 前端：vitest 覆盖输入框按 `host` 切换（含 acp）、待答项卡片按 Options 渲染按钮与两步问答、逐字区按 message_id 归并并被落库条目替换、问题视图的分组与跳转。
+- 前端：vitest + Testing Library 覆盖输入框按 `host` 切换（含 acp）、待答项卡片按 Options 渲染按钮与两步问答、逐字区按 message_id 归并并被落库条目替换、问题视图的分组与跳转。
 
 ## 决策
 
 - D1 入口：新子命令 `suga web`，`inspect trace --web` 改为复用它（用户 12-11）。
-- D2 前端栈：Vue 3 + Vite + TS，与 gofer 同栈；构建产物不进 git，与 gofer 相同（用户 12-11）。
+- D2 前端栈（1.1 改写；用户 12-14“suga 也可以调整下不一定要使用 gofer 一样的，选最优最合适的”）：React 19 + TypeScript + Vite + Tailwind v4 + shadcn/ui（Base UI 底座）+ TanStack Router（hash 路由）/ Query / Virtual + Streamdown（Shiki 按需、JS 正则引擎）+ Lucide + `@fontsource`（IBM Plex）；pnpm，vitest + Testing Library。与 xhen 网页同栈（xhen 设计 W1，原型已验证）。理由：
+  - 网页对话的核心是逐字输出 markdown，Streamdown 为流式场景处理未闭合的 markdown，marked 方案每个增量整段重解析；
+  - 待答项卡片、对话框、检查器抽屉、键盘焦点用 shadcn（Base UI）的可访问组件，代码复制进仓库，不绑运行库；
+  - xhen 与 suga 网页都渲染 suga 会话，同栈让写法、经验与日后可能的共用组件互通；
+  - 体积：React 比 Vue/Svelte 大，但前端嵌在本机二进制里、只走回环，不是约束。
+
+  不取 xhen 的：connect-es/connect-query（suga 是 JSON 加 SSE 文本流）、PWA、mygo 桌面壳、三套主题与 Motion（suga 只有一处主动动效，CSS 过渡即可）。备选：沿用 Vue（与 gofer 一致，但流式 markdown 与组件生态弱于 React）、Svelte 5（体积小，chat/流式生态弱，homepagex 在用）、Solid（生态小），不选。构建产物不进 git、嵌入方式与 gofer 相同（用户 12-11）。
 - D3 范围：不分期，一期交付浏览、详情、时间线、问题、上下文、分析、环境、网页对话、投递与接管（用户 12-12“不分 2 期了，第一期就把 chat 加上”）；其余按“落地与后置”。
 - D4 界面：本文一次定稿全部屏幕（用户 12-11“UI 设计按最全的来”）。
 - D5 鉴权：回环、每次启动的随机 token、Host 校验、Origin 校验（沿用 10-14 调研结论）。
@@ -932,5 +940,6 @@ Notice 处理（R7G-3）：
 - 用户 2026-12-14 选择接受 R9S-1 的风险（“1”），ledger 状态 `RISK_ACCEPTED`。1.0 按 R9S-1 及第 3 轮其余更正项修订，属未复核修订（摘要见修订记录 1.0 行）。
 - 实施计划须在“风险”一节逐项引用 R9S-1，转为任务：输入锁按 1.0 写法实现，三条卡死路径的超时用例与反向验证。
 - 仪式成本：3 轮，评审报告 1312 行，被评文档约 930 行。
+- 1.1 按用户意见把前端栈改为 React（D2），属用户指示的未复核修订，只涉及前端工程与渲染安全一节，后端与界面不变。
 
 请求：批准设计 1.0。批准只授权编写实施计划，不授权实施。
