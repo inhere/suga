@@ -317,6 +317,12 @@ func (t *hostTable) openInto(h *webHost, req OpenRequest, takeover bool) error {
 	} else {
 		o.Mode, o.SessionID, o.Origin = host.OpenResume, req.ResumeID, ""
 	}
+	if req.ResumeID != "" {
+		// Notices raised while the session opens (register_failed, took_over) are
+		// published under the id the page already watches; a new session has no id
+		// until Open returns.
+		fe.bind(req.ResumeID)
+	}
 	sess, err := host.Open(ctx, o)
 	if err != nil {
 		t.closeRuntime(rt)
