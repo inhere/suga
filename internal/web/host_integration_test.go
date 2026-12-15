@@ -70,7 +70,7 @@ func TestHostIntegrationFollowUpWithStopHook(t *testing.T) {
 	c.script(held(entered, release, say("r1")), say("r2"))
 	id := c.create("first")
 	events := collectEvents(c.hostsRig, id)
-	<-entered
+	c.await(entered)
 	c.stops(0, c.openWait("late stop reply"))
 	resp := c.message(id, "queued text", host.ModeFollowUp)
 	assert.Eq(t, 200, resp.status, string(resp.body))
@@ -91,7 +91,7 @@ func TestHostIntegrationWrapWindow(t *testing.T) {
 	c.script(held(entered, release, say("r1")), say("r2"), say("r3"))
 	id := c.create("first")
 	events := collectEvents(c.hostsRig, id)
-	<-entered
+	c.await(entered)
 	hooks := c.hooksOf(0)
 	// Turn one's UserPromptSubmit has passed: the next one blocks.
 	unblock := hooks.blockNext("UserPromptSubmit")
@@ -123,7 +123,7 @@ func TestHostIntegrationStopWait(t *testing.T) {
 	c.script(held(entered, release, say("r1")), say("r2"))
 	id := c.create("first")
 	events := collectEvents(c.hostsRig, id)
-	<-entered
+	c.await(entered)
 	c.stops(0, c.openWait("late hook reply"))
 	close(release)
 	c.waitFor("the Stop wait", func() bool {
@@ -151,7 +151,7 @@ func TestHostIntegrationStopBackground(t *testing.T) {
 		c.script(held(entered, release, say("r1")), say("r2"))
 		id := c.create("first")
 		events := collectEvents(c.hostsRig, id)
-		<-entered
+		c.await(entered)
 		wait := c.openWait("")
 		c.stops(0, wait)
 		close(release)

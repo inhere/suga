@@ -457,3 +457,14 @@ func (c *chatRig) openChat(id string, takeover bool) (*chatHost, error) {
 
 // writeFile makes an empty file at path.
 func writeFile(path string) error { return os.WriteFile(path, nil, 0o600) }
+
+// await waits for a model step to report, failing after hangLimit instead of
+// hanging the test run.
+func (c *chatRig) await(ch <-chan struct{}) {
+	c.t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(hangLimit):
+		c.t.Fatalf("the turn did not reach the step within %v", hangLimit)
+	}
+}

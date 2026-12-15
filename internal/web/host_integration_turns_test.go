@@ -20,7 +20,7 @@ func TestHostIntegrationSteerReturned(t *testing.T) {
 	c.script(held(entered, release, say("r1")), say("r2"))
 	id := c.create("first")
 	events := collectEvents(c.hostsRig, id)
-	<-entered
+	c.await(entered)
 	for i := 0; i < 8; i++ {
 		got := decodeJSON[sendResponse](t, c.message(id, "s", host.ModeSteer).body)
 		assert.Eq(t, "steered", got.Disposition)
@@ -49,7 +49,7 @@ func TestHostIntegrationStop(t *testing.T) {
 	c.script(held(entered, nil, say("never")))
 	id := c.create("go")
 	events := collectEvents(c.hostsRig, id)
-	<-entered
+	c.await(entered)
 	got := decodeJSON[sendResponse](t, c.message(id, "not taken steer", host.ModeSteer).body)
 	assert.Eq(t, "steered", got.Disposition)
 	resp := c.post("/api/sessions/"+id+"/stop", nil)
@@ -77,7 +77,7 @@ func TestHostIntegrationOneTurnEnd(t *testing.T) {
 	c.script(held(entered, release, say("r1")), say("r2"), say("r3"))
 	id := c.create("first")
 	events := collectEvents(c.hostsRig, id)
-	<-entered
+	c.await(entered)
 	close(release)
 	c.waitIdle(id, 1)
 	assert.Eq(t, 200, c.messageWhenOpen(id, "second").status)
@@ -95,7 +95,7 @@ func TestHostIntegrationSendSteer(t *testing.T) {
 	entered, release := make(chan struct{}, 1), make(chan struct{})
 	c.script(held(entered, release, say("r1")), say("r2"))
 	id := c.create("first")
-	<-entered
+	c.await(entered)
 	scan, err := personalprocess.ScanDir(c.root)
 	assert.Require(t, assert.NoErr(t, err))
 	rec, err := personalprocess.ResolveScan(scan, id)

@@ -23,10 +23,10 @@ func TestHostIntegrationNoDeadlockFollowUp(t *testing.T) {
 	c.script(held(e1, r1, say("r1")), held(e2, r2, say("r2")), say("r3"))
 	id := c.create("first")
 	events := collectEvents(c.hostsRig, id)
-	<-e1
+	c.await(e1)
 	assert.Eq(t, "queued", decodeJSON[sendResponse](t, c.message(id, "follow-up", host.ModeFollowUp).body).Disposition)
 	close(r1)
-	<-e2
+	c.await(e2)
 	resp := c.message(id, "typed during turn two", host.ModeSteer)
 	assert.Eq(t, 200, resp.status, string(resp.body))
 	assert.Eq(t, "steered", decodeJSON[sendResponse](t, resp.body).Disposition)
@@ -47,13 +47,13 @@ func TestHostIntegrationNoDeadlockReturnedSteer(t *testing.T) {
 	c.script(held(e1, r1, say("r1")), held(e2, r2, say("r2")), say("r3"), say("r4"))
 	id := c.create("first")
 	events := collectEvents(c.hostsRig, id)
-	<-e1
+	c.await(e1)
 	for i := 0; i < 8; i++ {
 		assert.Eq(t, 200, c.message(id, "s", host.ModeSteer).status)
 	}
 	assert.Eq(t, "returned", decodeJSON[sendResponse](t, c.message(id, "overflow", host.ModeSteer).body).Disposition)
 	close(r1)
-	<-e2 // the returned messages run as turn two
+	c.await(e2)
 	assert.Eq(t, "queued", decodeJSON[sendResponse](t, c.message(id, "typed during the returned turn", host.ModeFollowUp).body).Disposition)
 	close(r2)
 	c.waitEvents(events, "the follow-up to run", func(evs []streamEvent) bool {
@@ -74,7 +74,7 @@ func TestHostIntegrationNoDeadlockExit(t *testing.T) {
 	id := c.create("go")
 	h := c.s.hosts.lookup(id)
 	assert.Require(t, assert.NotNil(t, h))
-	<-entered
+	c.await(entered)
 	ctx, cancel := context.WithTimeout(context.Background(), hangLimit)
 	defer cancel()
 	closed := make(chan struct{})
@@ -107,7 +107,7 @@ func TestHostIntegrationOtherHost(t *testing.T) {
 		entered, release := make(chan struct{}, 1), make(chan struct{})
 		c.script(held(entered, release, say("r1")))
 		id := c.create("go")
-		<-entered
+		c.await(entered)
 		_, err := c.openChat(id, true)
 		assert.Require(t, assert.True(t, errors.As(err, &claim), "got %v", err))
 		assert.Eq(t, host.ClaimBusy, claim.Reason)
@@ -172,7 +172,7 @@ func TestHostIntegrationOtherHost(t *testing.T) {
 		c.script(held(inTurn, finish, say("x")))
 		_, err = chat.lf.Submit("work", host.ModeFollowUp)
 		assert.NoErr(t, err)
-		<-inTurn
+		c.await(inTurn)
 		resp := c.post("/api/sessions/"+id+"/takeover", nil)
 		assert.Eq(t, 409, resp.status, string(resp.body))
 		assert.Eq(t, "takeover_busy", resp.code)
