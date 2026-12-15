@@ -779,7 +779,7 @@ Notice 处理（R7G-3）：
     - 宿主是本页或无宿主：“发送”在网页里跑回合（无宿主时先接过来）；回合进行中，“发送”排队、“插话”进入当前回合，右侧出现“停止”；
     - 宿主是终端 chat 或另一个 suga web：“发送给运行中的会话”，语义同 `suga send`；下方一行提示“审批在那边处理；接到网页可在这里回答”；
     - 宿主是 ACP：“发送给运行中的会话”，提示“消息排到它的下一个 prompt；审批由拉起它的客户端处理”；不显示“接到网页”；
-    - 宿主是 ACP：显示输入框，只能投递（排到它的下一个 prompt），不提供接到网页（与“总体方案”表一致）；会话锁被未登记的进程（`suga run` 回合中）占着：输入框照常显示，发送返回 `session_busy` 并提示“这个会话正被其他进程使用，稍后再试”；
+    - 会话锁被未登记的进程（`suga run` 回合中）占着：输入框照常显示，发送返回 `session_busy` 并提示“这个会话正被其他进程使用，稍后再试”；
     - 回车发送，Shift+回车换行；发送中按钮置灰；失败时消息留在输入框，下方显示错误原因。
 
 11. 逐字回复（宿主是本页时）：
@@ -880,7 +880,7 @@ Notice 处理（R7G-3）：
   - `internal/cli` 的 `web.Deps.OpenSession` 工厂：`Dir` 取会话 cwd、agent 定义按 cwd 加载；
   - 宿主接入（假模型，不经 HTTP）：网页回合中终端 `--takeover` 被拒（`takeover_busy`）；回合中排 follow_up 加同步 Stop hook 时，hook 的 block 回复不丢、只运行一次；SessionStart 与 SessionEnd hook 都执行；回合停在收尾窗口（阻塞的 Stop hook）时插话得到 `input_busy`、文字留在输入框，之后再发只运行一次；回合中插话未被收下得到 `returned`，只运行一次且页面不回填；follow_up 之后紧接下一回合、退回插话成回合、回合中退出这三条路径不卡死（R9S-1，带超时断言）；`Run` 以错误返回后会话锁与登记槽释放；`hooks.stop_background` 打开时网页会话的 Stop hook 在后台；chat 续接沿用会话模型的用例在抽取前后都通过（R9G-2）；rule_persist 选空 `Reply` 默认项被接受；`register_failed` 出现在流与日志里；两个请求同时打开同一会话只打开一次；
   - CLI 至少一个测试经 `newCLI(...).RunWithArgs([]string{"web", "--no-open", ...})` 真实分发（GR110，web 命令阻塞，测试以 ctx 退出），另测 `inspect trace --web` 的分发；
-  - `internal/web/layering_test.go` 守依赖方向（禁止清单见“代码组织”）；`internal/host/layering_test.go` 加 `internal/web`。
+  - `internal/web/layering_test.go` 守依赖方向（禁止清单见“代码组织”）；`internal/host/layering_test.go` 已含 `internal/web`（二期加入）。
 - 契约 fixture：Go 测试用 `BuildTraceView`、各 API handler 生成 JSON fixture 写到 `web/src/__fixtures__/`，并比对仓库里的版本，不一致即失败（`-update` 重写）。vitest 用这些 fixture 渲染各视图。这样“Go 数据 → 页面渲染”的契约检查保留下来。
   - 输入用固定时钟与固定 id 构造的内存 store，不读本机环境；
   - 输出前规范化：时间戳换成固定值、临时路径换成 `<TMP>`、版本换成 `<VERSION>`、map 键排序、路径分隔符统一为 `/`；
