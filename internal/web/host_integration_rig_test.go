@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -50,7 +51,7 @@ type chatRig struct {
 	mu       sync.Mutex
 	allHooks []*fakeHooks
 	reqs     []string // the texts of the scripted model requests, in call order
-	notDir   string
+	badRoot  string
 	waits    []*openWait
 }
 
@@ -64,8 +65,18 @@ func newChatRig(t *testing.T) *chatRig {
 		return filepath.Join(dir, id+".txt"), "out:" + sid + ":" + id, nil
 	}})
 	t.Cleanup(c.taskMgr.Close)
-	c.notDir = filepath.Join(t.TempDir(), "root-is-a-file")
-	assert.Require(t, assert.NoErr(t, os.WriteFile(c.notDir, []byte("x"), 0o600)))
+	// A registry directory where the claim works but writing the process record
+	// fails: the temporary record file of every slot this process could take is
+	// a directory.
+	c.badRoot = filepath.Join(t.TempDir(), "run")
+	assert.Require(t, assert.NoErr(t, os.MkdirAll(c.badRoot, 0o700)))
+	for slot := 0; slot < 16; slot++ {
+		tag := ""
+		if slot > 0 {
+			tag = "." + strconv.Itoa(slot)
+		}
+		assert.Require(t, assert.NoErr(t, os.MkdirAll(filepath.Join(c.badRoot, strconv.Itoa(os.Getpid())+tag+".json.tmp"), 0o700)))
+	}
 
 	s := h.s
 	s.log = slog.New(slog.NewTextHandler(c.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
@@ -123,7 +134,7 @@ func (c *chatRig) factory(_ context.Context, req OpenRequest) (*Runtime, error) 
 	c.calls.Add(1)
 	root := c.root
 	if c.badRegistry.Load() {
-		root = c.notDir
+		root = c.badRoot
 	}
 	cfg := personal.Config{Repository: c.repo, Provider: c.model, ProcessRoot: root, LockRoot: c.root}
 	var approval *tools.Approval
