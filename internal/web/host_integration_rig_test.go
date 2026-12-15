@@ -78,6 +78,13 @@ func newChatRig(t *testing.T) *chatRig {
 		assert.Require(t, assert.NoErr(t, os.MkdirAll(filepath.Join(c.badRoot, strconv.Itoa(os.Getpid())+tag+".json.tmp"), 0o700)))
 	}
 
+	// A terminal chat registers at slot 0 and a web session takes the next free
+	// slot; in one test process both would meet at slot 0 and read as "self". Hold
+	// slot 0 so the web sessions are at slot 1 and above, as they are in a real
+	// web process next to another process's chat.
+	slot0 := personalprocess.AllocSlot()
+	t.Cleanup(func() { personalprocess.ReleaseSlot(slot0) })
+
 	s := h.s
 	s.log = slog.New(slog.NewTextHandler(c.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	s.deps.OpenStore = func() (*store.Store, error) { return store.OpenReadOnly(h.repo.Path()) }
