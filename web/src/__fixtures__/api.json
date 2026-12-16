@@ -1,0 +1,1709 @@
+{
+  "empty_entries": {
+    "entries": []
+  },
+  "empty_events": {
+    "events": []
+  },
+  "empty_issues": {
+    "counts": {},
+    "issues": [],
+    "total": 0
+  },
+  "empty_session": {
+    "created_at": "2026-12-14T10:00:00.123456789Z",
+    "cwd": "<TMP>/empty",
+    "host": {
+      "deliverable": false,
+      "kind": "none",
+      "takeoverable": false
+    },
+    "id": "s-empty-0001",
+    "issue_count": 0,
+    "origin": "chat",
+    "status": "open",
+    "title": "Empty session",
+    "turns": 0,
+    "updated_at": "2026-12-14T10:00:00.123456789Z",
+    "usage": {
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "calls": 0,
+      "cost_usd": 0,
+      "input_tokens": 0,
+      "output_tokens": 0
+    }
+  },
+  "empty_timeline": {
+    "rows": [],
+    "summary": {
+      "approval_wait_ms": 0,
+      "cost_usd": 0,
+      "model_calls": 0,
+      "model_errors": 0,
+      "retries": 0,
+      "slowest_tool_ms": 0,
+      "tool_calls": 0,
+      "tool_errors": 0,
+      "turns": 0
+    }
+  },
+  "empty_trace": {
+    "analysis": {
+      "after_green_steps": -1,
+      "agent_cache_read_tokens": 0,
+      "agent_calls": 0,
+      "agent_cost_usd": 0,
+      "agent_input_tokens": 0,
+      "agent_ms": 0,
+      "agent_output_tokens": 0,
+      "agent_steps": 0,
+      "agent_tool_calls": 0,
+      "background_ms": 0,
+      "background_overlap_ms": 0,
+      "background_tasks": 0,
+      "cache_read_tokens": 0,
+      "compactions": 0,
+      "edit_steps": 0,
+      "explore_steps": 0,
+      "folds": 0,
+      "immediate_waits": 0,
+      "input_tokens": 0,
+      "max_calls_per_step": 0,
+      "minimized": 0,
+      "model_calls": 0,
+      "model_ms": 0,
+      "output_tokens": 0,
+      "parallel_steps": 0,
+      "prefix_reuse_rate": 0,
+      "prefix_reuse_read_tokens": 0,
+      "prefix_reused_tokens": 0,
+      "reads_after_write": 0,
+      "reasoning_chars": 0,
+      "retries": 0,
+      "retry_wait_ms": 0,
+      "shell_failures": 0,
+      "shell_runs": 0,
+      "shell_stderr_exit0": 0,
+      "single_edit_steps": 0,
+      "spills": 0,
+      "stop_hooks": 0,
+      "task_wait_ms": 0,
+      "task_waits": 0,
+      "test_runs": 0,
+      "test_runs_after_pass": 0,
+      "text_chars": 0,
+      "tool_calls": 0,
+      "tool_ms": 0,
+      "tools": {},
+      "uncached_fresh": 0,
+      "uncached_input_tokens": 0,
+      "uncached_provider": 0,
+      "watch_changes": 0,
+      "watch_runs": 0,
+      "watch_tasks": 0,
+      "write_to_green_steps": -1
+    },
+    "entries": null,
+    "events": null,
+    "session": {
+      "created_at": "2026-12-14T10:00:00.123456789Z",
+      "cwd": "<TMP>/empty",
+      "id": "s-empty-0001",
+      "meta": {
+        "origin": "chat"
+      },
+      "status": "open",
+      "title": "Empty session",
+      "updated_at": "2026-12-14T10:00:00.123456789Z"
+    }
+  },
+  "entries": {
+    "entries": [
+      {
+        "content": "hello",
+        "created_at": "2026-12-14T10:00:30Z",
+        "role": "user",
+        "seq": 2,
+        "turn_id": "turn-1",
+        "type": "user"
+      },
+      {
+        "content": "reply one",
+        "created_at": "2026-12-14T10:00:30Z",
+        "reasoning": "先看代码",
+        "role": "assistant",
+        "seq": 3,
+        "turn_id": "turn-1",
+        "type": "assistant"
+      },
+      {
+        "call_id": "call-1",
+        "content": "ok",
+        "created_at": "2026-12-14T10:00:30Z",
+        "role": "tool",
+        "seq": 4,
+        "tool": "shell_exec",
+        "turn_id": "turn-1",
+        "type": "tool"
+      },
+      {
+        "call_id": "call-agent",
+        "content": "sub result",
+        "created_at": "2026-12-14T10:00:30Z",
+        "role": "tool",
+        "seq": 5,
+        "tool": "agent",
+        "turn_id": "turn-1",
+        "type": "tool"
+      },
+      {
+        "content": "[background task notice] t1 ended",
+        "created_at": "2026-12-14T10:00:30Z",
+        "notice": true,
+        "role": "user",
+        "seq": 6,
+        "turn_id": "turn-1",
+        "type": "user"
+      },
+      {
+        "content": "only change the README",
+        "created_at": "2026-12-14T10:00:30Z",
+        "role": "user",
+        "seq": 7,
+        "steer": true,
+        "turn_id": "turn-1",
+        "type": "user"
+      },
+      {
+        "content": "[background task notice] Background task updates: - t2 (watch) reports: run 5",
+        "created_at": "2026-12-14T10:00:30Z",
+        "notice": true,
+        "role": "user",
+        "seq": 8,
+        "turn_id": "turn-1",
+        "type": "user"
+      },
+      {
+        "content": "second",
+        "created_at": "2026-12-14T10:00:30Z",
+        "role": "user",
+        "seq": 9,
+        "turn_id": "turn-2",
+        "type": "user"
+      },
+      {
+        "call_id": "call-3",
+        "created_at": "2026-12-14T10:00:30Z",
+        "full_len": 4208,
+        "is_error": true,
+        "role": "tool",
+        "seq": 10,
+        "tool": "shell_exec",
+        "truncated": true,
+        "turn_id": "turn-2",
+        "type": "tool"
+      },
+      {
+        "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": "2026-12-14T10:00:30Z",
+        "role": "assistant",
+        "seq": 11,
+        "truncated": true,
+        "turn_id": "turn-2",
+        "type": "assistant"
+      },
+      {
+        "created_at": "2026-12-14T10:00:30Z",
+        "raw": {
+          "context": {
+            "system": "系统提示原文",
+            "tools": "工具定义原文"
+          },
+          "reason": "budget",
+          "summary": "保留摘要"
+        },
+        "seq": 12,
+        "turn_id": "turn-2",
+        "type": "compaction"
+      }
+    ],
+    "next_before_seq": 2
+  },
+  "entry_body": {
+    "call_id": "call-3",
+    "content": "boom line\nmore\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "created_at": "2026-12-14T10:00:30Z",
+    "is_error": true,
+    "role": "tool",
+    "seq": 10,
+    "tool": "shell_exec",
+    "turn_id": "turn-2",
+    "type": "tool"
+  },
+  "events": {
+    "events": [
+      {
+        "attrs": {
+          "source": "keyboard"
+        },
+        "duration_ms": 1000,
+        "id": 1,
+        "kind": "turn",
+        "name": "turn",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:00.123456789Z",
+        "status": "completed",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "mode": "allow_write",
+          "model": "gpt-5",
+          "provider": "openai",
+          "rules_hash": "abc1234567899999",
+          "version": "<VERSION>"
+        },
+        "duration_ms": 0,
+        "id": 2,
+        "kind": "turn_context",
+        "name": "turn_context",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:00.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "environment": 300,
+          "est_tokens": 4000,
+          "input": 50,
+          "memory_index": 100,
+          "rules": 400,
+          "skills": 200,
+          "skills_listed": 1,
+          "skills_named": 0,
+          "skills_preloaded": 0,
+          "skills_total": 1,
+          "system": 1000,
+          "tool_names": [
+            "shell_exec",
+            "file_read"
+          ],
+          "tools": 2000,
+          "tools_count": 2
+        },
+        "duration_ms": 0,
+        "id": 3,
+        "kind": "context",
+        "name": "context",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:00.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "arg": "go test ./... -count=1",
+          "bytes": 1200,
+          "exit_code": 0,
+          "lines": 30
+        },
+        "duration_ms": 1200,
+        "id": 9,
+        "kind": "task",
+        "name": "t1",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:00.173456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "arg": "go vet ./... (every 30s and on changes of **/*.go)",
+          "bytes": 800,
+          "changes": 2,
+          "exit_code": 1,
+          "kind": "watch",
+          "lines": 12,
+          "progress": "run 5, last exit 1, 2 changes",
+          "runs": 5
+        },
+        "duration_ms": 30000,
+        "id": 10,
+        "kind": "task",
+        "name": "t2",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:00.223456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "arg": "command=go vet ./... every=30 watch_paths=**/*.go",
+          "call_id": "call-watch",
+          "exit_code": 0,
+          "task_id": "t2"
+        },
+        "duration_ms": 15,
+        "id": 17,
+        "kind": "tool",
+        "name": "shell_exec",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:00.223456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "attempt": 1,
+          "cost_usd": 0.5,
+          "model": "gpt-x"
+        },
+        "cache_read_tokens": 10,
+        "cache_write_tokens": 5,
+        "duration_ms": 500,
+        "error": "provider 500\nsecond line",
+        "id": 4,
+        "input_tokens": 100,
+        "kind": "model",
+        "name": "gpt-x",
+        "output_tokens": 20,
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:01.123456789Z",
+        "status": "error",
+        "ttft_ms": 100,
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "cost_usd": 0.25,
+          "model": "gpt-x",
+          "retries": 1,
+          "retry_reason": "overloaded",
+          "retry_wait_ms": 2400
+        },
+        "cache_read_tokens": 150,
+        "duration_ms": 2600,
+        "id": 5,
+        "input_tokens": 200,
+        "kind": "model",
+        "name": "gpt-x",
+        "output_tokens": 30,
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:02.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "arg": "Stop hook",
+          "bytes": 12,
+          "exit_code": 0,
+          "kind": "hook",
+          "lines": 2
+        },
+        "duration_ms": 2100,
+        "id": 11,
+        "kind": "task",
+        "name": "t3",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:02.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "approval": "user",
+          "approval_wait_ms": 4100,
+          "arg": "go test ./...",
+          "call_id": "call-1",
+          "exit_code": 2,
+          "task_id": "t1"
+        },
+        "duration_ms": 3800,
+        "id": 6,
+        "kind": "tool",
+        "name": "shell_exec",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:05.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "call_id": "call-denied"
+        },
+        "duration_ms": 0,
+        "error": "denied by policy",
+        "id": 13,
+        "kind": "denial",
+        "name": "shell_exec",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:06.123456789Z",
+        "status": "error",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "agent_type": "explore",
+          "arg": "background=false description=find the callers prompt=trace who calls run",
+          "cache_read_tokens": 60000,
+          "call_id": "call-agent",
+          "child_session_id": "sess_child1",
+          "cost_usd": 0.0123,
+          "input_tokens": 85000,
+          "output_tokens": 3000,
+          "steps": 12,
+          "stop": "final",
+          "tool_calls": 5
+        },
+        "duration_ms": 41300,
+        "id": 7,
+        "kind": "tool",
+        "name": "agent",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:09.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "agent_type": "research",
+          "arg": "background=true description=survey the deps prompt=survey them",
+          "background": true,
+          "call_id": "call-agent2",
+          "task_id": "t4"
+        },
+        "duration_ms": 6,
+        "id": 8,
+        "kind": "tool",
+        "name": "agent",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:10.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "arg": "agent: survey the deps",
+          "bytes": 900,
+          "exit_code": 0,
+          "kind": "agent",
+          "lines": 20,
+          "steps": 7,
+          "tool_calls": 3
+        },
+        "duration_ms": 20000,
+        "id": 12,
+        "kind": "task",
+        "name": "t4",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:10.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "source": "send"
+        },
+        "duration_ms": 1000,
+        "id": 14,
+        "kind": "turn",
+        "name": "turn",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:02:00Z",
+        "status": "completed",
+        "turn_id": "turn-2"
+      },
+      {
+        "attrs": {
+          "cost_usd": 0.25,
+          "model": "gpt-x"
+        },
+        "duration_ms": 400,
+        "id": 15,
+        "input_tokens": 50,
+        "kind": "model",
+        "name": "gpt-x",
+        "output_tokens": 30,
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:02:00.1Z",
+        "status": "ok",
+        "turn_id": "turn-2"
+      },
+      {
+        "attrs": {
+          "arg": "go test",
+          "call_id": "call-3"
+        },
+        "duration_ms": 200,
+        "error": "tool reported an error result",
+        "id": 16,
+        "kind": "tool",
+        "name": "shell_exec",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:02:01Z",
+        "status": "error",
+        "turn_id": "turn-2"
+      }
+    ]
+  },
+  "info": {
+    "approvals": [
+      "ask",
+      "auto"
+    ],
+    "default_model": "gpt-x",
+    "lang": "zh",
+    "models": [
+      "gpt-x",
+      "gpt-y"
+    ],
+    "start_dir": "<TMP>/proj",
+    "suga_home": "<TMP>/suga-home",
+    "version": "<VERSION>"
+  },
+  "issues": {
+    "counts": {
+      "denial": 1,
+      "model_failed": 1,
+      "model_retry": 1,
+      "shell_exit": 1,
+      "tool_failed": 1
+    },
+    "issues": [
+      {
+        "at": "2026-12-14T10:00:01.123456789Z",
+        "attempt": 1,
+        "category": "model_failed",
+        "count": 1,
+        "event_ids": [
+          4
+        ],
+        "first_line": "provider 500",
+        "object": "gpt-x",
+        "session_id": "s-main-0001",
+        "turn_id": "turn-1"
+      },
+      {
+        "at": "2026-12-14T10:00:02.123456789Z",
+        "category": "model_retry",
+        "count": 1,
+        "event_ids": [
+          5
+        ],
+        "first_line": "retries=1",
+        "object": "gpt-x",
+        "retry_reason": "overloaded",
+        "retry_wait_ms": 2400,
+        "session_id": "s-main-0001",
+        "turn_id": "turn-1"
+      },
+      {
+        "at": "2026-12-14T10:00:05.123456789Z",
+        "category": "shell_exit",
+        "count": 1,
+        "event_ids": [
+          6
+        ],
+        "exit_code": 2,
+        "first_line": "exit code 2",
+        "object": "shell_exec",
+        "session_id": "s-main-0001",
+        "turn_id": "turn-1"
+      },
+      {
+        "at": "2026-12-14T10:00:06.123456789Z",
+        "category": "denial",
+        "count": 1,
+        "event_ids": [
+          13
+        ],
+        "first_line": "denied by policy",
+        "object": "shell_exec",
+        "session_id": "s-main-0001",
+        "turn_id": "turn-1"
+      },
+      {
+        "at": "2026-12-14T10:02:01Z",
+        "category": "tool_failed",
+        "count": 1,
+        "event_ids": [
+          16
+        ],
+        "first_line": "boom line",
+        "object": "shell_exec",
+        "session_id": "s-main-0001",
+        "turn_id": "turn-2"
+      }
+    ],
+    "total": 5
+  },
+  "projects": {
+    "projects": [
+      {
+        "cwd": "<TMP>/proj",
+        "running": false,
+        "session_count": 2,
+        "updated_at": "2026-12-14T10:06:00Z"
+      },
+      {
+        "cwd": "<TMP>/other",
+        "running": false,
+        "session_count": 1,
+        "updated_at": "2026-12-14T10:04:00Z"
+      },
+      {
+        "cwd": "<TMP>/empty",
+        "running": false,
+        "session_count": 1,
+        "updated_at": "2026-12-14T10:00:00.123456789Z"
+      }
+    ]
+  },
+  "session": {
+    "created_at": "2026-12-14T10:00:00.123456789Z",
+    "cwd": "<TMP>/proj",
+    "host": {
+      "deliverable": false,
+      "kind": "none",
+      "takeoverable": false
+    },
+    "id": "s-main-0001",
+    "issue_count": 5,
+    "model": "gpt-x",
+    "origin": "chat",
+    "short_name": "suga-k7",
+    "status": "open",
+    "title": "Fix parser bug",
+    "turns": 2,
+    "updated_at": "2026-12-14T10:05:00Z",
+    "usage": {
+      "cache_read_tokens": 160,
+      "cache_write_tokens": 5,
+      "calls": 3,
+      "cost_usd": 1,
+      "input_tokens": 350,
+      "output_tokens": 80
+    }
+  },
+  "sessions": {
+    "sessions": [
+      {
+        "children": 0,
+        "created_at": "2026-12-14T10:01:00Z",
+        "cwd": "<TMP>/proj",
+        "error_count": 0,
+        "host": {
+          "deliverable": false,
+          "kind": "none",
+          "takeoverable": false
+        },
+        "id": "s-web-0002",
+        "origin": "web",
+        "short_name": "suga-web",
+        "status": "open",
+        "title": "Web chat fixture",
+        "updated_at": "2026-12-14T10:06:00Z"
+      },
+      {
+        "children": 0,
+        "created_at": "2026-12-14T10:00:00.123456789Z",
+        "cwd": "<TMP>/proj",
+        "error_count": 3,
+        "host": {
+          "deliverable": false,
+          "kind": "none",
+          "takeoverable": false
+        },
+        "id": "s-main-0001",
+        "origin": "chat",
+        "short_name": "suga-k7",
+        "status": "open",
+        "title": "Fix parser bug",
+        "updated_at": "2026-12-14T10:05:00Z"
+      },
+      {
+        "children": 0,
+        "created_at": "2026-12-14T10:00:00.123456789Z",
+        "cwd": "<TMP>/other",
+        "error_count": 0,
+        "host": {
+          "deliverable": false,
+          "kind": "none",
+          "takeoverable": false
+        },
+        "id": "s-run-0002",
+        "origin": "run",
+        "status": "archived",
+        "title": "Batch run",
+        "updated_at": "2026-12-14T10:04:00Z"
+      },
+      {
+        "children": 0,
+        "created_at": "2026-12-14T10:00:00.123456789Z",
+        "cwd": "<TMP>/empty",
+        "error_count": 0,
+        "host": {
+          "deliverable": false,
+          "kind": "none",
+          "takeoverable": false
+        },
+        "id": "s-empty-0001",
+        "origin": "chat",
+        "status": "open",
+        "title": "Empty session",
+        "updated_at": "2026-12-14T10:00:00.123456789Z"
+      }
+    ]
+  },
+  "timeline": {
+    "rows": [
+      {
+        "attrs": {
+          "source": "keyboard"
+        },
+        "duration_ms": 1000,
+        "event_id": 1,
+        "event_kind": "turn",
+        "kind": "turn",
+        "name": "turn",
+        "session_id": "s-main-0001",
+        "source": "keyboard",
+        "started_at": "2026-12-14T10:00:00.123456789Z",
+        "status": "completed",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "mode": "allow_write",
+          "model": "gpt-5",
+          "provider": "openai",
+          "rules_hash": "abc1234567899999",
+          "version": "<VERSION>"
+        },
+        "duration_ms": 0,
+        "event_id": 2,
+        "event_kind": "turn_context",
+        "kind": "context",
+        "name": "turn_context",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:00.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "environment": 300,
+          "est_tokens": 4000,
+          "input": 50,
+          "memory_index": 100,
+          "rules": 400,
+          "skills": 200,
+          "skills_listed": 1,
+          "skills_named": 0,
+          "skills_preloaded": 0,
+          "skills_total": 1,
+          "system": 1000,
+          "tool_names": [
+            "shell_exec",
+            "file_read"
+          ],
+          "tools": 2000,
+          "tools_count": 2
+        },
+        "duration_ms": 0,
+        "event_id": 3,
+        "event_kind": "context",
+        "kind": "context",
+        "name": "context",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:00.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "arg": "go test ./... -count=1",
+          "bytes": 1200,
+          "exit_code": 0,
+          "lines": 30
+        },
+        "duration_ms": 1200,
+        "event_id": 9,
+        "event_kind": "task",
+        "kind": "task",
+        "name": "t1",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:00.173456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "arg": "go vet ./... (every 30s and on changes of **/*.go)",
+          "bytes": 800,
+          "changes": 2,
+          "exit_code": 1,
+          "kind": "watch",
+          "lines": 12,
+          "progress": "run 5, last exit 1, 2 changes",
+          "runs": 5
+        },
+        "duration_ms": 30000,
+        "event_id": 10,
+        "event_kind": "task",
+        "kind": "task",
+        "name": "t2",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:00.223456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "arg": "command=go vet ./... every=30 watch_paths=**/*.go",
+          "call_id": "call-watch",
+          "exit_code": 0,
+          "task_id": "t2"
+        },
+        "duration_ms": 15,
+        "event_id": 17,
+        "event_kind": "tool",
+        "kind": "tool",
+        "name": "shell_exec",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:00.223456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "attempt": 1,
+          "cost_usd": 0.5,
+          "model": "gpt-x"
+        },
+        "duration_ms": 500,
+        "error": "provider 500",
+        "event_id": 4,
+        "event_kind": "model",
+        "issue": true,
+        "kind": "model",
+        "name": "gpt-x",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:01.123456789Z",
+        "status": "error",
+        "ttft_ms": 100,
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "cost_usd": 0.25,
+          "model": "gpt-x",
+          "retries": 1,
+          "retry_reason": "overloaded",
+          "retry_wait_ms": 2400
+        },
+        "duration_ms": 2600,
+        "entry_seqs": [
+          3
+        ],
+        "event_id": 5,
+        "event_kind": "model",
+        "kind": "model",
+        "name": "gpt-x",
+        "retry": true,
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:02.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "arg": "Stop hook",
+          "bytes": 12,
+          "exit_code": 0,
+          "kind": "hook",
+          "lines": 2
+        },
+        "duration_ms": 2100,
+        "event_id": 11,
+        "event_kind": "task",
+        "kind": "task",
+        "name": "t3",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:02.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "approval": "user",
+          "approval_wait_ms": 4100,
+          "arg": "go test ./...",
+          "call_id": "call-1",
+          "exit_code": 2,
+          "task_id": "t1"
+        },
+        "duration_ms": 3800,
+        "entry_seqs": [
+          4
+        ],
+        "event_id": 6,
+        "event_kind": "tool",
+        "kind": "tool",
+        "name": "shell_exec",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:05.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1",
+        "wait_ms": 4100
+      },
+      {
+        "attrs": {
+          "call_id": "call-denied"
+        },
+        "duration_ms": 0,
+        "error": "denied by policy",
+        "event_id": 13,
+        "event_kind": "denial",
+        "issue": true,
+        "kind": "denial",
+        "name": "shell_exec",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:06.123456789Z",
+        "status": "error",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "agent_type": "explore",
+          "arg": "background=false description=find the callers prompt=trace who calls run",
+          "cache_read_tokens": 60000,
+          "call_id": "call-agent",
+          "child_session_id": "sess_child1",
+          "cost_usd": 0.0123,
+          "input_tokens": 85000,
+          "output_tokens": 3000,
+          "steps": 12,
+          "stop": "final",
+          "tool_calls": 5
+        },
+        "duration_ms": 41300,
+        "entry_seqs": [
+          5
+        ],
+        "event_id": 7,
+        "event_kind": "tool",
+        "kind": "agent",
+        "name": "agent",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:09.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "agent_type": "research",
+          "arg": "background=true description=survey the deps prompt=survey them",
+          "background": true,
+          "call_id": "call-agent2",
+          "task_id": "t4"
+        },
+        "duration_ms": 6,
+        "event_id": 8,
+        "event_kind": "tool",
+        "kind": "agent",
+        "name": "agent",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:10.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "arg": "agent: survey the deps",
+          "bytes": 900,
+          "exit_code": 0,
+          "kind": "agent",
+          "lines": 20,
+          "steps": 7,
+          "tool_calls": 3
+        },
+        "duration_ms": 20000,
+        "event_id": 12,
+        "event_kind": "task",
+        "kind": "agent",
+        "name": "t4",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:00:10.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "source": "send"
+        },
+        "duration_ms": 1000,
+        "event_id": 14,
+        "event_kind": "turn",
+        "kind": "turn",
+        "name": "turn",
+        "session_id": "s-main-0001",
+        "source": "send",
+        "started_at": "2026-12-14T10:02:00Z",
+        "status": "completed",
+        "turn_id": "turn-2"
+      },
+      {
+        "attrs": {
+          "cost_usd": 0.25,
+          "model": "gpt-x"
+        },
+        "duration_ms": 400,
+        "entry_seqs": [
+          11
+        ],
+        "event_id": 15,
+        "event_kind": "model",
+        "kind": "model",
+        "name": "gpt-x",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:02:00.1Z",
+        "status": "ok",
+        "turn_id": "turn-2"
+      },
+      {
+        "attrs": {
+          "arg": "go test",
+          "call_id": "call-3"
+        },
+        "duration_ms": 200,
+        "entry_seqs": [
+          10
+        ],
+        "error": "tool reported an error result",
+        "event_id": 16,
+        "event_kind": "tool",
+        "issue": true,
+        "kind": "tool",
+        "name": "shell_exec",
+        "session_id": "s-main-0001",
+        "started_at": "2026-12-14T10:02:01Z",
+        "status": "error",
+        "turn_id": "turn-2"
+      },
+      {
+        "attrs": {
+          "suga.task_notice": true
+        },
+        "duration_ms": 0,
+        "entry_seqs": [
+          6
+        ],
+        "event_id": 0,
+        "event_kind": "user",
+        "kind": "steer",
+        "name": "task_notice",
+        "session_id": "s-main-0001",
+        "source": "[background task notice]",
+        "started_at": "2026-12-14T10:00:30Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "suga.source": "keyboard",
+          "suga.steer": true
+        },
+        "duration_ms": 0,
+        "entry_seqs": [
+          7
+        ],
+        "event_id": 0,
+        "event_kind": "user",
+        "kind": "steer",
+        "name": "steer",
+        "session_id": "s-main-0001",
+        "source": "keyboard",
+        "started_at": "2026-12-14T10:00:30Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "suga.task_notice": true
+        },
+        "duration_ms": 0,
+        "entry_seqs": [
+          8
+        ],
+        "event_id": 0,
+        "event_kind": "user",
+        "kind": "steer",
+        "name": "task_notice",
+        "session_id": "s-main-0001",
+        "source": "[background task notice]",
+        "started_at": "2026-12-14T10:00:30Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      }
+    ],
+    "summary": {
+      "approval_wait_ms": 4100,
+      "cost_usd": 1,
+      "model_calls": 3,
+      "model_errors": 1,
+      "retries": 1,
+      "slowest_tool": "shell_exec",
+      "slowest_tool_ms": 3800,
+      "tool_calls": 6,
+      "tool_errors": 1,
+      "turns": 2
+    }
+  },
+  "trace": {
+    "analysis": {
+      "after_green_steps": -1,
+      "agent_cache_read_tokens": 60000,
+      "agent_calls": 2,
+      "agent_cost_usd": 0.0123,
+      "agent_input_tokens": 85000,
+      "agent_ms": 61306,
+      "agent_output_tokens": 3000,
+      "agent_steps": 19,
+      "agent_stops": {
+        "final": 1
+      },
+      "agent_tool_calls": 8,
+      "background_ms": 21200,
+      "background_overlap_ms": 20265,
+      "background_tasks": 4,
+      "cache_buckets": [
+        {
+          "bucket": "cold",
+          "cache_hit_rate": 0.75,
+          "cache_read_tokens": 150,
+          "cache_reported": true,
+          "cache_write_tokens": 0,
+          "calls": 1,
+          "input_tokens": 50,
+          "prefix_reuse_rate": 0,
+          "prefix_reused_tokens": 0
+        },
+        {
+          "bucket": "steady",
+          "cache_hit_rate": 0,
+          "cache_read_tokens": 0,
+          "cache_reported": false,
+          "cache_write_tokens": 0,
+          "calls": 1,
+          "input_tokens": 50,
+          "prefix_reuse_rate": 0,
+          "prefix_reused_tokens": 0
+        }
+      ],
+      "cache_read_tokens": 160,
+      "compactions": 0,
+      "edit_steps": 0,
+      "explore_steps": 3,
+      "failed_attempts": 1,
+      "folds": 0,
+      "immediate_waits": 0,
+      "input_tokens": 350,
+      "max_calls_per_step": 0,
+      "minimized": 0,
+      "model_calls": 3,
+      "model_ms": 3500,
+      "output_tokens": 80,
+      "parallel_steps": 0,
+      "prefix_reuse_rate": 0,
+      "prefix_reuse_read_tokens": 0,
+      "prefix_reused_tokens": 0,
+      "reads_after_write": 0,
+      "reasoning_chars": 0,
+      "retries": 1,
+      "retry_wait_ms": 2400,
+      "shell_failures": 3,
+      "shell_runs": 4,
+      "shell_stderr_exit0": 0,
+      "single_edit_steps": 0,
+      "slowest": [
+        {
+          "duration_ms": 2600,
+          "output_tokens": 30,
+          "step": 2,
+          "tool_calls": 0
+        },
+        {
+          "duration_ms": 500,
+          "output_tokens": 20,
+          "step": 1,
+          "tool_calls": 0
+        },
+        {
+          "duration_ms": 400,
+          "output_tokens": 30,
+          "step": 3,
+          "tool_calls": 0
+        }
+      ],
+      "spills": 0,
+      "stop_hooks": 1,
+      "task_wait_ms": 0,
+      "task_waits": 0,
+      "test_runs": 2,
+      "test_runs_after_pass": 0,
+      "text_chars": 0,
+      "tool_calls": 6,
+      "tool_errors": {
+        "shell_exec": 2
+      },
+      "tool_ms": 45321,
+      "tools": {
+        "agent": 2,
+        "shell_exec": 4
+      },
+      "uncached_fresh": 0,
+      "uncached_input_tokens": 190,
+      "uncached_provider": 0,
+      "watch_changes": 2,
+      "watch_runs": 5,
+      "watch_tasks": 1,
+      "write_to_green_steps": -1
+    },
+    "entries": [
+      {
+        "raw": {
+          "reason": "start"
+        },
+        "seq": 1,
+        "time": "2026-12-14T10:00:30Z",
+        "type": "handoff"
+      },
+      {
+        "content": "hello",
+        "role": "user",
+        "seq": 2,
+        "time": "2026-12-14T10:00:30Z",
+        "turn_id": "turn-1",
+        "type": "user"
+      },
+      {
+        "content": "reply one",
+        "reasoning": "先看代码",
+        "role": "assistant",
+        "seq": 3,
+        "time": "2026-12-14T10:00:30Z",
+        "turn_id": "turn-1",
+        "type": "assistant"
+      },
+      {
+        "call_id": "call-1",
+        "content": "ok",
+        "role": "tool",
+        "seq": 4,
+        "time": "2026-12-14T10:00:30Z",
+        "tool": "shell_exec",
+        "turn_id": "turn-1",
+        "type": "tool"
+      },
+      {
+        "call_id": "call-agent",
+        "content": "sub result",
+        "role": "tool",
+        "seq": 5,
+        "time": "2026-12-14T10:00:30Z",
+        "tool": "agent",
+        "turn_id": "turn-1",
+        "type": "tool"
+      },
+      {
+        "content": "[background task notice] t1 ended",
+        "notice": true,
+        "role": "user",
+        "seq": 6,
+        "time": "2026-12-14T10:00:30Z",
+        "turn_id": "turn-1",
+        "type": "user"
+      },
+      {
+        "content": "only change the README",
+        "role": "user",
+        "seq": 7,
+        "steer": true,
+        "time": "2026-12-14T10:00:30Z",
+        "turn_id": "turn-1",
+        "type": "user"
+      },
+      {
+        "content": "[background task notice] Background task updates: - t2 (watch) reports: run 5",
+        "notice": true,
+        "role": "user",
+        "seq": 8,
+        "time": "2026-12-14T10:00:30Z",
+        "turn_id": "turn-1",
+        "type": "user"
+      },
+      {
+        "content": "second",
+        "role": "user",
+        "seq": 9,
+        "time": "2026-12-14T10:00:30Z",
+        "turn_id": "turn-2",
+        "type": "user"
+      },
+      {
+        "call_id": "call-3",
+        "content": "boom line\nmore\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "is_error": true,
+        "role": "tool",
+        "seq": 10,
+        "time": "2026-12-14T10:00:30Z",
+        "tool": "shell_exec",
+        "turn_id": "turn-2",
+        "type": "tool"
+      },
+      {
+        "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "role": "assistant",
+        "seq": 11,
+        "time": "2026-12-14T10:00:30Z",
+        "turn_id": "turn-2",
+        "type": "assistant"
+      },
+      {
+        "raw": {
+          "context": {
+            "system": "系统提示原文",
+            "tools": "工具定义原文"
+          },
+          "reason": "budget",
+          "summary": "保留摘要"
+        },
+        "seq": 12,
+        "time": "2026-12-14T10:00:30Z",
+        "turn_id": "turn-2",
+        "type": "compaction"
+      }
+    ],
+    "events": [
+      {
+        "attrs": {
+          "source": "keyboard"
+        },
+        "duration_ms": 1000,
+        "id": 1,
+        "kind": "turn",
+        "name": "turn",
+        "start": "2026-12-14T10:00:00.123456789Z",
+        "status": "completed",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "mode": "allow_write",
+          "model": "gpt-5",
+          "provider": "openai",
+          "rules_hash": "abc1234567899999",
+          "version": "<VERSION>"
+        },
+        "duration_ms": 0,
+        "id": 2,
+        "kind": "turn_context",
+        "name": "turn_context",
+        "start": "2026-12-14T10:00:00.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "environment": 300,
+          "est_tokens": 4000,
+          "input": 50,
+          "memory_index": 100,
+          "rules": 400,
+          "skills": 200,
+          "skills_listed": 1,
+          "skills_named": 0,
+          "skills_preloaded": 0,
+          "skills_total": 1,
+          "system": 1000,
+          "tool_names": [
+            "shell_exec",
+            "file_read"
+          ],
+          "tools": 2000,
+          "tools_count": 2
+        },
+        "duration_ms": 0,
+        "id": 3,
+        "kind": "context",
+        "name": "context",
+        "start": "2026-12-14T10:00:00.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "arg": "go test ./... -count=1",
+          "bytes": 1200,
+          "exit_code": 0,
+          "lines": 30
+        },
+        "duration_ms": 1200,
+        "id": 9,
+        "kind": "task",
+        "name": "t1",
+        "start": "2026-12-14T10:00:00.173456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "arg": "go vet ./... (every 30s and on changes of **/*.go)",
+          "bytes": 800,
+          "changes": 2,
+          "exit_code": 1,
+          "kind": "watch",
+          "lines": 12,
+          "progress": "run 5, last exit 1, 2 changes",
+          "runs": 5
+        },
+        "duration_ms": 30000,
+        "id": 10,
+        "kind": "task",
+        "name": "t2",
+        "start": "2026-12-14T10:00:00.223456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "arg": "command=go vet ./... every=30 watch_paths=**/*.go",
+          "call_id": "call-watch",
+          "exit_code": 0,
+          "task_id": "t2"
+        },
+        "duration_ms": 15,
+        "id": 17,
+        "kind": "tool",
+        "name": "shell_exec",
+        "start": "2026-12-14T10:00:00.223456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "attempt": 1,
+          "cost_usd": 0.5,
+          "model": "gpt-x"
+        },
+        "cache_read_tokens": 10,
+        "cache_write_tokens": 5,
+        "duration_ms": 500,
+        "error": "provider 500\nsecond line",
+        "id": 4,
+        "input_tokens": 100,
+        "kind": "model",
+        "name": "gpt-x",
+        "output_tokens": 20,
+        "start": "2026-12-14T10:00:01.123456789Z",
+        "status": "error",
+        "ttft_ms": 100,
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "cost_usd": 0.25,
+          "model": "gpt-x",
+          "retries": 1,
+          "retry_reason": "overloaded",
+          "retry_wait_ms": 2400
+        },
+        "cache_read_tokens": 150,
+        "duration_ms": 2600,
+        "entries": [
+          3
+        ],
+        "id": 5,
+        "input_tokens": 200,
+        "kind": "model",
+        "name": "gpt-x",
+        "output_tokens": 30,
+        "start": "2026-12-14T10:00:02.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "arg": "Stop hook",
+          "bytes": 12,
+          "exit_code": 0,
+          "kind": "hook",
+          "lines": 2
+        },
+        "duration_ms": 2100,
+        "id": 11,
+        "kind": "task",
+        "name": "t3",
+        "start": "2026-12-14T10:00:02.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "approval": "user",
+          "approval_wait_ms": 4100,
+          "arg": "go test ./...",
+          "call_id": "call-1",
+          "exit_code": 2,
+          "task_id": "t1"
+        },
+        "duration_ms": 3800,
+        "entries": [
+          4
+        ],
+        "id": 6,
+        "kind": "tool",
+        "name": "shell_exec",
+        "start": "2026-12-14T10:00:05.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "call_id": "call-denied"
+        },
+        "duration_ms": 0,
+        "error": "denied by policy",
+        "id": 13,
+        "kind": "denial",
+        "name": "shell_exec",
+        "start": "2026-12-14T10:00:06.123456789Z",
+        "status": "error",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "agent_type": "explore",
+          "arg": "background=false description=find the callers prompt=trace who calls run",
+          "cache_read_tokens": 60000,
+          "call_id": "call-agent",
+          "child_session_id": "sess_child1",
+          "cost_usd": 0.0123,
+          "input_tokens": 85000,
+          "output_tokens": 3000,
+          "steps": 12,
+          "stop": "final",
+          "tool_calls": 5
+        },
+        "duration_ms": 41300,
+        "entries": [
+          5
+        ],
+        "id": 7,
+        "kind": "tool",
+        "name": "agent",
+        "start": "2026-12-14T10:00:09.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "agent_type": "research",
+          "arg": "background=true description=survey the deps prompt=survey them",
+          "background": true,
+          "call_id": "call-agent2",
+          "task_id": "t4"
+        },
+        "duration_ms": 6,
+        "id": 8,
+        "kind": "tool",
+        "name": "agent",
+        "start": "2026-12-14T10:00:10.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "arg": "agent: survey the deps",
+          "bytes": 900,
+          "exit_code": 0,
+          "kind": "agent",
+          "lines": 20,
+          "steps": 7,
+          "tool_calls": 3
+        },
+        "duration_ms": 20000,
+        "id": 12,
+        "kind": "task",
+        "name": "t4",
+        "start": "2026-12-14T10:00:10.123456789Z",
+        "status": "ok",
+        "turn_id": "turn-1"
+      },
+      {
+        "attrs": {
+          "source": "send"
+        },
+        "duration_ms": 1000,
+        "id": 14,
+        "kind": "turn",
+        "name": "turn",
+        "start": "2026-12-14T10:02:00Z",
+        "status": "completed",
+        "turn_id": "turn-2"
+      },
+      {
+        "attrs": {
+          "cost_usd": 0.25,
+          "model": "gpt-x"
+        },
+        "duration_ms": 400,
+        "entries": [
+          11
+        ],
+        "id": 15,
+        "input_tokens": 50,
+        "kind": "model",
+        "name": "gpt-x",
+        "output_tokens": 30,
+        "start": "2026-12-14T10:02:00.1Z",
+        "status": "ok",
+        "turn_id": "turn-2"
+      },
+      {
+        "attrs": {
+          "arg": "go test",
+          "call_id": "call-3"
+        },
+        "duration_ms": 200,
+        "entries": [
+          10
+        ],
+        "error": "tool reported an error result",
+        "id": 16,
+        "kind": "tool",
+        "name": "shell_exec",
+        "start": "2026-12-14T10:02:01Z",
+        "status": "error",
+        "turn_id": "turn-2"
+      }
+    ],
+    "session": {
+      "created_at": "2026-12-14T10:00:00.123456789Z",
+      "cwd": "<TMP>/proj",
+      "id": "s-main-0001",
+      "meta": {
+        "model": "gpt-x",
+        "origin": "chat",
+        "short_name": "suga-k7"
+      },
+      "status": "open",
+      "title": "Fix parser bug",
+      "updated_at": "2026-12-14T10:05:00Z"
+    }
+  }
+}

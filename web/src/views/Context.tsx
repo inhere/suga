@@ -77,6 +77,12 @@ export function ContextView({ sessionId }: { sessionId: string }) {
   const models = useMemo(() => events.filter((e) => e.kind === "model" && !(e.attrs ?? {}).purpose), [events]);
   const users = useMemo(() => entries.filter((e) => e.type === "user"), [entries]);
   const compactions = useMemo(() => entries.filter((e) => e.type === "compaction"), [entries]);
+  // 旧记录没有 tool_names 时，退回列出本会话调用过的工具（旧页面对照）。
+  const usedTools = useMemo(
+    () =>
+      Array.from(new Set(events.filter((e) => (e.kind === "tool" || e.kind === "denial") && e.name).map((e) => e.name))).sort(),
+    [events],
+  );
   const maxTok = useMemo(() => Math.max(...models.map((e) => (e.input_tokens ?? 0) + (e.output_tokens ?? 0)), 1), [models]);
 
   if (traceQ.isLoading) return <p className="p-6 text-sm text-ink-3">{zh.loading}</p>;
@@ -105,6 +111,8 @@ export function ContextView({ sessionId }: { sessionId: string }) {
               .filter(Boolean)
               .join(" · ");
             const names = Array.isArray(a.tool_names) ? (a.tool_names as unknown[]).filter((x): x is string => typeof x === "string") : [];
+            const toolsCount = num(a.tools_count) || names.length;
+            const toolsHead = `工具定义（${toolsCount} 个${num(a.tools_mcp) ? `，MCP ${num(a.tools_mcp)}` : ""}，${fmtTok(num(a.tools))} 字符）`;
             return (
               <li key={e.id} className="rounded-panel border border-border bg-card p-3">
                 <div className="mb-1.5 text-xs text-ink-2">{head}</div>
@@ -117,14 +125,18 @@ export function ContextView({ sessionId }: { sessionId: string }) {
                     </div>
                   ))}
                 </div>
-                {names.length > 0 && (
+                {names.length > 0 ? (
                   <details className="mt-2 text-xs text-ink-2">
-                    <summary className="cursor-pointer">
-                      工具定义（{num(a.tools_count) || names.length} 个{num(a.tools_mcp) ? `，MCP ${num(a.tools_mcp)}` : ""}，{fmtTok(num(a.tools))} 字符）
-                    </summary>
+                    <summary className="cursor-pointer">{toolsHead}</summary>
                     <pre className="mt-1 rounded-ctl border border-border bg-sunken p-2 font-mono whitespace-pre-wrap">{names.join("\n")}</pre>
                   </details>
-                )}
+                ) : toolsCount > 0 ? (
+                  <details className="mt-2 text-xs text-ink-2">
+                    <summary className="cursor-pointer">{toolsHead}</summary>
+                    <p className="mt-1 text-ink-3">没有工具名单（旧记录）；本会话调用过的工具：</p>
+                    <pre className="mt-1 rounded-ctl border border-border bg-sunken p-2 font-mono whitespace-pre-wrap">{usedTools.join("\n") || "（没有调用工具）"}</pre>
+                  </details>
+                ) : null}
               </li>
             );
           })}

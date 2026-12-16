@@ -25,7 +25,7 @@ import { EnvView } from "@/views/Env";
 // 对话视图底部是待答项卡片 + 输入框（T18）；逐字区与投递占位在落库条目/匹配到达后替换。
 
 function noticeLine(n: NoticePayload & { key?: number }): string {
-  if (n.text) return n.text;
+  // Go 的 notice 没有 text，文案按 kind 查 i18n 字典
   return zh.chat.notice[n.kind] ?? n.kind;
 }
 

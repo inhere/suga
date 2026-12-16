@@ -41,6 +41,7 @@ export interface SessionHost {
   state?: string;
   deliverable: boolean;
   takeoverable: boolean;
+  // Go 的 hostDTO 不含 frontend/pending；阶段与待答项由流的 session.state 与 pending 事件带来。
   frontend?: FrontendState;
   pending?: PendingItem[];
 }
@@ -112,8 +113,9 @@ export interface SessionInfo {
 
 export interface FrontendState {
   phase: "idle" | "turn" | "waiting" | "stop_wait";
-  waiting?: { qid?: string; question_id?: string; call_id?: string };
-  queue?: { steer?: number; follow_up?: number; held?: number };
+  // 只带当前等待的问题（qid/call_id）；完整待答项由 pending 事件带来。
+  waiting?: { qid?: string; call_id?: string };
+  queue?: { steer?: number; follow_up?: number; deliveries?: number; held?: number };
   tasks?: { running?: number };
   session_id?: string;
   model?: string;
@@ -140,18 +142,21 @@ export interface QuestionOption {
   default?: boolean;
 }
 
+export type PendingState = "open" | "answered" | "cancelled";
+/** 页面本地状态：other_tab 只由 409 answered 或流里的 answered 结束帧派生，Go 不发送它。 */
+export type PendingViewState = PendingState | "other_tab";
+
 export interface PendingItem {
   qid: string;
   call_id?: string;
   kind: QuestionKind;
   tool?: string;
-  details?: string;
+  details?: string[];
   source?: string;
   prompt: string;
   diff?: string;
-  args?: string | Record<string, unknown>;
   options: QuestionOption[];
-  state?: "open" | "answered" | "other_tab" | "cancelled";
+  state?: PendingViewState;
   answer?: string;
 }
 
@@ -517,6 +522,7 @@ export interface SendMessageResponse {
   disposition?: Disposition;
   message_id?: string;
   queue_full?: boolean;
+  no_refill?: boolean;
   /** 投递接口（chat/web_other/acp 托管）返回的字段；与 disposition 二选一。 */
   queued?: boolean;
   steered?: boolean;
@@ -552,33 +558,40 @@ export interface ToolPayload {
 
 export interface TurnPayload {
   kind: "turn_input" | "turn_end";
-  turn_id?: string;
   source?: string;
+  injected?: boolean;
   merged?: number;
   text?: string;
   status?: string;
   error_kind?: string;
   summary?: string;
-  error?: string;
 }
 
-export interface PendingPayload extends PendingItem {
-  state?: "open" | "answered" | "other_tab" | "cancelled";
+/** 流的 pending 载荷：open 带完整问题字段；结束帧只带 qid/state(?answer)。 */
+export interface PendingPayload extends Partial<Omit<PendingItem, "state">> {
+  qid: string;
+  state?: PendingState;
+  answer?: string;
 }
 
 export interface NoticePayload {
   kind: string;
   params?: Record<string, unknown>;
-  text?: string;
+  failure?: boolean;
 }
 
-// 流 session 事件载荷（streamSessionPayload）：session/host/pending_sessions 在 Go 中
-// 都没有 omitempty；state 是设计约定的 Frontend.State，当前 Go streamSessionPayload 尚未输出。
+// 流 session 事件载荷（streamSessionPayload）：首次与头部变化时带 session/host/pending_sessions
+// 与 state；本进程会话的内存事件只带 {state}（LiveSessionPayload）。
 export interface SessionStreamPayload {
   session: SessionInfo;
   host: SessionHost;
   pending_sessions: string[];
   state?: FrontendState;
+}
+
+/** 内存 session 事件：只有 state，页面合并进已有头部。 */
+export interface LiveSessionPayload {
+  state: FrontendState;
 }
 
 // 流 entries / events 事件载荷（streamEntriesPayload / streamEventsPayload）。

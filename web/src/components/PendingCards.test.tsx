@@ -22,8 +22,7 @@ const approval: PendingItem = {
   kind: "tool_approval",
   tool: "shell_exec",
   prompt: "允许执行 go test ./...？",
-  details: "命令来自工作区",
-  args: { command: "go test ./..." },
+  details: ["命令来自工作区"],
   options: [
     { reply: "allow_once", label: "approval.allow_once", category: "allow_once", default: true },
     { reply: "allow_always", label: "approval.allow_always", category: "allow_always" },

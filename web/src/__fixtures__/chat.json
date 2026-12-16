@@ -1,0 +1,50 @@
+{
+  "answer_pending": {
+    "ok": true
+  },
+  "create_session": {
+    "disposition": "started",
+    "id": "sg_0123456789ab"
+  },
+  "deliver_queued": {
+    "message_id": "0123456789abcdef0123456789abcdef",
+    "queued": true,
+    "steered": false
+  },
+  "deliver_steered": {
+    "message_id": "0123456789abcdef0123456789abcdef",
+    "queued": false,
+    "steered": true
+  },
+  "message_queued": {
+    "disposition": "queued"
+  },
+  "message_returned": {
+    "disposition": "returned",
+    "message_id": "k9",
+    "no_refill": true,
+    "queue_full": true
+  },
+  "message_started": {
+    "disposition": "started"
+  },
+  "message_steered": {
+    "disposition": "steered",
+    "message_id": "k1"
+  },
+  "stop_idle": {
+    "stopped": false
+  },
+  "stop_stopped": {
+    "stopped": true
+  },
+  "takeover": {
+    "host": {
+      "deliverable": true,
+      "kind": "web_self",
+      "pid": 4242,
+      "state": "idle",
+      "takeoverable": false
+    }
+  }
+}
