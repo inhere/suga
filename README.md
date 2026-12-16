@@ -102,6 +102,26 @@ Details: [references/config.md](skills/suga-guide/references/config.md) (onboard
 
 Details: [references/chat.md](skills/suga-guide/references/chat.md)
 
+## Web UI
+
+`suga web` serves a local web interface for browsing sessions and chatting with suga; `suga inspect trace --web` opens the same interface.
+
+```bash
+suga web                      # open the browser on the session list
+suga web <session>            # session id, unique id prefix or short name
+suga web --addr 127.0.0.1:0   # loopback address; port 0 picks a free port
+suga web --no-open            # only print the URL with its access token
+```
+
+- Loopback only: a non-loopback `--addr` is rejected. Every launch prints a URL with a fresh access token that all API requests need.
+- Browse sessions by project and search them; open conversations, timeline, issues, context, analysis and environment views.
+- Chat in the page: new or resumed sessions, streamed replies and tool rows, approvals and memory questions, steer, queue or stop.
+- For a session open in terminal chat or another `suga web`: deliver a message or take it over to the web. ACP sessions accept delivery only.
+- Dark and light themes follow the system and can be switched manually; desktop, tablet and phone layouts; the UI text is Chinese.
+- `make build` and `make install` build and embed the page first (`make web`); `go install` builds a binary with only a placeholder page.
+
+Details: [docs/usage/web.md](docs/usage/web.md)
+
 ## Configuration
 
 - Only `$SUGA_HOME/config.yaml` and `$SUGA_HOME/.env` are read (default `~/.suga`), never the working directory's.
@@ -221,6 +241,7 @@ suga ps | suga inspect manifest                       # running chats / capabili
 
 - `run --output-format stream-json` emits cumulative `usage` after each model call, `retry` on retries and `wrap_up` on limit endings.
 - `trace --transcript` renders a session as plain text that a reviewer or another agent can read.
+- `trace --web` opens the same page as `suga web` on the session timeline, with a fresh access token per launch.
 - Diagnostic logs go to `$SUGA_HOME/logs/suga-<YYYYMMDD>.log`; `SUGA_DEBUG=1` forces debug and also writes to stderr.
 - Session subprocesses get `SUGA_SESSION_ID`, `SUGA_SESSION_NAME` and `SUGA_TURN_ID` in their environment.
 

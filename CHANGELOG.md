@@ -4,6 +4,29 @@
 
 ## [未发布]
 
+本版：新增本机网页界面 `suga web`：浏览会话、时间线与问题，网页对话与审批，向运行中的会话投递或接到网页；`suga inspect trace --web` 改用同一界面并要求访问 token；`suga inspect trace` 增加“问题”一节。
+
+### 新增
+
+- 新增 `suga web [session] [--addr <回环地址>] [--no-open]` 命令：只监听回环地址，每次启动生成访问 token 并打印带 token 的地址；`session` 接受会话 id、唯一 id 前缀或短名，直接打开该会话。
+- 网页界面按项目浏览与搜索会话，查看对话、时间线、问题、上下文、分析与本机环境；长内容按需展开全文；会话详情实时更新（按游标续传）；问题列表列出工具失败、shell 非 0 退出、模型调用失败与重试、拒绝、中断等错误。
+- 网页对话：新建会话（选目录、模型、审批档位）或续接历史会话，逐字显示思考与回复、工具状态实时更新；在网页回答工具审批、规则落盘、目录外访问、记忆写入等待答项，支持插话、排队与停止。新建会话来源为 `web`；网页会话照常登记（`suga ps` 显示 Kind `web`），`suga send` 与 gofer 投递可用。
+- 投递与接到网页：终端 chat 或另一个 `suga web` 开着的会话可从页面投递消息或插话，空闲时可“接到网页”由页面继续；ACP 会话只支持投递；终端 `suga chat --resume --takeover` 与另一个 `suga web` 也能接走空闲的网页会话。
+- `suga inspect trace` 文本输出末尾新增“问题”一节；`--json` 在原有事件行之后追加一行 `{"kind":"issues","issues":[...],"counts":{...},"total":N}`（`--turn` 下只含所选回合；无问题时也输出，`issues` 为 `[]`、`total` 为 0）。
+- `suga session list` 与 `suga -r` 的选择器默认来源从 chat 扩为 chat 与 web，`--origin web` 可单独筛选。
+
+### 变更
+
+- `suga inspect trace --web <session>` 改为启动与 `suga web` 相同的界面并打开该会话的时间线，同样只绑回环、每次启动生成访问 token、校验 Host 与 Origin；`--addr` 语义不变（默认 `127.0.0.1:0`）。
+- 删除旧的只读单页 `traceweb.html` 及其 node DOM 测试；页面渲染契约改为 Go 生成的 fixture 与 vitest 检查。
+- 网页会话按各自的目录组装运行时（审批规则、目录外边界、项目规则、hooks 与可派发 agent 定义互不影响）；空闲 30 分钟自动释放；退出时有回合在运行的话需再按一次 Ctrl-C（最多等待 10 秒关闭网页会话）。
+- 主题支持深色、浅色与跟随系统三种模式，默认跟随系统，选择按页面端口保存在浏览器本地。
+
+### 变更（构建）
+
+- 新增 `make web` 目标构建前端并嵌入二进制；`make build` 与 `make install` 先执行 `make web`，GitHub Releases 的包包含完整页面。
+- 直接用 `go build` 或 `go install` 得到的二进制只有占位页，提示用 `make build` 或安装发布包。
+
 ## [0.68.0] - 2026-12-14
 
 本版：会话循环与回合驱动下沉到宿主核心，PreToolUse 门与审批提问由宿主负责，会话可按自己的目录组装；终端 chat 行为不变。
