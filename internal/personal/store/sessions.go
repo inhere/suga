@@ -80,10 +80,25 @@ func (s *Store) GetSession(ctx context.Context, id string) (Session, error) {
 
 // ListSessions returns all sessions, most recently updated first.
 func (s *Store) ListSessions(ctx context.Context) ([]Session, error) {
+	return s.ListSessionsSince(ctx, time.Time{})
+}
+
+// ListSessionsSince is ListSessions limited to the sessions updated at or
+// after since (a zero since limits nothing). The bound is part of the SQL
+// statement (one ? parameter), so a narrow window never reads the whole table.
+// Stored timestamps are fixed-width UTC text, so comparing them as text orders
+// them by time.
+func (s *Store) ListSessionsSince(ctx context.Context, since time.Time) ([]Session, error) {
+	q := `SELECT ` + sessionCols + ` FROM sessions`
+	var args []any
+	if !since.IsZero() {
+		q += ` WHERE updated_at >= ?`
+		args = append(args, formatTime(since))
+	}
 	// rowid breaks a tie between sessions sharing updated_at (and created_at):
 	// it follows the insert order, while ids are random and would order the
 	// same-instant sessions arbitrarily.
-	rows, err := s.db.QueryContext(ctx, `SELECT `+sessionCols+` FROM sessions ORDER BY updated_at DESC, created_at DESC, rowid DESC`)
+	rows, err := s.db.QueryContext(ctx, q+` ORDER BY updated_at DESC, created_at DESC, rowid DESC`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list sessions: %w", err)
 	}

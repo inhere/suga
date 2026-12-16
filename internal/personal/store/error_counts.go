@@ -11,6 +11,31 @@ import (
 // limited to ids through one ? placeholder per id, with the ids passed as
 // arguments, so no id text ever reaches the SQL statement (SR1301).
 func (s *Store) SessionErrorEventCounts(ctx context.Context, ids []string) (map[string]int, error) {
+	if len(ids) <= errorCountChunk {
+		return s.sessionErrorEventCounts(ctx, ids)
+	}
+	// A long id list is queried in chunks so one statement never carries
+	// thousands of parameters (SQLite's variable limit, and a plan that stays
+	// small). Each session id appears in exactly one chunk, so the per-chunk
+	// results never overlap and can be merged by plain assignment.
+	out := map[string]int{}
+	for start := 0; start < len(ids); start += errorCountChunk {
+		end := min(start+errorCountChunk, len(ids))
+		part, err := s.sessionErrorEventCounts(ctx, ids[start:end])
+		if err != nil {
+			return nil, err
+		}
+		for id, n := range part {
+			out[id] += n
+		}
+	}
+	return out, nil
+}
+
+// errorCountChunk is the most ids one error-count statement carries.
+const errorCountChunk = 500
+
+func (s *Store) sessionErrorEventCounts(ctx context.Context, ids []string) (map[string]int, error) {
 	q := `SELECT session_id, COUNT(*) FROM events WHERE status = 'error'`
 	var args []any
 	if len(ids) > 0 {
