@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/brand/suga-logo-horizontal-dark.svg">
+    <img src="docs/images/brand/suga-logo-horizontal.svg" alt="suga" width="260">
+  </picture>
+</p>
+
 # Suga
 
 [![Unit-Tests](https://github.com/inhere/suga/actions/workflows/go.yml/badge.svg)](https://github.com/inhere/suga/actions/workflows/go.yml)

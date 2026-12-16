@@ -1,9 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img">
   <title>suga app icon</title>
-  <desc>A solid tile with the S thread cut out of it.</desc>
-  <mask id="cut">
-    <rect width="512" height="512" fill="#fff"/>
-    <path d="M 130 0 H -84 A 68 68 0 0 0 -84 136 H 84 A 68 68 0 0 1 84 272 H -130" transform="translate(267 120)" fill="none" stroke="#000" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
-  </mask>
-  <rect width="512" height="512" rx="112" fill="currentColor" mask="url(#cut)"/>
+  <rect width="512" height="512" rx="116" fill="#4D52C9"/><g transform="translate(256 256) scale(0.72) translate(-256 -256)"><path d="M 336.81 140.59 A 86 86 0 1 0 183.92 216.91 M 328.08 295.09 A 86 86 0 1 1 175.19 371.41" fill="none" stroke="#FFFFFF" stroke-width="64" stroke-linecap="round"/><circle cx="256" cy="256" r="36" fill="#F2A93B"/></g>
 </svg>
