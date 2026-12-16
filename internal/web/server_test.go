@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/gookit/goutil/x/assert"
+
+	"github.com/inhere/suga/internal/webui"
 )
 
 // syncBuf is a log sink safe for the server goroutines.
@@ -317,7 +319,7 @@ func TestServerStaticAndHeaders(t *testing.T) {
 		code, _, _ := ts.do(t, "POST", "/", reqOpt{token: "-", body: strings.NewReader("x")})
 		assert.Eq(t, 405, code)
 	})
-	t.Run("default UI is the embedded placeholder", func(t *testing.T) {
+	t.Run("default UI is the embedded build", func(t *testing.T) {
 		s, err := NewServer(context.Background(), Deps{}, "127.0.0.1:0")
 		assert.NoErr(t, err)
 		defer s.ln.Close()
@@ -326,7 +328,13 @@ func TestServerStaticAndHeaders(t *testing.T) {
 		req.Host = "127.0.0.1:" + s.port
 		s.srv.Handler.ServeHTTP(rec, req)
 		assert.Eq(t, 200, rec.Code)
-		assert.StrContains(t, rec.Body.String(), "make build")
+		// A checkout where `make web` has run embeds the real page; a clean one
+		// (CI) embeds only the placeholder. Expect whichever is embedded.
+		if _, real := webui.Handler(); real {
+			assert.StrContains(t, rec.Body.String(), `<div id="root">`)
+		} else {
+			assert.StrContains(t, rec.Body.String(), "make build")
+		}
 	})
 }
 
