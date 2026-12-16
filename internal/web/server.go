@@ -82,6 +82,12 @@ type Server struct {
 	// hosts is the table of the web sessions this process hosts (T13); it
 	// installs the hooks above.
 	hosts *hostTable
+
+	// dirKeyFn normalizes a cwd into (display form, grouping key). nil means
+	// personal.NormalizeDirKey; tests replace it to count the calls.
+	dirKeyFn func(string) (norm, key string)
+	// slowAfter overrides the slow-request threshold (zero = one second).
+	slowAfter time.Duration
 }
 
 // NewServer validates addr (loopback only), binds it and prepares the
@@ -210,10 +216,10 @@ func (s *Server) Serve(stop context.Context) error {
 	return nil
 }
 
-// handler builds the middleware chain: headers → Host → (static | API: token →
-// Origin → body limit).
+// handler builds the middleware chain: headers → Host → (static | API: timing →
+// token → Origin → body limit).
 func (s *Server) handler() http.Handler {
-	api := s.requireToken(s.requireSameOrigin(s.limitBody(http.HandlerFunc(s.serveAPI))))
+	api := s.timeRequests(s.requireToken(s.requireSameOrigin(s.limitBody(http.HandlerFunc(s.serveAPI)))))
 	mux := http.NewServeMux()
 	mux.Handle("/api/", api)
 	mux.Handle("/", s.staticOnly(s.ui))

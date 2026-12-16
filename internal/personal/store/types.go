@@ -276,9 +276,12 @@ type EventFilter struct {
 	// WithAgents widens SessionID to its sub-agent sessions too.
 	WithAgents bool
 	TurnID     string
-	Kinds      []string
-	Since      time.Time
-	Limit      int
+	// TurnIDs keeps only the events of these turns (one ? parameter per id).
+	// Empty means no restriction; TurnID and TurnIDs both apply when both are set.
+	TurnIDs []string
+	Kinds   []string
+	Since   time.Time
+	Limit   int
 	// ByID orders by ID instead of started_at, and AfterID (when > 0) keeps only
 	// events with ID > AfterID: a stable cursor for paging.
 	ByID    bool

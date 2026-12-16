@@ -52,6 +52,12 @@ func (s *Store) ListEvents(ctx context.Context, f EventFilter) ([]Event, error) 
 		q += ` AND turn_id = ?`
 		args = append(args, f.TurnID)
 	}
+	if len(f.TurnIDs) > 0 {
+		q += ` AND turn_id IN (` + placeholders(len(f.TurnIDs)) + `)`
+		for _, id := range f.TurnIDs {
+			args = append(args, id)
+		}
+	}
 	if len(f.Kinds) > 0 {
 		q += ` AND kind IN (` + placeholders(len(f.Kinds)) + `)`
 		for _, k := range f.Kinds {

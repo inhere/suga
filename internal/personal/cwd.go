@@ -56,6 +56,33 @@ func NormalizeDir(path string) string {
 	}
 }
 
+// DirKey is the form a working directory is grouped and compared by: the
+// NormalizeDir result, lower-cased on Windows (a case-insensitive file system).
+// Two paths are the same directory exactly when their DirKeys are equal, so a
+// caller that compares one path against many computes the key once per path
+// instead of paying NormalizeDir (a chain of EvalSymlinks system calls) per
+// comparison.
+func DirKey(path string) string {
+	_, key := NormalizeDirKey(path)
+	return key
+}
+
+// NormalizeDirKey returns both the NormalizeDir form of path (what a listing
+// shows) and its DirKey (what it is grouped by) from one normalization.
+func NormalizeDirKey(path string) (norm, key string) {
+	return normalizeDirKey(path, runtime.GOOS == "windows")
+}
+
+// normalizeDirKey is NormalizeDirKey with the case folding as a parameter, so
+// the Windows rule is testable on every platform.
+func normalizeDirKey(path string, fold bool) (norm, key string) {
+	norm = NormalizeDir(path)
+	if fold {
+		return norm, strings.ToLower(norm)
+	}
+	return norm, norm
+}
+
 // SameDir reports whether two working directories are the same directory: both
 // are normalized (NormalizeDir) and, on Windows (a case-insensitive file
 // system), compared ignoring case.
@@ -66,10 +93,8 @@ func SameDir(a, b string) bool {
 // sameDir is SameDir with the case folding as a parameter, so the Windows rule
 // is testable on every platform.
 func sameDir(a, b string, fold bool) bool {
-	x, y := NormalizeDir(a), NormalizeDir(b)
-	if fold {
-		return strings.EqualFold(x, y)
-	}
+	_, x := normalizeDirKey(a, fold)
+	_, y := normalizeDirKey(b, fold)
 	return x == y
 }
 
