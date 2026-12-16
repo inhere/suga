@@ -173,7 +173,7 @@ export interface StreamController {
   stop(): void;
   setAutoRefresh(enabled: boolean): void;
   reconnect(): void;
-  getCursor(): StreamCursor;
+  getCursor(): StreamCursor | null;
 }
 
 function defaultWait(ms: number, signal: AbortSignal): Promise<void> {
@@ -210,11 +210,14 @@ function waitUntilVisible(doc: Pick<Document, "hidden" | "addEventListener" | "r
 /**
  * 建立会话流：成功连接时持续读取事件；正常结束或失败都按退避重连（除非 stopped/隐藏/关闭自动刷新）。
  * 游标来自每个事件的 id（"<seq>.<event id>"），重连时带 since_seq 与 after_id。
+ * 没有传入 sinceSeq/afterId 且还没收到带 id 的事件时不带游标：服务端从当前末尾开始只推新内容。
+ * 带 0 会让服务端从头补发整个会话（大会话数 MB），并把全部回合并进对话。
  */
 export function connectSessionStream(opts: SessionStreamOptions): StreamController {
   let stopped = false;
   let autoRefresh = opts.autoRefresh ?? true;
-  let cursor: StreamCursor = { seq: opts.sinceSeq ?? 0, event: opts.afterId ?? 0 };
+  let cursor: StreamCursor | null =
+    opts.sinceSeq !== undefined || opts.afterId !== undefined ? { seq: opts.sinceSeq ?? 0, event: opts.afterId ?? 0 } : null;
   let attempt = 0;
   let active: AbortController | null = null;
   let waitAbort: AbortController | null = null;
@@ -259,10 +262,12 @@ export function connectSessionStream(opts: SessionStreamOptions): StreamControll
   };
 
   const buildUrl = () => {
+    const base = `/api/sessions/${encodeURIComponent(opts.sessionId)}/stream`;
+    if (!cursor) return base;
     const q = new URLSearchParams();
     q.set("since_seq", String(cursor.seq));
     q.set("after_id", String(cursor.event));
-    return `/api/sessions/${encodeURIComponent(opts.sessionId)}/stream?${q.toString()}`;
+    return `${base}?${q.toString()}`;
   };
 
   const readOnce = async (abort: AbortController): Promise<void> => {

@@ -106,7 +106,8 @@ describe("stream client", () => {
     });
     // 等第一次连接读完并进入退避等待
     for (let i = 0; i < 10 && waits.length === 0; i++) await tick();
-    expect(urls[0]).toBe("/api/sessions/s1/stream?since_seq=0&after_id=0");
+    // 首次连接不带游标：服务端从当前末尾开始，不补发整个会话
+    expect(urls[0]).toBe("/api/sessions/s1/stream");
     expect(seen).toEqual(["entries:", "entries:5.7"]);
     expect(cursor).toEqual({ seq: 5, event: 7 });
     expect(waits).toEqual([1000]);

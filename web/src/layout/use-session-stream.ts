@@ -139,7 +139,15 @@ export function useSessionStream(sessionId: string | undefined, autoRefresh: boo
     const ctrl = connectSessionStream({
       sessionId,
       autoRefresh: true,
-      onStatus: (s) => setStatus(s),
+      onStatus: (s) => {
+        setStatus(s);
+        // 流（重）连上时补一次：页面加载到连上之间、或断线期间落库的条目与事件由查询重取补齐，
+        // 流本身只推连上之后的新内容（首次连接不带游标）
+        if (s === "open") {
+          void qc.invalidateQueries({ queryKey: ["entries", sessionId] });
+          void qc.invalidateQueries({ queryKey: ["events", sessionId] });
+        }
+      },
       onEvent: (name, payload) => {
         switch (name) {
           case "session": {

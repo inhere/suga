@@ -21,7 +21,7 @@ afterEach(() => {
   })) as unknown as typeof window.matchMedia;
 });
 
-function renderContractSession(view: "conversation" | "timeline" = "conversation") {
+function renderContractSession(view: "conversation" | "timeline" = "conversation", opts: { streamDelayMs?: number } = {}) {
   let streamRead: ReturnType<typeof sseResponse> | null = null;
   const fetchMock = mockFetch((url, init) => {
     const u = new URL(url, "http://localhost");
@@ -35,8 +35,13 @@ function renderContractSession(view: "conversation" | "timeline" = "conversation
     if (p === "/api/sessions/s-main-0001/env") return env;
     if (p.startsWith("/api/sessions/s-main-0001/entries/") && p.endsWith("/body")) return api.entry_body;
     if (p === "/api/sessions/s-main-0001/stream") {
-      streamRead = sseResponse([], { signal: init?.signal ?? undefined });
-      return streamRead.response;
+      const open = () => {
+        streamRead = sseResponse([], { signal: init?.signal ?? undefined });
+        return streamRead.response;
+      };
+      // 延迟连上：模拟页面先取到条目、流后连上的顺序
+      if (opts.streamDelayMs) return new Promise<Response>((r) => setTimeout(() => r(open()), opts.streamDelayMs));
+      return open();
     }
     if (p === "/api/sessions/s-main-0001/messages" && init?.method === "POST") return chat.message_started;
     if (p === "/api/sessions/s-main-0001/stop" && init?.method === "POST") return chat.stop_idle;
@@ -195,5 +200,16 @@ describe("Session stream contract (Go fixture)", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(calls(timelineURL)).toBe(before + 1);
     expect(calls(headerURL)).toBe(headerBefore + 1);
+  });
+  it("opens the stream without a cursor and catches up the loaded page once it is open", async () => {
+    const { fetchMock, getStream } = renderContractSession("conversation", { streamDelayMs: 150 });
+    await waitFor(() => expect(getStream()).not.toBeNull());
+    const streamCall = fetchMock.calls.find((c) => new URL(c.url, "http://localhost").pathname === "/api/sessions/s-main-0001/stream");
+    // 不带 since_seq/after_id：服务端只推连上之后的新内容，不会把整个会话并进对话
+    expect(streamCall?.url).toBe("/api/sessions/s-main-0001/stream");
+    // 条目在流连上之前已取到；连上后重取一次，补上这段空档里落库的内容
+    const path = (c: { url: string }) => new URL(c.url, "http://localhost").pathname;
+    const entriesCalls = () => fetchMock.calls.filter((c) => path(c) === "/api/sessions/s-main-0001/entries").length;
+    await waitFor(() => expect(entriesCalls()).toBe(2));
   });
 });
