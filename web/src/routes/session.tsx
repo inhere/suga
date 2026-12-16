@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useParams, useSearch } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useIssues, useSession } from "@/api/query";
+import { useSession } from "@/api/query";
 import { hostInfo, type HostField, type NoticePayload } from "@/api/types";
 import { returnedSteerTexts, useDeliveryPlaceholders } from "@/api/chat";
 import { zh } from "@/i18n/zh";
@@ -41,7 +41,6 @@ export function SessionPage({ sessionId, view, ev }: { sessionId: string; view: 
   const bp = useBreakpoint();
   const qc = useQueryClient();
   const sessionQ = useSession(sessionId);
-  const issuesQ = useIssues(sessionId, false);
   const autoRefresh = useUi((s) => s.autoRefresh);
   const stream = useSessionStream(sessionId, autoRefresh);
   const scroller = useRef<HTMLDivElement>(null);
@@ -99,7 +98,7 @@ export function SessionPage({ sessionId, view, ev }: { sessionId: string; view: 
       <SessionHeader
         session={session}
         view={view}
-        issuesTotal={issuesQ.data?.total ?? 0}
+        issuesTotal={session.issue_count}
         host={host ?? "none"}
         state={state}
         bp={bp}

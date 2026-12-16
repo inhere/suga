@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Brain, Clock, GitBranch, Link2, Workflow } from "lucide-react";
-import { useEntriesPage, useEvents } from "@/api/query";
-import type { Entry, SessionEvent } from "@/api/types";
+import { useEntriesInfinite, useEvents } from "@/api/query";
+import type { Entry, EventsParams, SessionEvent } from "@/api/types";
 import { zh } from "@/i18n/zh";
 import { fmtMs } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -13,8 +13,37 @@ import { Markdown } from "@/components/Markdown";
 import { Badge } from "@/components/ui/badge";
 
 // 对话视图：按回合分块，左侧回合脊线 + 按真实耗时比例的细条（模型/工具/审批等待/子 agent）。
-// 数据来自 /entries（向前分页，默认最近 20 回合）与 /events（回合状态、模型失败与重试、工具耗时），
-// 再加流来的增量 entries/events。
+// 数据来自 /entries（向前分页，首屏最近 5 回合、按 next_before_seq 加载更早）与
+// /events?turn_ids=（只取已加载回合的事件，回合状态、模型失败与重试、工具耗时），再加流来的增量。
+
+const TURNS_PER_PAGE = 5;
+const EMPTY_ENTRIES: Entry[] = [];
+const EMPTY_EVENTS: SessionEvent[] = [];
+const EMPTY_EVENT_PARAMS: EventsParams = {};
+
+/** 已加载条目里的回合 id 去重（按条目 seq 顺序，即时间顺序）。 */
+export function collectTurnIds(entries: Entry[]): string[] {
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const e of entries) {
+    if (e.turn_id && !seen.has(e.turn_id)) {
+      seen.add(e.turn_id);
+      ids.push(e.turn_id);
+    }
+  }
+  return ids;
+}
+
+/** 最近的纵向滚动祖先（会话页的滚动容器）；没有则回退到页面滚动元素。 */
+function findScrollParent(node: HTMLElement | null): HTMLElement | null {
+  let el = node?.parentElement ?? null;
+  while (el) {
+    const oy = getComputedStyle(el).overflowY;
+    if (oy === "auto" || oy === "scroll") return el;
+    el = el.parentElement;
+  }
+  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
+}
 
 function mergeEntries(base: Entry[], extra: Entry[]): Entry[] {
   const m = new Map<number, Entry>();
@@ -189,19 +218,38 @@ function TurnBlock({ sessionId, turn, first }: { sessionId: string; turn: Conver
 
 export function Conversation({
   sessionId,
-  extraEntries = [],
-  extraEvents = [],
+  extraEntries = EMPTY_ENTRIES,
+  extraEvents = EMPTY_EVENTS,
 }: {
   sessionId: string;
   extraEntries?: Entry[];
   extraEvents?: SessionEvent[];
 }) {
-  const entriesQ = useEntriesPage(sessionId, 0, 20);
-  const eventsQ = useEvents(sessionId, {});
+  const entriesQ = useEntriesInfinite(sessionId, TURNS_PER_PAGE);
+  const pages = entriesQ.data?.pages ?? [];
+  const baseEntries = useMemo(() => pages.flatMap((p) => p.entries ?? []), [pages]);
+  const entries = useMemo(() => mergeEntries(baseEntries, extraEntries), [baseEntries, extraEntries]);
+  // 事件只取已加载条目的回合；加载更早一页后回合 id 集合随之扩大
+  const turnIds = useMemo(() => collectTurnIds(entries), [entries]);
+  const eventsQ = useEvents(sessionId, turnIds.length ? { turn_ids: turnIds } : EMPTY_EVENT_PARAMS, { enabled: turnIds.length > 0 });
   const focusTurn = useUi((s) => s.focusTurn);
-  const entries = mergeEntries(entriesQ.data?.entries ?? [], extraEntries);
   const events = mergeEvents(eventsQ.data ?? [], extraEvents);
   const turns = useMemo(() => buildConversation(entries, events), [entries, events]);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<{ el: HTMLElement; height: number; top: number } | null>(null);
+
+  // 加载更早一页前后记录/恢复滚动位置，避免顶部插入内容时阅读位置跳动
+  const loadEarlier = () => {
+    const el = findScrollParent(rootRef.current);
+    if (el) anchorRef.current = { el, height: el.scrollHeight, top: el.scrollTop };
+    void entriesQ.fetchNextPage();
+  };
+  useEffect(() => {
+    const a = anchorRef.current;
+    if (!a || entriesQ.isFetchingNextPage) return;
+    a.el.scrollTop = a.top + (a.el.scrollHeight - a.height);
+    anchorRef.current = null;
+  }, [entriesQ.isFetchingNextPage, entriesQ.data]);
 
   useEffect(() => {
     if (!focusTurn || focusTurn.sessionId !== sessionId) return;
@@ -216,7 +264,19 @@ export function Conversation({
     return <p className="p-6 text-sm text-fail">{(entriesQ.error as Error)?.message || zh.errors.internal}</p>;
   }
   return (
-    <div className="px-6 pt-2 pb-8 max-md:px-3">
+    <div ref={rootRef} className="px-6 pt-2 pb-8 max-md:px-3">
+      {entriesQ.hasNextPage && (
+        <div className="mb-3 flex justify-center">
+          <button
+            type="button"
+            onClick={loadEarlier}
+            disabled={entriesQ.isFetchingNextPage}
+            className="rounded-ctl border border-border bg-card px-3 py-1 text-xs text-ink-2 hover:bg-muted hover:text-foreground disabled:opacity-60"
+          >
+            {entriesQ.isFetchingNextPage ? zh.loading : zh.conversation.loadEarlier}
+          </button>
+        </div>
+      )}
       {turns.length === 0 && <p className="py-10 text-center text-ink-3">{zh.conversation.empty}</p>}
       {turns.map((t, i) => (
         <TurnBlock key={t.key} sessionId={sessionId} turn={t} first={i === 0} />

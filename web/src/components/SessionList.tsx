@@ -1,10 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ChevronRight, GitBranch, PanelLeftClose, RefreshCw, Search } from "lucide-react";
+import { AlertTriangle, ChevronRight, GitBranch, PanelLeftClose, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
 import { queryKeys, useProjects, useSessions } from "@/api/query";
 import { hostInfo, type Project, type SessionListItem } from "@/api/types";
 import { zh, originLabel, statusLabel } from "@/i18n/zh";
 import { relTime } from "@/lib/time";
+import {
+  ACTIVE_WITHIN_OPTIONS,
+  DEFAULT_LIST_FILTER,
+  LIST_ORIGINS,
+  getStoredListFilter,
+  isDefaultListFilter,
+  listFilterQuery,
+  setStoredListFilter,
+  type ActiveWithin,
+  type ListFilterState,
+} from "@/lib/list-filter";
 import { projectLabel, sessionHash } from "@/layout/nav";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -22,7 +33,13 @@ const statusFilters: { v: StatusFilter; l: string }[] = [
   { v: "idle", l: statusLabel("idle") },
   { v: "archived", l: statusLabel("archived") },
 ];
-const origins = ["all", "chat", "web", "run", "acp", "agent", "sdk"] as const;
+const origins = LIST_ORIGINS;
+const activeLabels: Record<ActiveWithin, string> = {
+  "3d": zh.list.active3d,
+  "7d": zh.list.active7d,
+  "30d": zh.list.active30d,
+  all: zh.list.activeAll,
+};
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -104,24 +121,32 @@ export function SessionList({ onPick, onCollapse }: { onPick?: () => void; onCol
   const qc = useQueryClient();
   const [q, setQ] = useState("");
   const [st, setSt] = useState<StatusFilter>("all");
-  const [org, setOrg] = useState<(typeof origins)[number]>("all");
-  const [agents, setAgents] = useState(false);
-  const [onlyErr, setOnlyErr] = useState(false);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [filter, setFilter] = useState<ListFilterState>(() => getStoredListFilter());
+  const [panelOpen, setPanelOpen] = useState(false);
+  // 默认只展开第一个目录分组；用户手动展开/折叠覆盖默认值并保留到本页结束
+  const [openMap, setOpenMap] = useState<Record<string, boolean>>({});
   const [newOpen, setNewOpen] = useState(false);
   const qRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    setStoredListFilter(filter);
+  }, [filter]);
+
+  const filterParams = useMemo(() => listFilterQuery(filter), [filter]);
   const params = useMemo(
     () => ({
+      ...filterParams,
       q: q.trim() || undefined,
-      origin: org === "all" ? undefined : org,
-      agents: agents || undefined,
-      errors: onlyErr || undefined,
+      origin: filter.origin === "all" ? undefined : filter.origin,
+      agents: filter.agents || undefined,
+      errors: filter.onlyErrors || undefined,
     }),
-    [q, org, agents, onlyErr],
+    [filterParams, q, filter],
   );
-  const projectsQ = useProjects();
+  const projectsQ = useProjects(filterParams);
   const sessionsQ = useSessions(params);
+
+  const patchFilter = (patch: Partial<ListFilterState>) => setFilter((prev) => ({ ...prev, ...patch }));
 
   // `/` 聚焦搜索（不在输入框/文本域/下拉里时）
   useEffect(() => {
@@ -146,21 +171,22 @@ export function SessionList({ onPick, onCollapse }: { onPick?: () => void; onCol
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return allSessions.filter((s) => {
-      if (agents) return true;
+      if (filter.agents) return true;
       if (s.origin === "agent") return false;
       if (st !== "all" && sessionDisplayStatus(s) !== st) return false;
-      if (org !== "all" && s.origin !== org) return false;
-      if (onlyErr && !(s.error_count > 0)) return false;
+      if (filter.origin !== "all" && s.origin !== filter.origin) return false;
+      if (filter.onlyErrors && !(s.error_count > 0)) return false;
       if (!needle) return true;
       const title = (s.title || "").toLowerCase();
       const id = s.id.toLowerCase();
       const short = (s.short_name || "").toLowerCase();
       return title.includes(needle) || id.startsWith(needle) || short.startsWith(needle);
     });
-  }, [allSessions, q, st, org, agents, onlyErr]);
+  }, [allSessions, q, st, filter]);
 
   const groups = useMemo(() => groupSessions(projectsQ.data ?? [], rows), [projectsQ.data, rows]);
-  const filtered = q.trim() !== "" || st !== "all" || org !== "all" || agents || onlyErr;
+  const filtered = q.trim() !== "" || st !== "all" || !isDefaultListFilter(filter);
+  const changed = !isDefaultListFilter(filter);
 
   return (
     <nav aria-label="会话浏览器" className="flex h-full min-h-0 flex-col bg-card">
@@ -196,48 +222,121 @@ export function SessionList({ onPick, onCollapse }: { onPick?: () => void; onCol
         />
         <kbd className="absolute top-1.5 right-2">/</kbd>
       </div>
-      <div className="flex flex-wrap gap-1.5 px-3 pb-1.5" role="group" aria-label={zh.list.filterStatus}>
-        {statusFilters.map((s) => (
-          <Chip key={s.v} on={st === s.v} onClick={() => setSt(s.v)}>
-            {s.l}
-          </Chip>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2.5">
-        <select
-          aria-label={zh.list.filterOrigin}
-          value={org}
-          onChange={(e) => setOrg(e.target.value as (typeof origins)[number])}
-          className="h-6 rounded-full border border-border bg-card px-2 text-xs text-ink-2"
-        >
-          {origins.map((o) => (
-            <option key={o} value={o}>
-              {o === "all" ? zh.list.allOrigins : `${zh.list.filterOrigin} ${originLabel(o)}`}
-            </option>
+      <div className="flex items-start gap-1.5 px-3 pb-1.5">
+        <div className="flex flex-1 flex-wrap gap-1.5" role="group" aria-label={zh.list.filterStatus}>
+          {statusFilters.map((s) => (
+            <Chip key={s.v} on={st === s.v} onClick={() => setSt(s.v)}>
+              {s.l}
+            </Chip>
           ))}
-        </select>
-        <Chip on={agents} onClick={() => setAgents(!agents)}>
-          {zh.list.agentsShort}
-        </Chip>
-        <Chip on={onlyErr} onClick={() => setOnlyErr(!onlyErr)}>
-          {zh.list.onlyErrorsShort}
-        </Chip>
+        </div>
+        <div className="relative">
+          <button
+            type="button"
+            aria-label={zh.list.filter}
+            aria-expanded={panelOpen}
+            title={changed ? zh.list.filterActive : zh.list.filter}
+            onClick={() => setPanelOpen((v) => !v)}
+            className={cn(
+              "relative grid size-7 place-items-center rounded-ctl border border-border text-ink-2 hover:bg-muted hover:text-foreground",
+              panelOpen && "bg-muted text-foreground",
+            )}
+          >
+            <SlidersHorizontal className="size-3.5" />
+            {changed && <span data-testid="filter-dot" title={zh.list.filterActive} className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-accent" />}
+          </button>
+          {panelOpen && (
+            <div
+              role="dialog"
+              aria-label={zh.list.filterPanel}
+              className="absolute top-8 right-0 z-30 grid w-60 gap-2.5 rounded-panel border border-border bg-card p-3 text-xs shadow-lg"
+            >
+              <label className="grid gap-1 text-ink-2">
+                <span>{zh.list.activeWithin}</span>
+                <select
+                  aria-label={zh.list.activeWithin}
+                  value={filter.activeWithin}
+                  onChange={(e) => patchFilter({ activeWithin: e.target.value as ActiveWithin })}
+                  className="h-7 rounded-ctl border border-border bg-sunken px-2 text-xs text-foreground"
+                >
+                  {ACTIVE_WITHIN_OPTIONS.map((a) => (
+                    <option key={a} value={a}>
+                      {activeLabels[a]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="inline-flex items-center gap-2 text-ink-2">
+                <input
+                  type="checkbox"
+                  aria-label={zh.list.showRun}
+                  className="accent-[var(--accent)]"
+                  checked={filter.showRun}
+                  onChange={(e) => patchFilter({ showRun: e.target.checked })}
+                />
+                {zh.list.showRun}
+              </label>
+              <label className="grid gap-1 text-ink-2">
+                <span>{zh.list.filterOrigin}</span>
+                <select
+                  aria-label={zh.list.filterOrigin}
+                  value={filter.origin}
+                  onChange={(e) => patchFilter({ origin: e.target.value as (typeof origins)[number] })}
+                  className="h-7 rounded-ctl border border-border bg-sunken px-2 text-xs text-foreground"
+                >
+                  {origins.map((o) => (
+                    <option key={o} value={o}>
+                      {o === "all" ? zh.list.allOrigins : `${zh.list.filterOrigin} ${originLabel(o)}`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="inline-flex items-center gap-2 text-ink-2">
+                <input
+                  type="checkbox"
+                  aria-label={zh.list.showAgents}
+                  className="accent-[var(--accent)]"
+                  checked={filter.agents}
+                  onChange={(e) => patchFilter({ agents: e.target.checked })}
+                />
+                {zh.list.showAgents}
+              </label>
+              <label className="inline-flex items-center gap-2 text-ink-2">
+                <input
+                  type="checkbox"
+                  aria-label={zh.list.onlyErrors}
+                  className="accent-[var(--accent)]"
+                  checked={filter.onlyErrors}
+                  onChange={(e) => patchFilter({ onlyErrors: e.target.checked })}
+                />
+                {zh.list.onlyErrors}
+              </label>
+              <button
+                type="button"
+                onClick={() => setFilter({ ...DEFAULT_LIST_FILTER })}
+                className="justify-self-start rounded-ctl border border-border px-2 py-0.5 text-ink-2 hover:bg-muted hover:text-foreground"
+              >
+                {zh.list.resetDefault}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-1.5 pb-4">
         {sessionsQ.isLoading && <p className="px-3 py-4 text-xs text-ink-3">{zh.loading}</p>}
         {!sessionsQ.isLoading && rows.length === 0 && (
           <p className="px-3 py-6 text-xs text-ink-3">{filtered ? zh.list.emptyFiltered : zh.emptyNoSessions}</p>
         )}
-        {groups.map((g) => {
+        {groups.map((g, idx) => {
           const key = groupKey(g.path);
-          const isOpen = !collapsed[key];
+          const isOpen = openMap[key] ?? idx === 0;
           return (
             <section key={key} className="mt-1">
               <button
                 type="button"
                 aria-expanded={isOpen}
                 title={g.path}
-                onClick={() => setCollapsed({ ...collapsed, [key]: isOpen })}
+                onClick={() => setOpenMap({ ...openMap, [key]: !isOpen })}
                 className="flex w-full items-center gap-2 rounded-ctl px-2.5 py-1.5 text-left text-ink-2 hover:bg-muted"
               >
                 <ChevronRight className={cn("size-3.5 text-ink-3 transition-transform duration-150", isOpen && "rotate-90")} />

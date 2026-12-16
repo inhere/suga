@@ -1,7 +1,7 @@
 // 查询封装：TanStack Query hooks 与各只读/对话接口的请求函数。
 // 查询键集中在这里；流事件或写操作后由调用方 invalidate 对应键。
 
-import { QueryClient, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost } from "./client";
 import type {
   AnswerPendingRequest,
@@ -18,6 +18,7 @@ import type {
   EventsResponse,
   Info,
   IssueReport,
+  ListFilterParams,
   Project,
   ProjectsResponse,
   SendMessageRequest,
@@ -35,10 +36,12 @@ import type {
 
 export const queryKeys = {
   info: ["info"] as const,
+  // 前缀键：invalidateQueries 用它可以清掉所有过滤参数下的 projects 缓存
   projects: ["projects"] as const,
+  projectsFiltered: (params: ListFilterParams) => ["projects", params] as const,
   sessions: (params: SessionListParams) => ["sessions", params] as const,
   session: (id: string) => ["session", id] as const,
-  entriesPage: (id: string, beforeSeq: number, turns: number) => ["entries", id, "page", beforeSeq, turns] as const,
+  entriesInfinite: (id: string, turns: number) => ["entries", id, "infinite", turns] as const,
   entriesSince: (id: string, sinceSeq: number) => ["entries", id, "since", sinceSeq] as const,
   body: (id: string, seq: number) => ["body", id, seq] as const,
   events: (id: string, params: EventsParams) => ["events", id, params] as const,
@@ -52,13 +55,18 @@ export const queryKeys = {
 
 export const getInfo = () => apiGet<Info>("/api/info");
 // GET /api/projects 返回 {projects: [...]}，这里拆成数组供视图直接使用。
-export function getProjects(): Promise<Project[]> {
-  return apiGet<ProjectsResponse>("/api/projects").then((r) => r.projects ?? []);
+export function getProjects(params: ListFilterParams = {}): Promise<Project[]> {
+  return apiGet<ProjectsResponse>("/api/projects", {
+    active_within: params.active_within,
+    hide_run: params.hide_run ? 1 : undefined,
+  }).then((r) => r.projects ?? []);
 }
 
 // GET /api/sessions 返回 {sessions: [...], next_before?}。
 export function getSessions(params: SessionListParams = {}): Promise<SessionListItem[]> {
   return apiGet<SessionsResponse>("/api/sessions", {
+    active_within: params.active_within,
+    hide_run: params.hide_run ? 1 : undefined,
     cwd: params.cwd,
     q: params.q,
     status: params.status,
@@ -90,10 +98,28 @@ export function getEntryBody(id: string, seq: number): Promise<EntryBody> {
 }
 
 // GET /api/sessions/{id}/events 返回 {events: [...]}（eventDTO：started_at、session_id）。
-export function getEvents(id: string, params: EventsParams = {}): Promise<SessionEvent[]> {
+// turn_ids 超过后端 200 个上限时分块请求并合并（按 id 去重排序）。
+export async function getEvents(id: string, params: EventsParams = {}): Promise<SessionEvent[]> {
+  const ids = params.turn_ids ?? [];
+  if (ids.length > 200) {
+    const merged: SessionEvent[] = [];
+    for (let i = 0; i < ids.length; i += 200) {
+      const chunk = ids.slice(i, i + 200);
+      const r = await apiGet<EventsResponse>(`/api/sessions/${encodeURIComponent(id)}/events`, {
+        after_id: params.after_id,
+        with_agents: params.with_agents ? 1 : undefined,
+        turn_ids: chunk.join(","),
+      });
+      merged.push(...(r.events ?? []));
+    }
+    const byId = new Map<number, SessionEvent>();
+    for (const e of merged) byId.set(e.id, e);
+    return [...byId.values()].sort((a, b) => a.id - b.id);
+  }
   return apiGet<EventsResponse>(`/api/sessions/${encodeURIComponent(id)}/events`, {
     after_id: params.after_id,
     with_agents: params.with_agents ? 1 : undefined,
+    turn_ids: ids.length ? ids.join(",") : undefined,
   }).then((r) => r.events ?? []);
 }
 
@@ -152,8 +178,8 @@ export function useInfo() {
   return useQuery({ queryKey: queryKeys.info, queryFn: getInfo, staleTime: 60_000 });
 }
 
-export function useProjects() {
-  return useQuery({ queryKey: queryKeys.projects, queryFn: getProjects, refetchOnWindowFocus: true });
+export function useProjects(params: ListFilterParams = {}) {
+  return useQuery({ queryKey: queryKeys.projectsFiltered(params), queryFn: () => getProjects(params), refetchOnWindowFocus: true });
 }
 
 export function useSessions(params: SessionListParams = {}) {
@@ -168,10 +194,12 @@ export function useSession(id: string | undefined) {
   });
 }
 
-export function useEntriesPage(id: string | undefined, beforeSeq = 0, turns = 20) {
-  return useQuery({
-    queryKey: queryKeys.entriesPage(id ?? "", beforeSeq, turns),
-    queryFn: () => getEntriesPage(id as string, beforeSeq, turns),
+export function useEntriesInfinite(id: string | undefined, turns = 5) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.entriesInfinite(id ?? "", turns),
+    queryFn: ({ pageParam }) => getEntriesPage(id as string, pageParam, turns),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.next_before_seq && last.next_before_seq > 0 ? last.next_before_seq : undefined),
     enabled: !!id,
   });
 }
@@ -184,11 +212,11 @@ export function useEntryBody(id: string | undefined, seq: number | undefined) {
   });
 }
 
-export function useEvents(id: string | undefined, params: EventsParams = {}) {
+export function useEvents(id: string | undefined, params: EventsParams = {}, opts: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.events(id ?? "", params),
     queryFn: () => getEvents(id as string, params),
-    enabled: !!id,
+    enabled: !!id && (opts.enabled ?? true),
   });
 }
 

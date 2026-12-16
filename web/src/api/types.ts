@@ -482,7 +482,12 @@ export type EnvView = Record<string, unknown>;
 
 // ---------- 请求体与响应体 ----------
 
-export interface SessionListParams {
+export interface ListFilterParams {
+  active_within?: string;
+  hide_run?: boolean;
+}
+
+export interface SessionListParams extends ListFilterParams {
   cwd?: string;
   q?: string;
   status?: string;
@@ -496,6 +501,8 @@ export interface SessionListParams {
 export interface EventsParams {
   after_id?: number;
   with_agents?: boolean;
+  /** 只返回这些回合的事件（后端最多 200 个，超过时分块请求）。 */
+  turn_ids?: string[];
 }
 
 export interface CreateSessionRequest {
