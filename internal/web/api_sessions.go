@@ -118,10 +118,16 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, info)
 }
 
-// handleProjects groups sessions by cwd (SameDir normalization) and reports
+// handleProjects groups sessions by cwd (DirKey normalization) and reports
 // each project's size, latest update and whether any session is running. Sub-
-// agent sessions are always left out of the projects view.
+// agent sessions are always left out of the projects view. active_within and
+// hide_run narrow the sessions that count; a project with none left is omitted.
 func (s *Server) handleProjects(w http.ResponseWriter, r *http.Request) {
+	filter, err := parseListFilter(r, time.Now())
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, codeBadRequest, err)
+		return
+	}
 	repo, ok := s.openStore(w, r)
 	if !ok {
 		return
@@ -132,27 +138,27 @@ func (s *Server) handleProjects(w http.ResponseWriter, r *http.Request) {
 	}
 	defer repo.Close()
 
-	all, err := repo.ListSessions(r.Context())
+	all, err := repo.ListSessionsSince(r.Context(), filter.since)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
 		return
 	}
 	hosts := s.newHostScan()
+	dirs := s.newDirKeys()
 	projects := make([]projectDTO, 0)
+	// byKey maps a directory key to its index in projects, so grouping is one
+	// map lookup per session instead of a comparison against every project.
+	byKey := map[string]int{}
 	for _, sess := range all {
-		if store.IsAgentSession(sess) {
+		if store.IsAgentSession(sess) || !filter.keep(sess, hosts) {
 			continue
 		}
-		idx := -1
-		for i := range projects {
-			if personal.SameDir(projects[i].Cwd, sess.Cwd) {
-				idx = i
-				break
-			}
-		}
-		if idx < 0 {
-			projects = append(projects, projectDTO{Cwd: personal.NormalizeDir(sess.Cwd), SessionCount: 1, UpdatedAt: sess.UpdatedAt})
+		norm, key := dirs.of(sess.Cwd)
+		idx, seen := byKey[key]
+		if !seen {
+			projects = append(projects, projectDTO{Cwd: norm, SessionCount: 1, UpdatedAt: sess.UpdatedAt})
 			idx = len(projects) - 1
+			byKey[key] = idx
 		} else {
 			projects[idx].SessionCount++
 			if sess.UpdatedAt.After(projects[idx].UpdatedAt) {
@@ -224,6 +230,12 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 		beforeAt, beforeID = at, id
 	}
 
+	filter, err := parseListFilter(r, time.Now())
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, codeBadRequest, err)
+		return
+	}
+
 	repo, ok := s.openStore(w, r)
 	if !ok {
 		return
@@ -234,7 +246,7 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	defer repo.Close()
 
-	all, err := repo.ListSessions(r.Context())
+	all, err := repo.ListSessionsSince(r.Context(), filter.since)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
 		return
@@ -243,13 +255,30 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 	wantCwd, wantQ, wantStatus, wantOrigin := q.Get("cwd"), strings.TrimSpace(q.Get("q")), q.Get("status"), q.Get("origin")
 	withAgents, onlyErrors := parseQueryBool(r, "agents"), parseQueryBool(r, "errors")
 
+	// The wanted directory is normalized once; each session cwd text is
+	// normalized at most once (dirs caches by text).
+	hosts := s.newHostScan()
+	dirs := s.newDirKeys()
+	wantKey := ""
+	if wantCwd != "" {
+		_, wantKey = dirs.of(wantCwd)
+	}
+
 	candidates := make([]store.Session, 0, len(all))
 	for _, sess := range all {
 		if store.IsAgentSession(sess) && !withAgents {
 			continue
 		}
-		if wantCwd != "" && (sess.Cwd == "" || !personal.SameDir(sess.Cwd, wantCwd)) {
+		if !filter.keep(sess, hosts) {
 			continue
+		}
+		if wantCwd != "" {
+			if sess.Cwd == "" {
+				continue
+			}
+			if _, key := dirs.of(sess.Cwd); key != wantKey {
+				continue
+			}
 		}
 		if wantStatus != "" && sess.Status != wantStatus {
 			continue
@@ -277,19 +306,19 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 		return candidates[i].ID > candidates[j].ID
 	})
 
+	// Error counts are only needed for the page that is returned. errors=1 is
+	// the exception: which sessions have errors decides what is on the page, so
+	// every candidate is counted first (the store queries in chunks of at most
+	// 500 ids) and only then filtered and cut to the page.
 	counts := map[string]int{}
-	if len(candidates) > 0 {
-		ids := make([]string, 0, len(candidates))
-		for _, sess := range candidates {
-			ids = append(ids, sess.ID)
-		}
-		counts, err = repo.SessionErrorEventCounts(r.Context(), ids)
-		if err != nil {
-			s.writeError(w, http.StatusInternalServerError, codeInternal, err)
-			return
-		}
-	}
 	if onlyErrors {
+		if len(candidates) > 0 {
+			counts, err = repo.SessionErrorEventCounts(r.Context(), sessionIDs(candidates))
+			if err != nil {
+				s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+				return
+			}
+		}
 		filtered := candidates[:0]
 		for _, sess := range candidates {
 			if counts[sess.ID] > 0 {
@@ -304,7 +333,13 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 		candidates = candidates[:limit]
 		nextBefore = sessionCursor(candidates[len(candidates)-1])
 	}
-	hosts := s.newHostScan()
+	if !onlyErrors && len(candidates) > 0 {
+		counts, err = repo.SessionErrorEventCounts(r.Context(), sessionIDs(candidates))
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+			return
+		}
+	}
 	items := make([]sessionItemDTO, 0, len(candidates))
 	for _, sess := range candidates {
 		items = append(items, sessionItemDTO{
@@ -315,6 +350,15 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	writeJSON(w, http.StatusOK, sessionsResponse{Sessions: items, NextBefore: nextBefore})
+}
+
+// sessionIDs lists the ids of sessions in order.
+func sessionIDs(list []store.Session) []string {
+	ids := make([]string, 0, len(list))
+	for _, sess := range list {
+		ids = append(ids, sess.ID)
+	}
+	return ids
 }
 
 // sessionOriginOf returns the compared origin of a session: a session from

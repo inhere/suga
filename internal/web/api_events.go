@@ -16,7 +16,8 @@ type timelineResponse struct {
 }
 
 // handleEvents returns a session's events, optionally only those after
-// after_id (ordered by id for a stable cursor) and including its sub-agent
+// after_id (ordered by id for a stable cursor), only those of the turns in
+// turn_ids (comma separated, at most 200) and including its sub-agent
 // sessions with with_agents=1.
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	repo, ok := s.openStore(w, r)
@@ -35,8 +36,17 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, codeBadRequest, errors.New("invalid after_id"))
 		return
 	}
+	turnIDs, err := parseTurnIDs(r)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, codeBadRequest, err)
+		return
+	}
+	// turn_ids keeps only the events of those turns. Combined with with_agents,
+	// a sub-agent event is kept only when its own turn id is listed: the store
+	// has no parent-turn link for sub-agent events, so in practice the filter
+	// selects this session's turns.
 	events, err := repo.ListEvents(r.Context(), store.EventFilter{
-		SessionID: id, WithAgents: parseQueryBool(r, "with_agents"), AfterID: afterID,
+		SessionID: id, WithAgents: parseQueryBool(r, "with_agents"), AfterID: afterID, TurnIDs: turnIDs,
 	})
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
