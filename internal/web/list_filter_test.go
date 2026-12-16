@@ -58,6 +58,58 @@ func sessionIDsOf(r sessionsResponse) []string {
 	return out
 }
 
+// testProjectRoot supplies synthetic cwd paths outside the real test database's
+// temp directory. On Unix that directory is usually under /tmp, which is hidden
+// from projects just like a workspace's nested tmp directories.
+func testProjectRoot(tempDir string) string {
+	return filepath.Join(filepath.VolumeName(tempDir)+string(filepath.Separator), "suga-test-projects")
+}
+
+func TestProjectsExcludeTransientDirs(t *testing.T) {
+	root := testProjectRoot(t.TempDir())
+	now := time.Now().UTC()
+	paths := map[string]string{
+		"project":       filepath.Join(root, "project"),
+		"tmp-like":      filepath.Join(root, "project", "tmp-tools"),
+		"worktree-like": filepath.Join(root, "project", ".worktrees-backup"),
+		"tmp":           filepath.Join(root, "project", "tmp"),
+		"tmp-nested":    filepath.Join(root, "project", "tmp", "scratch"),
+		"worktree":      filepath.Join(root, "project", ".worktree", "legacy"),
+		"worktrees":     filepath.Join(root, "project", ".worktrees", "feature"),
+	}
+	if runtime.GOOS == "windows" {
+		paths["tmp-uppercase"] = filepath.Join(root, "project", "TMP", "scratch")
+	}
+	var sessions []store.Session
+	for id, cwd := range paths {
+		sessions = append(sessions, store.Session{
+			ID: id, Cwd: cwd, Status: store.SessionOpen, CreatedAt: now, UpdatedAt: now,
+		})
+	}
+	ts := newListServer(t, sessions, nil)
+
+	t.Run("only ordinary directories are suggested", func(t *testing.T) {
+		var got []string
+		for _, p := range projectsOf(t, ts, "") {
+			got = append(got, p.Cwd)
+		}
+		want := []string{personal.NormalizeDir(paths["project"]), personal.NormalizeDir(paths["tmp-like"]), personal.NormalizeDir(paths["worktree-like"])}
+		sort.Strings(want)
+		assert.Eq(t, want, got)
+	})
+
+	t.Run("all sessions remain in history", func(t *testing.T) {
+		got := sessionIDsOf(sessionsOf(t, ts, ""))
+		sort.Strings(got)
+		var want []string
+		for id := range paths {
+			want = append(want, id)
+		}
+		sort.Strings(want)
+		assert.Eq(t, want, got)
+	})
+}
+
 // TestProjectsSyntheticStore: a store of the size the real report came from
 // (2000+ sessions over 800+ directories, the same directory spelled several
 // ways) is grouped correctly, and each distinct cwd text is normalized once.
@@ -67,7 +119,7 @@ func TestProjectsSyntheticStore(t *testing.T) {
 		sessionCount = 2100
 		agentCount   = 40
 	)
-	root := t.TempDir()
+	root := testProjectRoot(t.TempDir())
 	now := time.Now().UTC().Truncate(time.Second)
 	dirOf := func(i int) string { return filepath.Join(root, "work", fmt.Sprintf("p%03d", i)) }
 	// spell writes the same directory differently by session: plain, with a
@@ -176,7 +228,7 @@ func TestProjectsSyntheticStore(t *testing.T) {
 func TestListFilters(t *testing.T) {
 	now := time.Now().UTC()
 	ago := func(h int) time.Time { return now.Add(-time.Duration(h) * time.Hour) }
-	root := t.TempDir()
+	root := testProjectRoot(t.TempDir())
 	dir := func(name string) string { return filepath.Join(root, name) }
 	mk := func(id, cwd, origin, status string, at time.Time) store.Session {
 		return store.Session{ID: id, Title: id, Cwd: cwd, Status: status, CreatedAt: at, UpdatedAt: at,

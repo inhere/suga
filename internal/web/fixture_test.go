@@ -68,14 +68,14 @@ func TestFixture(t *testing.T) {
 	apiFixture, streamFixture := buildFixtureReadAndStream(t)
 	chatFixture := buildFixtureChat(t)
 
-	writeOrCompareFixture(t, "api.json", apiFixture, fixtureTempRoot)
-	writeOrCompareFixture(t, "stream.json", streamFixture, fixtureTempRoot)
+	writeOrCompareFixture(t, "api.json", apiFixture, fixtureProjectRoot)
+	writeOrCompareFixture(t, "stream.json", streamFixture, fixtureProjectRoot)
 	writeOrCompareFixture(t, "chat.json", chatFixture, "")
 }
 
-// fixtureTempRoot remembers the temp directory of the current fixture run so
-// canonicalization replaces it with <TMP>.
-var fixtureTempRoot string
+// fixtureProjectRoot is the synthetic project root replaced with <TMP> in the
+// checked-in JSON fixtures.
+var fixtureProjectRoot string
 
 // fixtureT is the fixed clock of the fixture store (all timestamps below come
 // from it, so the generated JSON is stable).
@@ -112,11 +112,11 @@ func fillBigContent() string {
 // seedFixtureStore builds the deterministic session store of the fixtures:
 // one rich session (turns, context, models, tools, tasks, sub-agents,
 // notices, steer, compaction, truncated/stub entries) and one empty session.
-func seedFixtureStore(t *testing.T, root string) fixtureStoreInfo {
+func seedFixtureStore(t *testing.T, root, dbPath string) fixtureStoreInfo {
 	t.Helper()
 	ctx := context.Background()
 	f := fixtureStoreInfo{
-		root: root, dbPath: filepath.Join(root, "sessions.db"),
+		root: root, dbPath: dbPath,
 		projDir: filepath.Join(root, "proj"), otherDir: filepath.Join(root, "other"),
 		emptyDir: filepath.Join(root, "empty"),
 	}
@@ -336,9 +336,10 @@ func (f *fixtureServer) getJSON(path string) any {
 // buildFixtureReadAndStream builds api.json and stream.json from one store.
 func buildFixtureReadAndStream(t *testing.T) (map[string]any, map[string]any) {
 	t.Helper()
-	root := t.TempDir()
-	fixtureTempRoot = root
-	info := seedFixtureStore(t, root)
+	dbDir := t.TempDir()
+	root := testProjectRoot(dbDir)
+	fixtureProjectRoot = root
+	info := seedFixtureStore(t, root, filepath.Join(dbDir, "sessions.db"))
 	fs := startFixtureServer(t, fixtureDeps(info, root))
 
 	api := map[string]any{

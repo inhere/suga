@@ -253,11 +253,12 @@ func startHostRecords(t *testing.T, f *apiFixture) {
 // newAPIFixture builds the fixed store, process records and server.
 func newAPIFixture(t *testing.T) *apiFixture {
 	t.Helper()
+	dbDir := t.TempDir()
 	f := &apiFixture{
-		root:        t.TempDir(),
+		root:        testProjectRoot(dbDir),
+		dbPath:      filepath.Join(dbDir, "sessions.db"),
 		processRoot: filepath.Join(t.TempDir(), "run"),
 	}
-	f.dbPath = filepath.Join(f.root, "sessions.db")
 	f.projDir = filepath.Join(f.root, "proj")
 	f.otherDir = filepath.Join(f.root, "other")
 	seedAPIStore(t, f)

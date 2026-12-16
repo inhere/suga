@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -120,8 +121,9 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 
 // handleProjects groups sessions by cwd (DirKey normalization) and reports
 // each project's size, latest update and whether any session is running. Sub-
-// agent sessions are always left out of the projects view. active_within and
-// hide_run narrow the sessions that count; a project with none left is omitted.
+// agent sessions and transient working directories are left out of the projects
+// view, not the session history. active_within and hide_run further narrow the
+// sessions that count; a project with none left is omitted.
 func (s *Server) handleProjects(w http.ResponseWriter, r *http.Request) {
 	filter, err := parseListFilter(r, time.Now())
 	if err != nil {
@@ -154,6 +156,9 @@ func (s *Server) handleProjects(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		norm, key := dirs.of(sess.Cwd)
+		if isTransientProjectDir(key) {
+			continue
+		}
 		idx, seen := byKey[key]
 		if !seen {
 			projects = append(projects, projectDTO{Cwd: norm, SessionCount: 1, UpdatedAt: sess.UpdatedAt})
@@ -176,6 +181,18 @@ func (s *Server) handleProjects(w http.ResponseWriter, r *http.Request) {
 		return projects[i].Cwd < projects[j].Cwd
 	})
 	writeJSON(w, http.StatusOK, projectsResponse{Projects: projects})
+}
+
+// isTransientProjectDir matches whole directory components of a normalized
+// directory key, which is already case-folded on Windows.
+func isTransientProjectDir(key string) bool {
+	for name := range strings.SplitSeq(filepath.ToSlash(key), "/") {
+		switch name {
+		case ".worktree", ".worktrees", "tmp":
+			return true
+		}
+	}
+	return false
 }
 
 // sessionCursor is the (updated_at, id) pagination cursor of GET /api/sessions.
