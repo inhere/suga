@@ -16,9 +16,10 @@ LDFLAGS := -s -w \
 	-X main.GitCommit=$(GIT_HASH) \
 	-X 'main.BuildDate=$(BUILD_TIME)'
 
-.PHONY: all build install run clean clean-dist help latest build-all dump-info latest-yaml build-linux build-linux-arm64 build-darwin build-darwin-arm64 build-windows smoke-chat smoke-pty-go smoke-go schema
+.PHONY: all build install run clean clean-dist help latest build-all dump-info latest-yaml build-linux build-linux-arm64 build-darwin build-darwin-arm64 build-windows smoke-chat smoke-pty-go smoke-go schema web
 
 DIST_DIR := dist
+WEBUI_DIST := internal/webui/dist
 # 注：值会经 `echo "description: $(DESCRIPTION)"` 写入 latest.yaml，避免 `;`/`:`/引号等
 # shell/YAML 元字符（否则 recipe 展开后会被截断成多条命令）。
 DESCRIPTION := Suga is a personal coding agent written in Go.
@@ -26,8 +27,22 @@ DESCRIPTION := Suga is a personal coding agent written in Go.
 ## all: build (default)
 all: build
 
+## web: build the web front end (pnpm) and embed it into internal/webui/dist
+# The embedded dist keeps only the tracked placeholder.html; Go builds without
+# running this target (or `go build` directly) compile with the placeholder.
+# The `&&` keeps the pnpm line a shell line on purpose: GNU make on Windows
+# direct-spawns a simple recipe line, which resolves pnpm to a stale shim
+# instead of the shell's.
+web:
+	@command -v pnpm >/dev/null 2>&1 || corepack enable pnpm
+	pnpm -C web install --frozen-lockfile && pnpm -C web build
+	@echo "📁 Embedding web/dist -> $(WEBUI_DIST)"
+	@find $(WEBUI_DIST) -mindepth 1 ! -name placeholder.html -delete
+	@cp -r web/dist/. $(WEBUI_DIST)/
+	@echo "✅ Web UI embedded; run 'make build' to bake it into the binary"
+
 ## build: build Go binary (current platform)
-build:
+build: web
 	@mkdir -p $(DIST_DIR)
 	@echo "🐹 Building Go binary ($(VERSION) @ $(GIT_HASH))..."
 	go build -ldflags "$(LDFLAGS)" -o $(DIST_DIR)/$(BINARY) $(MAIN_DIR)
@@ -36,7 +51,7 @@ build:
 	@echo "✅ Binary: $(DIST_DIR)/$(BINARY) ($$(du -sh $(DIST_DIR)/$(BINARY) | cut -f1))"
 
 ## install: install Go binary to $GOPATH/bin
-install: build
+install: web build
 	@mkdir -p $(GOPATH)/bin
 	@# Windows cannot overwrite a running exe (an open chat) but can rename it:
 	@# move it aside first; the .old copy is removed once nothing runs it.
