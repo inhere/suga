@@ -177,4 +177,22 @@ describe("Session stream contract (Go fixture)", () => {
     expect(screen.getByText("t1")).toBeTruthy();
     expect(document.body.textContent).not.toContain("[object");
   });
+  it("coalesces aggregate refetches on a burst of stream events and leaves header and trace to turn end", async () => {
+    const { fetchMock, getStream } = renderContractSession("timeline");
+    expect(await screen.findByText("t1")).toBeTruthy();
+    await waitFor(() => expect(getStream()).not.toBeNull());
+    const calls = (url: string) => fetchMock.calls.filter((c) => c.url === url).length;
+    const timelineURL = "/api/sessions/s-main-0001/timeline";
+    const headerURL = "/api/sessions/s-main-0001";
+    const before = calls(timelineURL);
+    const headerBefore = calls(headerURL);
+    push(getStream, stream.frames[1]);
+    await waitFor(() => expect(calls(timelineURL)).toBe(before + 1));
+    // 同一限频窗口内的后续事件不再立即重取
+    push(getStream, stream.frames[1]);
+    push(getStream, stream.frames[1]);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls(timelineURL)).toBe(before + 1);
+    expect(calls(headerURL)).toBe(headerBefore);
+  });
 });

@@ -30,7 +30,11 @@ import type {
 // 会话实时流 hook：按游标连接 /stream，把 entries/events 合并为增量，
 // 把 session 事件里的 host/state、pending 事件里的待答项、delta 逐字区、
 // tool 实时工具行与 notice 暴露给会话页。
-// events 事件到达时使 issues/timeline/trace 查询失效（运行中的问题列表随流更新）。
+// events 事件到达时使 issues/timeline 查询失效（运行中的问题列表随流更新），按 AGGREGATE_REFRESH_MS 限频；
+// 会话头（问题计数）与 trace 是整会话的重计算/大载荷，只在回合结束时刷新。
+
+// 两次聚合重取（issues/timeline）之间的最短间隔：首个事件立即重取，窗口内的后续事件合并为窗口末尾的一次。
+export const AGGREGATE_REFRESH_MS = 5000;
 
 export function mergeBySeq(base: Entry[], extra: Entry[]): Entry[] {
   const m = new Map<number, Entry>();
@@ -114,6 +118,23 @@ export function useSessionStream(sessionId: string | undefined, autoRefresh: boo
       setStatus("closed");
       return;
     }
+    // 大会话的 timeline/issues 是整会话聚合（数 MB、数百毫秒），回合中事件密集时不能每帧都重取
+    let lastAggregate = 0;
+    let aggregateTimer: ReturnType<typeof setTimeout> | null = null;
+    const refreshAggregates = () => {
+      const run = () => {
+        lastAggregate = Date.now();
+        aggregateTimer = null;
+        void qc.invalidateQueries({ queryKey: ["issues", sessionId] });
+        void qc.invalidateQueries({ queryKey: ["timeline", sessionId] });
+      };
+      const wait = lastAggregate + AGGREGATE_REFRESH_MS - Date.now();
+      if (wait <= 0) {
+        run();
+        return;
+      }
+      if (!aggregateTimer) aggregateTimer = setTimeout(run, wait);
+    };
     const ctrl = connectSessionStream({
       sessionId,
       autoRefresh: true,
@@ -149,12 +170,9 @@ export function useSessionStream(sessionId: string | undefined, autoRefresh: boo
             const incoming = streamEventsOf(payload).events;
             if (incoming.length) {
               setLiveEvents((prev) => mergeByID(prev, incoming));
-              // 问题列表与时间线来自服务端聚合：流里出现新事件后重新拉取；
-              // 问题徽标数字来自会话头的 issue_count，因此同时刷新会话头
-              void qc.invalidateQueries({ queryKey: queryKeys.session(sessionId) });
-              void qc.invalidateQueries({ queryKey: ["issues", sessionId] });
-              void qc.invalidateQueries({ queryKey: ["timeline", sessionId] });
-              void qc.invalidateQueries({ queryKey: ["trace", sessionId] });
+              // 问题列表与时间线来自服务端聚合：流里出现新事件后限频重新拉取；
+              // 会话头（问题徽标）与 trace 在回合结束时刷新
+              refreshAggregates();
             }
             break;
           }
@@ -186,6 +204,7 @@ export function useSessionStream(sessionId: string | undefined, autoRefresh: boo
               void qc.invalidateQueries({ queryKey: ["events", sessionId] });
               void qc.invalidateQueries({ queryKey: ["issues", sessionId] });
               void qc.invalidateQueries({ queryKey: ["timeline", sessionId] });
+              void qc.invalidateQueries({ queryKey: ["trace", sessionId] });
               void qc.invalidateQueries({ queryKey: queryKeys.session(sessionId) });
             }
             break;
@@ -202,7 +221,10 @@ export function useSessionStream(sessionId: string | undefined, autoRefresh: boo
         }
       },
     });
-    return () => ctrl.stop();
+    return () => {
+      if (aggregateTimer) clearTimeout(aggregateTimer);
+      ctrl.stop();
+    };
   }, [sessionId, autoRefresh, qc]);
 
   return { status, liveEntries, liveEvents, host, state, pending, streaming, liveTools, notices };
