@@ -19,6 +19,7 @@ import type {
   NoticePayload,
   PendingItem,
   PendingPayload,
+  PendingViewState,
   SessionEvent,
   SessionInfo,
   SessionStreamPayload,
@@ -51,6 +52,25 @@ export function upsertPending(list: PendingItem[], item: Partial<PendingItem> & 
   const out = [...list];
   out[idx] = { ...out[idx], ...item };
   return out;
+}
+
+/** 内存 session 事件只带 state：把其中的头部字段合并进已有会话头。 */
+export function sessionHeaderPatch(state: FrontendState | undefined): Partial<SessionInfo> | undefined {
+  if (!state) return undefined;
+  const patch: Partial<SessionInfo> = {};
+  if (state.session_id) patch.id = state.session_id;
+  if (state.title !== undefined) patch.title = state.title;
+  if (state.model !== undefined) patch.model = state.model;
+  if (state.cwd !== undefined) patch.cwd = state.cwd;
+  return Object.keys(patch).length > 0 ? patch : undefined;
+}
+
+/** 把流的 pending 帧归一成页面状态：answered 结束帧来自别的标签或本标签，卡片显示“已在另一个标签回答”。 */
+export function pendingFrameUpdate(p: PendingPayload): Partial<PendingItem> & { qid: string } {
+  if (p.state === "answered") {
+    return { qid: p.qid, state: "other_tab" as PendingViewState, answer: p.answer };
+  }
+  return { ...p, qid: p.qid };
 }
 
 export interface SessionStreamState {
@@ -101,15 +121,17 @@ export function useSessionStream(sessionId: string | undefined, autoRefresh: boo
       onEvent: (name, payload) => {
         switch (name) {
           case "session": {
-            const p = (payload ?? {}) as SessionStreamPayload;
+            const p = (payload ?? {}) as Partial<SessionStreamPayload> & { state?: FrontendState };
             // 页面阶段以 session 事件的 State 为准；没有顶层 host 时回退到 session.host
             if (p.host !== undefined) setHost(p.host);
             else if (p.session?.host !== undefined) setHost(p.session.host);
             if (p.state !== undefined) setState(p.state);
-            if (p.session) {
-              qc.setQueryData<SessionInfo>(queryKeys.session(sessionId), (old) => ({ ...(old ?? ({} as SessionInfo)), ...p.session }));
+            // 完整头部直接合并；内存 session 事件只有 state，取其中的标题/模型/目录合并进已有头部
+            const patch = p.session ?? sessionHeaderPatch(p.state);
+            if (patch) {
+              qc.setQueryData<SessionInfo>(queryKeys.session(sessionId), (old) => ({ ...(old ?? ({} as SessionInfo)), ...patch }));
             }
-            if (p.pending_sessions || p.session) {
+            if (p.pending_sessions !== undefined || p.session) {
               void qc.invalidateQueries({ queryKey: ["sessions"] });
             }
             break;
@@ -147,7 +169,7 @@ export function useSessionStream(sessionId: string | undefined, autoRefresh: boo
           case "pending": {
             const p = payload as PendingPayload | undefined;
             if (p && p.qid) {
-              setPending((prev) => upsertPending(prev, p));
+              setPending((prev) => upsertPending(prev, pendingFrameUpdate(p)));
               void qc.invalidateQueries({ queryKey: ["sessions"] });
             }
             break;
@@ -169,7 +191,7 @@ export function useSessionStream(sessionId: string | undefined, autoRefresh: boo
           case "notice": {
             const p = payload as NoticePayload | undefined;
             if (p && p.kind) {
-              setNotices((prev) => [...prev.slice(-49), { key: Date.now() + Math.random(), kind: p.kind, params: p.params, text: p.text }]);
+              setNotices((prev) => [...prev.slice(-49), { key: Date.now() + Math.random(), kind: p.kind, params: p.params, failure: p.failure }]);
             }
             break;
           }

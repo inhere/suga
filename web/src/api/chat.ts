@@ -182,7 +182,7 @@ export interface NoticeItem {
   key: number;
   kind: string;
   params?: Record<string, unknown>;
-  text?: string;
+  failure?: boolean;
 }
 
 /** `steer_returned` notice 里带回输入框的文字（params.texts 或 params.text）。 */

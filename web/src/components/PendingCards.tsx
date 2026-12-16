@@ -35,16 +35,6 @@ function optionVariant(category: string): "allow" | "reject" | "choice" {
   return "choice";
 }
 
-function formatArgs(args: PendingItem["args"]): string {
-  if (args === undefined || args === null) return "";
-  if (typeof args === "string") return args;
-  try {
-    return JSON.stringify(args, null, 2);
-  } catch {
-    return String(args);
-  }
-}
-
 export function PendingCards({ sessionId, items }: PendingCardsProps) {
   const [overrides, setOverrides] = useState<Record<string, LocalOverride>>({});
   const [dismissed, setDismissed] = useState<Record<string, boolean>>({});
@@ -115,12 +105,15 @@ export function PendingCards({ sessionId, items }: PendingCardsProps) {
     }
   }
 
+  const seen = new Set<string>();
   const visible = items.filter((it) => {
+    if (seen.has(it.qid)) return false; // 重连重发的同一 qid 只留一张
     if (dismissed[it.qid]) return false;
     const st = stateOf(it);
     if (st === "answered") return false;
     // 只带 qid/state 的局部更新若没有对应问题内容则忽略
     if (!it.options || it.options.length === 0) return false;
+    seen.add(it.qid);
     return true;
   });
   if (visible.length === 0) return null;
@@ -132,7 +125,6 @@ export function PendingCards({ sessionId, items }: PendingCardsProps) {
         const override = overrides[item.qid];
         const kindLabel = zh.pending.kind[item.kind] ?? item.kind;
         const toolLabel = item.tool || kindLabel;
-        const argsText = formatArgs(item.args);
         const options = item.options ?? [];
         const interactive = st === "open";
         const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -168,17 +160,19 @@ export function PendingCards({ sessionId, items }: PendingCardsProps) {
             {interactive ? (
               <>
                 {item.prompt && <p className="mt-1.5 whitespace-pre-wrap text-ink-2">{item.prompt}</p>}
-                {item.details && <p className="mt-1 whitespace-pre-wrap text-xs text-ink-3">{item.details}</p>}
+                {item.details && item.details.length > 0 && (
+                  <div className="mt-1 grid gap-0.5 text-xs text-ink-3">
+                    {item.details.map((line, i) => (
+                      <p key={i} className="m-0 whitespace-pre-wrap">
+                        {line}
+                      </p>
+                    ))}
+                  </div>
+                )}
                 {item.diff && (
                   <div className="mt-2">
                     <div className="text-xs text-ink-3">{zh.pending.diff}</div>
                     <pre className="mt-1 max-h-56 overflow-auto rounded-ctl bg-sunken p-2 font-mono text-xs whitespace-pre-wrap">{item.diff}</pre>
-                  </div>
-                )}
-                {argsText && (
-                  <div className="mt-2">
-                    <div className="text-xs text-ink-3">{zh.pending.args}</div>
-                    <pre className="mt-1 max-h-56 overflow-auto rounded-ctl bg-sunken p-2 font-mono text-xs whitespace-pre-wrap">{argsText}</pre>
                   </div>
                 )}
                 <div className="mt-2.5 flex flex-wrap items-center gap-2">
