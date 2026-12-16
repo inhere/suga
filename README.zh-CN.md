@@ -103,6 +103,26 @@ providers:
 
 详见：[references/chat.md](skills/suga-guide/references/chat.md)
 
+## 网页界面
+
+`suga web` 启动只监听回环地址的本地网页界面，用来在浏览器里浏览会话、查看时间线与问题，并直接对话；`suga inspect trace --web` 打开同一界面。
+
+```bash
+suga web                      # 打开浏览器到会话列表
+suga web <session>            # 会话 id、唯一前缀或短名
+suga web --addr 127.0.0.1:0   # 回环地址；端口 0 自动选空闲端口
+suga web --no-open            # 只打印带访问 token 的地址，不打开浏览器
+```
+
+- 只绑回环地址，非回环的 `--addr` 直接报错；每次启动生成新的访问 token，API 请求都要携带。
+- 按项目浏览与搜索会话，查看对话、时间线、问题、上下文、分析与环境视图；长内容按需展开。
+- 在页面里新建或续接会话，逐字看思考、回复与工具状态，回答审批与记忆确认，插话、排队或停止。
+- 会话在终端 chat 或另一个 `suga web` 里开着时，可投递消息，或“接到网页”继续；ACP 会话只支持投递。
+- 深浅主题跟随系统并可手动切换；桌面、平板与手机三档布局；一期界面为中文。
+- `make build`、`make install` 会先构建并嵌入页面（`make web`）；`go install` 得到的二进制只有占位页。
+
+详见：[docs/usage/web.md](docs/usage/web.md)
+
 ## 配置
 
 - 只读取 `$SUGA_HOME/config.yaml` 和 `$SUGA_HOME/.env`（默认 `~/.suga`），工作目录下的配置不会被读取。
@@ -197,7 +217,7 @@ suga ps | suga inspect manifest                                # 运行中的 ch
 ```
 
 - `run --output-format stream-json` 每次模型调用后输出累计 `usage`，重试输出 `retry`，上限收尾时带 `wrap_up`。
-- `trace --web` 只读打开会话库，不创建、不迁移；自动刷新默认关闭。
+- `trace --web` 与 `suga web` 打开同一个网页界面，从会话时间线开始，每次启动生成新的访问 token。
 - 诊断日志写在 `$SUGA_HOME/logs/suga-<YYYYMMDD>.log`；`SUGA_DEBUG=1` 强制 debug 并同时写 stderr。
 
 详见：[references/observability.md](skills/suga-guide/references/observability.md)
