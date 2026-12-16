@@ -7,7 +7,7 @@ import { fmtMs, kb } from "@/lib/format";
 import { fullTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { bodyHash, sessionHash } from "@/layout/nav";
-import { selectEntry, type InspectorSelection } from "@/layout/ui-store";
+import { selectEntry, selectEvent, type InspectorSelection } from "@/layout/ui-store";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toolIcon } from "@/components/ToolRow";
@@ -118,9 +118,33 @@ function EntryTabs({ sessionId, entry }: { sessionId: string; entry: TraceViewEn
   );
 }
 
-function EventDetail({ sessionId, event }: { sessionId: string; event: TraceViewEvent }) {
+function taskLauncher(events: TraceViewEvent[], taskName: string): TraceViewEvent | undefined {
+  // 旧页面 traceweb.html 的 starters：attrs.task_id 指向任务的事件；有多条时取最后一条。
+  let hit: TraceViewEvent | undefined;
+  for (const e of events) {
+    const tid = (e.attrs ?? {}).task_id;
+    if (typeof tid === "string" && tid === taskName) hit = e;
+  }
+  return hit;
+}
+
+function taskEventOf(events: TraceViewEvent[], taskId: string): TraceViewEvent | undefined {
+  // 旧页面的 tasks：任务事件的名字就是任务 id。
+  return events.find((e) => e.kind === "task" && e.name === taskId);
+}
+
+function EventDetail({ sessionId, event, events }: { sessionId: string; event: TraceViewEvent; events: TraceViewEvent[] }) {
   const attrs = event.attrs ?? {};
   const child = (["child_session_id", "agent_session_id", "session_id"] as const).map((k) => attrs[k]).find((v): v is string => typeof v === "string" && !!v);
+  // 后台任务与启动它的调用之间的双向链接（attrs.task_id <-> task 事件名）。
+  const launcher = event.kind === "task" ? taskLauncher(events, event.name) : undefined;
+  const taskId = typeof attrs.task_id === "string" ? attrs.task_id : "";
+  const task = taskId ? taskEventOf(events, taskId) : undefined;
+  const jump = (targetId: number) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    selectEvent(sessionId, targetId);
+    document.getElementById(`row-${targetId}`)?.scrollIntoView?.({ block: "center" });
+  };
   return (
     <div className="min-h-0 flex-1 overflow-auto p-4 text-[13px]">
       <dl className="mb-3 grid grid-cols-[80px_1fr] gap-y-1.5 text-xs">
@@ -153,6 +177,20 @@ function EventDetail({ sessionId, event }: { sessionId: string; event: TraceView
           </>
         )}
       </dl>
+      {(launcher || task) && (
+        <div className="mb-3 flex flex-wrap gap-3 text-xs">
+          {launcher && (
+            <a href={sessionHash(sessionId, "timeline", { ev: String(launcher.id) })} onClick={jump(launcher.id)} className="text-accent hover:underline">
+              {zh.conversation.jumpLauncher}
+            </a>
+          )}
+          {task && (
+            <a href={sessionHash(sessionId, "timeline", { ev: String(task.id) })} onClick={jump(task.id)} className="text-accent hover:underline">
+              {zh.inspector.jumpTask}
+            </a>
+          )}
+        </div>
+      )}
       {event.error && <pre className="mb-3 rounded-ctl border border-fail/40 bg-fail-soft p-3 font-mono text-xs whitespace-pre-wrap text-fail">{event.error}</pre>}
       {(event.entries ?? []).length > 0 && (
         <>
@@ -219,7 +257,7 @@ export function Inspector({
       </div>
       {traceQ.isLoading && <p className="p-4 text-xs text-ink-3">{zh.loading}</p>}
       {entry && <EntryTabs sessionId={sessionId} entry={entry} />}
-      {!entry && event && <EventDetail sessionId={sessionId} event={event} />}
+      {!entry && event && <EventDetail sessionId={sessionId} event={event} events={events} />}
       {!entry && !event && !traceQ.isLoading && <p className="p-4 text-xs text-ink-3">{zh.inspector.notFound}</p>}
     </aside>
   );
