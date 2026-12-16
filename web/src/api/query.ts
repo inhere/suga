@@ -42,7 +42,6 @@ export const queryKeys = {
   sessions: (params: SessionListParams) => ["sessions", params] as const,
   session: (id: string) => ["session", id] as const,
   entriesInfinite: (id: string, turns: number) => ["entries", id, "infinite", turns] as const,
-  entriesPage: (id: string, beforeSeq: number, turns: number) => ["entries", id, "page", beforeSeq, turns] as const,
   entriesSince: (id: string, sinceSeq: number) => ["entries", id, "since", sinceSeq] as const,
   body: (id: string, seq: number) => ["body", id, seq] as const,
   events: (id: string, params: EventsParams) => ["events", id, params] as const,
@@ -191,14 +190,6 @@ export function useSession(id: string | undefined) {
   return useQuery({
     queryKey: queryKeys.session(id ?? ""),
     queryFn: () => getSession(id as string),
-    enabled: !!id,
-  });
-}
-
-export function useEntriesPage(id: string | undefined, beforeSeq = 0, turns = 20) {
-  return useQuery({
-    queryKey: queryKeys.entriesPage(id ?? "", beforeSeq, turns),
-    queryFn: () => getEntriesPage(id as string, beforeSeq, turns),
     enabled: !!id,
   });
 }
