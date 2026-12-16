@@ -1,7 +1,7 @@
 <!-- template_id: plan; template_version: 1.3.1 -->
 # suga web 一期 实施计划
 
-> 状态：Approved 0.3（用户 2026-12-15：“已批；开始实施吧”）/ 实施中
+> 状态：Approved 0.3（用户 2026-12-15：“已批；开始实施吧”）/ 实施完成（2026-12-16）
 >
 > 关联 issue：suga-lrqy（web）、suga-p5rx（会话浏览）；设计 [suga web 设计](../design/2026-12-11-suga-web-design.md)（Approved 1.1）
 
@@ -556,6 +556,44 @@ HTTP 错误码（`{error:{code,message}}`）：400 `bad_request`/`invalid_reply`
 - Corrective（T08 审查）：`TestStreamBroadcast` 依赖 50µs 间隔，改为同步读取（`f4ab22f1`）。
 - Corrective（T13 审查，T11 owner 内）：`beginClose` 窄窗口——已回 `started` 的一行被宿主取走、`TurnStarted` 前队列为 0，空闲释放会关闭会话丢掉该行（WPS2-3 要防的情形）。加 `starting` 标记（`Submit` 置、`TurnStarted` 清，`beginClose` 检查），用例 `beginClose gives up while a started line has not become a turn`，去掉检查即失败（`136d0a6b`）。
 - Corrective（T16–T18 owner 内）：前端类型字段与后端 JSON 不一致（项目 `cwd`/`path`、条目 `created_at`/`time`、事件 `started_at`/`start`、`parent`/`parent_id`、`issue_count`/`issues` 等）。以 Go json tag 为准只改前端（fix1，`5e1a6664`）；逐接口对照脚本复核一致。T12 流载荷差异（notice 无 text、pending 无 `other_tab`/`args`、内存 session 事件只含 `state`）留 T20 契约 fixture 核对。
+
+实施记录（2026-12-16）：
+
+- T14 `4db00468`（对话接口与宿主接入用例；顺带修续接会话打开期间的通知用空 id 发布，页面收不到）、T15 `da7de96e`（投递与接管；T14 的 501 占位与 `not_implemented` 已删）、T19 `87d3212a`（`make web` 嵌入、CI 前端 job、release 先构建前端；主机实测 `make web` 后二进制返回前端首页，未跑时返回占位页）、T20 `db3eb863`（Go 经真实 handler 生成 fixture，10 个契约测试；T12 流载荷差异在前端修正）、T21 `c18415ea`（旧页面对照表逐行有位置后删除 `traceweb.html`、node DOM 检查与 HTTP 部分）、T23 `3b13d6ce`、T22 `e52e3334`（`TestWeb*` 8 组，Linux 容器与 Windows 主机均通过）、T24 `075a3e8c`（删除 `spike/`）。
+- T14 与计划的出入：同进程里去掉网页 `Claim` 得 `host_changed` 而非 `session_busy`（同进程会话锁先触发），反向验证仍使用例失败；跨进程由 T22 `TestWebUniqueness` 覆盖。
+- Corrective（T21 对照，T17 owner 内）：旧页面“后台任务与启动它的 shell_exec 双向跳转”新页面缺失，T21 先补实现与 fixture 驱动用例（`1fe0735c`），再删旧页面。
+- Operational Discovery：T19 `vitest.config.ts` 设 `maxWorkers: 4`（4GiB 限额下默认并发偶发 OOM）；T23 与 T22 文件不相交，提前并行。
+
+反向验证汇总（设计“测试”一节 17 项，均为断言或超时失败，非编译失败）：
+
+| 项 | 任务 | 失败的用例 |
+|---|---|---|
+| token / Host / Origin 校验 | T05 | `TestServerToken`、`TestServerHost`、`TestServerOrigin` 各子用例 |
+| 待答项 Options 校验 | T12 | `TestPendingAnswer/reply_must_be_an_option` |
+| `Claim` | T14、T22 | `TestHostIntegrationOtherHost`；`TestWebTakeover/both_directions` |
+| `EntriesPage` 下界 | T01 | `TestEntriesPage/one_turn_per_page_never_cuts_a_turn` |
+| 流的游标续传 | T08 | `TestStream/resume_from_cursor_loses_and_repeats_nothing` |
+| 待答项先到先得 | T12 | `TestPendingAnswer/first_answer_wins`、`concurrent_answers` |
+| 空闲释放的后台任务判断 | T13 | `TestHostsIdleRelease/not_released_while_a_task_runs` |
+| 工厂不传 `Dir` | T24 补做 | `TestWebOpenSession/two_directories_keep_their_own_approval_rules_and_agent_definitions` |
+| `CanAsk` 改为有页面才可问 | T12 | `TestPendingCanAskWithoutPage` |
+| `TakeFollowUp` 恒空 | T11 | `TestLoopFrontWrapWindow` 等三例超时 |
+| `TurnStarted` 不调 `SetSteerable` | T14 | `TestHostIntegrationSendSteer` |
+| `returned` 回填 | T14 | `TestHostIntegrationSteerReturned` |
+| 输入独占锁 | T11、T14 | `TestLoopFrontWrapWindow`（去掉收尾拒绝）；`NoDeadlockFollowUp`（锁跨回调长持） |
+| 不传 `SetCallRewriter` | T14 | `TestHostIntegrationPreToolUse` |
+| 续接不调 `applyAgent` | T09 | `TestChatResumeCarry/agent_session_keeps_its_tools_and_read-only` |
+
+R9S-1：T11 `TestLoopFrontNoDeadlock` 三条路径改回跨回调长持后均 10s 超时失败；T14 经 HTTP 再验。本计划补充项：T05 body 上限/CSP/分层守卫，T08 广播不阻塞与退出关流，T13 `runReturned` 顺序、`markClosing`、`beginClose` 锁内复核，`starting` 标记（`136d0a6b`），T14 一回合一条 `turn_end` 与 `fe.bind`，T20 DTO 字段与待答项结束帧、session 状态合并，T21 双向跳转 4 项，T22 `TestWebCtrlC` 第一次 Ctrl-C 与 `Claim`。
+
+完成 Gate（T24，main `075a3e8c`）：
+
+- `gofer wf run --template suga-verify --var commit=075a3e8c`（`wf-2612161117-771f70`）全部 done：linux-race、fmt-vet-staticcheck、linux-ci-sim、windows（`go test ./...` 与 ptye2e）、主机 staticcheck、容器 smoke-chat。
+- 前端（`git archive` 副本，容器）：`pnpm install --frozen-lockfile`、`typecheck`、`test`（35 文件 121 例）、`build` 均通过。
+- `git ls-files spike` 为空；计划起点 `10d69aa0` 以来改动的 Go 文件最大 774 行。
+- 另在 W4 末与 T22 合并后各跑一次：容器 `go test -race ./...` 57 包、主机 `go test ./...` 58 包与 ptye2e 全量均通过。
+
+完成总结：T01–T24 全部完成并合并到本地 main（未推送）。`suga web` 提供会话浏览、时间线/问题/上下文/分析/环境视图、网页对话与待答项、投递与接到网页；`inspect trace --web` 改用新页面，旧单页删除。遗留：前端 `SessionHost.frontend/pending` 可选字段 Go 不输出（阶段与待答项走流）；`zh.pending.args` 文案无引用；session 分包 1.1MB（未拆）。发版 v0.69.0 与推送待用户授权。
 
 ## 回滚与恢复
 
