@@ -149,7 +149,9 @@ export function useSessionStream(sessionId: string | undefined, autoRefresh: boo
             const incoming = streamEventsOf(payload).events;
             if (incoming.length) {
               setLiveEvents((prev) => mergeByID(prev, incoming));
-              // 问题列表与时间线来自服务端聚合：流里出现新事件后重新拉取
+              // 问题列表与时间线来自服务端聚合：流里出现新事件后重新拉取；
+              // 问题徽标数字来自会话头的 issue_count，因此同时刷新会话头
+              void qc.invalidateQueries({ queryKey: queryKeys.session(sessionId) });
               void qc.invalidateQueries({ queryKey: ["issues", sessionId] });
               void qc.invalidateQueries({ queryKey: ["timeline", sessionId] });
               void qc.invalidateQueries({ queryKey: ["trace", sessionId] });
