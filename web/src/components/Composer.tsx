@@ -56,7 +56,7 @@ export function Composer({
   const active = turnActive(state, host);
   const webMode = isWebComposer(kind);
   const deliverMode = isDeliverComposer(kind);
-  const needsOriginConfirm = webMode && (origin === "run" || origin === "acp");
+  const needsOriginConfirm = webMode && origin === "acp";
 
   // steer_returned：把退回的文字放回输入框（不触发重复发送）
   useEffect(() => {
@@ -65,6 +65,17 @@ export function Composer({
     lastRestore.current = restoreText.nonce;
     setText((prev) => (prev ? `${prev}\n${restoreText.text}` : restoreText.text));
   }, [restoreText]);
+
+  // run 会话只读：不显示输入框与发送按钮，改为一行提示
+  if (origin === "run") {
+    return (
+      <div className={cn("border-t border-border bg-background px-4 py-3 max-md:px-3", className)}>
+        <p role="note" className="text-xs text-ink-3">
+          {zh.chat.runReadOnly}
+        </p>
+      </div>
+    );
+  }
 
   const placeholder =
     kind === "none"

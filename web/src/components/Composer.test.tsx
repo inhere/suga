@@ -139,20 +139,30 @@ describe("Composer", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "停止当前回合？" })).toBeNull());
   });
 
-  it("warns before sending to a historical run/acp session and sends after confirming", async () => {
+  it("warns before sending to a historical acp session and sends after confirming", async () => {
     const fetchMock = mockFetch((url, init) => {
       if (url === "/api/sessions/s1/messages" && init?.method === "POST") return { disposition: "started" };
       return undefined;
     });
-    renderWithQuery(<Composer sessionId="s1" host="none" origin="run" />);
+    renderWithQuery(<Composer sessionId="s1" host="none" origin="acp" />);
     const box = textarea("发送消息，在网页里续接会话…");
     fireEvent.change(box, { target: { value: "继续" } });
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(screen.getByText(/这是由 run 记录的历史会话/)).toBeTruthy();
+    expect(screen.getByText(/这是由 acp 记录的历史会话/)).toBeTruthy();
     expect(fetchMock.calls.filter((c) => c.method === "POST")).toHaveLength(0);
 
     fireEvent.click(screen.getByRole("button", { name: "仍然发送" }));
     await waitFor(() => expect(fetchMock.calls.filter((c) => c.method === "POST")).toHaveLength(1));
+  });
+
+  it("renders run sessions as read-only without input or send controls", () => {
+    mockFetch(() => undefined);
+    renderWithQuery(<Composer sessionId="s1" host="none" origin="run" />);
+    expect(screen.getByText("run 会话只读")).toBeTruthy();
+    expect(screen.queryByPlaceholderText("发送消息，在网页里续接会话…")).toBeNull();
+    expect(screen.queryByRole("button", { name: "发送" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "插话" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "停止" })).toBeNull();
   });
 
   it("delivers to a running chat host and reports the placeholder", async () => {
