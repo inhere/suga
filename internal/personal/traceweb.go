@@ -2,22 +2,15 @@ package personal
 
 import (
 	"context"
-	_ "embed"
 	"encoding/json"
 	"fmt"
-	"net"
-	"net/http"
 	"sort"
-	"strconv"
 	"time"
 	"unicode/utf8"
 
 	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/pkg/agentcore"
 )
-
-//go:embed traceweb.html
-var traceWebHTML []byte
 
 // maxWebText caps one text (message, tool argument value, tool result) sent
 // to the trace page; the full text stays in the store (suga inspect export).
@@ -332,85 +325,5 @@ func joinTurnModels(view *TraceView, refs []entryRef, models []int) {
 	}
 }
 
-// traceQueryFrom reads the incremental markers of a /api/session request:
-// since_seq and since_event are the page's highest seq and event id. A missing
-// or unparsable value means "send everything" (the first load).
-func traceQueryFrom(r *http.Request) TraceQuery {
-	q := r.URL.Query()
-	var out TraceQuery
-	if v, err := strconv.ParseInt(q.Get("since_seq"), 10, 64); err == nil {
-		out.SinceSeq = v
-	}
-	if v, err := strconv.ParseInt(q.Get("since_event"), 10, 64); err == nil {
-		out.SinceEvent = v
-	}
-	return out
-}
-
-// ServeTraceView serves the trace page for view on addr (a loopback
-// address; ":0" picks a port) until ctx ends. load is called per request, so
-// a reload (or the page's own polling) shows a session still running; the
-// request's since_seq / since_event reach it as a TraceQuery, so a page asks
-// for the new part only. env, when set, serves /api/env: this machine's
-// current environment for the session (the 本机环境 tab). ready receives the
-// URL once the listener is up.
-func ServeTraceView(ctx context.Context, addr string, load func(context.Context, TraceQuery) (*TraceView, error),
-	env func(context.Context) (any, error), ready func(url string)) error {
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		return fmt.Errorf("trace --web address %q: %w", addr, err)
-	}
-	if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
-		return fmt.Errorf("trace --web listens on a loopback address only, got %q", addr)
-	}
-	ln, err := net.Listen("tcp", addr)
-	if err != nil {
-		return err
-	}
-	mux := http.NewServeMux()
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write(traceWebHTML)
-	})
-	mux.HandleFunc("/api/session", func(w http.ResponseWriter, r *http.Request) {
-		// Loaded per request, so a reload shows a session still running.
-		view, err := load(r.Context(), traceQueryFrom(r))
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(view)
-	})
-	mux.HandleFunc("/api/env", func(w http.ResponseWriter, r *http.Request) {
-		if env == nil {
-			http.NotFound(w, r)
-			return
-		}
-		data, err := env(r.Context())
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(data)
-	})
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	go func() {
-		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		_ = srv.Shutdown(shutdown)
-	}()
-	if ready != nil {
-		ready("http://" + ln.Addr().String() + "/")
-	}
-	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
-		return err
-	}
-	return nil
-}
+// traceQueryFrom and ServeTraceView (the old built-in HTTP server) were removed
+// when the trace page moved to the web UI; TraceQuery stays for the new /trace API.

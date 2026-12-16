@@ -3,9 +3,6 @@ package personal
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	"io"
-	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -136,78 +133,6 @@ func TestTraceViewSteer(t *testing.T) {
 	assert.Require(t, assert.Len(t, steers, 1))
 	assert.Eq(t, "user", steers[0].Role)
 	assert.Eq(t, "only change the README", steers[0].Content)
-}
-
-func TestServeTraceView(t *testing.T) {
-	repo, sid := traceRun(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	urls := make(chan string, 1)
-	done := make(chan error, 1)
-	go func() {
-		done <- ServeTraceView(ctx, "127.0.0.1:0", func(ctx context.Context, q TraceQuery) (*TraceView, error) {
-			return BuildTraceViewSince(ctx, repo, sid, q)
-		}, func(context.Context) (any, error) {
-			return map[string]any{"workspace": "/w"}, nil
-		}, func(url string) { urls <- url })
-	}()
-	var url string
-	select {
-	case url = <-urls:
-	case err := <-done:
-		t.Fatalf("serve: %v", err)
-	case <-time.After(5 * time.Second):
-		t.Fatal("no url")
-	}
-	get := func(path string) (string, string) {
-		resp, err := http.Get(url + path)
-		assert.Require(t, assert.NoErr(t, err))
-		defer resp.Body.Close()
-		body, _ := io.ReadAll(resp.Body)
-		return resp.Header.Get("Content-Type"), string(body)
-	}
-	ctype, page := get("")
-	assert.StrContains(t, ctype, "text/html")
-	assert.StrContains(t, page, "<title>suga inspect trace</title>")
-	ctype, body := get("api/session")
-	assert.StrContains(t, ctype, "application/json")
-	var view TraceView
-	assert.NoErr(t, json.Unmarshal([]byte(body), &view))
-	assert.Eq(t, sid, view.Session.ID)
-	ctype, body = get("api/env")
-	assert.StrContains(t, ctype, "application/json")
-	assert.StrContains(t, body, `"workspace":"/w"`)
-	// An incremental request asks for the new part only (since_seq /
-	// since_event): what the page already shows does not travel again.
-	var lastEvent, lastSeq int64
-	for _, e := range view.Events {
-		if e.ID > lastEvent {
-			lastEvent = e.ID
-		}
-	}
-	for _, en := range view.Entries {
-		if en.Seq > lastSeq {
-			lastSeq = en.Seq
-		}
-	}
-	ctype, body = get(fmt.Sprintf("api/session?since_seq=%d&since_event=%d", lastSeq, lastEvent))
-	assert.StrContains(t, ctype, "application/json")
-	var delta TraceView
-	assert.NoErr(t, json.Unmarshal([]byte(body), &delta))
-	assert.True(t, delta.Delta)
-	assert.Empty(t, delta.Events)
-	assert.Empty(t, delta.Entries)
-	assert.Eq(t, sid, delta.Session.ID)
-	cancel()
-	select {
-	case err := <-done:
-		assert.NoErr(t, err)
-	case <-time.After(5 * time.Second):
-		t.Fatal("server did not stop")
-	}
-
-	err := ServeTraceView(context.Background(), "0.0.0.0:0", nil, nil, nil)
-	assert.ErrMsgContains(t, err, "loopback address only")
 }
 
 func TestCapWebText(t *testing.T) {

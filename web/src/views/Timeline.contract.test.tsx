@@ -116,6 +116,38 @@ describe("Timeline contract (Go fixture)", () => {
     await waitFor(() => expect(getUiState().selected).toEqual({ sessionId: "s-main-0001", kind: "event", id: "4" }));
   });
 
+  it("links background tasks and their launching calls in both directions", async () => {
+    setup();
+    await screen.findByText("t1");
+    const hrefsOf = (name: string) =>
+      screen
+        .getAllByRole("link", { name })
+        .map((a) => a.getAttribute("href"))
+        .sort();
+    // 任务行 -> 启动它的调用：t1->6, t2(watch)->17, t4(agent task)->8；Stop hook t3 没有启动行。
+    expect(hrefsOf("跳到启动它的调用")).toEqual([
+      "#/s/s-main-0001/timeline?ev=17",
+      "#/s/s-main-0001/timeline?ev=6",
+      "#/s/s-main-0001/timeline?ev=8",
+    ]);
+    // 启动行 -> 后台任务：shell_exec 6->t1(9), shell_exec 17->t2(10), agent 8->t4(12)。
+    expect(hrefsOf("跳到后台任务")).toEqual([
+      "#/s/s-main-0001/timeline?ev=10",
+      "#/s/s-main-0001/timeline?ev=12",
+      "#/s/s-main-0001/timeline?ev=9",
+    ]);
+
+    const launcherLink = screen.getAllByRole("link", { name: "跳到启动它的调用" }).find((a) => a.getAttribute("href")?.endsWith("ev=17"));
+    expect(launcherLink).toBeTruthy();
+    fireEvent.click(launcherLink!);
+    expect(getUiState().selected).toEqual({ sessionId: "s-main-0001", kind: "event", id: "17" });
+
+    const taskLink = screen.getAllByRole("link", { name: "跳到后台任务" }).find((a) => a.getAttribute("href")?.endsWith("ev=9"));
+    expect(taskLink).toBeTruthy();
+    fireEvent.click(taskLink!);
+    expect(getUiState().selected).toEqual({ sessionId: "s-main-0001", kind: "event", id: "9" });
+  });
+
   it("renders the empty fixture with the empty-filter state and no [object ...]", async () => {
     routeFetch({ "/api/sessions/s-empty-0001/timeline": () => api.empty_timeline });
     renderWithQuery(<Timeline sessionId="s-empty-0001" />);

@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { Inspector } from "./Inspector";
 import { renderWithQuery, routeFetch } from "@/test/helpers";
+import { getUiState, resetUi } from "@/layout/ui-store";
 import { api } from "@/test/contract";
+
+afterEach(() => resetUi());
 
 function setup() {
   return routeFetch({
@@ -71,6 +74,37 @@ describe("Inspector contract (Go fixture)", () => {
     expect(screen.getByText("子会话")).toBeTruthy();
     const link = container.querySelector('a[href="#/s/sess_child1/conversation"]');
     expect(link).toBeTruthy();
+  });
+
+  it("jumps between a background task and its launching call in both directions", async () => {
+    setup();
+    // [事件 id, 链接文案, 点击后选中的事件 id]；没有对应关系的事件不显示链接。
+    const cases: [string, string | null, string | null][] = [
+      ["9", "跳到启动它的调用", "6"], // task t1 <- shell_exec 6
+      ["6", "跳到后台任务", "9"],
+      ["10", "跳到启动它的调用", "17"], // watch t2 <- shell_exec 17
+      ["17", "跳到后台任务", "10"],
+      ["12", "跳到启动它的调用", "8"], // 后台子 agent t4 <- agent 8
+      ["8", "跳到后台任务", "12"],
+      ["11", null, null], // Stop hook 任务没有启动行
+      ["16", null, null], // 普通 shell_exec 不启动后台任务
+    ];
+    for (const [id, label, target] of cases) {
+      resetUi();
+      const { unmount } = renderWithQuery(
+        <Inspector sessionId="s-main-0001" selection={{ sessionId: "s-main-0001", kind: "event", id }} onClose={() => {}} />,
+      );
+      await waitFor(() => expect(screen.getByText("属性")).toBeTruthy());
+      if (label) {
+        const link = screen.getByRole("link", { name: label });
+        fireEvent.click(link);
+        expect(getUiState().selected).toEqual({ sessionId: "s-main-0001", kind: "event", id: target });
+      } else {
+        expect(screen.queryByRole("link", { name: "跳到启动它的调用" })).toBeNull();
+        expect(screen.queryByRole("link", { name: "跳到后台任务" })).toBeNull();
+      }
+      unmount();
+    }
   });
 
   it("loads the full entry body from the Go body fixture", async () => {

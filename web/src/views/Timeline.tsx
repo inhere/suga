@@ -94,6 +94,51 @@ export function rowKey(row: TraceTimelineRow, idx: number, prefix = ""): string 
   return `${prefix}row-${row.turn_id || "x"}-${idx}`;
 }
 
+export interface JumpTarget {
+  key: string;
+  eventId: number;
+}
+
+/**
+ * 后台任务与启动它的调用（attrs.task_id）双向关联表，对应旧页面 traceweb.html 的 tasks/starters：
+ * taskByName 由 task 事件名（即任务 id）找任务行，launcherByTaskId 由 task_id 找启动行。
+ * 同一个 task_id 有多条启动事件时取最后一条，与旧页面一致。
+ */
+export function taskJumpMaps(rows: TraceTimelineRow[]): {
+  taskByName: Map<string, JumpTarget>;
+  launcherByTaskId: Map<string, JumpTarget>;
+} {
+  const taskByName = new Map<string, JumpTarget>();
+  const launcherByTaskId = new Map<string, JumpTarget>();
+  rows.forEach((r, idx) => {
+    if (r.event_kind !== "task" || !r.name) return;
+    taskByName.set(r.name, { key: rowKey(r, idx), eventId: r.event_id });
+  });
+  rows.forEach((r, idx) => {
+    const tid = r.attrs?.task_id;
+    if (typeof tid === "string" && tid) launcherByTaskId.set(tid, { key: rowKey(r, idx), eventId: r.event_id });
+  });
+  return { taskByName, launcherByTaskId };
+}
+
+/** 同一视图内跳到目标行：选中目标事件（打开检查器）并滚动到该行。 */
+function JumpLink({ sessionId, target, label }: { sessionId: string; target: JumpTarget; label: string }) {
+  return (
+    <a
+      href={sessionHash(sessionId, "timeline", { ev: String(target.eventId) })}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        selectEvent(sessionId, target.key);
+        document.getElementById(`row-${target.key}`)?.scrollIntoView?.({ block: "center" });
+      }}
+      className="shrink-0 text-xs text-accent hover:underline"
+    >
+      {label}
+    </a>
+  );
+}
+
 /** 子会话 id 可能在 attrs 的不同键里；没有则返回 undefined（不能展开）。 */
 export function childSessionOf(row: TraceTimelineRow): string | undefined {
   const a = row.attrs ?? {};
@@ -127,6 +172,7 @@ export function Timeline({ sessionId, ev }: { sessionId: string; ev?: string }) 
 
   const base = timelineQ.data?.rows ?? [];
   const summary = timelineQ.data?.summary;
+  const jumpMaps = useMemo(() => taskJumpMaps(base), [base]);
 
   // ?ev= 定位：选中并在检查器里打开（只做一次，避免重复触发）
   useEffect(() => {
@@ -277,6 +323,10 @@ export function Timeline({ sessionId, ev }: { sessionId: string; ev?: string }) 
           const width = Math.min(Math.max(((r.duration_ms + wait) / span.span) * 100, 0.6), 100 - left);
           const waitPct = wait > 0 && wait + r.duration_ms > 0 ? (wait / (wait + r.duration_ms)) * 100 : 0;
           const childId = r.kind === "agent" ? childSessionOf(r) : undefined;
+          // 后台任务行 -> 启动它的 shell_exec；带 task_id 的启动行 -> 对应的后台任务行。
+          const launcher = r.event_kind === "task" ? jumpMaps.launcherByTaskId.get(r.name) : undefined;
+          const taskId = typeof r.attrs?.task_id === "string" ? (r.attrs.task_id as string) : "";
+          const task = taskId ? jumpMaps.taskByName.get(taskId) : undefined;
           const stateWord = err ? zh.timeline.error : r.retry ? zh.timeline.retry : zh.conversation.statusOk;
           return (
             <li
@@ -312,6 +362,8 @@ export function Timeline({ sessionId, ev }: { sessionId: string; ev?: string }) 
                   {err && <Badge tone="fail">{zh.timeline.error}</Badge>}
                   {r.retry && <Badge tone="need">{zh.timeline.retry}</Badge>}
                 </button>
+                {launcher && <JumpLink sessionId={sessionId} target={launcher} label={zh.conversation.jumpLauncher} />}
+                {task && <JumpLink sessionId={sessionId} target={task} label={zh.inspector.jumpTask} />}
               </div>
               <div className="relative h-4" aria-hidden="true">
                 <div className="absolute inset-y-[7px] right-0 left-0 bg-border/50" />
