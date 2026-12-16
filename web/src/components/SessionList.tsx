@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { StatusIcon, normalizeStatus } from "@/components/Status";
 import { NewSession } from "@/components/NewSession";
+import { SugaMark } from "@/components/SugaMark";
 
 // 会话浏览器：搜索（/ 聚焦）、项目分组（目录最后两级，悬停完整路径，按最近更新排序）、
 // 状态/来源/子 agent/只看错误筛选、错误事件数、待答项琥珀点、空状态；窗口聚焦与手动刷新时重载。
@@ -191,7 +192,7 @@ export function SessionList({ onPick, onCollapse }: { onPick?: () => void; onCol
   return (
     <nav aria-label="会话浏览器" className="flex h-full min-h-0 flex-col bg-card">
       <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-2.5">
-        <span className="size-[22px] shrink-0 rounded-md" style={{ background: "conic-gradient(from 210deg, var(--accent), var(--run), var(--accent))" }} />
+        <SugaMark className="h-[22px] w-auto shrink-0" />
         <b className="text-base tracking-wide">suga</b>
         <span className="flex-1" />
         <button
