@@ -111,16 +111,20 @@ Details: [references/chat.md](skills/suga-guide/references/chat.md)
 
 ## Web UI
 
-`suga web` serves a local web interface for browsing sessions and chatting with suga; `suga inspect trace --web` opens the same interface.
+`suga web` serves a local web interface for browsing sessions and chatting with suga (one managed instance by default); `-d` runs it in the background, and `suga web status` / `suga web stop` inspect and stop it. `suga inspect trace --web` opens the same interface as a separate foreground page.
 
 ```bash
-suga web                      # open the browser on the session list
+suga web                      # one managed instance: reuse it or start and open it
 suga web <session>            # session id, unique id prefix or short name
-suga web --addr 127.0.0.1:0   # loopback address; port 0 picks a free port
+suga web -d [session]         # start the managed instance in the background
+suga web --addr 127.0.0.1:0   # explicit loopback address: a separate instance
 suga web --no-open            # only print the URL with its access token
+suga web status               # running state, pid, address, hosted sessions and running turns
+suga web stop [--force]       # stop normally; --force confirms while turns/input are pending
 ```
 
-- Loopback only: a non-loopback `--addr` is rejected. Every launch prints a URL with a fresh access token that all API requests need.
+- Loopback only: a non-loopback `--addr` is rejected. Without `--addr`, the default instance is scoped to `SUGA_HOME`, holds `<SUGA_HOME>/run/web.lock` and writes `<SUGA_HOME>/run/web.json` (pid/address/token) once bound; a second launch reuses a reachable instance, or waits briefly while another one starts. An explicit `--addr` starts an independent instance and does not read/write `web.json`.
+- `-d` cannot be combined with `--addr`; it spawns the same binary detached (`CREATE_NO_WINDOW` on Windows, `Setsid` on Unix), logs to the suga log file, prints the URL and returns. `status`/`stop` manage the default instance; `stop` without `--force` refuses while turns or queued input are pending, and both `stop` forms use the same graceful shutdown as Ctrl-C. Stopping seals hosted sessions so `suga send`/socket delivery cannot start new turns.
 - Browse sessions by project and search them; open conversations, timeline, issues, context, analysis and environment views.
 - Chat in the page: new or resumed sessions, streamed replies and tool rows, approvals and memory questions, steer, queue or stop.
 - For a session open in terminal chat or another `suga web`: deliver a message or take it over to the web. ACP sessions accept delivery only.

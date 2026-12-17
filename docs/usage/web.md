@@ -1,23 +1,32 @@
 # suga web：本机网页界面
 
-`suga web` 启动一个只监听回环地址的本地网页界面，用来按项目浏览和搜索历史会话，查看对话、时间线、问题、上下文、分析与本机环境，并在网页里新建或续接会话、回答审批与记忆确认、向运行中的会话投递消息或把它接到网页。`suga inspect trace --web` 打开同一个界面，起始页是所选会话的时间线。
+`suga web` 启动一个只监听回环地址的本地网页界面，用来按项目浏览和搜索历史会话，查看对话、时间线、问题、上下文、分析与本机环境，并在网页里新建或续接会话、回答审批与记忆确认、向运行中的会话投递消息或把它接到网页。默认只保留一个本机实例（再次执行复用已有实例）；可用 `suga web -d` 后台运行，用 `suga web status` / `suga web stop` 查看和停止。`suga inspect trace --web` 打开同一个界面，起始页是所选会话的时间线（独立前台，不参与默认实例记录）。
 
 ## 启动
 
 ```bash
-suga web                        # 打开浏览器到会话列表
+suga web                        # 默认单实例：复用已有实例，否则启动并打开浏览器
 suga web <session>              # 会话 id、唯一 id 前缀或短名，直接打开该会话
-suga web --addr 127.0.0.1:0     # 指定回环监听地址；端口 0 自动选空闲端口
-suga web --no-open              # 只打印地址，不打开浏览器
+suga web -d [session]           # 后台启动默认实例，打印地址后返回
+suga web --no-open [session]    # 只打印地址，不打开浏览器
+suga web status                 # 是否在运行、pid、地址、托管会话数、运行中回合数
+suga web stop                   # 正常停止默认实例；有未完成工作时提示，不直接停
+suga web stop --force           # 等价于再按一次 Ctrl-C：停止工作并退出
+suga web --addr 127.0.0.1:0     # 显式地址：启动一个独立实例；端口 0 自动选空闲端口
 ```
 
-- 启动后打印 `http://127.0.0.1:<port>/#/?t=<token>`（带 `session` 时为 `#/s/<id>?t=<token>`），并在有桌面环境时用默认浏览器打开；`--no-open` 只打印地址。
-- `session` 在启动前解析为完整会话 id；会话不存在、选择器有歧义或会话库尚不存在时命令报错并以非零状态退出。
+- 默认实例的范围是当前 `SUGA_HOME`（不按工作目录分实例）。不带 `--addr` 启动时先探测 `<SUGA_HOME>/run/web.json` 对应的已有实例：可达则复用，不再监听新端口；按 `session` 参数打开 `/#/?t=<token>` 或 `/#/s/<id>?t=<token>`，打印 `suga web: <url> (already running)` 并在未给 `--no-open` 时打开浏览器。没有可达实例时绑定 `127.0.0.1:0`，成功后原子写入 `web.json`（version、pid、addr、token、started_at），再打印 `suga web: <url> (Ctrl-C to stop)` 并按 `--no-open` 决定是否打开浏览器。陈旧/异常退出留下的记录由持锁启动覆盖；正常退出删除自己写的记录。
+- 默认实例用 `<SUGA_HOME>/run/web.lock` 的操作系统文件锁互斥。拿不到锁的调用方在启动窗口（最多 10 秒）内循环重读 `web.json` 并探测 `GET /api/admin/status`：可达就复用；窗口结束仍未就绪则区分“正在启动但尚未写出记录”和“记录不可用/版本不兼容”报错，不启动第二实例。
+- 显式 `suga web --addr <回环地址>` 启动独立实例，不写、不读 `web.json`，不被 `status`/`stop` 管理，作为明确的多开方式；`--addr` 默认值为空。
+- `suga web -d/--daemon` 仅用于默认实例，不能与 `--addr` 同用：已有可达实例直接复用；否则父进程解析会话选择器后派生同一可执行文件的 `web --no-open` 子进程（环境标记），Windows 使用 `CREATE_NO_WINDOW`，Unix 使用 `Setsid`，标准输入输出接空设备；日志写入 suga 日志文件。父进程轮询 `web.json` + status 直到就绪（最多 15 秒），打印 `suga web: <url> (running in background)` 并按 `--no-open` 决定是否打开浏览器后返回；子进程不打印地址、不打开浏览器。父进程超时或子进程提前退出时做一次最终探测，已有实例可达按复用成功，否则终止自己派生的子进程并报错（仅启动失败清理）。并发 `-d` 时未抢到锁的子进程确认已有实例后直接退出，两个父进程都会成功复用。
+- `suga web status`：读取 `web.json` 并探测 `GET /api/admin/status`；运行中打印 `suga web: running pid=<pid> addr=http://<addr> hosted_sessions=<n> running_turns=<n>` 并退出 0；未运行、记录缺失或探测失败打印 `suga web: not running` 并退出 1；记录损坏或版本不兼容时报错。
+- `suga web stop [--force]`：读取记录并探测，服务已不在时打印 `suga web: not running` 并退出 0。否则发送 `POST /api/admin/stop`：没有未完成工作或带 `--force` 时返回 200，等待 `web.json` 删除且 `web.lock` 可获取（上限 30 秒）后打印 `suga web: stopped`；非强制请求仍有运行中/已排队未启动的输入时返回 409 `turns_running`，提示使用 `suga web stop --force`，本次不停止并退出非零。`--force` 等价于第二次 Ctrl-C，仍走进程内正常关闭，不按 pid 强杀。
+- `session` 在启动前解析为完整会话 id；会话不存在、选择器有歧义或会话库尚不存在时命令报错并以非零状态退出。`status` 与 `stop` 是保留字，优先于会话选择器；会话短名恰为这两个词时请传完整会话 id。
 - 只绑回环地址（`127.0.0.1`、`[::1]` 或 `localhost`），其他地址直接报错。
-- 每次启动生成新的访问 token。所有 `/api/*` 请求都要携带该 token；token 只出现在打印的地址里，不写入 suga 的文件，也不进日志。
-- 页面打开时从地址的 hash 取出 token，按端口保存在浏览器本地，并把 token 从地址栏移除；同一端口重新打开页面可直接使用。收到 401 时页面提示访问凭据已失效，需要重新运行 `suga web` 并打开它打印的地址。
-- 默认端口每次启动可能不同；需要固定端口时用 `--addr 127.0.0.1:<port>`。主题选择按页面端口保存在浏览器本地，换端口后回到跟随系统。
-- `suga inspect trace --web <session> [--addr <回环地址>]` 启动同一个服务，起始页为 `#/s/<id>/timeline`；会话参数仍只接受完整 id，`--addr` 默认 `127.0.0.1:0`。它同样打印带 token 的地址并打开浏览器。
+- 访问 token 由每次新启动的实例随机生成，所有 `/api/*` 请求都要携带该 token；页面从地址的 hash 取出 token，按端口保存在浏览器本地，并把 token 从地址栏移除。默认实例会把 token 与 pid/地址写入 `<SUGA_HOME>/run/web.json` 供复用和 `status`/`stop` 管理：Unix 下 `run` 目录用 `0700`、`web.json` 用 `0600`；Windows 下 `run` 目录使用仅当前用户的 ACL（复用现有进程目录的 `secureDir`），`web.json` 继承该保护；token 不写入日志，也不额外加密。显式 `--addr` 实例与 `inspect trace --web` 不写 `web.json`。
+- 收到 401 时页面提示访问凭据已失效，需要重新运行 `suga web` 或打开复用实例打印的新地址。
+- 默认端口每次新启动可能不同；需要固定端口时用 `--addr 127.0.0.1:<port>`（注意这会启动独立实例）。主题选择按页面端口保存在浏览器本地，换端口后回到跟随系统。
+- `suga inspect trace --web <session> [--addr <回环地址>]` 启动同一个服务，起始页为 `#/s/<id>/timeline`；会话参数仍只接受完整 id，`--addr` 默认 `127.0.0.1:0`。它同样打印带 token 的地址并打开浏览器；不写 `web.json`、不被 `web status`/`web stop` 管理。
 
 ## 浏览与查看
 
@@ -45,7 +54,7 @@ suga web --no-open              # 只打印地址，不打开浏览器
 - **待答项**：需要人回答的问题（写工具审批、规则落盘、目录外访问、危险操作、外部来源、回收站溢出、记忆写入确认，以及子 agent 经主会话发出的问题）显示在输入框上方的卡片里；按钮取自问题的选项（允许一次、总是允许、拒绝一次、总是拒绝、规则写入位置、确认/不写入等），“总是允许”或“总是拒绝”后按配置出现第二张规则落盘卡片，有参数时显示改动预览，子 agent 的问题标出子 agent 名。
   - 同一会话在多个标签页打开时，回答先到先得，其余显示“已在另一个标签回答”；回合取消、会话关闭或被接管时卡片显示“已取消”。
   - 没有页面在看时问题照常等待，不超时拒绝；会话列表上的待答项标记与浏览器标签标题前的“●”提示有待答项。
-- **浏览器关闭与会话**：关闭页面不等于停止会话，回合继续运行、待答项继续等待；重新打开页面可继续查看与回答。要结束回合用“停止”，要结束进程用 Ctrl-C 退出 `suga web`。
+- **浏览器关闭与会话**：关闭页面不等于停止会话，回合继续运行、待答项继续等待；重新打开页面可继续查看与回答。要结束回合用“停止”，要结束进程用 Ctrl-C 退出 `suga web`，或用 `suga web stop` / `suga web stop --force`（后台实例同样）。
 
 ## 投递与接到网页
 
@@ -74,8 +83,8 @@ suga web --no-open              # 只打印地址，不打开浏览器
 
 ## 安全
 
-- 只绑定回环地址；非回环 `--addr` 直接报错。不提供多用户、远程访问或守护进程。
-- 每次启动生成随机访问 token；所有 `/api/*` 请求都要带 `Authorization: Bearer <token>`，缺失或错误返回 401。页面从打印地址的 hash 取 token 后从地址栏移除；token 不写入 suga 的文件，也不写入日志；进程退出后旧 token 失效。
+- 只绑定回环地址；非回环 `--addr` 直接报错。不提供多用户、远程访问、系统服务或开机启动。
+- 每次新启动生成随机访问 token；所有 `/api/*` 请求（含 `GET /api/admin/status`、`POST /api/admin/stop`）都要带 `Authorization: Bearer <token>`，缺失或错误返回 401。页面从打印地址的 hash 取 token 后从地址栏移除；默认实例还会把 token 保存在 `<SUGA_HOME>/run/web.json`（权限与 ACL 见“启动”一节），不写入日志，不额外加密；进程退出后旧 token 失效。
 - 每个请求校验 `Host` 只接受 `127.0.0.1:<port>`、`localhost:<port>`、`[::1]:<port>`（防 DNS 重绑定）；POST 带 `Origin` 时必须同源；请求体上限 1MB（超出返回 413）。
 - 静态资源不需要 token（不含会话数据）；所有响应带内容安全策略（只允许同源脚本与连接、禁止被嵌入 frame）和 `X-Content-Type-Options: nosniff`。模型输出按 Markdown 渲染时关闭原始 HTML、不加载外部图片；工具输出按纯文本显示。
 - 网页的权限与终端 chat 同一套：审批策略、规则文件、目录外边界、项目规则、hooks 与可派发 agent 定义按会话目录组装；网页不提供放宽审批的开关；“总是允许/拒绝”写入的规则文件与终端相同。能拿到 token 的人等价于能在本机终端运行 `suga chat`、`suga send`。
@@ -89,7 +98,10 @@ suga web --no-open              # 只打印地址，不打开浏览器
 
 ## 退出与已知行为
 
-- `suga web`（以及 `inspect trace --web`）是前台进程，Ctrl-C 退出。没有正在运行的网页回合时，第一次 Ctrl-C 即停止服务并退出；仍有回合在运行时，终端打印“还有 N 个会话在运行，再按一次 Ctrl-C 停止并退出”，再按一次才停止其中的回合并退出（关闭全部网页会话最多等 10 秒）。
+- `suga web`（默认单实例）前台运行时 Ctrl-C 走停止控制器：没有未完成工作（运行中/等待中的回合或已排队未启动的网页输入）时第一次 Ctrl-C 即从 `stopping` 停止服务并退出；有未完成工作时打印“还有 N 个会话在运行，再按一次 Ctrl-C 停止并退出”，再按一次才强制停止其中的回合并退出（关闭全部网页会话最多等 10 秒）。`suga web stop` / `suga web stop --force` 分别对应第一次和第二次 Ctrl-C 的规则。
+- 停止被接受时（`stopping`）服务先同步封住所有托管会话：HTTP 新建会话/发消息/接管返回 `409 stopping`；`suga send` 与会话 socket 投递收到明确错误（会话关闭），已排队的投递按失败结算；`loopFront.Intercept` 与 `TakeFollowUp` 不再产生新回合。非强制停止把已排队未启动的输入计入未完成工作；`--force` 才按现有退出警告/投递失败结算丢弃它们。
+- 后台实例 `suga web -d` 与前台实例遵循同样的停止规则，用 `suga web status` 查看、用 `suga web stop` / `--force` 停止；`web stop` 的完成条件是 `web.json` 已删除且 `web.lock` 可获取（上限 30 秒），而不是仅 HTTP 不可达。
+- `suga inspect trace --web` 仍是独立前台（Ctrl-C 退出），不写 `web.json`，不被 `suga web status` / `stop` 管理。
 - 空闲释放：网页会话空闲（没有回合、没有待答项、没有打开的页面流、没有正在运行的后台任务）持续 30 分钟后自动释放：关闭会话、释放会话锁与进程登记，运行时的子进程（如 MCP 服务器）随之回收；下次发送时再打开。有后台任务在跑时不释放。
 - 续接的网页会话从打开到空闲释放或退出期间一直持有会话锁。这期间 `suga run --session <id>`（例如 gofer 派发的后台运行）拿不到锁而失败；页面会在发送给来源为 `run` 或 `acp` 的历史会话前提示这一点。
 - 每个网页会话各有一套运行时，按会话自己的目录加载审批规则、项目规则、hooks 与可派发 agent 定义；N 个网页会话就有 N 套（包括 MCP 服务器子进程与任务管理器），随空闲释放或退出回收。

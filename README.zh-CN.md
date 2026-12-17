@@ -112,16 +112,20 @@ providers:
 
 ## 网页界面
 
-`suga web` 启动只监听回环地址的本地网页界面，用来在浏览器里浏览会话、查看时间线与问题，并直接对话；`suga inspect trace --web` 打开同一界面。
+`suga web` 启动只监听回环地址的本地网页界面，用来在浏览器里浏览会话、查看时间线与问题，并直接对话；默认只保留一个由 `SUGA_HOME` 管理的实例，`-d` 可后台运行，`suga web status` / `suga web stop` 查看和停止。`suga inspect trace --web` 打开同一界面，但是独立前台页面。
 
 ```bash
-suga web                      # 打开浏览器到会话列表
+suga web                      # 默认单实例：已有可达实例就复用，否则启动并打开浏览器
 suga web <session>            # 会话 id、唯一前缀或短名
-suga web --addr 127.0.0.1:0   # 回环地址；端口 0 自动选空闲端口
+suga web -d [session]         # 后台启动默认实例，打印地址后返回
+suga web --addr 127.0.0.1:0   # 显式回环地址：启动一个独立实例
 suga web --no-open            # 只打印带访问 token 的地址，不打开浏览器
+suga web status               # 是否运行、pid、地址、托管会话数与运行中回合数
+suga web stop [--force]       # 正常停止；有运行中/排队输入时需 --force 再确认
 ```
 
-- 只绑回环地址，非回环的 `--addr` 直接报错；每次启动生成新的访问 token，API 请求都要携带。
+- 只绑回环地址，非回环的 `--addr` 直接报错。不带 `--addr` 时是当前 `SUGA_HOME` 的默认实例：用 `<SUGA_HOME>/run/web.lock` 互斥，绑定成功后写 `<SUGA_HOME>/run/web.json`（pid、地址、token）；再次执行会复用可达实例，或在一个短暂启动窗口内等待并发启动者。显式 `--addr` 启动独立实例，不读写 `web.json`。
+- `-d` 不能与 `--addr` 同用：它派生同一二进制的后台子进程（Windows `CREATE_NO_WINDOW`、Unix `Setsid`），日志写入 suga 日志文件，打印地址后返回。`status`/`stop` 管理默认实例；`stop` 默认非强制，有运行中或排队未启动的输入时提示并需 `--force`（等价第二次 Ctrl-C），停止被接受后会封住托管会话，`suga send`/会话 socket 投递不能开新回合。
 - 按项目浏览与搜索会话，查看对话、时间线、问题、上下文、分析与环境视图；长内容按需展开。
 - 在页面里新建或续接会话，逐字看思考、回复与工具状态，回答审批与记忆确认，插话、排队或停止。
 - 会话在终端 chat 或另一个 `suga web` 里开着时，可投递消息，或“接到网页”继续；ACP 会话只支持投递。
