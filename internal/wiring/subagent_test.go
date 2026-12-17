@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -18,6 +20,7 @@ import (
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/tools"
+	"github.com/inhere/suga/pkg/agentcore/tools/native"
 )
 
 // TestSubAgentModel: a sub-agent runs on agents.model when set, else on the
@@ -246,6 +249,34 @@ func TestSubAgentBudgetProviderEstimatesUsage(t *testing.T) {
 	assert.NoErr(t, err)
 	assert.True(t, res.Usage.InputTokens > 0)
 	assert.True(t, res.Usage.OutputTokens > 0)
+}
+
+// TestSubAgentCwdConfinesReads: a read-only sub-agent's cwd becomes its
+// workspace root, so relative paths resolve under it and cannot escape to the
+// parent workspace.
+func TestSubAgentCwdConfinesReads(t *testing.T) {
+	workspace := manifestConfig(t)
+	t.Setenv("SUGA_HOME", t.TempDir())
+	t.Setenv("SUGA_SESSION_ID", "")
+	sub := filepath.Join(workspace, "sub")
+	assert.NoErr(t, os.MkdirAll(sub, 0o755))
+	assert.NoErr(t, os.WriteFile(filepath.Join(sub, "inside.txt"), []byte("inside-only-marker"), 0o600))
+	assert.NoErr(t, os.WriteFile(filepath.Join(workspace, "outside.txt"), []byte("outside-secret-marker"), 0o600))
+	srv, bodies := scriptedChildServer(t, []string{
+		childToolCall("c1", "file_read", map[string]any{"path": "inside.txt"}),
+		childToolCall("c2", "file_read", map[string]any{"path": "../outside.txt"}),
+	})
+	setProviders(t, map[string]any{"openai": map[string]any{"api_key": "k", "base_url": srv.URL}})
+	s := &subAgents{workspace: workspace, ruleCWD: workspace, settings: appconfig.AgentSettings{MaxSteps: 6}}
+	rep, err := s.RunAgent(context.Background(), native.AgentRequest{Type: native.AgentExplore,
+		Description: "read", Prompt: "read inside", Cwd: "sub"})
+	assert.Require(t, assert.NoErr(t, err))
+	assert.Eq(t, "final", rep.Stop)
+	assert.Require(t, assert.Len(t, *bodies, 3))
+	last := (*bodies)[len(*bodies)-1]
+	assert.StrContains(t, last, "inside-only-marker")
+	assert.StrContains(t, last, "path escape")
+	assert.NotContains(t, last, "outside-secret-marker")
 }
 
 // scriptedChildServer answers the child's model requests in order: one tool

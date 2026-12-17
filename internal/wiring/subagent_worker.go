@@ -76,14 +76,16 @@ func insideDir(dir, path string, fold bool) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-// resolveWorkerCwd validates the cwd the model gave: an existing directory
-// (symlinks resolved, so a link cannot lead out) inside the workspace or inside
-// a read-write added directory. Empty means the workspace itself.
-func resolveWorkerCwd(workspace string, dirs *native.AddDirs, cwd string) (string, error) {
-	return resolveWorkerCwdFold(workspace, dirs, cwd, foldCase())
+// resolveSubAgentCwd validates the cwd the model gave for any sub-agent type:
+// an existing directory (symlinks resolved, so a link cannot lead out) inside
+// the workspace or inside an added directory. writable selects the worker's
+// stricter rule (only :rw added directories); a read-only type may also name a
+// :ro added directory. Empty means the workspace itself.
+func resolveSubAgentCwd(workspace string, dirs *native.AddDirs, cwd string, writable bool) (string, error) {
+	return resolveSubAgentCwdFold(workspace, dirs, cwd, writable, foldCase())
 }
 
-func resolveWorkerCwdFold(workspace string, dirs *native.AddDirs, cwd string, fold bool) (string, error) {
+func resolveSubAgentCwdFold(workspace string, dirs *native.AddDirs, cwd string, writable, fold bool) (string, error) {
 	cwd = strings.TrimSpace(cwd)
 	if cwd == "" {
 		cwd = workspace
@@ -93,16 +95,22 @@ func resolveWorkerCwdFold(workspace string, dirs *native.AddDirs, cwd string, fo
 	}
 	abs, err := filepath.Abs(cwd)
 	if err != nil {
-		return "", fmt.Errorf("worker cwd: %w", err)
+		return "", fmt.Errorf("sub-agent cwd: %w", err)
 	}
 	real, err := filepath.EvalSymlinks(abs)
 	if err != nil {
-		return "", fmt.Errorf("worker cwd %q: %w", abs, err)
+		return "", fmt.Errorf("sub-agent cwd %q: %w", abs, err)
 	}
 	if info, err := os.Stat(real); err != nil || !info.IsDir() {
-		return "", fmt.Errorf("worker cwd %q is not a directory", abs)
+		return "", fmt.Errorf("sub-agent cwd %q is not a directory", abs)
 	}
-	roots := append([]string{workspace}, dirs.WritePaths()...)
+	extra := dirs.ReadPaths()
+	what := "added directories"
+	if writable {
+		extra = dirs.WritePaths()
+		what = "read-write added directories"
+	}
+	roots := append([]string{workspace}, extra...)
 	for _, root := range roots {
 		if r, err := filepath.EvalSymlinks(root); err == nil {
 			root = r
@@ -111,7 +119,7 @@ func resolveWorkerCwdFold(workspace string, dirs *native.AddDirs, cwd string, fo
 			return real, nil
 		}
 	}
-	return "", fmt.Errorf("worker cwd %q is outside the workspace and the read-write directories", abs)
+	return "", fmt.Errorf("sub-agent cwd %q is outside the workspace and the %s", abs, what)
 }
 
 // workerWriteRoots are the roots a worker may write under: its cwd and the
@@ -257,7 +265,7 @@ func (s *subAgents) runWorker(ctx context.Context, req native.AgentRequest) (nat
 	if err != nil {
 		return native.AgentReport{Stop: "failed"}, err
 	}
-	cwd, err := resolveWorkerCwd(s.workspace, s.addDirs, req.Cwd)
+	cwd, err := resolveSubAgentCwd(s.workspace, s.addDirs, req.Cwd, true)
 	if err != nil {
 		return native.AgentReport{Stop: "failed"}, err
 	}

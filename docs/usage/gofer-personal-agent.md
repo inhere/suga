@@ -163,6 +163,7 @@ ACP 没有内置 undo 命令，但它的文件写操作照常创建快照；可�
 `agent` 工具把一件独立任务交给子 agent：`type` 为 `explore`（缺省，工作区只读工具）、`research`（再加 `web_fetch`、`web_search`）或 `fork`（带着本对话全部上下文，总是后台运行），它只把最终报告带回来，`description` 就是它的名字；写模式下另有可写的 `worker`（见下面“worker（可写子 agent）”）。完整说明（各种类型、后台运行、上限与 `agents.*` 配置、用量与污染口径、子会话的列表/搜索/gc）见 [README 的“子 agent”一节](../../README.zh-CN.md#子-agent)。这里只列接入方会看到的部分：
 
 - **只读会话也可用**：`explore`/`research`/`fork` 只读（不能写文件、执行命令、询问用户，也不能再派子 agent；`worker` 只在写模式下出现），所以 `agent` 工具在 `read_only` mode、chat 默认模式与 `run` 缺省模式都注册，且不触发审批。只读模式下注册的是 `task`（`list`/`output`/`wait`/`kill`/`send`），用于 `background: true` 的子 agent；`shell_exec` 的 `background` 仍只在写模式出现。
+- **`cwd`**：所有子 agent 类型都可以传 `cwd` 收窄工作区根：必须是工作区内或该类型可用附加目录里的已存在目录（只读类型含 `:ro`/`:rw`，worker 只接受 `:rw`；`..` 与指向外面的符号链接按真实路径拒绝）；不传时沿用本会话工作区。文件工具的相对路径相对它解析，因此传子目录会把读取限制在该子树内，配置的只读根与附加目录仍可按绝对路径访问。
 - **ACP 标题**：每次子 agent 调用是一条普通 `tool_call`，标题为 `agent: <description>`（`toolCallId` 与状态序列与其它工具一致），并按只读工具放行；子 agent 内部的工具调用不发给客户端（第一期），只在 trace 里可见（worker 例外：它的审批请求会以 `session/request_permission` 发给客户端，见下文）。
 - **用量**：子 agent 的模型调用计入调用它的那次 run——prompt 进行中发出的 `usage_update`（顶层扁平键与 `_meta.run`）已包含子 agent 的 token 与成本；`_meta.session` 与顶层 `cost.amount` 是会话累计，等于父会话加它的全部子会话。后台子 agent 结束时会话若没有进行中的 run，用量暂存到下一个 run 一起上报（不在已结束的 run 之后补发）。
 - **观测**：父会话里有一条 `agent` 工具事件（attrs 含 `child_session_id`、`agent_type`、`steps`、`tool_calls`、`input_tokens`、`cache_read_tokens`、`output_tokens`、`cost_usd`、`stop`），后台子 agent 结束时是一条 `kind=agent` 的 task 事件；子会话自己的事件用 `suga inspect trace <子会话 id>` 查看，`suga session list --agents` 会列出子会话。
@@ -172,7 +173,7 @@ ACP 没有内置 undo 命令，但它的文件写操作照常创建快照；可�
 
 `agent` 的 `type: worker` 是一个能写文件、执行命令的子 agent（设计 `docs/design/2026-12-02-writable-subagent-design.md`）。接入方会看到的语义：
 
-- **何时存在**：写模式（ACP `default` mode、SDK 的 `AllowWrite`）、非 `--read-only`、`agents.enabled` 与受保护的 `agents.worker`（默认 `true`）同时成立时才会出现在 `agent` 的 `type` 里并接受 `cwd`。`suga run` 没有 worker；`agents.worker: false` 对 chat、ACP、SDK 都生效。`cwd` 是它的工作区根（已在会话工作区内或 `:rw` 附加目录里的目录），可写范围是 `cwd` 加会话其它 `:rw` 目录。
+- **何时存在**：写模式（ACP `default` mode、SDK 的 `AllowWrite`）、非 `--read-only`、`agents.enabled` 与受保护的 `agents.worker`（默认 `true`）同时成立时才会出现在 `agent` 的 `type` 里。`suga run` 没有 worker；`agents.worker: false` 对 chat、ACP、SDK 都生效。`cwd` 是它的工作区根（工作区内或 `:rw` 附加目录里的目录，见上文共享规则），可写范围是 `cwd` 加会话其它 `:rw` 目录。
 - **权限不超过主会话**：每次写与执行按主会话策略判定，规则 `deny` 是拒绝、不会变成询问；工具只有文件工具与 `shell_exec`（无 `web_*`、`agent`、`task`、`memory`），不能自己问人。前台 worker 在 chat 里当场问，后台 worker 的请求先到主 agent，主 agent 用 `task approve`（`request` 与任务 `id`，`auto` 档也强制问人）或 `task deny` 转交；逐层的“总是允许”与目录外批准作用于主会话的规则与附加目录。
 - **非交互入口直接拒绝**：ACP 与 SDK 下，非硬危险删除与外部来源命中直接拒绝，与主 agent 相同（只有 chat 会问）；ACP 后台 worker 没有裁决模型，外部来源命中同样直接拒绝。
 - **ACP 上的权限请求**：标题仍是原工具名（客户端按工具名的规则照旧生效），来源在 `_meta.suga.worker`（`task_id`、`request_id`、`description`、`child_session`、`parent_session`），位置与内容按 worker 的 `cwd` 计算；只会为策略层发请求，问前问后各重判一次 mode 与规则。`permission_policy: off` 下 worker 的写入与 `shell_exec` 无人审批，与主 agent 相同。

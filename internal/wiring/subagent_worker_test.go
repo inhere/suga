@@ -17,9 +17,9 @@ import (
 	"github.com/inhere/suga/pkg/agentcore/tools/native"
 )
 
-// TestResolveWorkerCwd: the cwd must be an existing directory inside the
-// workspace or a read-write added directory, with symlinks resolved.
-func TestResolveWorkerCwd(t *testing.T) {
+// TestResolveSubAgentCwd: the cwd must be an existing directory inside the
+// workspace or an added directory the type may use, with symlinks resolved.
+func TestResolveSubAgentCwd(t *testing.T) {
 	ws := t.TempDir()
 	ws, _ = filepath.EvalSymlinks(ws)
 	sub := filepath.Join(ws, "sub")
@@ -31,32 +31,42 @@ func TestResolveWorkerCwd(t *testing.T) {
 	dirs.Set([]native.AddDir{{Path: rw, Writable: true}, {Path: ro}})
 
 	t.Run("empty is the workspace, relative is under it", func(t *testing.T) {
-		got, err := resolveWorkerCwd(ws, dirs, "")
+		got, err := resolveSubAgentCwd(ws, dirs, "", false)
 		assert.NoErr(t, err)
 		assert.Eq(t, ws, got)
-		got, err = resolveWorkerCwd(ws, dirs, "sub")
+		got, err = resolveSubAgentCwd(ws, dirs, "sub", false)
 		assert.NoErr(t, err)
 		assert.Eq(t, sub, got)
 	})
-	t.Run("a read-write added directory is fine", func(t *testing.T) {
-		got, err := resolveWorkerCwd(ws, dirs, rw)
+	t.Run("a read-write added directory is fine for both kinds", func(t *testing.T) {
+		got, err := resolveSubAgentCwd(ws, dirs, rw, true)
+		assert.NoErr(t, err)
+		assert.Eq(t, rw, got)
+		got, err = resolveSubAgentCwd(ws, dirs, rw, false)
 		assert.NoErr(t, err)
 		assert.Eq(t, rw, got)
 	})
-	t.Run("outside, dotdot and read-only directory are refused", func(t *testing.T) {
-		_, err := resolveWorkerCwd(ws, dirs, outside)
-		assert.Err(t, err)
-		_, err = resolveWorkerCwd(ws, dirs, filepath.Join(sub, "..", ".."))
-		assert.Err(t, err)
-		_, err = resolveWorkerCwd(ws, dirs, ro)
+	t.Run("a read-only added directory is for read-only types only", func(t *testing.T) {
+		got, err := resolveSubAgentCwd(ws, dirs, ro, false)
+		assert.NoErr(t, err)
+		assert.Eq(t, ro, got)
+		_, err = resolveSubAgentCwd(ws, dirs, ro, true)
 		assert.Err(t, err)
 	})
+	t.Run("outside and dotdot are refused for every type", func(t *testing.T) {
+		for _, writable := range []bool{false, true} {
+			_, err := resolveSubAgentCwd(ws, dirs, outside, writable)
+			assert.Err(t, err)
+			_, err = resolveSubAgentCwd(ws, dirs, filepath.Join(sub, "..", ".."), writable)
+			assert.Err(t, err)
+		}
+	})
 	t.Run("a missing directory and a file are refused", func(t *testing.T) {
-		_, err := resolveWorkerCwd(ws, dirs, "nope")
+		_, err := resolveSubAgentCwd(ws, dirs, "nope", false)
 		assert.Err(t, err)
 		file := filepath.Join(ws, "f.txt")
 		assert.NoErr(t, os.WriteFile(file, []byte("x"), 0o644))
-		_, err = resolveWorkerCwd(ws, dirs, file)
+		_, err = resolveSubAgentCwd(ws, dirs, file, false)
 		assert.Err(t, err)
 	})
 	t.Run("a symlink pointing out is resolved and refused", func(t *testing.T) {
@@ -64,7 +74,7 @@ func TestResolveWorkerCwd(t *testing.T) {
 		if err := os.Symlink(outside, link); err != nil {
 			t.Skip("symlinks unavailable:", err)
 		}
-		_, err := resolveWorkerCwd(ws, dirs, link)
+		_, err := resolveSubAgentCwd(ws, dirs, link, false)
 		assert.Err(t, err)
 	})
 	t.Run("case-insensitive comparison on Windows", func(t *testing.T) {

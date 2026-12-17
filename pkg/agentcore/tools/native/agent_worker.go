@@ -36,7 +36,7 @@ const workerDescription = "\n\nType worker is a sub-agent that can also write fi
 	"or refuse it with task deny. " +
 	"Under ACP a background task may be ended when the prompt ends, so task wait for it within the same prompt."
 
-// addWorkerSchema adds worker to the type enum and the cwd argument.
+// addWorkerSchema adds worker to the type enum.
 func (t *AgentTool) addWorkerSchema(props map[string]any) {
 	if typ, ok := props["type"].(map[string]any); ok {
 		enum, _ := typ["enum"].([]any)
@@ -44,20 +44,23 @@ func (t *AgentTool) addWorkerSchema(props map[string]any) {
 		props["type"] = map[string]any{"type": "string", "enum": append(append([]any{}, enum...), AgentWorker),
 			"description": desc + "; worker: also writes files and runs commands in cwd, returns a change list"}
 	}
-	props["cwd"] = map[string]any{"type": "string", "description": "Only for type worker: the worker's workspace root " +
-		"(an existing directory inside this workspace or an added read-write directory; default: this workspace)"}
 }
 
-// checkWorkerArgs validates the type worker rules before anything else runs:
-// worker must be on, and cwd belongs to worker alone. It fills req.Cwd.
-func (t *AgentTool) checkWorkerArgs(req *AgentRequest, cwd any) error {
+// addCwdSchema adds cwd to every sub-agent type: it is the sub-agent's
+// workspace root, so a subdirectory narrows the tree its file tools read.
+func (*AgentTool) addCwdSchema(props map[string]any) {
+	props["cwd"] = map[string]any{"type": "string", "description": "Workspace root: an existing directory in the workspace " +
+		"or an allowed added directory (worker: :rw only; default: current workspace); a subdirectory narrows reads."}
+}
+
+// checkCwdArgs validates the type and cwd arguments before anything else runs:
+// worker must be on, and cwd is trimmed into req.Cwd for every type. The host
+// checks the directory against the workspace and added directories.
+func (t *AgentTool) checkCwdArgs(req *AgentRequest, cwd any) error {
 	text, _ := cwd.(string)
 	text = strings.TrimSpace(text)
 	if req.Type == AgentWorker && !t.worker {
 		return errors.New("agent: type worker is not available")
-	}
-	if text != "" && req.Type != AgentWorker {
-		return fmt.Errorf("agent: cwd is only for type worker, got type %q", req.Type)
 	}
 	req.Cwd = text
 	return nil

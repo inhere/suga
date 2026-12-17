@@ -79,10 +79,12 @@ func TestAgentWorkerSchema(t *testing.T) {
 	props := func(tool *AgentTool) map[string]any { return tool.Schema().InputSchema["properties"].(map[string]any) }
 	enum := func(tool *AgentTool) []any { return props(tool)["type"].(map[string]any)["enum"].([]any) }
 
-	t.Run("off: no worker type, no cwd, no worker paragraph", func(t *testing.T) {
+	t.Run("off: no worker type, cwd is still offered, no worker paragraph", func(t *testing.T) {
 		tool := NewAgentTool(&fakeAgents{})
 		assert.NotContains(t, enum(tool), any("worker"))
-		assert.Nil(t, props(tool)["cwd"])
+		cwd, _ := props(tool)["cwd"].(map[string]any)
+		assert.Require(t, assert.NotNil(t, cwd))
+		assert.StrContains(t, cwd["description"].(string), "Workspace root")
 		assert.StrNotContains(t, tool.Description(), "worker")
 		tool.SetWorker(true)
 		tool.SetWorker(false)
@@ -121,14 +123,23 @@ func TestAgentWorkerArgs(t *testing.T) {
 		assert.Eq(t, 0, agents.scopes)
 		assert.Len(t, agents.requests(), 0)
 	})
-	t.Run("cwd is for worker only", func(t *testing.T) {
-		agents := &scopeCountAgents{}
-		for _, typ := range []any{nil, "explore", "research"} {
-			_, err := runWorker(workerTool(agents, nil), map[string]any{"prompt": "x", "type": typ, "cwd": "/w"})
-			assert.Require(t, assert.Err(t, err))
-			assert.StrContains(t, err.Error(), "cwd is only for type worker")
+	t.Run("cwd is accepted for every read-only type", func(t *testing.T) {
+		cases := []struct {
+			typ  any
+			want string
+		}{
+			{nil, AgentExplore}, {"explore", AgentExplore}, {"research", AgentResearch},
 		}
-		assert.Eq(t, 0, agents.scopes)
+		for _, c := range cases {
+			agents := &funcAgents{fn: func(context.Context, AgentRequest) (AgentReport, error) {
+				return AgentReport{Report: "found", Stop: "final"}, nil
+			}}
+			_, err := runWorker(NewAgentTool(agents), map[string]any{"prompt": "x", "type": c.typ, "cwd": " /w/tree "})
+			assert.Require(t, assert.NoErr(t, err))
+			assert.Require(t, assert.Len(t, agents.requests(), 1))
+			assert.Eq(t, c.want, agents.requests()[0].Type)
+			assert.Eq(t, "/w/tree", agents.requests()[0].Cwd)
+		}
 	})
 	t.Run("a worker run carries its trimmed cwd", func(t *testing.T) {
 		agents := &funcAgents{fn: func(context.Context, AgentRequest) (AgentReport, error) { return workerReport(), nil }}

@@ -110,6 +110,24 @@ func TestAgentToolFork(t *testing.T) {
 		assert.Eq(t, "seed-1", got.Seed)
 	})
 
+	t.Run("a fork carries cwd too", func(t *testing.T) {
+		m := newAgentTaskManager(t, tasks.Limits{})
+		agents := &forkAgents{fakeAgents: &fakeAgents{rep: AgentReport{SessionID: "sess_f", Report: "the answer", Stop: "final"}},
+			seed: "seed-1"}
+		tool := NewAgentTool(agents)
+		tool.SetTasks(m)
+		args := forkArgs("survey")
+		args["cwd"] = " /w/tree "
+		_, err := run(tool, "s1", args)
+		assert.Require(t, assert.NoErr(t, err))
+		_, _, err = m.Wait(ctx("s1"), "s1", "t1", 5*time.Second)
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Require(t, assert.Len(t, agents.seedRequests(), 1))
+		assert.Eq(t, "/w/tree", agents.seedRequests()[0].Cwd)
+		assert.Require(t, assert.Len(t, agents.requests(), 1))
+		assert.Eq(t, "/w/tree", agents.requests()[0].Cwd)
+	})
+
 	t.Run("the notice carries the report whole up to 4000 runes", func(t *testing.T) {
 		cases := []struct {
 			name  string

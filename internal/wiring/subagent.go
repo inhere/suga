@@ -103,6 +103,10 @@ func (s *subAgents) RunAgent(ctx context.Context, req native.AgentRequest) (nati
 	if err != nil {
 		return native.AgentReport{Stop: "failed"}, err
 	}
+	cwd, err := resolveSubAgentCwd(s.workspace, s.addDirs, req.Cwd, false)
+	if err != nil {
+		return native.AgentReport{Stop: "failed"}, err
+	}
 	var seed *personal.ForkSeed
 	if req.Type == native.AgentFork {
 		var err error
@@ -110,7 +114,7 @@ func (s *subAgents) RunAgent(ctx context.Context, req native.AgentRequest) (nati
 			return native.AgentReport{Stop: "failed"}, err
 		}
 	}
-	child, used, closeChild, err := s.assemble(req.Type, seed, req.Model, def)
+	child, used, closeChild, err := s.assembleAt(req.Type, seed, req.Model, def, cwd)
 	if err != nil {
 		return native.AgentReport{Stop: "failed"}, err
 	}
@@ -248,10 +252,16 @@ func (s *subAgents) build(kind string) (*personal.Runner, func(), error) {
 	return runner, closeChild, err
 }
 
-// assemble is build with the optional fork seed. A fork runs on the seed's
-// model (the parent's current one), registers the explore whitelist, takes the
-// seed as Config.ForkSeed and wraps its tools in forkDenyTools (design F3, F9).
+// assemble is build with the optional fork seed; it runs in the session's
+// workspace. assembleAt is the same with an explicit sub-agent workspace root
+// (the validated cwd). A fork runs on the seed's model (the parent's current
+// one), registers the explore whitelist, takes the seed as Config.ForkSeed and
+// wraps its tools in forkDenyTools (design F3, F9).
 func (s *subAgents) assemble(kind string, seed *personal.ForkSeed, perCall string, def *dispatched) (*personal.Runner, childModel, func(), error) {
+	return s.assembleAt(kind, seed, perCall, def, s.workspace)
+}
+
+func (s *subAgents) assembleAt(kind string, seed *personal.ForkSeed, perCall string, def *dispatched, cwd string) (*personal.Runner, childModel, func(), error) {
 	var rs runtimeSettings
 	var used childModel
 	var err error
@@ -275,7 +285,7 @@ func (s *subAgents) assemble(kind string, seed *personal.ForkSeed, perCall strin
 	if err != nil {
 		return nil, used, nil, err
 	}
-	registry, err := s.toolRegistry(kind, def)
+	registry, err := s.toolRegistryAt(cwd, kind, def)
 	if err != nil {
 		return nil, used, nil, err
 	}
@@ -311,15 +321,15 @@ func (s *subAgents) assemble(kind string, seed *personal.ForkSeed, perCall strin
 		Model: rs.models.Main.Model, ProviderName: rs.models.Main.Provider.ID,
 		ContextWindow: appconfig.ContextWindowFor(rs.models.Main),
 		Price:         priceLookup(rs.models),
-		Workspace:     s.workspace, Version: buildVersion, Mode: runMode(false),
+		Workspace:     cwd, Version: buildVersion, Mode: runMode(false),
 		TaintTools: rs.taintTools, TaintOnSpill: rs.taintOnSpill,
 		ImageHistoryTurns: images.HistoryTurns, ImageRequestCount: images.MaxRequestCount,
 		ImageRequestBytes: images.MaxRequestBytes,
 		InlineOutputBytes: inlineOutputBytes(), Spiller: personal.NewSessionSpiller(rs.sessionsDir).WithQuota(appconfig.SpillQuotaBytes()),
 		SessionsDir:    rs.sessionsDir,
-		MinimizeOutput: minimizeOutput(s.workspace), PrefetchTools: prefetchTools(registry),
+		MinimizeOutput: minimizeOutput(cwd), PrefetchTools: prefetchTools(registry),
 		PromptBuilder:     staticPrompt(subAgentPrompt()),
-		EnvironmentSource: func() string { return subAgentEnvironment(s.workspace, kind) },
+		EnvironmentSource: func() string { return subAgentEnvironment(cwd, kind) },
 		RuleSource: func() (string, string, error) {
 			home, err := appconfig.ResolveSugaHome()
 			if err != nil {
@@ -420,16 +430,21 @@ func (s *subAgents) parentModel() string {
 	return s.mainModel
 }
 
-// toolRegistry builds a sub-agent's registry: the read-only tools of its kind's
-// whitelist, with tools.disabled applied so a disabled tool is missing from the
-// child as well.
+// toolRegistry builds a sub-agent's registry in the session's workspace;
+// toolRegistryAt does the same in an explicit workspace (the validated cwd).
+// It registers the read-only tools of its kind's whitelist, with tools.disabled
+// applied so a disabled tool is missing from the child as well.
 func (s *subAgents) toolRegistry(kind string, def *dispatched) (*tools.Registry, error) {
+	return s.toolRegistryAt(s.workspace, kind, def)
+}
+
+func (s *subAgents) toolRegistryAt(workspace, kind string, def *dispatched) (*tools.Registry, error) {
 	wanted := make(map[string]bool, len(subAgentTools[kind]))
 	for _, name := range subAgentTools[kind] {
 		wanted[name] = true
 	}
 	registry := tools.NewRegistry()
-	for _, tool := range native.BuildTools(nativeEnv(s.workspace, s.addDirs, s.readDeny), false) {
+	for _, tool := range native.BuildTools(nativeEnv(workspace, s.addDirs, s.readDeny), false) {
 		if wanted[tool.Name()] {
 			registry.Register(tool)
 		}

@@ -160,6 +160,7 @@ suga web stop [--force]       # 正常停止；有运行中/排队输入时需 -
 
 - `agent` 工具把独立任务交给子 agent，只带回最终报告；类型 `explore`（默认）、`research`、`fork`、`worker`。
 - `explore`、`research`、`fork` 只读；`worker` 可写文件、执行命令，但权限不超过主会话。
+- 所有类型都可传 `cwd` 收窄工作区根；传子目录时文件读取限制在该目录树内。
 - `background: true` 后台运行，用 `task wait` 取报告，可并行派多个。
 - 分身（`type: fork` 或 `/bg <任务>`）以本对话最近一次请求为起点，只读、后台运行。
 - 上限 `agents.max_steps`（30）、`agents.max_tokens`（400000）、`agents.timeout`（10m）；`agents.model` 可换模型。

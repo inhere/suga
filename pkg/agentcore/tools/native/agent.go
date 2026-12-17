@@ -50,8 +50,9 @@ type AgentRequest struct {
 	// Seed is what ForkSeeder returned for a fork (a fork runs only with one);
 	// the host owns its type, so it stays opaque here.
 	Seed any
-	// Cwd is a worker's workspace root as the model gave it (the host
-	// validates it); empty for every other type.
+	// Cwd is the sub-agent's workspace root as the model gave it (the host
+	// validates it against the workspace and added directories); empty means
+	// the session's workspace.
 	Cwd string
 	// Mailbox is the background run's channel for messages from the parent
 	// (the host Binds it once the child session exists) and approval requests
@@ -209,13 +210,13 @@ func (t *AgentTool) Description() string {
 		"file:line). The sub-agent cannot write files, run commands or ask the user; " + starts + ". " +
 		"Its report is the result: do not repeat its searches to check it; read only what you then need to change. " +
 		"When the report lacks evidence, read only the file:line it names."
+	if t.worker {
+		desc += workerDescription
+	}
 	if t.tasks != nil {
 		desc += " With background: true it runs as a background task and returns a task id at once; you are told " +
 			"when it ends (task wait / task output read its report): start several to explore in parallel. " +
 			"Then do work that does not overlap it, or task wait for it: do not explore what it covers yourself."
-	}
-	if t.worker {
-		desc += workerDescription
 	}
 	return desc
 }
@@ -241,6 +242,7 @@ func (t *AgentTool) Schema() api.ToolSchema {
 			"; fork: carries this whole conversation's context, runs in the background, read-only"}
 		props["background"] = map[string]any{"type": "boolean", "description": "Run as a background task: return a task id at once, report when it ends"}
 	}
+	t.addCwdSchema(props)
 	if t.worker {
 		t.addWorkerSchema(props)
 	}
@@ -283,7 +285,7 @@ func (t *AgentTool) Execute(ctx context.Context, call api.ToolCall) (*api.ToolRe
 	if req.Type == "" {
 		req.Type = AgentExplore
 	}
-	if err := t.checkWorkerArgs(&req, args["cwd"]); err != nil {
+	if err := t.checkCwdArgs(&req, args["cwd"]); err != nil {
 		return nil, err
 	}
 	if req.Type != AgentWorker && !slices.Contains([]string{AgentExplore, AgentResearch, AgentFork}, req.Type) {

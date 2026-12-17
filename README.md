@@ -160,6 +160,7 @@ Details: [references/tools.md](skills/suga-guide/references/tools.md)
 
 - The `agent` tool hands a task to a sub-agent and brings back only its final report; types are `explore` (default), `research`, `fork` and `worker`.
 - `explore`, `research` and `fork` are read-only; `worker` may write and run commands but never gets more permission than the main session.
+- Every type accepts `cwd` to narrow its workspace root; a subdirectory confines its file reads there.
 - `background: true` runs it as a task; `task wait` returns the report, and several can run in parallel.
 - Fork (`type: fork`, or `/bg <task>` in chat) starts from this conversation's last request and runs read-only in the background.
 - Limits: `agents.max_steps` (30), `agents.max_tokens` (400000), `agents.timeout` (10m); `agents.model` picks another model.

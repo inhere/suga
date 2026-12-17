@@ -125,13 +125,13 @@ func readGolden(t *testing.T, file string) goldenView {
 	return view
 }
 
-// TestAgentSchemaDescriptionGrowth: the supervisor wording (suga-q864 T4) changes
-// the description on purpose, so the new baseline differs from the old one in the
-// description texts only, and by at most maxDescriptionGrowth characters.
+// TestAgentSchemaDescriptionGrowth: the description texts of the full variant
+// must stay within maxDescriptionGrowth of the 76ac0236 baseline. Schema shape
+// changes are pinned by TestAgentSchemaBaseline; this limit only guards
+// cumulative description bloat.
 func TestAgentSchemaDescriptionGrowth(t *testing.T) {
 	prev := readGolden(t, agentGoldenPrevFile)
 	cur := readGolden(t, agentGoldenFile)
-	assert.Eq(t, prev.stripped, cur.stripped)
 
 	// The same four variants exist before and after, and each one repeats the
 	// sentences the others have (plain, tasks, models, full); summing every
