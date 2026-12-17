@@ -111,7 +111,7 @@ Details: [references/chat.md](skills/suga-guide/references/chat.md)
 
 ## Web UI
 
-`suga web` serves a local web interface for browsing sessions and chatting with suga (one managed instance by default); `-d` runs it in the background, and `suga web status` / `suga web stop` inspect and stop it. `suga inspect trace --web` opens the same interface as a separate foreground page.
+`suga web` serves a local web UI for browsing sessions and chatting with suga; `suga inspect trace --web` opens the same page.
 
 ```bash
 suga web                      # one managed instance: reuse it or start and open it
@@ -123,8 +123,8 @@ suga web status               # running state, pid, address, hosted sessions and
 suga web stop [--force]       # stop normally; --force confirms while turns/input are pending
 ```
 
-- Loopback only: a non-loopback `--addr` is rejected. Without `--addr`, the default instance is scoped to `SUGA_HOME`, holds `<SUGA_HOME>/run/web.lock` and writes `<SUGA_HOME>/run/web.json` (pid/address/token) once bound; a second launch reuses a reachable instance, or waits briefly while another one starts. An explicit `--addr` starts an independent instance and does not read/write `web.json`.
-- `-d` cannot be combined with `--addr`; it spawns the same binary detached (`CREATE_NO_WINDOW` on Windows, `Setsid` on Unix), logs to the suga log file, prints the URL and returns. `status`/`stop` manage the default instance; `stop` without `--force` refuses while turns or queued input are pending, and both `stop` forms use the same graceful shutdown as Ctrl-C. Stopping seals hosted sessions so `suga send`/socket delivery cannot start new turns.
+- Loopback only; non-loopback `--addr` rejected. Without `--addr`, one default instance per `SUGA_HOME` is reused; explicit `--addr` starts another.
+- `-d` runs it in the background; `status` shows state and `stop [--force]` stops the default instance (pending work needs `--force`).
 - Browse sessions by project and search them; open conversations, timeline, issues, context, analysis and environment views.
 - Chat in the page: new or resumed sessions, streamed replies and tool rows, approvals and memory questions, steer, queue or stop.
 - For a session open in terminal chat or another `suga web`: deliver a message or take it over to the web. ACP sessions accept delivery only.
