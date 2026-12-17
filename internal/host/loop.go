@@ -335,8 +335,10 @@ func (r *loopRun) loop() error {
 		dec := r.front.Intercept(res.Input)
 		switch {
 		case dec.Quit:
+			s.settleRefusedBatch(res.Batch)
 			return r.exit()
 		case dec.Handled || dec.Turn == nil:
+			s.settleRefusedBatch(res.Batch)
 			continue
 		}
 		req := dec.Turn

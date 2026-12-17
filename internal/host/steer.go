@@ -9,7 +9,7 @@ package host
 // the session is exiting nothing is accepted.
 func (s *Session) Submit(in Input) SubmitResult {
 	s.mu.Lock()
-	exiting := s.exiting || s.closing
+	exiting := s.exiting || s.closing || s.sealed
 	turn := s.turn
 	s.mu.Unlock()
 	switch {

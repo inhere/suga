@@ -24,6 +24,9 @@ import (
 // other mode queues the message, which is what every client that predates
 // Request.Mode asks for.
 func (s *Session) Deliver(req personalprocess.DeliverRequest) (personalprocess.Delivery, <-chan error, error) {
+	if s.isSealed() {
+		return personalprocess.Delivery{}, nil, personalprocess.ErrSessionClosed
+	}
 	mode, text, from, fromName, hops, refs := req.Mode, req.Text, req.From, req.FromName, req.Hops, req.Images
 	// The pictures of `suga send --image` are checked before anything is queued: a
 	// reference whose file is gone or whose bytes changed refuses the whole message
@@ -85,6 +88,9 @@ func (s *Session) Deliver(req personalprocess.DeliverRequest) (personalprocess.D
 // EnqueueDelivery is what every delivery entry point runs: it labels the message,
 // dedupes it by ID and queues it (Inbox.Enqueue).
 func (s *Session) EnqueueDelivery(id string, waitProcessed bool, text, from, fromName string, hops int, images []agentcore.ImagePart) (bool, <-chan error, error) {
+	if s.isSealed() {
+		return false, nil, personalprocess.ErrSessionClosed
+	}
 	if strings.TrimSpace(text) == "" {
 		return false, nil, fmt.Errorf("delivery text is empty")
 	}
@@ -115,6 +121,9 @@ func (s *Session) deliveryWarning(images int) string {
 // run it a second time). ErrSteerQueueFull is the full inbox (design D11): the
 // message is neither inserted nor queued.
 func (s *Session) insertSendSteer(line, from string, images []agentcore.ImagePart, settled chan error) (bool, error) {
+	if s.isSealed() {
+		return false, personalprocess.ErrSessionClosed
+	}
 	turn := s.CurrentTurn()
 	if turn == nil {
 		return false, nil

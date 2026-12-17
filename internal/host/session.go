@@ -57,11 +57,13 @@ type Session struct {
 
 	// turn is the turn between BeginTurn and Finish, exiting that Close began the
 	// exit while a turn ran, exitPending/exitReason that the exit sequence still
-	// has to run (all guarded by mu); done ends when it has run.
+	// has to run, sealed that SealInputs refuses further input (all guarded by
+	// mu); done ends when it has run.
 	turn        *Turn
 	exiting     bool
 	exitPending bool
 	exitReason  string
+	sealed      bool
 	done        chan struct{}
 
 	// steerMu guards steerSeq, the counter naming the messages typed into a turn.

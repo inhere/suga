@@ -210,6 +210,13 @@ func (i *Inbox) DiscardQueued() int {
 	return n
 }
 
+// PendingDeliveries is the number of queued deliveries not yet taken.
+func (i *Inbox) PendingDeliveries() int {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return len(i.deliveries)
+}
+
 func (i *Inbox) discardQueued() int {
 	i.mu.Lock()
 	defer i.mu.Unlock()
