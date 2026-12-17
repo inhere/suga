@@ -191,12 +191,17 @@ func TestWebCommand(t *testing.T) {
 		home := shortCLIHome(t)
 		t.Setenv("SUGA_HOME", home)
 		signalCh := make(chan os.Signal, 1)
-		prevTurns := webRunningTurns
-		webRunningTurns = func(*web.Server) int { return 1 }
+		prevStop := webStopRequest
+		webStopRequest = func(s *web.Server, force bool) (bool, int) {
+			if !force {
+				return false, 1
+			}
+			return s.RequestStop(true)
+		}
 		prevInterrupt := webInterruptChan
 		webInterruptChan = func() (<-chan os.Signal, func()) { return signalCh, func() {} }
 		t.Cleanup(func() {
-			webRunningTurns = prevTurns
+			webStopRequest = prevStop
 			webInterruptChan = prevInterrupt
 		})
 

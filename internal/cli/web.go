@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"runtime"
 	"strings"
+	"time"
 
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/cflag/capp"
@@ -29,6 +30,9 @@ import (
 type webCommandOptions struct {
 	addr   string
 	noOpen bool
+
+	daemon bool
+	force  bool
 }
 
 // openBrowser opens url in the default browser, best-effort. It is a package
@@ -53,10 +57,11 @@ func openBrowserDefault(url string) {
 	_ = cmd.Start()
 }
 
-// webRunningTurns reports how many web-session turns are running in the
-// server. It is a package variable so tests can substitute a non-zero count
-// before the web session table exists.
-var webRunningTurns = func(s *web.Server) int { return s.RunningTurns() }
+// webStopRequest asks the running web server to stop; a package variable so
+// tests can simulate pending work on the first Ctrl-C without a real turn.
+var webStopRequest = func(s *web.Server, force bool) (accepted bool, pending int) {
+	return s.RequestStop(force)
+}
 
 // webInterruptChan registers the listener for the second Ctrl-C (the one that
 // stops turns still running after the first). It is a package variable so
@@ -67,24 +72,42 @@ var webInterruptChan = func() (<-chan os.Signal, func()) {
 	return ch, func() { signal.Stop(ch) }
 }
 
-// newWebCommand builds `suga web [session]`: a local, loopback-only web UI
-// that browses and, once the session factory is wired, chats in the browser.
+// newWebCommand builds `suga web [session]`: a local, loopback-only web UI.
+// `status` and `stop` are reserved words dispatched in the leaf callback so the
+// existing `web [session]` positional form and capp leaf command stay unchanged.
 func newWebCommand(ctx context.Context, stdout, stderr io.Writer, build Build) *capp.Cmd {
-	opts := webCommandOptions{addr: "127.0.0.1:0"}
-	cmd := capp.NewCmd("web", "Serve the local web UI for browsing sessions (Ctrl-C to stop)", func(c *capp.Cmd) error {
+	opts := webCommandOptions{}
+	cmd := capp.NewCmd("web", "Serve the local web UI (or run `suga web status` / `suga web stop`)", func(c *capp.Cmd) error {
 		selector := strings.TrimSpace(c.Arg("session").String())
+		switch selector {
+		case "status":
+			if opts.daemon || opts.force {
+				return errors.New("suga web status does not accept --daemon or --force")
+			}
+			return runWebStatus(ctx, stdout)
+		case "stop":
+			if opts.daemon {
+				return errors.New("suga web stop does not accept --daemon")
+			}
+			return runWebStop(ctx, stdout, opts.force)
+		}
+		if opts.force {
+			return errors.New("--force is only valid with `suga web stop`")
+		}
 		return runWeb(ctx, stdout, opts, selector, build.Version)
 	})
 	cmd.SetOutput(stderr)
-	cmd.StringVar(&opts.addr, "addr", "127.0.0.1:0", "loopback listen address (port 0 picks a free one)")
+	cmd.StringVar(&opts.addr, "addr", "", "loopback listen address; empty uses one managed instance, an explicit address starts a separate instance")
 	cmd.BoolVar(&opts.noOpen, "no-open", false, "do not open the browser; only print the address")
-	cmd.AddArg("session", "session id, id prefix or short name to open", false)
+	cmd.BoolVar(&opts.daemon, "daemon", false, "run in the background, print the address and return;;d")
+	cmd.BoolVar(&opts.force, "force", false, "with `web stop`: stop even when turns or queued input are pending")
+	cmd.AddArg("session", "session id, id prefix or short name to open (status/stop are reserved)", false)
 	return cmd
 }
 
-// runWeb resolves the optional session selector, assembles the read-only deps
-// and serves until the stop signal. A selector that cannot be resolved is an
-// error before the server starts (the command exits non-zero).
+// runWeb resolves the optional session selector, assembles the deps and serves
+// until the stop signal. Without --addr it uses the managed default instance;
+// an explicit --addr starts an independent instance that does not touch web.json.
 func runWeb(ctx context.Context, out io.Writer, opts webCommandOptions, selector, version string) error {
 	startPath := "/"
 	if selector != "" {
@@ -94,11 +117,79 @@ func runWeb(ctx context.Context, out io.Writer, opts webCommandOptions, selector
 		}
 		startPath = "/s/" + id
 	}
+	if opts.addr == "" {
+		if opts.daemon {
+			return runWebDaemon(ctx, out, opts, startPath)
+		}
+		return runWebSingleton(ctx, out, opts, startPath, version)
+	}
+	if opts.daemon {
+		return errors.New("suga web: -d/--daemon cannot be used with --addr")
+	}
 	deps, err := webDeps(version)
 	if err != nil {
 		return err
 	}
 	return serveWeb(ctx, out, deps, opts.addr, startPath, func(url string) {
+		fmt.Fprintf(out, "suga web: %s (Ctrl-C to stop)\n", url)
+		if !opts.noOpen {
+			openBrowser(url)
+		}
+	})
+}
+
+// runWebSingleton is the managed default instance: acquire the OS lock or reuse
+// the live record of the process holding it, write web.json after binding, and
+// remove it before releasing the lock on exit.
+func runWebSingleton(ctx context.Context, out io.Writer, opts webCommandOptions, startPath, version string) error {
+	runDir, err := localProcessRoot()
+	if err != nil {
+		return fmt.Errorf("suga web: %w", err)
+	}
+	lock, acquired, err := acquireWebLock(runDir)
+	if err != nil {
+		return fmt.Errorf("suga web: acquire instance lock: %w", err)
+	}
+	if !acquired {
+		st, _, err := waitForLiveWeb(ctx, runDir)
+		if err != nil {
+			return err
+		}
+		if isWebDaemonChild() {
+			return nil
+		}
+		url := buildWebURL(st, startPath)
+		fmt.Fprintf(out, "suga web: %s (already running)\n", url)
+		if !opts.noOpen {
+			openBrowser(url)
+		}
+		return nil
+	}
+	defer func() {
+		if err := lock.Close(); err != nil {
+			slog.Warn("web: release instance lock failed", "error", err)
+		}
+	}()
+	deps, err := webDeps(version)
+	if err != nil {
+		return err
+	}
+	srv, err := web.NewServer(ctx, deps, "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+	state := webRunState{Version: webRunVersion, PID: os.Getpid(), Addr: srv.ListenAddr(), Token: srv.AccessToken(), StartedAt: time.Now().UTC()}
+	defer func() {
+		if err := removeWebRun(runDir, state); err != nil {
+			slog.Warn("web: remove run record failed", "error", err)
+		}
+	}()
+	return serveWebServer(ctx, out, srv, startPath, func() error {
+		return writeWebRun(runDir, state)
+	}, func(url string) {
+		if isWebDaemonChild() {
+			return
+		}
 		fmt.Fprintf(out, "suga web: %s (Ctrl-C to stop)\n", url)
 		if !opts.noOpen {
 			openBrowser(url)
@@ -204,16 +295,8 @@ func webLanguage() string {
 	return string(lang)
 }
 
-// serveWeb starts the web server on addr, announces its starting-page URL,
-// and waits for the stop sequence:
-//
-//  1. the command ctx ending is the first Ctrl-C;
-//  2. if turns are still running in this process, print a notice and wait for
-//     a second interrupt before stopping; otherwise stop right away;
-//  3. Serve then closes streams and web sessions (at most 10s) and returns.
-//
-// The web sessions themselves run under the server base context, never under
-// the command ctx (see web.NewServer).
+// serveWeb is the shared entry of explicit `--addr` and `inspect trace --web`:
+// it builds the server on addr and runs it until Ctrl-C or an admin stop.
 func serveWeb(ctx context.Context, out io.Writer, deps web.Deps, addr, startPath string, ready func(url string)) error {
 	if addr == "" {
 		addr = "127.0.0.1:0"
@@ -222,10 +305,25 @@ func serveWeb(ctx context.Context, out io.Writer, deps web.Deps, addr, startPath
 	if err != nil {
 		return err
 	}
-	stopCtx, stop := context.WithCancel(context.Background())
-	defer stop()
+	return serveWebServer(ctx, out, srv, startPath, nil, ready)
+}
+
+// serveWebServer runs an already built server and waits for its stop sequence:
+// the first command interrupt asks the server's stop controller (non-forced);
+// when it refuses, it prints the pending count and waits for the second
+// interrupt (forced); otherwise Serve closes streams and web sessions and
+// returns. started, when set, runs after Serve starts and before ready (writing
+// web.json); its error aborts the server cleanly.
+func serveWebServer(ctx context.Context, out io.Writer, srv *web.Server, startPath string, started func() error, ready func(url string)) error {
 	done := make(chan error, 1)
-	go func() { done <- srv.Serve(stopCtx) }()
+	go func() { done <- srv.Serve(context.Background()) }()
+	if started != nil {
+		if err := started(); err != nil {
+			_, _ = srv.RequestStop(true)
+			<-done
+			return err
+		}
+	}
 	if ready != nil {
 		ready(srv.URL(startPath))
 	}
@@ -235,20 +333,20 @@ func serveWeb(ctx context.Context, out io.Writer, deps web.Deps, addr, startPath
 		return err
 	case <-ctx.Done():
 	}
-	if n := webRunningTurns(srv); n > 0 {
-		fmt.Fprintf(out, "还有 %d 个会话在运行，再按一次 Ctrl-C 停止并退出\n", n)
-		ch, cleanup := webInterruptChan()
-		defer cleanup()
-		select {
-		case <-ch:
-			stop()
-		case err := <-done:
-			return err
-		}
-	} else {
-		stop()
+	accepted, pending := webStopRequest(srv, false)
+	if accepted {
+		return <-done
 	}
-	return <-done
+	fmt.Fprintf(out, "还有 %d 个会话在运行，再按一次 Ctrl-C 停止并退出\n", pending)
+	ch, cleanup := webInterruptChan()
+	defer cleanup()
+	select {
+	case <-ch:
+		_, _ = webStopRequest(srv, true)
+		return <-done
+	case err := <-done:
+		return err
+	}
 }
 
 // traceWebAddress keeps `inspect trace --web`'s default loopback address.

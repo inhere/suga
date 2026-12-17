@@ -183,6 +183,16 @@ func (s *Server) URL(path string) string {
 // follow the signal context.
 func (s *Server) BaseContext() context.Context { return s.baseCtx }
 
+// ListenAddr is the actual loopback host:port the server bound. The CLI writes
+// it, together with AccessToken, to the local run record so a second launch
+// can reuse this instance.
+func (s *Server) ListenAddr() string { return s.ln.Addr().String() }
+
+// AccessToken is the per-process bearer token. Only the CLI's local run record
+// (mode 0600 under SUGA_HOME/run) writes it to disk; server logs never contain
+// it.
+func (s *Server) AccessToken() string { return s.token }
+
 // RunningTurns is the number of web-session turns running in this process.
 func (s *Server) RunningTurns() int { return s.hosts.runningTurns() }
 
