@@ -185,6 +185,25 @@ func (t *hostTable) snapshot() []*webHost {
 	return out
 }
 
+// sealForStop closes the table and seals every opened host synchronously: new
+// HTTP sends and socket deliveries are refused at once, without waiting for the
+// SessionEnd hooks that Close runs later in closeAll.
+func (t *hostTable) sealForStop() {
+	t.hMu.Lock()
+	t.closed = true
+	all := make([]*webHost, 0, len(t.m))
+	for _, h := range t.m {
+		if h.opened && h.fe != nil && h.sess != nil {
+			all = append(all, h)
+		}
+	}
+	t.hMu.Unlock()
+	for _, h := range all {
+		h.fe.sealStopping()
+		h.sess.SealInputs()
+	}
+}
+
 // runningTurns counts the hosted sessions whose phase is turn or waiting.
 func (t *hostTable) runningTurns() int {
 	n := 0
@@ -288,6 +307,12 @@ func (t *hostTable) doOpen(h *webHost, req OpenRequest, takeover bool) {
 		t.m[h.id] = h
 	}
 	t.hMu.Unlock()
+	if err == nil && t.s.stopping() {
+		// The stop was accepted while this session was still opening: seal it
+		// before its loop can take a turn.
+		h.fe.sealStopping()
+		h.sess.SealInputs()
+	}
 	close(h.ready)
 	if err == nil {
 		go t.runHost(h)
@@ -305,6 +330,7 @@ func (t *hostTable) openInto(h *webHost, req OpenRequest, takeover bool) error {
 		return classifyOpenError(err)
 	}
 	fe := newFrontend(t.s.log, t.s.bcast)
+	fe.loopFront.gate = t.s.stop
 	o := rt.Options
 	o.Kind = host.KindWeb
 	o.Register, o.HoldLock, o.Claim, o.Interactive = true, true, true, true

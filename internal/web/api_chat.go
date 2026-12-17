@@ -77,10 +77,23 @@ func parseMode(raw string) (host.InputMode, error) {
 
 // writeSendError maps what opening or submitting returned to its HTTP answer.
 func (s *Server) writeSendError(w http.ResponseWriter, err error) {
+	if s.stopping() {
+		var of *openFailure
+		if errors.Is(err, errHostChanged) || errors.Is(err, errStopping) {
+			s.writeError(w, http.StatusConflict, codeStopping, errStopping)
+			return
+		}
+		if errors.As(err, &of) && of.Code == codeHostChanged {
+			s.writeError(w, http.StatusConflict, codeStopping, errStopping)
+			return
+		}
+	}
 	var of *openFailure
 	switch {
 	case errors.As(err, &of):
 		s.writeError(w, of.Status, of.Code, of.Err)
+	case errors.Is(err, errStopping):
+		s.writeError(w, http.StatusConflict, codeStopping, errStopping)
 	case errors.Is(err, errHostChanged):
 		s.writeError(w, http.StatusConflict, codeHostChanged, err)
 	case errors.Is(err, errInputBusy):
@@ -120,6 +133,10 @@ type createSessionBody struct {
 // handleCreateSession is POST /api/sessions: open a new web session in cwd and
 // send its first message.
 func (s *Server) handleCreateSession(w http.ResponseWriter, r *http.Request) {
+	if s.stopping() {
+		s.writeError(w, http.StatusConflict, codeStopping, errStopping)
+		return
+	}
 	var body createSessionBody
 	if err := decodeBody(r, &body); err != nil {
 		s.writeError(w, http.StatusBadRequest, codeBadRequest, err)
@@ -193,6 +210,10 @@ type messageBody struct {
 // this process does, is handled here (open and submit); one hosted elsewhere is
 // the delivery path (T15).
 func (s *Server) handleMessage(w http.ResponseWriter, r *http.Request) {
+	if s.stopping() {
+		s.writeError(w, http.StatusConflict, codeStopping, errStopping)
+		return
+	}
 	var body messageBody
 	if err := decodeBody(r, &body); err != nil {
 		s.writeError(w, http.StatusBadRequest, codeBadRequest, err)
@@ -300,6 +321,10 @@ func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) {
 // ask its live owner to leave. ACP sessions belong to the client that started
 // them, so they cannot be taken over.
 func (s *Server) handleTakeover(w http.ResponseWriter, r *http.Request) {
+	if s.stopping() {
+		s.writeError(w, http.StatusConflict, codeStopping, errStopping)
+		return
+	}
 	id := r.PathValue("id")
 	repo, ok := s.openStore(w, r)
 	if !ok {

@@ -46,6 +46,9 @@ type loopFront struct {
 	log *slog.Logger
 	q   *inputQueue
 	in  webInput
+	// gate is the server's stop controller (nil in isolated unit tests): it
+	// refuses new turns once stopping and counts admitted turn starts.
+	gate *stopController
 
 	sess atomic.Pointer[sessionBox]
 
@@ -107,6 +110,12 @@ func (l *loopFront) notifyQueue() {
 // a follow-up is queued; with no turn both modes send one line through the
 // InputSource and the answer is "started".
 func (l *loopFront) Submit(text string, mode host.InputMode) (SubmitOutcome, error) {
+	if l.gate != nil {
+		if !l.gate.beginInput() {
+			return SubmitOutcome{}, errStopping
+		}
+		defer l.gate.endInput()
+	}
 	l.inMu.Lock()
 	defer l.inMu.Unlock()
 	switch {
@@ -216,16 +225,53 @@ func (l *loopFront) BeforeRead(bool) bool {
 	return !closed
 }
 
-func (l *loopFront) TakeFollowUp() (*host.TurnRequest, bool) { return l.q.takeFollowUp() }
-func (l *loopFront) FollowUps() int                          { return l.q.count() }
+func (l *loopFront) TakeFollowUp() (*host.TurnRequest, bool) {
+	if l.gate != nil && !l.gate.admitStart() {
+		return nil, false
+	}
+	req, ok := l.q.takeFollowUp()
+	if !ok {
+		if l.gate != nil {
+			l.gate.releaseAdmit()
+		}
+		return nil, false
+	}
+	return req, true
+}
+func (l *loopFront) FollowUps() int { return l.q.count() }
 
 // InputError: the web source only fails when it was closed.
 func (l *loopFront) InputError(error) host.LoopAction { return host.LoopQuit }
 
 // Intercept runs every input as a turn (no local commands on the web; a zero
-// Decision would drop the input as handled).
+// Decision would drop the input as handled). Once stopping has begun it refuses
+// to admit another turn; the host loop settles any delivery batch of a refused
+// input as failed.
 func (l *loopFront) Intercept(in host.Input) host.Decision {
+	if l.gate != nil && !l.gate.admitStart() {
+		return host.Decision{Handled: true}
+	}
 	return host.Decision{Turn: &host.TurnRequest{Input: in}}
+}
+
+// sealStopping closes this front end's input immediately when the stop
+// controller accepts a stop. It is synchronous and does not wait for Close.
+func (l *loopFront) sealStopping() {
+	l.markClosing()
+	l.q.close()
+}
+
+// pendingWorkCount is the queued or starting input the stop controller counts
+// as unfinished work before accepting a non-forced stop.
+func (l *loopFront) pendingWorkCount() int {
+	l.inMu.Lock()
+	starting := l.starting
+	n := l.q.count()
+	l.inMu.Unlock()
+	if starting && n == 0 {
+		n = 1
+	}
+	return n
 }
 
 func (l *loopFront) PrepareTurn(*host.TurnRequest)                 {}
@@ -259,6 +305,9 @@ func (l *loopFront) TurnInputEnded() {
 // TurnEnded only logs the error: the stream's turn_end comes from
 // Frontend.Event(EventTurnEnd), the one source of it.
 func (l *loopFront) TurnEnded(rep host.TurnReport) {
+	if l.gate != nil {
+		l.gate.releaseAdmit()
+	}
 	if rep.Err != nil {
 		l.log.Warn("web turn failed", "error", rep.Err.Error())
 	}

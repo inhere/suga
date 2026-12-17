@@ -13,7 +13,9 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -83,6 +85,15 @@ type Server struct {
 	// installs the hooks above.
 	hosts *hostTable
 
+	// stop is the condition shared by the HTTP writes and hosted session loops:
+	// accepted stops seal every hosted session and refuse new turns. shutdownCh
+	// lets the admin endpoint start the same Serve shutdown as Ctrl-C.
+	stop         *stopController
+	shutdownCh   chan struct{}
+	shutdownOnce sync.Once
+	pid          int
+	startedAt    time.Time
+
 	// dirKeyFn normalizes a cwd into (display form, grouping key). nil means
 	// personal.NormalizeDirKey; tests replace it to count the calls.
 	dirKeyFn func(string) (norm, key string)
@@ -110,7 +121,14 @@ func NewServer(ctx context.Context, deps Deps, addr string) (*Server, error) {
 	}
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
 
-	s := &Server{deps: deps, ln: ln, port: port, api: http.NewServeMux(), bcast: newBroadcaster(), streamTiming: defaultStreamTiming}
+	s := &Server{deps: deps, ln: ln, port: port, api: http.NewServeMux(), bcast: newBroadcaster(), streamTiming: defaultStreamTiming,
+		shutdownCh: make(chan struct{}), pid: os.Getpid()}
+	if deps.Now != nil {
+		s.startedAt = deps.Now()
+	} else {
+		s.startedAt = time.Now().UTC()
+	}
+	s.stop = newStopController(s.pendingStopWork)
 	s.log = deps.Logger
 	if s.log == nil {
 		s.log = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -129,6 +147,7 @@ func NewServer(ctx context.Context, deps Deps, addr string) (*Server, error) {
 	}
 	s.registerReadAPI()
 	s.registerChatAPI()
+	s.registerAdminAPI()
 	s.srv = &http.Server{
 		Handler:           s.handler(),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -192,6 +211,7 @@ func (s *Server) Serve(stop context.Context) error {
 		}
 		return err
 	case <-stop.Done():
+	case <-s.shutdownCh:
 	}
 
 	stopIdle()

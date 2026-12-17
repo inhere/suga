@@ -14,6 +14,8 @@ const (
 	codeNotFound        = "not_found"
 	codeBodyTooLarge    = "body_too_large"
 	codeInternal        = "internal"
+	codeStopping        = "stopping"
+	codeTurnsRunning    = "turns_running"
 )
 
 // writeJSON writes v as the response body with the given status.
