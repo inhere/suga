@@ -149,17 +149,20 @@ func TestChatImageTakePending(t *testing.T) {
 // leave the pictures queued for the person's next message, and a user turn takes
 // them.
 func TestPrepareTurnPendingImagesOnlyForUserTurn(t *testing.T) {
-	s, _ := imageChatState(fakeReadImage(), true)
+	s, buf := imageChatState(fakeReadImage(), true)
+	s.render = newRenderer(rendererOptions{Out: buf})
 	f := &loopFront{s: s}
 	s.appendPendingImage(agentcore.ImagePart{MediaType: "image/png", Width: 2, Height: 2, Data: []byte{1}})
 	injected := &host.TurnRequest{Input: host.Input{Text: "task notice", Injected: true}}
 	f.PrepareTurn(injected)
 	assert.Eq(t, 0, len(injected.Input.Images))
 	assert.Eq(t, 1, s.pendingImageCount())
+	assert.NotContains(t, buf.String(), "发送")
 	user := &host.TurnRequest{Input: host.Input{Text: "look"}}
 	f.PrepareTurn(user)
 	assert.Require(t, assert.Eq(t, 1, len(user.Input.Images)))
 	assert.Eq(t, 0, s.pendingImageCount())
+	assert.Contains(t, buf.String(), "ℹ️ 已随本条消息发送 1 张图片给模型（p/m）")
 }
 
 // TestChatReturnedSteerImagesStayPending: pictures of a keyboard steer the turn

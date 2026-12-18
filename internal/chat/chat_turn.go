@@ -153,10 +153,29 @@ func (f *loopFront) PrepareTurn(req *host.TurnRequest) {
 	if !req.Push && !in.Injected {
 		in.Images = append(s.takePendingImages(), in.Images...)
 	}
+	if len(in.Images) > 0 {
+		s.notifyImagesSent(len(in.Images))
+	}
 	// What the person's own local commands ("!!") produced comes first, so the model
 	// reads it as context of this message; the hook context follows (the host).
 	req.SystemPrefix = localSystemContext(s.localContext, nudgeNote, "")
 	f.autoPush, f.allEvidence = nil, nil
+}
+
+// notifyImagesSent tells the person that the pictures attached to this message
+// actually go to the model, beside the pending notice shown when they were
+// attached.
+func (s *chatState) notifyImagesSent(count int) {
+	if s.render == nil || count <= 0 {
+		return
+	}
+	args := map[string]any{"count": count}
+	text := s.tr().T("status.image.sent_no_model", args)
+	if ref := s.modelInfo.Ref(); s.modelInfo.Provider != "" && s.modelInfo.Model != "" {
+		args["model"] = ref
+		text = s.tr().T("status.image.sent", args)
+	}
+	s.render.Notice(text)
 }
 
 // TurnStarted runs once the host turn began: the terminal mode, the waiting line

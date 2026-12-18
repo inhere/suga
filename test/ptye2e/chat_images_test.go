@@ -130,6 +130,7 @@ func TestChatImages(t *testing.T) {
 		expect(t, s, `已附图 2：`, mark)
 		mark = s.Mark()
 		s.SendLine("看图说说这两张")
+		expect(t, s, `ℹ️ 已随本条消息发送 2 张图片给模型（fake/gpt-4o）`, mark)
 		expect(t, s, `▣ 完成`, mark)
 		expect(t, s, `tokens · `, mark)
 
