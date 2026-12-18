@@ -9,6 +9,7 @@ import type {
   EntriesResponse,
   Entry,
   EnvView,
+  EventDetail,
   EventsResponse,
   Info,
   IssueReport,
@@ -29,8 +30,10 @@ export interface ApiFixture {
   sessions: SessionsResponse;
   session: SessionInfo;
   entries: EntriesResponse;
+  entry_detail: Entry;
   entry_body: Entry;
   events: EventsResponse;
+  event_detail: EventDetail;
   timeline: TimelineResponse;
   issues: IssueReport;
   trace: TraceView;

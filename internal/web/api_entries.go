@@ -14,6 +14,10 @@ import (
 const (
 	// entryTextCap is the longest text field of an entry in a list response.
 	entryTextCap = 4 << 10
+	// entryDetailCap is the largest text field of the single-entry inspector
+	// response; it keeps the old trace view's per-entry cap without loading the
+	// rest of the session.
+	entryDetailCap = 64 << 10
 	// entryBodyCap is the largest text an entry body response carries; longer
 	// bodies are cut and marked truncated.
 	entryBodyCap = 4 << 20
@@ -87,41 +91,65 @@ func (s *Server) handleEntries(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
+// handleEntryDetail returns one entry's preview for the inspector, capped at
+// 64KB; the session's other entries are never read and only the moved body of
+// this entry is restored.
+func (s *Server) handleEntryDetail(w http.ResponseWriter, r *http.Request) {
+	e, ok := s.readEntry(w, r, true)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, entryDTOFrom(e, entryDetailCap))
+}
+
 // handleEntryBody returns the full body of one entry (seq from the path). The
 // moved body is restored with HydrateEntries and capped at 4MB.
 func (s *Server) handleEntryBody(w http.ResponseWriter, r *http.Request) {
-	repo, ok := s.openStore(w, r)
+	e, ok := s.readEntry(w, r, true)
 	if !ok {
 		return
+	}
+	writeJSON(w, http.StatusOK, entryDTOFrom(e, entryBodyCap))
+}
+
+// readEntry reads the single entry named by the session id and seq path
+// values, reading it as a stub first and restoring its moved body when hydrate
+// is true. It writes the error response and returns ok=false on failure.
+func (s *Server) readEntry(w http.ResponseWriter, r *http.Request, hydrate bool) (store.Entry, bool) {
+	repo, ok := s.openStore(w, r)
+	if !ok {
+		return store.Entry{}, false
 	}
 	if repo != nil {
 		defer repo.Close()
 	}
 	id := r.PathValue("id")
 	if _, ok := s.requireSession(w, r, repo, id); !ok {
-		return
+		return store.Entry{}, false
 	}
 	seq, err := strconv.ParseInt(r.PathValue("seq"), 10, 64)
 	if err != nil || seq <= 0 {
 		s.writeError(w, http.StatusBadRequest, codeBadRequest, errors.New("invalid entry sequence"))
-		return
+		return store.Entry{}, false
 	}
 	// Read the single row by its stable seq (entries are append-only), as a
-	// stub first, then restore its moved body.
+	// stub first, then restore its moved body when the caller needs it.
 	entries, err := repo.ListEntries(r.Context(), id, store.EntryFilter{SinceSeq: seq - 1, Limit: 1, NoHydrate: true})
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
-		return
+		return store.Entry{}, false
 	}
 	if len(entries) == 0 || entries[0].Seq != seq {
 		s.writeError(w, http.StatusNotFound, codeNotFound, errors.New("entry not found"))
-		return
+		return store.Entry{}, false
 	}
-	if err := repo.HydrateEntries(r.Context(), id, entries); err != nil {
-		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
-		return
+	if hydrate {
+		if err := repo.HydrateEntries(r.Context(), id, entries); err != nil {
+			s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+			return store.Entry{}, false
+		}
 	}
-	writeJSON(w, http.StatusOK, entryDTOFrom(entries[0], entryBodyCap))
+	return entries[0], true
 }
 
 // entryDTOs converts a batch of stored entries with the given text cap.

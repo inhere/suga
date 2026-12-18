@@ -487,6 +487,26 @@ func TestAPIRead(t *testing.T) {
 		assert.Eq(t, "call-3", stub.CallID)
 	})
 
+	t.Run("entry detail returns one hydrated entry capped at 64KB", func(t *testing.T) {
+		resp := getAPI(t, f.ts, "/api/sessions/s-main-0001/entries/"+itoa(f.seqs["call-3"]))
+		assert.Eq(t, 200, resp.status)
+		detail := decodeJSON[entryDTO](t, resp.body)
+		assert.Eq(t, f.seqs["call-3"], detail.Seq)
+		assert.Eq(t, "call-3", detail.CallID)
+		assert.Eq(t, f.bigContent, detail.Content)
+		assert.True(t, detail.IsError)
+		assert.False(t, detail.Truncated)
+	})
+
+	t.Run("entry detail errors", func(t *testing.T) {
+		missing := getAPI(t, f.ts, "/api/sessions/s-main-0001/entries/999")
+		assert.Eq(t, 404, missing.status)
+		assert.Eq(t, codeNotFound, missing.code)
+		bad := getAPI(t, f.ts, "/api/sessions/s-main-0001/entries/abc")
+		assert.Eq(t, 400, bad.status)
+		assert.Eq(t, codeBadRequest, bad.code)
+	})
+
 	t.Run("entry body returns the full text and caps at 4MB", func(t *testing.T) {
 		resp := getAPI(t, f.ts, "/api/sessions/s-main-0001/entries/"+itoa(f.seqs["call-3"])+"/body")
 		assert.Eq(t, 200, resp.status)
@@ -519,6 +539,12 @@ func TestAPIRead(t *testing.T) {
 		assert.True(t, body.Truncated)
 		assert.Eq(t, entryBodyCap, len(body.Content))
 
+		detailResp := getAPI(t, ts, "/api/sessions/s-big-0001/entries/1")
+		assert.Eq(t, 200, detailResp.status)
+		detail := decodeJSON[entryDTO](t, detailResp.body)
+		assert.True(t, detail.Truncated)
+		assert.Eq(t, entryDetailCap, len(detail.Content))
+
 		listResp := getAPI(t, ts, "/api/sessions/s-big-0001/entries")
 		assert.Eq(t, 200, listResp.status)
 		list := decodeJSON[entriesResponse](t, listResp.body)
@@ -533,6 +559,70 @@ func TestAPIRead(t *testing.T) {
 		bad := getAPI(t, f.ts, "/api/sessions/s-main-0001/entries/abc/body")
 		assert.Eq(t, 400, bad.status)
 		assert.Eq(t, codeBadRequest, bad.code)
+	})
+
+	t.Run("event detail returns linked entries without the full trace", func(t *testing.T) {
+		call1Event := f.firstEvent + 2
+		resp := getAPI(t, f.ts, "/api/sessions/s-main-0001/events/"+itoa(call1Event))
+		assert.Eq(t, 200, resp.status, string(resp.body))
+		detail := decodeJSON[eventDetailDTO](t, resp.body)
+		assert.Eq(t, call1Event, detail.ID)
+		assert.Eq(t, store.EventTool, detail.Kind)
+		assert.Eq(t, []int64{f.seqs["call-1"]}, detail.Entries)
+
+		modelEvent := f.firstEvent + 5
+		modelResp := getAPI(t, f.ts, "/api/sessions/s-main-0001/events/"+itoa(modelEvent))
+		assert.Eq(t, 200, modelResp.status, string(modelResp.body))
+		modelDetail := decodeJSON[eventDetailDTO](t, modelResp.body)
+		assert.Eq(t, []int64{f.seqs["big-assistant"]}, modelDetail.Entries)
+
+		for _, tc := range []struct {
+			path string
+			want int
+		}{
+			{"/api/sessions/s-main-0001/events/999", 404},
+			{"/api/sessions/s-run-0001/events/" + itoa(call1Event), 404},
+			{"/api/sessions/s-main-0001/events/abc", 400},
+		} {
+			resp := getAPI(t, f.ts, tc.path)
+			assert.Eq(t, tc.want, resp.status, tc.path)
+		}
+	})
+
+	t.Run("event detail task links find the task and its last launcher", func(t *testing.T) {
+		dbPath := filepath.Join(t.TempDir(), "sessions.db")
+		rw, err := store.Open(dbPath)
+		assert.Require(t, assert.NoErr(t, err))
+		ctx := context.Background()
+		assert.Require(t, assert.NoErr(t, rw.CreateSession(ctx, store.Session{ID: "s-task-0001", Title: "Task", Cwd: t.TempDir()})))
+		launcher, err := rw.AppendEvent(ctx, store.Event{SessionID: "s-task-0001", TurnID: "turn-1", Kind: store.EventTool,
+			Name: "shell_exec", Status: "ok", StartedAt: apiT[0], Attrs: map[string]any{"call_id": "call-task", "task_id": "t1"}})
+		assert.Require(t, assert.NoErr(t, err))
+		taskEvent, err := rw.AppendEvent(ctx, store.Event{SessionID: "s-task-0001", TurnID: "turn-1", Kind: store.EventTask,
+			Name: "t1", Status: "ok", StartedAt: apiT[1]})
+		assert.Require(t, assert.NoErr(t, err))
+		laterLauncher, err := rw.AppendEvent(ctx, store.Event{SessionID: "s-task-0001", TurnID: "turn-1", Kind: store.EventTool,
+			Name: "shell_exec", Status: "ok", StartedAt: apiT[2], Attrs: map[string]any{"task_id": "t1"}})
+		assert.Require(t, assert.NoErr(t, err))
+		entries, err := rw.AppendEntries(ctx, "s-task-0001", store.NewEntry{TurnID: "turn-1", Type: store.EntryTool,
+			JSON: msgJSON(t, agentcore.Message{Role: "tool", Content: "ok",
+				ToolResult: &agentcore.ToolResult{CallID: "call-task", Name: "shell_exec", Content: "ok"}})})
+		assert.Require(t, assert.NoErr(t, err))
+		assert.Require(t, assert.NoErr(t, rw.Close()))
+		ts := startAPIServer(t, Deps{
+			OpenStore: func() (*store.Store, error) { return store.OpenReadOnly(dbPath) },
+		})
+
+		resp := getAPI(t, ts, "/api/sessions/s-task-0001/events/"+itoa(launcher.ID))
+		assert.Eq(t, 200, resp.status, string(resp.body))
+		detail := decodeJSON[eventDetailDTO](t, resp.body)
+		assert.Eq(t, taskEvent.ID, detail.TaskEventID)
+		assert.Eq(t, []int64{entries[0].Seq}, detail.Entries)
+
+		resp = getAPI(t, ts, "/api/sessions/s-task-0001/events/"+itoa(taskEvent.ID))
+		assert.Eq(t, 200, resp.status, string(resp.body))
+		detail = decodeJSON[eventDetailDTO](t, resp.body)
+		assert.Eq(t, laterLauncher.ID, detail.LauncherID)
 	})
 
 	t.Run("events after_id and with_agents", func(t *testing.T) {

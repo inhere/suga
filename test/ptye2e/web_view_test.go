@@ -145,9 +145,43 @@ func TestWebView(t *testing.T) {
 		}
 		check(t, "body: 200", status == http.StatusOK)
 		check(t, "body: returns the same entry content", body["content"] == userEntry["content"])
+
+		status, data = ws.request("GET", "/api/sessions/"+url.PathEscape(sid)+"/entries/"+strconv.FormatInt(seq, 10), nil)
+		var detail map[string]any
+		if status == http.StatusOK {
+			decodeWebJSON(t, data, &detail)
+		}
+		check(t, "entry detail: 200", status == http.StatusOK)
+		check(t, "entry detail: returns the same entry content", detail["content"] == userEntry["content"])
 	} else {
 		check(t, "body: 200", false)
 		check(t, "body: returns the same entry content", false)
+		check(t, "entry detail: 200", false)
+		check(t, "entry detail: returns the same entry content", false)
+	}
+
+	// 5b. event detail: one event by id without the session's full trace.
+	status, data = ws.request("GET", "/api/sessions/"+url.PathEscape(sid)+"/events", nil)
+	var eventsResp struct {
+		Events []map[string]any `json:"events"`
+	}
+	if status == http.StatusOK {
+		decodeWebJSON(t, data, &eventsResp)
+	}
+	check(t, "events: 200", status == http.StatusOK)
+	check(t, "events: the first turn has events", len(eventsResp.Events) > 0)
+	if len(eventsResp.Events) > 0 {
+		eventID, _ := eventsResp.Events[0]["id"].(float64)
+		status, data = ws.request("GET", "/api/sessions/"+url.PathEscape(sid)+"/events/"+strconv.FormatInt(int64(eventID), 10), nil)
+		var eventDetail map[string]any
+		if status == http.StatusOK {
+			decodeWebJSON(t, data, &eventDetail)
+		}
+		check(t, "event detail: 200", status == http.StatusOK)
+		check(t, "event detail: returns the selected event", eventDetail["id"] == eventID)
+	} else {
+		check(t, "event detail: 200", false)
+		check(t, "event detail: returns the selected event", false)
 	}
 
 	// 6. messages: deliver to the live chat; the message reaches the chat and

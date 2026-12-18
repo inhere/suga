@@ -4,19 +4,68 @@ import { Inspector } from "./Inspector";
 import { renderWithQuery, routeFetch } from "@/test/helpers";
 import { getUiState, resetUi } from "@/layout/ui-store";
 import { api } from "@/test/contract";
+import type { EventDetail, TraceViewEvent } from "@/api/types";
 
 afterEach(() => resetUi());
 
+// 事件详情接口的 Go fixture 覆盖 event 6；其它事件由 Go trace fixture 的事件字段
+// 派生同样的接口形状，这样旧 trace 检查里的全部事件仍走新的检查器路径。
+function eventDetailOf(ev: TraceViewEvent, all: TraceViewEvent[]): EventDetail {
+  let launcherId: number | undefined;
+  if (ev.kind === "task") {
+    for (const e of all) {
+      const tid = (e.attrs ?? {}).task_id;
+      if (typeof tid === "string" && tid === ev.name) launcherId = e.id;
+    }
+  }
+  let taskEventId: number | undefined;
+  const taskId = typeof ev.attrs?.task_id === "string" ? ev.attrs.task_id : "";
+  if (taskId) {
+    const task = all.find((e) => e.kind === "task" && e.name === taskId);
+    if (task) taskEventId = task.id;
+  }
+  return {
+    id: ev.id,
+    turn_id: ev.turn_id,
+    kind: ev.kind,
+    name: ev.name,
+    status: ev.status,
+    started_at: ev.start,
+    duration_ms: ev.duration_ms,
+    ttft_ms: ev.ttft_ms,
+    input_tokens: ev.input_tokens,
+    output_tokens: ev.output_tokens,
+    cache_read_tokens: ev.cache_read_tokens,
+    cache_write_tokens: ev.cache_write_tokens,
+    error: ev.error,
+    attrs: ev.attrs,
+    entries: ev.entries,
+    launcher_id: launcherId,
+    task_event_id: taskEventId,
+  };
+}
+
 function setup() {
+  const session = "/api/sessions/s-main-0001";
   return routeFetch({
-    "/api/sessions/s-main-0001/trace": () => api.trace,
-    [`/api/sessions/s-main-0001/entries/${api.entry_body.seq}/body`]: () => api.entry_body,
+    [`${session}/entries/*`]: (url) => {
+      const seq = Number(url.split("?")[0].split("/").pop());
+      if (seq === api.entry_detail.seq) return api.entry_detail;
+      return api.entries.entries.find((e) => e.seq === seq) ?? api.entry_detail;
+    },
+    [`${session}/events/*`]: (url) => {
+      const id = Number(url.split("?")[0].split("/").pop());
+      if (id === api.event_detail.id) return api.event_detail;
+      const ev = api.trace.events.find((e) => e.id === id);
+      return ev ? eventDetailOf(ev, api.trace.events) : undefined;
+    },
+    [`${session}/entries/${api.entry_body.seq}/body`]: () => api.entry_body,
   });
 }
 
 describe("Inspector contract (Go fixture)", () => {
-  it("renders every Go trace event detail without [object ...]", async () => {
-    setup();
+  it("renders every Go trace event detail without [object ...] and never requests the full trace", async () => {
+    const fetchMock = setup();
     for (const ev of api.trace.events) {
       const { unmount } = renderWithQuery(
         <Inspector sessionId="s-main-0001" selection={{ sessionId: "s-main-0001", kind: "event", id: String(ev.id) }} onClose={() => {}} />,
@@ -25,6 +74,17 @@ describe("Inspector contract (Go fixture)", () => {
       expect(document.body.textContent).not.toContain("[object");
       unmount();
     }
+    expect(fetchMock.calls.some((c) => c.url.includes("/trace"))).toBe(false);
+  });
+
+  it("renders the real Go event detail fixture with its attrs and task link", async () => {
+    setup();
+    const { unmount } = renderWithQuery(
+      <Inspector sessionId="s-main-0001" selection={{ sessionId: "s-main-0001", kind: "event", id: String(api.event_detail.id) }} onClose={() => {}} />,
+    );
+    expect(await screen.findByText(/"task_id": "t1"/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "跳到后台任务" })).toBeTruthy();
+    unmount();
   });
 
   it("preserves task/watch/agent attributes for the old trace checks", async () => {
@@ -107,13 +167,16 @@ describe("Inspector contract (Go fixture)", () => {
     }
   });
 
-  it("loads the full entry body from the Go body fixture", async () => {
-    setup();
+  it("loads the inspector entry preview and the full body from the Go fixtures", async () => {
+    const fetchMock = setup();
     const seq = String(api.entry_body.seq);
     renderWithQuery(<Inspector sessionId="s-main-0001" selection={{ sessionId: "s-main-0001", kind: "entry", id: seq }} onClose={() => {}} />);
     expect(await screen.findByRole("tab", { name: "参数" })).toBeTruthy();
+    expect(fetchMock.calls.some((c) => c.url === `/api/sessions/s-main-0001/entries/${seq}`)).toBe(true);
+    expect(fetchMock.calls.some((c) => c.url.includes("/trace"))).toBe(false);
     fireEvent.click(screen.getByRole("tab", { name: "结果" }));
     expect((await screen.findAllByText(/boom line/)).length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toContain("[object");
+    expect(fetchMock.calls.some((c) => c.url === `/api/sessions/s-main-0001/entries/${seq}/body`)).toBe(true);
   });
 });

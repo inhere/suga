@@ -164,6 +164,44 @@ func BuildTraceViewSince(ctx context.Context, repo *store.Store, sessionID strin
 	return view, nil
 }
 
+// TraceEventEntries returns the transcript entries (by seq) linked to one
+// event with the same join BuildTraceView uses, without loading any entry body:
+// tool/denial events match their call id, a main model call pairs with the
+// assistant messages of its turn (so the turn's model events provide the shift
+// context).
+func TraceEventEntries(ctx context.Context, repo *store.Store, sessionID string, event store.Event) ([]int64, error) {
+	stored, err := repo.ListEntryRefs(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	events := []store.Event{event}
+	if event.Kind == store.EventModel && event.TurnID != "" {
+		turnModels, err := repo.ListEvents(ctx, store.EventFilter{SessionID: sessionID, TurnID: event.TurnID, Kinds: []string{store.EventModel}})
+		if err != nil {
+			return nil, err
+		}
+		if len(turnModels) > 0 {
+			events = turnModels
+		}
+	}
+	view := &TraceView{Events: make([]webEvent, 0, len(events))}
+	for _, e := range events {
+		view.Events = append(view.Events, webEvent{ID: e.ID, TurnID: e.TurnID, Kind: e.Kind, Name: e.Name,
+			Status: e.Status, Start: e.StartedAt, Attrs: e.Attrs})
+	}
+	refs := make([]entryRef, 0, len(stored))
+	for _, r := range stored {
+		refs = append(refs, entryRef{seq: r.Seq, turnID: r.TurnID, typ: r.Type, callID: r.CallID, at: r.CreatedAt})
+	}
+	joinEntriesRefs(view, refs)
+	for _, e := range view.Events {
+		if e.ID == event.ID {
+			return e.Entries, nil
+		}
+	}
+	return nil, nil
+}
+
 // webEntry turns a stored entry into its page form: messages parsed and
 // their long texts capped, other entries passed as raw JSON.
 func webEntry(e store.Entry) traceEntry {

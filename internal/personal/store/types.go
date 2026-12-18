@@ -273,6 +273,8 @@ type Event struct {
 // EventFilter narrows ListEvents; zero values mean no restriction.
 type EventFilter struct {
 	SessionID string
+	// ID keeps only the event with this id (owned by SessionID when set).
+	ID int64
 	// WithAgents widens SessionID to its sub-agent sessions too.
 	WithAgents bool
 	TurnID     string

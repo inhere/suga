@@ -144,6 +144,18 @@ type eventDTO struct {
 	Attrs            map[string]any `json:"attrs,omitempty"`
 }
 
+// eventDetailDTO is the GET /api/sessions/{id}/events/{event_id} payload: one
+// event plus the inspector links computed without loading the full trace.
+// Entries are the transcript entries belonging to the event (the same join as
+// the trace view); LauncherID is the call that started the task (for a task
+// event), TaskEventID is the task event of the event's attrs.task_id.
+type eventDetailDTO struct {
+	eventDTO
+	Entries     []int64 `json:"entries,omitempty"`
+	LauncherID  int64   `json:"launcher_id,omitempty"`
+	TaskEventID int64   `json:"task_event_id,omitempty"`
+}
+
 // eventsResponse is the GET /api/sessions/{id}/events payload.
 type eventsResponse struct {
 	Events []eventDTO `json:"events"`

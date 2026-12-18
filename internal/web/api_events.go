@@ -3,6 +3,7 @@ package web
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/internal/personal/store"
@@ -61,15 +62,73 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 func eventDTOs(events []store.Event) []eventDTO {
 	items := make([]eventDTO, 0, len(events))
 	for _, e := range events {
-		items = append(items, eventDTO{
-			ID: e.ID, SessionID: e.SessionID, TurnID: e.TurnID, Kind: e.Kind, Name: e.Name, Status: e.Status,
-			StartedAt: e.StartedAt, DurationMs: e.DurationMs, TTFTMs: e.TTFTMs,
-			InputTokens: e.InputTokens, OutputTokens: e.OutputTokens,
-			CacheReadTokens: e.CacheReadTokens, CacheWriteTokens: e.CacheWriteTokens,
-			Error: e.Error, Attrs: e.Attrs,
-		})
+		items = append(items, eventDTOFrom(e))
 	}
 	return items
+}
+
+func eventDTOFrom(e store.Event) eventDTO {
+	return eventDTO{
+		ID: e.ID, SessionID: e.SessionID, TurnID: e.TurnID, Kind: e.Kind, Name: e.Name, Status: e.Status,
+		StartedAt: e.StartedAt, DurationMs: e.DurationMs, TTFTMs: e.TTFTMs,
+		InputTokens: e.InputTokens, OutputTokens: e.OutputTokens,
+		CacheReadTokens: e.CacheReadTokens, CacheWriteTokens: e.CacheWriteTokens,
+		Error: e.Error, Attrs: e.Attrs,
+	}
+}
+
+// handleEventDetail returns one event for the inspector together with the
+// entries and task links it needs, without loading the session's full trace.
+func (s *Server) handleEventDetail(w http.ResponseWriter, r *http.Request) {
+	repo, ok := s.openStore(w, r)
+	if !ok {
+		return
+	}
+	if repo != nil {
+		defer repo.Close()
+	}
+	id := r.PathValue("id")
+	if _, ok := s.requireSession(w, r, repo, id); !ok {
+		return
+	}
+	eventID, err := strconv.ParseInt(r.PathValue("event_id"), 10, 64)
+	if err != nil || eventID <= 0 {
+		s.writeError(w, http.StatusBadRequest, codeBadRequest, errors.New("invalid event id"))
+		return
+	}
+	events, err := repo.ListEvents(r.Context(), store.EventFilter{SessionID: id, ID: eventID})
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+		return
+	}
+	if len(events) == 0 || events[0].ID != eventID {
+		s.writeError(w, http.StatusNotFound, codeNotFound, errors.New("event not found"))
+		return
+	}
+	// Resolve the inspector links without loading the rest of the session.
+	e := events[0]
+	var entries []int64
+	if e.Kind == store.EventTool || e.Kind == store.EventDenial || e.Kind == store.EventModel {
+		entries, err = personal.TraceEventEntries(r.Context(), repo, id, e)
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+			return
+		}
+	}
+	detail := eventDetailDTO{eventDTO: eventDTOFrom(e), Entries: entries}
+	if e.Kind == store.EventTask && e.Name != "" {
+		if detail.LauncherID, err = repo.TaskLauncherID(r.Context(), id, e.Name); err != nil {
+			s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+			return
+		}
+	}
+	if taskID, _ := e.Attrs["task_id"].(string); taskID != "" {
+		if detail.TaskEventID, err = repo.TaskEventID(r.Context(), id, taskID); err != nil {
+			s.writeError(w, http.StatusInternalServerError, codeInternal, err)
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, detail)
 }
 
 // handleTimeline classifies a session's events into timeline rows and sums

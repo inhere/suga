@@ -48,6 +48,10 @@ func (s *Store) ListEvents(ctx context.Context, f EventFilter) ([]Event, error) 
 		q += ` AND session_id = ?`
 		args = append(args, f.SessionID)
 	}
+	if f.ID > 0 {
+		q += ` AND id = ?`
+		args = append(args, f.ID)
+	}
 	if f.TurnID != "" {
 		q += ` AND turn_id = ?`
 		args = append(args, f.TurnID)
@@ -107,6 +111,41 @@ func (s *Store) ListEvents(ctx context.Context, f EventFilter) ([]Event, error) 
 		out = append(out, e)
 	}
 	return out, rows.Err()
+}
+
+// TaskEventID returns the id of the first task event named name in the session,
+// or 0 when the session has none.
+func (s *Store) TaskEventID(ctx context.Context, sessionID, name string) (int64, error) {
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM events WHERE session_id = ? AND kind = ? AND name = ?
+		ORDER BY started_at ASC, id ASC LIMIT 1`, sessionID, EventTask, name).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("find task event: %w", err)
+	}
+	return id, nil
+}
+
+// TaskLauncherID returns the id of the last event in the session whose attrs
+// carry task_id = taskID (the call that started the background task), or 0
+// when there is none.
+func (s *Store) TaskLauncherID(ctx context.Context, sessionID, taskID string) (int64, error) {
+	if taskID == "" {
+		return 0, nil
+	}
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM events WHERE session_id = ? AND json_valid(attrs_json)
+		AND json_extract(attrs_json, '$.task_id') = ? ORDER BY started_at DESC, id DESC LIMIT 1`,
+		sessionID, taskID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("find task launcher: %w", err)
+	}
+	return id, nil
 }
 
 // LastEventID returns the highest events id of the session itself (sub-agent

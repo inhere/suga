@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Copy, ExternalLink, X } from "lucide-react";
-import { useEntryBody, useTrace } from "@/api/query";
-import type { TraceViewEntry, TraceViewEvent } from "@/api/types";
+import { useEntryBody, useEntryDetail, useEventDetail } from "@/api/query";
+import type { Entry, EventDetail } from "@/api/types";
 import { zh } from "@/i18n/zh";
 import { fmtMs, kb } from "@/lib/format";
 import { fullTime } from "@/lib/time";
@@ -30,12 +30,12 @@ function copyText(t: string): void {
   }
 }
 
-function EntryRaw({ entry }: { entry: TraceViewEntry }) {
+function EntryRaw({ entry }: { entry: Entry }) {
   const raw = entry.raw ?? entry;
   return <pre className="rounded-ctl border border-border bg-sunken p-3 font-mono text-xs whitespace-pre-wrap">{JSON.stringify(raw, null, 2)}</pre>;
 }
 
-function EntryTabs({ sessionId, entry }: { sessionId: string; entry: TraceViewEntry }) {
+function EntryTabs({ sessionId, entry }: { sessionId: string; entry: Entry }) {
   const [tab, setTab] = useState<Tab>("args");
   const [chunks, setChunks] = useState(1);
   const resultRequested = tab === "result";
@@ -118,28 +118,12 @@ function EntryTabs({ sessionId, entry }: { sessionId: string; entry: TraceViewEn
   );
 }
 
-function taskLauncher(events: TraceViewEvent[], taskName: string): TraceViewEvent | undefined {
-  // 旧页面 traceweb.html 的 starters：attrs.task_id 指向任务的事件；有多条时取最后一条。
-  let hit: TraceViewEvent | undefined;
-  for (const e of events) {
-    const tid = (e.attrs ?? {}).task_id;
-    if (typeof tid === "string" && tid === taskName) hit = e;
-  }
-  return hit;
-}
-
-function taskEventOf(events: TraceViewEvent[], taskId: string): TraceViewEvent | undefined {
-  // 旧页面的 tasks：任务事件的名字就是任务 id。
-  return events.find((e) => e.kind === "task" && e.name === taskId);
-}
-
-function EventDetail({ sessionId, event, events }: { sessionId: string; event: TraceViewEvent; events: TraceViewEvent[] }) {
+function EventDetail({ sessionId, event }: { sessionId: string; event: EventDetail }) {
   const attrs = event.attrs ?? {};
   const child = (["child_session_id", "agent_session_id", "session_id"] as const).map((k) => attrs[k]).find((v): v is string => typeof v === "string" && !!v);
-  // 后台任务与启动它的调用之间的双向链接（attrs.task_id <-> task 事件名）。
-  const launcher = event.kind === "task" ? taskLauncher(events, event.name) : undefined;
-  const taskId = typeof attrs.task_id === "string" ? attrs.task_id : "";
-  const task = taskId ? taskEventOf(events, taskId) : undefined;
+  // 后台任务与启动它的调用之间的双向链接由后端算好（attrs.task_id <-> task 事件名）。
+  const launcherId = event.launcher_id;
+  const taskEventId = event.task_event_id;
   const jump = (targetId: number) => (e: React.MouseEvent) => {
     e.preventDefault();
     selectEvent(sessionId, targetId);
@@ -159,7 +143,7 @@ function EventDetail({ sessionId, event, events }: { sessionId: string; event: T
           </>
         )}
         <dt className="text-ink-3">时间</dt>
-        <dd>{fullTime(event.start)}</dd>
+        <dd>{fullTime(event.started_at)}</dd>
         <dt className="text-ink-3">耗时</dt>
         <dd className="font-mono">{fmtMs(event.duration_ms)}</dd>
         {event.ttft_ms ? (
@@ -177,18 +161,18 @@ function EventDetail({ sessionId, event, events }: { sessionId: string; event: T
           </>
         )}
       </dl>
-      {(launcher || task) && (
+      {(launcherId || taskEventId) && (
         <div className="mb-3 flex flex-wrap gap-3 text-xs">
-          {launcher && (
-            <a href={sessionHash(sessionId, "timeline", { ev: String(launcher.id) })} onClick={jump(launcher.id)} className="text-accent hover:underline">
+          {launcherId ? (
+            <a href={sessionHash(sessionId, "timeline", { ev: String(launcherId) })} onClick={jump(launcherId)} className="text-accent hover:underline">
               {zh.conversation.jumpLauncher}
             </a>
-          )}
-          {task && (
-            <a href={sessionHash(sessionId, "timeline", { ev: String(task.id) })} onClick={jump(task.id)} className="text-accent hover:underline">
+          ) : null}
+          {taskEventId ? (
+            <a href={sessionHash(sessionId, "timeline", { ev: String(taskEventId) })} onClick={jump(taskEventId)} className="text-accent hover:underline">
               {zh.inspector.jumpTask}
             </a>
-          )}
+          ) : null}
         </div>
       )}
       {event.error && <pre className="mb-3 rounded-ctl border border-fail/40 bg-fail-soft p-3 font-mono text-xs whitespace-pre-wrap text-fail">{event.error}</pre>}
@@ -227,17 +211,13 @@ export function Inspector({
   selection: InspectorSelection;
   onClose: () => void;
 }) {
-  const traceQ = useTrace(sessionId, {});
-  const entries = traceQ.data?.entries ?? [];
-  const events = traceQ.data?.events ?? [];
-  const entry = useMemo(
-    () => (selection.kind === "entry" ? entries.find((e) => e.seq === Number(selection.id)) : undefined),
-    [entries, selection],
-  );
-  const event = useMemo(
-    () => (selection.kind === "event" ? events.find((e) => String(e.id) === selection.id) : undefined),
-    [events, selection],
-  );
+  const entrySeq = selection.kind === "entry" && parseSelectionId(selection.id);
+  const eventId = selection.kind === "event" && parseSelectionId(selection.id);
+  const entryQ = useEntryDetail(sessionId, entrySeq || undefined);
+  const eventQ = useEventDetail(sessionId, eventId || undefined);
+  const entry = entryQ.data;
+  const event = eventQ.data;
+  const activeQ = selection.kind === "entry" ? entryQ : eventQ;
 
   const title = entry ? `${entry.tool || entry.type} #${entry.seq}` : event ? `${event.kind} · ${event.name}` : zh.inspector.notFound;
 
@@ -255,10 +235,16 @@ export function Inspector({
           <X className="size-4" />
         </button>
       </div>
-      {traceQ.isLoading && <p className="p-4 text-xs text-ink-3">{zh.loading}</p>}
+      {activeQ.isLoading && <p className="p-4 text-xs text-ink-3">{zh.loading}</p>}
+      {activeQ.isError && <p className="p-4 text-xs text-fail">{(activeQ.error as Error)?.message || zh.errors.internal}</p>}
       {entry && <EntryTabs sessionId={sessionId} entry={entry} />}
-      {!entry && event && <EventDetail sessionId={sessionId} event={event} events={events} />}
-      {!entry && !event && !traceQ.isLoading && <p className="p-4 text-xs text-ink-3">{zh.inspector.notFound}</p>}
+      {!entry && event && <EventDetail sessionId={sessionId} event={event} />}
+      {!entry && !event && !activeQ.isLoading && !activeQ.isError && <p className="p-4 text-xs text-ink-3">{zh.inspector.notFound}</p>}
     </aside>
   );
+}
+
+function parseSelectionId(id: string): number {
+  const n = Number(id);
+  return Number.isInteger(n) && n > 0 ? n : 0;
 }

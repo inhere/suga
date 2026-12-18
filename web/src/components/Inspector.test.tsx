@@ -4,60 +4,52 @@ import { Inspector } from "./Inspector";
 import { routeFetch, renderWithQuery } from "@/test/helpers";
 import { resetUi } from "@/layout/ui-store";
 import { fullTime } from "@/lib/time";
-import type { TraceView } from "@/api/types";
+import type { Entry, EventDetail } from "@/api/types";
+import { useUi } from "@/layout/ui-store";
 
 afterEach(() => {
   resetUi();
   vi.restoreAllMocks();
 });
 
-const trace: TraceView = {
-  session: {
-    id: "s1",
-    title: "t",
-    cwd: "/work",
-    status: "open",
-    created_at: "2026-12-14T00:00:00Z",
-    updated_at: "2026-12-14T00:00:00Z",
-  },
-  events: [
-    {
-      id: 9,
-      turn_id: "t1",
-      kind: "tool",
-      name: "shell_exec",
-      status: "error",
-      start: "2026-12-14T10:00:00Z",
-      duration_ms: 1500,
-      error: "exit status 2",
-      attrs: { call_id: "c1", exit_code: 2 },
-      entries: [7],
-    },
-  ],
-  entries: [
-    {
-      seq: 7,
-      turn_id: "t1",
-      type: "tool",
-      time: "2026-12-14T10:00:00Z",
-      tool: "shell_exec",
-      args: { command: "go test ./..." },
-      content: "short",
-      is_error: true,
-    },
-  ],
-  analysis: {} as TraceView["analysis"],
+const entry: Entry = {
+  seq: 7,
+  turn_id: "t1",
+  type: "tool",
+  created_at: "2026-12-14T10:00:00Z",
+  tool: "shell_exec",
+  args: { command: "go test ./..." },
+  content: "short",
+  is_error: true,
+};
+
+const event: EventDetail = {
+  id: 9,
+  turn_id: "t1",
+  kind: "tool",
+  name: "shell_exec",
+  status: "error",
+  started_at: "2026-12-14T10:00:00Z",
+  duration_ms: 1500,
+  error: "exit status 2",
+  attrs: { call_id: "c1", exit_code: 2 },
+  entries: [7],
 };
 
 function setup() {
   const big = "a".repeat(220 * 1024);
   return routeFetch({
-    "/api/sessions/s1/trace": () => trace,
-    "/api/sessions/s1/entries/7/body": () => ({ seq: 7, type: "tool", created_at: "2026-12-14T10:00:00Z", content: big, full_len: 230000 }),
+    "/api/sessions/s1/entries/7": () => entry,
+    "/api/sessions/s1/events/9": () => event,
+    "/api/sessions/s1/entries/7/body": () => ({
+      seq: 7,
+      type: "tool",
+      created_at: "2026-12-14T10:00:00Z",
+      content: big,
+      full_len: 230000,
+    }),
   });
 }
-
-import { useUi } from "@/layout/ui-store";
 
 function Harness({ initial }: { initial: Parameters<typeof Inspector>[0]["selection"] }) {
   const sel = useUi((s) => s.selected) ?? initial;
@@ -65,10 +57,12 @@ function Harness({ initial }: { initial: Parameters<typeof Inspector>[0]["select
 }
 
 describe("Inspector", () => {
-  it("shows args/result/raw tabs; loads body on demand and appends 64KB chunks over 200KB", async () => {
+  it("loads the selected entry detail and only fetches the body on demand, never the full trace", async () => {
     const fetchMock = setup();
     renderWithQuery(<Inspector sessionId="s1" selection={{ sessionId: "s1", kind: "entry", id: "7" }} onClose={() => {}} />);
     expect(await screen.findByText(/"command": "go test \.\/\.\.\."/)).toBeTruthy();
+    expect(fetchMock.calls.some((c) => c.url === "/api/sessions/s1/entries/7")).toBe(true);
+    expect(fetchMock.calls.some((c) => c.url.includes("/trace"))).toBe(false);
     expect(fetchMock.calls.some((c) => c.url.includes("/body"))).toBe(false);
 
     fireEvent.click(screen.getByRole("tab", { name: "结果" }));
@@ -89,13 +83,17 @@ describe("Inspector", () => {
     expect(screen.getByText(/"tool": "shell_exec"/)).toBeTruthy();
   });
 
-  it("shows event attrs and linked entries when an event is selected", async () => {
-    setup();
+  it("loads the selected event detail and switches to a linked entry without fetching the full trace", async () => {
+    const fetchMock = setup();
     renderWithQuery(<Harness initial={{ sessionId: "s1", kind: "event", id: "9" }} />);
     expect(await screen.findByText("exit status 2")).toBeTruthy();
     expect(screen.getByText(fullTime("2026-12-14T10:00:00Z"))).toBeTruthy();
     expect(screen.getByText(/"exit_code": 2/)).toBeTruthy();
+    expect(fetchMock.calls.some((c) => c.url === "/api/sessions/s1/events/9")).toBe(true);
+    expect(fetchMock.calls.some((c) => c.url.includes("/trace"))).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "#7" }));
     expect(await screen.findByRole("tab", { name: "参数" })).toBeTruthy();
+    expect(fetchMock.calls.some((c) => c.url === "/api/sessions/s1/entries/7")).toBe(true);
+    expect(fetchMock.calls.some((c) => c.url.includes("/trace"))).toBe(false);
   });
 });

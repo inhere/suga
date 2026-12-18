@@ -14,6 +14,7 @@ import type {
   EntryPage,
   EntrySeqsParams,
   EnvView,
+  EventDetail,
   EventsParams,
   EventsResponse,
   Info,
@@ -43,7 +44,9 @@ export const queryKeys = {
   session: (id: string) => ["session", id] as const,
   entriesInfinite: (id: string, turns: number) => ["entries", id, "infinite", turns] as const,
   entriesSince: (id: string, sinceSeq: number) => ["entries", id, "since", sinceSeq] as const,
+  entryDetail: (id: string, seq: number) => ["entryDetail", id, seq] as const,
   body: (id: string, seq: number) => ["body", id, seq] as const,
+  eventDetail: (id: string, eventId: number) => ["eventDetail", id, eventId] as const,
   events: (id: string, params: EventsParams) => ["events", id, params] as const,
   timeline: (id: string, withAgents: boolean) => ["timeline", id, withAgents] as const,
   issues: (id: string, withAgents: boolean) => ["issues", id, withAgents] as const,
@@ -93,8 +96,16 @@ export function getEntriesSince(id: string, sinceSeq: number): Promise<Entry[]> 
   return getEntries(id, { since_seq: sinceSeq }).then((r) => r.entries ?? []);
 }
 
+export function getEntryDetail(id: string, seq: number): Promise<Entry> {
+  return apiGet<Entry>(`/api/sessions/${encodeURIComponent(id)}/entries/${seq}`);
+}
+
 export function getEntryBody(id: string, seq: number): Promise<EntryBody> {
   return apiGet<EntryBody>(`/api/sessions/${encodeURIComponent(id)}/entries/${seq}/body`);
+}
+
+export function getEventDetail(id: string, eventId: number): Promise<EventDetail> {
+  return apiGet<EventDetail>(`/api/sessions/${encodeURIComponent(id)}/events/${eventId}`);
 }
 
 // GET /api/sessions/{id}/events 返回 {events: [...]}（eventDTO：started_at、session_id）。
@@ -204,11 +215,27 @@ export function useEntriesInfinite(id: string | undefined, turns = 5) {
   });
 }
 
+export function useEntryDetail(id: string | undefined, seq: number | undefined) {
+  return useQuery({
+    queryKey: queryKeys.entryDetail(id ?? "", seq ?? 0),
+    queryFn: () => getEntryDetail(id as string, seq as number),
+    enabled: !!id && seq !== undefined,
+  });
+}
+
 export function useEntryBody(id: string | undefined, seq: number | undefined) {
   return useQuery({
     queryKey: queryKeys.body(id ?? "", seq ?? 0),
     queryFn: () => getEntryBody(id as string, seq as number),
     enabled: !!id && seq !== undefined,
+  });
+}
+
+export function useEventDetail(id: string | undefined, eventId: number | undefined) {
+  return useQuery({
+    queryKey: queryKeys.eventDetail(id ?? "", eventId ?? 0),
+    queryFn: () => getEventDetail(id as string, eventId as number),
+    enabled: !!id && eventId !== undefined,
   });
 }
 

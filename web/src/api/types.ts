@@ -232,6 +232,13 @@ export interface EventsResponse {
   events: SessionEvent[];
 }
 
+/** 单条事件详情：eventDTO 字段 + 检查器需要的关联条目与任务跳转 id。 */
+export interface EventDetail extends SessionEvent {
+  entries?: number[];
+  launcher_id?: number;
+  task_event_id?: number;
+}
+
 // webEvent（GET /api/sessions/{id}/trace 的 TraceView.events）：时间字段是 start，带 entries；
 // 与 /events 的 eventDTO 是不同形状，分开类型。
 export interface TraceViewEvent {
