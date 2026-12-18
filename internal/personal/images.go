@@ -154,8 +154,14 @@ func imageLabelArgs(part agentcore.ImagePart) map[string]any {
 // prepareImages returns a copy of view whose images carry their bytes, with the
 // history and per-request rules above applied. view and its messages are not
 // modified; the caller's messages (and the stored entries) keep their
-// references only.
+// references only. keepFrom is the first view index that belongs to the
+// current turn: those images survive history trimming (the request caps still
+// apply to them).
 func (b *contextBuilder) prepareImages(view []agentcore.Message) []agentcore.Message {
+	return b.prepareImagesKeep(view, len(view))
+}
+
+func (b *contextBuilder) prepareImagesKeep(view []agentcore.Message, keepFrom int) []agentcore.Message {
 	if len(view) == 0 || !hasImages(view) {
 		return view
 	}
@@ -177,6 +183,9 @@ func (b *contextBuilder) prepareImages(view []agentcore.Message) []agentcore.Mes
 	// already invalidates the cached prefix.
 	every, keep := b.foldParams()
 	cut := imageHistoryCut(view, every, keep, turns)
+	if keepFrom >= 0 && keepFrom < len(view) && cut > keepFrom {
+		cut = keepFrom
+	}
 	out := make([]agentcore.Message, len(view))
 	for i, m := range view {
 		trimmed := i < cut
@@ -255,6 +264,7 @@ func (b *contextBuilder) resolveImages(images []agentcore.ImagePart, loader *ima
 	out := make([]agentcore.ImagePart, 0, len(images))
 	var notes []string
 	for _, part := range images {
+		part = b.withStoredRef(part, loader)
 		if trimmed {
 			notes = append(notes, imageNote(b.r.cfg.Translator, part))
 			continue
@@ -280,6 +290,26 @@ func (b *contextBuilder) resolveImages(images []agentcore.ImagePart, loader *ima
 		out = append(out, filled)
 	}
 	return out, notes
+}
+
+// withStoredRef fills the reference of an in-memory image part before history
+// trimming or the per-request caps drop it: AppendMessages has already written
+// its file, so the omitted-image note can tell the model to read it back with
+// file_read instead of saying it was never sent. A part without bytes or a
+// loader keeps its shape.
+func (b *contextBuilder) withStoredRef(part agentcore.ImagePart, loader *imageLoader) agentcore.ImagePart {
+	if part.Ref != "" || len(part.Data) == 0 || loader == nil {
+		return part
+	}
+	sha := imageDigest(part.Data)
+	mediaType := part.MediaType
+	if mediaType == "" {
+		mediaType = store.MediaTypeForRef(part.Ref)
+	}
+	part.SHA256 = sha
+	part.MediaType = mediaType
+	part.Ref = store.ImageRef(sha, mediaType)
+	return part
 }
 
 // appendNote adds the omitted-image notes to a message body on their own lines.

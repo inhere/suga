@@ -288,6 +288,10 @@ type contextBuilder struct {
 	seg, eff  *segmentContext
 	prev      []ctxItem // kept history before this turn's own messages
 	turnStart int       // index of the first kept message in state.Messages
+	// composeTurnStart is the index in the last compose view where this turn's
+	// messages begin (len(view) when there is no current turn). Image history
+	// trimming must not drop pictures attached to the current turn.
+	composeTurnStart int
 	// turnItemsCache is this turn's merged view - state.Messages with the turn's
 	// injected entries at their stored position (turnItems) - and turnMsgs the
 	// number of in-memory messages it was built from. turnFrom is the index of
@@ -370,6 +374,7 @@ func (b *contextBuilder) BuildMessages(ctx context.Context, state *agentcore.Run
 		if state != nil {
 			view = append([]agentcore.Message(nil), state.Messages...)
 		}
+		b.composeTurnStart = len(view)
 		b.lastViewTokens, b.haveView = tokensOfMessages(view), true
 		return view, nil
 	}
@@ -379,7 +384,7 @@ func (b *contextBuilder) BuildMessages(ctx context.Context, state *agentcore.Run
 	// Image bytes are read back here (the store keeps references only): the
 	// history and per-request rules run on the composed view, so the estimate
 	// below counts what the request will actually carry.
-	view = b.prepareImages(view)
+	view = b.prepareImagesKeep(view, b.composeTurnStart)
 	est := b.estimate(ctx, state, view)
 	// Folding by size (context.fold_at): the pre-fold estimate of this request
 	// has to pass fold_at × the compaction threshold before the segment starts
@@ -387,7 +392,7 @@ func (b *contextBuilder) BuildMessages(ctx context.Context, state *agentcore.Run
 	if b.foldAt > 0 && !b.foldActive && est > b.foldThreshold() {
 		b.foldBySize(ctx, est)
 		view = b.compose(state)
-		view = b.prepareImages(view)
+		view = b.prepareImagesKeep(view, b.composeTurnStart)
 		est = b.estimate(ctx, state, view)
 	}
 	if est > b.threshold() {
@@ -400,7 +405,7 @@ func (b *contextBuilder) BuildMessages(ctx context.Context, state *agentcore.Run
 		switch {
 		case err == nil:
 			view = b.compose(state)
-			view = b.prepareImages(view)
+			view = b.prepareImagesKeep(view, b.composeTurnStart)
 			est = b.estimate(ctx, state, view)
 		case ctx.Err() != nil:
 			return nil, ctx.Err()
@@ -437,9 +442,12 @@ func (b *contextBuilder) BuildMessages(ctx context.Context, state *agentcore.Run
 func (b *contextBuilder) compose(state *agentcore.RunState) []agentcore.Message {
 	if b.fork {
 		if state == nil {
+			b.composeTurnStart = 0
 			return nil
 		}
-		return append([]agentcore.Message(nil), state.Messages...)
+		view := append([]agentcore.Message(nil), state.Messages...)
+		b.composeTurnStart = len(view)
+		return view
 	}
 	var turn []agentcore.Message
 	if state != nil && b.turnStart < len(state.Messages) {
@@ -461,6 +469,10 @@ func (b *contextBuilder) compose(state *agentcore.RunState) []agentcore.Message 
 	if b.ephemeral != "" {
 		out = append(out, agentcore.Message{Role: "user", Content: b.ephemeral})
 	}
+	// Everything appended from here on belongs to this turn: images on these
+	// messages stay in the request through the whole turn (history trimming
+	// only applies to the earlier history above).
+	turnStartView := len(out)
 	// The injected entries gone from the list were cut away by a segment break
 	// of this turn (see keptInjected); every remaining one is in the view, at its
 	// place.
@@ -477,6 +489,7 @@ func (b *contextBuilder) compose(state *agentcore.RunState) []agentcore.Message 
 	every, keep := b.foldParams()
 	b.foldPending = nil
 	boundary, steps := foldBoundary(out, every, keep)
+	b.composeTurnStart = turnStartView
 	if boundary == 0 {
 		return out
 	}

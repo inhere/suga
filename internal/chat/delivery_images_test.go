@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/inhere/suga/internal/personal"
 	personalprocess "github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/internal/personal/store"
+	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 )
 
@@ -168,6 +170,42 @@ func TestDeliverMessageImagesSteer(t *testing.T) {
 		t.Fatal("the turn did not end")
 	}
 	assert.Eq(t, []int{0, 1}, prov.imageCounts(), "the second request carries the steered picture")
+}
+
+// TestChatSteerPendingImagesReachTheNextRequest: an image attached with :image
+// or Alt+V while a turn runs rides the next keyboard steer into that turn, and
+// the stored steer entry keeps the picture's reference (not only memory bytes).
+func TestChatSteerPendingImagesReachTheNextRequest(t *testing.T) {
+	sessionsDir := t.TempDir()
+	prov := newToolGateProv()
+	h := newSendImageHarness(t, prov, sessionsDir, true)
+	done := h.startTurn()
+	<-prov.started()
+
+	h.state.appendPendingImage(agentcore.ImagePart{MediaType: "image/png", Width: 4, Height: 2, Data: []byte("pending picture")})
+	h.kb.Type("看看这张\r")
+	waitUntil(t, "the steered image message is shown", func() bool {
+		return strings.Contains(h.out.String(), "[插话] 看看这张（等待送达）")
+	})
+	prov.letGo()
+	select {
+	case err := <-done:
+		assert.NoErr(t, err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the turn did not end")
+	}
+	assert.Eq(t, []int{0, 1}, prov.imageCounts(), "the second request of the running turn carries the pending picture")
+
+	entries, err := h.repo.ListEntries(context.Background(), h.sessID, store.EntryFilter{Types: []string{store.EntryUser}})
+	assert.Require(t, assert.NoErr(t, err))
+	storedRef := false
+	for _, e := range entries {
+		if strings.Contains(string(e.JSON), "images/") {
+			storedRef = true
+			break
+		}
+	}
+	assert.True(t, storedRef, "the stored steer entry must carry the picture reference")
 }
 
 // TestDeliverMessageImagesWithoutVisionWarns: a model that cannot see still takes

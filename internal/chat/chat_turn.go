@@ -67,6 +67,7 @@ type chatState struct {
 	// nil (agents disabled) makes :bg say so instead of starting one.
 	startFork     func(ctx context.Context, task string) (tasks.Info, error)
 	vision        *tools.VisionGate
+	imageMu       sync.Mutex
 	pendingImages []agentcore.ImagePart
 	tasks         *tasks.Manager
 	notifier      chatNotifier
@@ -102,6 +103,19 @@ func (s *chatState) errWriter() io.Writer {
 	return s.stderr
 }
 
+// restoreReturnedSteerImages puts pictures that came back with a keyboard steer
+// back into the queue, in front of any newer pending pictures, so the next
+// message the person sends still carries them.
+func (s *chatState) restoreReturnedSteerImages(steers []personal.Steer) {
+	var images []agentcore.ImagePart
+	for _, st := range steers {
+		if st.Source == personal.SteerSourceKeyboard && len(st.Images) > 0 {
+			images = append(images, st.Images...)
+		}
+	}
+	s.restorePendingImages(images)
+}
+
 // localSystemContext is the extra context of one turn that is the front end's: what
 // the person's local commands ("!!") produced, then the note of a `:go 文字`
 // (chat_go.go), then the hook context. All go to the model as a user message right
@@ -132,10 +146,13 @@ func (f *loopFront) PrepareTurn(req *host.TurnRequest) {
 	// A push turn tells the host that it is one: it continues the chain and leaves
 	// the held session messages alone (chat_go.go).
 	req.Push = pushTurn
-	// The pictures queued at the prompt (:image, Alt+V) ride with this message; the
-	// store writes their files and keeps the message text clean. The pictures of a
-	// `suga send --image` delivery follow them.
-	in.Images = append(s.takePendingImages(), in.Images...)
+	// The pictures queued at the prompt (:image, Alt+V) ride with this user
+	// message; an automatic push or an injected turn must not take them before
+	// the person sends their own message. The pictures of a `suga send --image`
+	// delivery follow them.
+	if !req.Push && !in.Injected {
+		in.Images = append(s.takePendingImages(), in.Images...)
+	}
 	// What the person's own local commands ("!!") produced comes first, so the model
 	// reads it as context of this message; the hook context follows (the host).
 	req.SystemPrefix = localSystemContext(s.localContext, nudgeNote, "")
@@ -193,6 +210,7 @@ func (f *loopFront) TurnEnded(rep host.TurnReport) {
 	// The "!!" results went to the model with this turn; the next ones start a
 	// new block.
 	s.localContext = ""
+	s.restoreReturnedSteerImages(rep.Returned)
 	backs := len(rep.Returned)
 	if rep.Completed {
 		s.nudge.hadTurn, s.nudge.hadTurnKnown = true, true

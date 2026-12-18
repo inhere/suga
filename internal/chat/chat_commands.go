@@ -228,7 +228,7 @@ func (s *chatState) attachImage(arg string) {
 		fmt.Fprintln(out, s.tr().T("cmd.image.vision", map[string]any{"model": s.modelInfo.Ref()}))
 		return
 	}
-	if len(s.pendingImages) >= maxPendingImages {
+	if s.pendingImageCount() >= maxPendingImages {
 		fmt.Fprintln(out, s.tr().T("cmd.image.limit", map[string]any{"max": maxPendingImages}))
 		return
 	}
@@ -237,9 +237,9 @@ func (s *chatState) attachImage(arg string) {
 		fmt.Fprintln(out, s.tr().T("cmd.image.read_failed", map[string]any{"error": err.Error()}))
 		return
 	}
-	s.pendingImages = append(s.pendingImages, part)
+	count := s.appendPendingImage(part)
 	fmt.Fprintln(out, s.imageAttachedNotice(s.tr().T("cmd.image.attached", map[string]any{
-		"count": len(s.pendingImages), "width": part.Width, "height": part.Height, "type": part.MediaType,
+		"count": count, "width": part.Width, "height": part.Height, "type": part.MediaType,
 	})))
 }
 
@@ -256,7 +256,7 @@ func (s *chatState) attachFromClipboard() {
 		fmt.Fprintln(out, s.tr().T("cmd.image.vision", map[string]any{"model": s.modelInfo.Ref()}))
 		return
 	}
-	if len(s.pendingImages) >= maxPendingImages {
+	if s.pendingImageCount() >= maxPendingImages {
 		fmt.Fprintln(out, s.tr().T("cmd.image.limit", map[string]any{"max": maxPendingImages}))
 		return
 	}
@@ -265,9 +265,9 @@ func (s *chatState) attachFromClipboard() {
 		fmt.Fprintln(out, s.tr().T("cmd.image.clipboard_failed", map[string]any{"error": err.Error()}))
 		return
 	}
-	s.pendingImages = append(s.pendingImages, part)
+	count := s.appendPendingImage(part)
 	fmt.Fprintln(out, s.imageAttachedNotice(s.tr().T("cmd.image.attached", map[string]any{
-		"count": len(s.pendingImages), "width": part.Width, "height": part.Height, "type": part.MediaType,
+		"count": count, "width": part.Width, "height": part.Height, "type": part.MediaType,
 	})))
 }
 
@@ -282,12 +282,57 @@ func (s *chatState) imageAttachedNotice(text string) string {
 	return s.render.paint(color.Yellow, text)
 }
 
+// pendingImageCount reports how many pictures wait for the next message.
+func (s *chatState) pendingImageCount() int {
+	s.imageMu.Lock()
+	defer s.imageMu.Unlock()
+	return len(s.pendingImages)
+}
+
+// appendPendingImage queues one picture and returns the new count.
+func (s *chatState) appendPendingImage(part agentcore.ImagePart) int {
+	s.imageMu.Lock()
+	defer s.imageMu.Unlock()
+	s.pendingImages = append(s.pendingImages, part)
+	return len(s.pendingImages)
+}
+
+// pendingImageSnapshot returns a copy of the queued pictures for listing.
+func (s *chatState) pendingImageSnapshot() []agentcore.ImagePart {
+	s.imageMu.Lock()
+	defer s.imageMu.Unlock()
+	return append([]agentcore.ImagePart(nil), s.pendingImages...)
+}
+
+// clearPendingImages drops the queue.
+func (s *chatState) clearPendingImages() {
+	s.imageMu.Lock()
+	s.pendingImages = nil
+	s.imageMu.Unlock()
+}
+
 // takePendingImages hands the queued images to the message being sent and
 // clears the queue.
 func (s *chatState) takePendingImages() []agentcore.ImagePart {
+	s.imageMu.Lock()
+	defer s.imageMu.Unlock()
 	images := s.pendingImages
 	s.pendingImages = nil
 	return images
+}
+
+// restorePendingImages puts returned pictures back in front of newer pending
+// ones, so no picture is lost when a steer is refused or a turn is cancelled.
+func (s *chatState) restorePendingImages(images []agentcore.ImagePart) {
+	if len(images) == 0 {
+		return
+	}
+	s.imageMu.Lock()
+	merged := make([]agentcore.ImagePart, 0, len(images)+len(s.pendingImages))
+	merged = append(merged, images...)
+	merged = append(merged, s.pendingImages...)
+	s.pendingImages = merged
+	s.imageMu.Unlock()
 }
 
 // canSeeImages reports whether the current model accepts images (nil: yes).
@@ -414,17 +459,18 @@ func (s *chatState) runChatCommand(line string) bool {
 	case isImageCommand(line):
 		out := s.errWriter()
 		arg := strings.TrimSpace(strings.TrimPrefix(line, ":image"))
+		pending := s.pendingImageSnapshot()
 		switch {
-		case arg == "" && len(s.pendingImages) == 0:
+		case arg == "" && len(pending) == 0:
 			fmt.Fprintln(out, s.tr().T("cmd.image.none"))
 		case arg == "":
-			for i, part := range s.pendingImages {
+			for i, part := range pending {
 				fmt.Fprintln(out, s.tr().T("cmd.image.line", map[string]any{
 					"index": i + 1, "width": part.Width, "height": part.Height, "type": part.MediaType,
 				}))
 			}
 		case arg == "clear":
-			s.pendingImages = nil
+			s.clearPendingImages()
 			fmt.Fprintln(out, s.tr().T("cmd.image.cleared"))
 		default:
 			s.attachImage(arg)

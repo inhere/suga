@@ -6,6 +6,8 @@ import (
 
 	"github.com/inhere/suga/internal/host"
 	"github.com/inhere/suga/internal/i18n"
+	"github.com/inhere/suga/internal/personal"
+	"github.com/inhere/suga/pkg/agentcore"
 )
 
 // Steering and ending one turn only (design "chat：输入层按模式分流" and "chat：
@@ -196,7 +198,11 @@ func (t *turnInput) insert(line string) {
 		return
 	}
 	state := t.state
-	res := state.sess.Submit(host.Input{Text: text, Mode: host.ModeSteer, Source: host.SourceKeyboard})
+	images := state.takePendingImages()
+	res := state.sess.Submit(host.Input{Text: text, Images: images, Mode: host.ModeSteer, Source: host.SourceKeyboard})
+	if res.Disposition == host.DispositionRejected {
+		state.restorePendingImages(images)
+	}
 	if res.Err != nil {
 		// The inbox holds steerCapacity messages already (design D11): say so, the
 		// message becomes the next input rather than growing the queue further.
@@ -226,10 +232,15 @@ func (t *turnInput) withdraw() (string, bool) {
 		return "", false
 	}
 	texts := make([]string, 0, len(steers))
+	var images []agentcore.ImagePart
 	for _, s := range steers {
 		texts = append(texts, s.Text)
+		if s.Source == personal.SteerSourceKeyboard && len(s.Images) > 0 {
+			images = append(images, s.Images...)
+		}
 		t.state.render.SteerWithdrawn(s.Text)
 	}
+	t.state.restorePendingImages(images)
 	// One line per message, in the order they were typed: the joined text is put
 	// back on the input line and submitted again as one message (steering.go puts
 	// the messages of a finished turn back the same way).

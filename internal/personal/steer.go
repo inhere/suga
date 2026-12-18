@@ -420,7 +420,9 @@ func (b *contextBuilder) takeSteers(ctx context.Context, state *agentcore.RunSta
 	}
 	step := state.Step
 	for _, s := range steers {
-		item := turnInjected{at: len(state.Messages), msg: SteerMessage(s)}
+		msg := SteerMessage(s)
+		msg.Images = b.storeSteerImages(s.ID, msg.Images)
+		item := turnInjected{at: len(state.Messages), msg: msg}
 		raw, err := store.EncodeMessage(item.msg)
 		if err == nil {
 			var entries []store.Entry
@@ -443,6 +445,33 @@ func (b *contextBuilder) takeSteers(ctx context.Context, state *agentcore.RunSta
 	}
 	// The turn's stored entries changed: the cached view of items() is stale.
 	b.turnItemsCache = nil
+}
+
+// storeSteerImages writes the in-memory pictures of a keyboard steer into the
+// session's images directory before the steer is stored as an entry, replacing
+// their bytes with the same references AppendMessages keeps for every other
+// message. A picture already carrying a reference (a delivery) is left alone.
+func (b *contextBuilder) storeSteerImages(steerID string, images []agentcore.ImagePart) []agentcore.ImagePart {
+	if len(images) == 0 || b.r.cfg.SessionsDir == "" {
+		return images
+	}
+	dir := store.SessionImagesDir(b.r.cfg.SessionsDir, b.sessionID)
+	out := make([]agentcore.ImagePart, len(images))
+	for i, part := range images {
+		if len(part.Data) == 0 || part.Ref != "" {
+			out[i] = part
+			continue
+		}
+		stored, err := store.StoreImage(dir, part.Data, part.MediaType)
+		if err != nil {
+			slog.Warn("store steer image", "session_id", b.sessionID, "steer_id", steerID, "err", err)
+			out[i] = part
+			continue
+		}
+		stored.Width, stored.Height = part.Width, part.Height
+		out[i] = stored
+	}
+	return out
 }
 
 // steerReturnReasons maps how a turn ended to the reason and the disposition a

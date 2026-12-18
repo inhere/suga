@@ -180,6 +180,43 @@ func TestPrepareImagesHistoryAndCaps(t *testing.T) {
 		assert.Contains(t, out[0].Content, "读取用 file_read")
 		assert.Eq(t, 1, len(out[5].Images))
 	})
+	t.Run("the current turn keeps its images past the history window", func(t *testing.T) {
+		sessionsDir := t.TempDir()
+		b := imageTestBuilder(sessionsDir, "s1", 0, 0)
+		b.r.cfg.ImageHistoryTurns = 2
+		raw := agentcore.ImagePart{MediaType: "image/png", Width: 10, Height: 10, Data: []byte("fresh")}
+		state := &agentcore.RunState{Messages: []agentcore.Message{
+			{Role: "user", Content: "look", Images: []agentcore.ImagePart{raw}},
+			{Role: "assistant", Content: "step 1"},
+			{Role: "assistant", Content: "step 2"},
+			{Role: "assistant", Content: "step 3"},
+			{Role: "assistant", Content: "step 4"},
+		}}
+		view := b.compose(state)
+		assert.Require(t, assert.Eq(t, 5, len(view)))
+		out := b.prepareImagesKeep(view, b.composeTurnStart)
+		assert.Require(t, assert.Eq(t, 1, len(out[0].Images)), "a current-turn picture must survive history trimming")
+		assert.Eq(t, string(raw.Data), string(out[0].Images[0].Data))
+		assert.StrNotContains(t, out[0].Content, "图片未随本次请求发送")
+	})
+
+	t.Run("an omitted in-memory image names its stored ref", func(t *testing.T) {
+		sessionsDir := t.TempDir()
+		b := imageTestBuilder(sessionsDir, "s1", 0, 0)
+		b.r.cfg.ImageHistoryTurns = 2
+		view := []agentcore.Message{
+			{Role: "user", Content: "old", Images: []agentcore.ImagePart{{MediaType: "image/png", Width: 10, Height: 10, Data: []byte("stored")}}},
+			{Role: "assistant", Content: "step 1"},
+			{Role: "assistant", Content: "step 2"},
+			{Role: "assistant", Content: "step 3"},
+			{Role: "assistant", Content: "step 4"},
+		}
+		out := b.prepareImages(view)
+		assert.Eq(t, 0, len(out[0].Images))
+		assert.Contains(t, out[0].Content, "读取用 file_read images/")
+		assert.StrNotContains(t, out[0].Content, "图片未随本次请求发送")
+	})
+
 }
 
 // TestTokensOfMessageCountsImages pins the image share of the window estimate:

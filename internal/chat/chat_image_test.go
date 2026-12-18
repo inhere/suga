@@ -10,6 +10,8 @@ import (
 	"github.com/gookit/goutil/x/assert"
 
 	"github.com/inhere/suga/internal/clipboardimage"
+	"github.com/inhere/suga/internal/host"
+	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 )
@@ -141,4 +143,38 @@ func TestChatImageTakePending(t *testing.T) {
 	assert.Eq(t, 1, len(taken))
 	assert.Eq(t, "image/png", taken[0].MediaType)
 	assert.Nil(t, s.takePendingImages(), "the queue is emptied")
+}
+
+// TestPrepareTurnPendingImagesOnlyForUserTurn: an automatic/injected turn must
+// leave the pictures queued for the person's next message, and a user turn takes
+// them.
+func TestPrepareTurnPendingImagesOnlyForUserTurn(t *testing.T) {
+	s, _ := imageChatState(fakeReadImage(), true)
+	f := &loopFront{s: s}
+	s.appendPendingImage(agentcore.ImagePart{MediaType: "image/png", Width: 2, Height: 2, Data: []byte{1}})
+	injected := &host.TurnRequest{Input: host.Input{Text: "task notice", Injected: true}}
+	f.PrepareTurn(injected)
+	assert.Eq(t, 0, len(injected.Input.Images))
+	assert.Eq(t, 1, s.pendingImageCount())
+	user := &host.TurnRequest{Input: host.Input{Text: "look"}}
+	f.PrepareTurn(user)
+	assert.Require(t, assert.Eq(t, 1, len(user.Input.Images)))
+	assert.Eq(t, 0, s.pendingImageCount())
+}
+
+// TestChatReturnedSteerImagesStayPending: pictures of a keyboard steer the turn
+// hands back go back in front of newer pending pictures instead of being lost.
+func TestChatReturnedSteerImagesStayPending(t *testing.T) {
+	s, _ := imageChatState(fakeReadImage(), true)
+	old := agentcore.ImagePart{MediaType: "image/png", Width: 2, Height: 2, Data: []byte("old")}
+	newer := agentcore.ImagePart{MediaType: "image/png", Width: 3, Height: 3, Data: []byte("new")}
+	s.appendPendingImage(newer)
+	s.restoreReturnedSteerImages([]personal.Steer{
+		{Source: personal.SteerSourceKeyboard, Images: []agentcore.ImagePart{old}},
+		{Source: "send:other", Images: []agentcore.ImagePart{{MediaType: "image/png"}}},
+	})
+	got := s.takePendingImages()
+	assert.Require(t, assert.Eq(t, 2, len(got)))
+	assert.Eq(t, "old", string(got[0].Data))
+	assert.Eq(t, "new", string(got[1].Data))
 }
