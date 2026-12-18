@@ -257,24 +257,31 @@ func (r *Pump) nextByte() (b byte, epoch uint64, ok bool, err error) {
 		return h.b, h.epoch, true, nil
 	}
 	var one [1]byte
-	n, err := r.input.Read(one[:])
-	if n == 0 {
-		r.hooks.OnEOF(err)
-		return 0, 0, false, err
+	for {
+		n, err := r.input.Read(one[:])
+		if n == 0 {
+			if consoleCtrlZ(r.input, err) {
+				// Windows' console reports Ctrl+Z as a zero-byte EOF read while the
+				// input stays open: ignore it and read on for the next key.
+				continue
+			}
+			r.hooks.OnEOF(err)
+			return 0, 0, false, err
+		}
+		// The pairing matters only where an editor takes the CR before the LF as its
+		// Enter: there the LF of a CRLF pair is a second Enter and is dropped. Without a
+		// terminal (input read line by line, a pipe: chat reads it with bufio.Scanner)
+		// the LF is the line's only terminator, and dropping it left the read waiting
+		// for a byte after a finished line — a feeder's "prompt\r\n" was not submitted
+		// until its next write (or the end of the pipe), which in turn interrupted a
+		// waiting Stop hook (suga-b8ag).
+		pairLF := one[0] == lfByte && r.crHanded && r.term != nil
+		r.crHanded = one[0] == crByte
+		if pairLF {
+			return 0, 0, false, nil
+		}
+		return one[0], r.hooks.Epoch(), true, nil
 	}
-	// The pairing matters only where an editor takes the CR before the LF as its
-	// Enter: there the LF of a CRLF pair is a second Enter and is dropped. Without a
-	// terminal (input read line by line, a pipe: chat reads it with bufio.Scanner)
-	// the LF is the line's only terminator, and dropping it left the read waiting
-	// for a byte after a finished line — a feeder's "prompt\r\n" was not submitted
-	// until its next write (or the end of the pipe), which in turn interrupted a
-	// waiting Stop hook (suga-b8ag).
-	pairLF := one[0] == lfByte && r.crHanded && r.term != nil
-	r.crHanded = one[0] == crByte
-	if pairLF {
-		return 0, 0, false, nil
-	}
-	return one[0], r.hooks.Epoch(), true, nil
 }
 
 // newlineIsPaste reports whether the newline byte b is text of a paste rather
