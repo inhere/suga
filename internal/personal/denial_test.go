@@ -167,9 +167,9 @@ func TestRunnerDisabledAndUnknownTools(t *testing.T) {
 	t.Run("unknown names do not count", func(t *testing.T) {
 		repo := openObserveRepo(t)
 		prov := &reqProv{steps: []*agentcore.GenerateResult{
-			callStep("c1", "bash", nil),
-			callStep("c2", "bash", nil),
-			callStep("c3", "bash", nil),
+			callStep("c1", "deploy", nil),
+			callStep("c2", "deploy", nil),
+			callStep("c3", "deploy", nil),
 			{Content: "done", FinishReason: agentcore.FinishFinal},
 		}}
 		res, err := newRunner(t, repo, prov).Run(ctx, RunRequest{Prompt: "go"})

@@ -4,7 +4,9 @@ import "strings"
 
 // toolNameAliases maps tool names models often invent (from other agent
 // harnesses) to the suga tool that does the same job. A suggestion is only made
-// when the target is among the session's tools.
+// when the target is among the session's tools; an alias call resolves to the
+// target only when the session does not already register the name itself
+// (ResolveToolAlias).
 var toolNameAliases = map[string][]string{
 	"read":          {"file_read"},
 	"read_file":     {"file_read"},
@@ -34,6 +36,24 @@ var toolNameAliases = map[string][]string{
 	"find":          {"file_find"},
 	"fetch":         {"web_fetch"},
 	"webfetch":      {"web_fetch"},
+}
+
+// ResolveToolAlias maps a tool name models carry over from other harnesses
+// (read, grep, write...) to the suga tool that does the same job, for a call
+// the session is about to run. It returns "" when name is not a known alias or
+// when the session already registers a tool of that name itself: a real tool
+// is never shadowed. The alias is internal, no schema or tool list names it.
+// The target itself need not be registered: a canonical target name lets the
+// approval layer report its disabled hint instead of a misspelled alias.
+func ResolveToolAlias(reg Lookup, name string) string {
+	targets := toolNameAliases[strings.ToLower(strings.TrimSpace(name))]
+	if len(targets) == 0 || reg == nil {
+		return ""
+	}
+	if _, err := reg.Get(name); err == nil {
+		return ""
+	}
+	return targets[0]
 }
 
 // suggestToolName returns the available tool a model most likely meant by an

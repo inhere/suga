@@ -346,6 +346,7 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (RunResult, error) {
 		// Refused calls become tool results; aborted approvals end the turn.
 		ToolExecutionPolicy: abortingToolPolicy{},
 		PrefetchTools:       r.cfg.PrefetchTools,
+		ResolveToolName:     r.resolveToolName,
 	})
 	coreResult, runErr := runtime.Run(ctx, agentcore.RunInput{
 		RunID:       result.RunID,

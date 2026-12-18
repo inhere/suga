@@ -6,6 +6,34 @@ import (
 	"github.com/gookit/goutil/x/assert"
 )
 
+func TestResolveToolAlias(t *testing.T) {
+	reg := NewRegistry()
+	reg.MustRegister(&mockTool{name: "file_read"})
+	reg.MustRegister(&mockTool{name: "file_grep"})
+	reg.MustRegister(&mockTool{name: "file_write"})
+
+	t.Run("known names from other harnesses map to the real tool", func(t *testing.T) {
+		assert.Eq(t, "file_read", ResolveToolAlias(reg, "read"))
+		assert.Eq(t, "file_grep", ResolveToolAlias(reg, " grep "))
+		assert.Eq(t, "file_write", ResolveToolAlias(reg, "Write"))
+	})
+	t.Run("the target need not be registered", func(t *testing.T) {
+		assert.Eq(t, "shell_exec", ResolveToolAlias(reg, "Bash"))
+	})
+	t.Run("an unknown name is left alone", func(t *testing.T) {
+		assert.Eq(t, "", ResolveToolAlias(reg, "deploy"))
+	})
+	t.Run("a registered tool of that name is never shadowed", func(t *testing.T) {
+		reg := NewRegistry()
+		reg.MustRegister(&mockTool{name: "file_read"})
+		reg.MustRegister(&mockTool{name: "read"})
+		assert.Eq(t, "", ResolveToolAlias(reg, "read"))
+	})
+	t.Run("a registry without lookup leaves the name alone", func(t *testing.T) {
+		assert.Eq(t, "", ResolveToolAlias(nil, "read"))
+	})
+}
+
 func TestSuggestToolName(t *testing.T) {
 	avail := []string{"file_read", "file_write", "file_edit", "shell_exec", "file_list", "file_grep", "web_fetch"}
 	t.Run("known aliases from other harnesses", func(t *testing.T) {

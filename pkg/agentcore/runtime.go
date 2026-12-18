@@ -46,6 +46,12 @@ type Config struct {
 	// concurrently, as long as each call still runs through the registry in
 	// order (see tools.Registry.Prefetch).
 	PrefetchTools func(ctx context.Context, calls []ToolCall)
+	// ResolveToolName, when set, maps a tool call's name before argument
+	// validation, the runtime hooks, approval and execution (e.g. internal
+	// aliases for names models carry over from other harnesses). Return the
+	// name itself to leave the call unchanged; a new name is what the whole
+	// run sees, including the transcript and trace.
+	ResolveToolName func(name string) string
 }
 
 // DefaultRuntime provides the minimal public runtime orchestration.
@@ -65,6 +71,7 @@ type DefaultRuntime struct {
 	maxOutputTokens     int
 	maxStepsWrapUp      string
 	prefetchTools       func(ctx context.Context, calls []ToolCall)
+	resolveToolName     func(name string) string
 }
 
 // New constructs a runnable runtime, filling in built-in defaults when possible.
@@ -85,6 +92,7 @@ func New(cfg Config) *DefaultRuntime {
 		maxOutputTokens:     cfg.MaxOutputTokens,
 		maxStepsWrapUp:      cfg.MaxStepsWrapUp,
 		prefetchTools:       cfg.PrefetchTools,
+		resolveToolName:     cfg.ResolveToolName,
 	}
 }
 
@@ -496,6 +504,15 @@ type leadOutput struct {
 }
 
 func (r *DefaultRuntime) executeToolCalls(ctx context.Context, state *RunState, schemas []ToolSchema, calls []ToolCall, expanded []Message) (*RunResult, error, bool) {
+	// An alias name is resolved before schema validation and every callback, so
+	// hooks, approval, the tool and the transcript all see the real tool.
+	if r.resolveToolName != nil {
+		for i := range calls {
+			if name := r.resolveToolName(calls[i].Name); name != "" {
+				calls[i].Name = name
+			}
+		}
+	}
 	prepareToolCalls(schemas, calls)
 	if err := r.toolPolicy.ValidateToolCalls(ctx, state, cloneToolCallsValue(calls)); err != nil {
 		return r.handleErrorResult(ctx, state, "max_tool_calls", err, NewControl())
