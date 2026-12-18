@@ -23,8 +23,25 @@ func TestChatCompletion(t *testing.T) {
 		assert.Eq(t, 1, pos)
 		line, pos, ok = completeCandidates(source, ":model f", []string{":model fake/m1", ":model fake/m2"})
 		assert.True(t, ok)
-		assert.Eq(t, ":model f", line)
+		assert.Eq(t, ":model fake/m", line)
 		assert.Eq(t, len(line), pos)
+	})
+
+	t.Run("multiple candidates complete their common prefix first", func(t *testing.T) {
+		var out bytes.Buffer
+		source := &chatInputSource{output: &out}
+		refs := [][]string{{"command-code/alpha", "command-code/beta"}}
+		line, pos, ok := completeTyped(source, nil, refs, "/model comma")
+		assert.True(t, ok)
+		assert.Eq(t, "/model command-code/", line)
+		assert.Eq(t, len(line), pos)
+		assert.Eq(t, 0, out.Len())
+		line, pos, ok = completeTyped(source, nil, refs, "/model command-code/")
+		assert.True(t, ok)
+		assert.Eq(t, "/model command-code/", line)
+		assert.Eq(t, len(line), pos)
+		assert.Contains(t, out.String(), "/model command-code/alpha")
+		assert.Contains(t, out.String(), "/model command-code/beta")
 	})
 
 	t.Run("directory with spaces", func(t *testing.T) {
@@ -59,7 +76,7 @@ func TestChatCompletionIsInstalledOnTerminalSource(t *testing.T) {
 	assert.Eq(t, len(line), pos)
 	line, pos, ok = source.terminal.AutoCompleteCallback(":model f", len(":model f"), '\t')
 	assert.True(t, ok)
-	assert.Eq(t, ":model f", line)
+	assert.Eq(t, ":model fake/m", line)
 	assert.Eq(t, len(line), pos)
 	line, pos, ok = source.terminal.AutoCompleteCallback(":check", len(":check"), '\t')
 	assert.True(t, ok)

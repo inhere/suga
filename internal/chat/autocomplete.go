@@ -119,10 +119,37 @@ func completeCandidates(source *chatInputSource, line string, matches []string) 
 		return "", 0, false
 	}
 	if len(matches) > 1 {
+		// Complete the candidates' longest common prefix first; the next Tab
+		// lists them once the prefix cannot be extended.
+		if prefix := commonPrefix(matches); len(prefix) > len(line) {
+			return prefix, len(prefix), true
+		}
 		listCandidates(source, matches)
 		return line, len(line), true
 	}
 	return matches[0], len(matches[0]), true
+}
+
+// commonPrefix returns the longest prefix shared by all matches (in runes,
+// so a multi-byte character is never cut in half).
+func commonPrefix(matches []string) string {
+	if len(matches) == 0 {
+		return ""
+	}
+	prefix := []rune(matches[0])
+	for _, m := range matches[1:] {
+		runes := []rune(m)
+		n := len(prefix)
+		if len(runes) < n {
+			n = len(runes)
+		}
+		i := 0
+		for i < n && prefix[i] == runes[i] {
+			i++
+		}
+		prefix = prefix[:i]
+	}
+	return string(prefix)
 }
 
 func completePath(source *chatInputSource, workspace, line, name, arg string) (string, int, bool) {

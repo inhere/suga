@@ -117,6 +117,10 @@ func TestChatModel(t *testing.T) {
 	}
 
 	mark = first.Mark()
+	first.Send("/model f\t")
+	until(t, first, "model Tab completes the common prefix", `/model fake/`, mark)
+	first.Send("\x15")
+	mark = first.Mark()
 	first.Send(":model fake/un\t")
 	until(t, first, "model Tab completion shares unlisted fallback", `:model fake/unlisted`, mark)
 	first.Send("\x15")
