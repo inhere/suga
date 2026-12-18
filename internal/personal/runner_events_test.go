@@ -39,6 +39,16 @@ func TestToolEventHookCarriesCallID(t *testing.T) {
 		assert.Eq(t, "t3", events[0].AgentSummary.TaskID)
 		assert.True(t, events[0].AgentSummary.Background)
 	})
+
+	t.Run("tool result of a synchronous agent carries the model it ran on", func(t *testing.T) {
+		events = nil
+		result := &api.ToolResult{CallID: "c10", Name: "agent", Content: "report",
+			Metadata: map[string]any{"description": "survey", "tool_calls": 2, "duration_ms": 3000, "model": "command-code/m2"}}
+		assert.NoErr(t, hook.AfterTool(context.Background(), &agentcore.ToolEvent{Result: result}, nil))
+		assert.Require(t, assert.Eq(t, 1, len(events)))
+		assert.Require(t, assert.NotNil(t, events[0].AgentSummary))
+		assert.Eq(t, "command-code/m2", events[0].AgentSummary.Model)
+	})
 }
 
 // TestChildProgressCarriesParentCall: a sub-agent's progress events name the

@@ -185,6 +185,9 @@ type Renderer struct {
 	// the renderer, not in the event stream, so concurrent children cannot share
 	// counts.
 	agentProgress map[string]*agentProgressState
+	// agentDone records the background task ids whose completion line was printed,
+	// so the immediate task notice and the later notice consumption print once.
+	agentDone map[string]bool
 	// agentMu guards agentProgress: a background sub-agent reports on the
 	// goroutine of the turn that started it while chat's own main loop (:tasks -k,
 	// a task notice) reads and ends entries.
@@ -227,7 +230,7 @@ func newRenderer(opts rendererOptions) *Renderer {
 		// The defaults: no configured key can fail, so the error is unreachable.
 		opts.Palette, _ = chatui.NewPalette("", nil)
 	}
-	r := &Renderer{opts: opts, pal: opts.Palette.WithColor(opts.Color), agentProgress: make(map[string]*agentProgressState)}
+	r := &Renderer{opts: opts, pal: opts.Palette.WithColor(opts.Color), agentProgress: make(map[string]*agentProgressState), agentDone: make(map[string]bool)}
 	r.spin = chatui.NewSpinner(chatui.SpinnerConfig{
 		Enabled:    opts.Spinner && opts.Color,
 		Out:        opts.Out,
@@ -353,6 +356,15 @@ func (r *Renderer) toolRunning(name string) {
 	r.spin.SetToolLabel(chatui.ToolLabel(r.tr(), name))
 }
 
+// currentModelRef is the model this chat currently uses (<provider>/<model>),
+// shown by the agent tool line when the call did not name its own model.
+func (r *Renderer) currentModelRef() string {
+	if r.opts.Provider != "" && r.opts.Model != "" {
+		return r.opts.Provider + "/" + r.opts.Model
+	}
+	return r.opts.Model
+}
+
 // toolCallArgs is the package's toolCallArgs (tool_summary.go) with the path
 // handling of this chat: paths inside the workspace are shown relative to it.
 func (r *Renderer) toolCallArgs(name, text string, full map[string]any) string {
@@ -423,7 +435,7 @@ func (r *Renderer) Handle(event personal.Event) {
 	case "tool_call":
 		r.live.Finish() // never start a tool line in the middle of streamed text
 		r.beginAgent(event)
-		fmt.Fprintln(r.opts.Out, chatui.ToolCallLine(r.tr(), r.pal, chatui.ToolEvent{Name: event.ToolName, Args: event.ToolArgs, Text: event.Text}, r.opts.Workspace))
+		fmt.Fprintln(r.opts.Out, chatui.ToolCallLine(r.tr(), r.pal, chatui.ToolEvent{Name: event.ToolName, Args: event.ToolArgs, Text: event.Text, Model: r.currentModelRef()}, r.opts.Workspace))
 		r.toolRunning(event.ToolName) // the tool runs now, the model does not
 		// A file change was read before the tool ran (personal.Config.DiffPreview);
 		// the approval question and result below show it.

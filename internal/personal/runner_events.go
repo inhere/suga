@@ -84,10 +84,11 @@ func agentSummary(metadata map[string]any) *AgentSummary {
 	duration := time.Duration(metadataInt64(metadata["duration_ms"])) * time.Millisecond
 	background, _ := metadata["background"].(bool)
 	taskID, _ := metadata["task_id"].(string)
+	model, _ := metadata["model"].(string)
 	if description == "" && calls == 0 && duration == 0 && !background {
 		return nil
 	}
-	return &AgentSummary{Description: description, ToolCalls: calls, Duration: duration, Background: background, TaskID: taskID}
+	return &AgentSummary{Description: description, ToolCalls: calls, Duration: duration, Background: background, TaskID: taskID, Model: model}
 }
 
 func metadataInt(value any) int {

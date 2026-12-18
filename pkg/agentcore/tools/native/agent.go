@@ -493,11 +493,13 @@ func (t *AgentTool) startAgentTask(ctx context.Context, req AgentRequest) (tasks
 					return 1, nil
 				}
 				fmt.Fprintf(out, "sub-agent failed: %v\n%s%s\n", err, footer, section)
+				r.Label("agent_done", "1")
 				r.Notify(fmt.Sprintf("agent %q failed: %v (%s)", req.Description, err, footer) + section)
 				return 1, nil
 			}
 			fmt.Fprintf(out, "%s\n\n%s%s\n", strings.TrimSpace(rep.Report), footer, section)
 			// No Progress: it would return a task wait before the end.
+			r.Label("agent_done", "1")
 			r.Notify(agentNotice(req, rep) + "\n" + footer + section)
 			return 0, nil
 		}})

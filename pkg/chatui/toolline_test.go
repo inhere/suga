@@ -98,6 +98,9 @@ func TestToolCallSummaryLines(t *testing.T) {
 			want: "◆ agent research find Foo"},
 		{name: "agent defaults to explore and keeps the prompt first line", tool: "agent",
 			args: `{"prompt":"trace the callers\nof Foo"}`, want: "◆ agent explore trace the callers …"},
+		{name: "agent background shows the model", tool: "agent",
+			args: `{"type":"explore","description":"独立检查","background":true,"model":"command-code/m2"}`,
+			want: "◆ agent explore 独立检查 (background, model=command-code/m2)"},
 		{name: "session_message list", tool: "session_message", args: `{"action":"list"}`,
 			want: "✦ session_message list"},
 		{name: "session_message send", tool: "session_message",
@@ -129,6 +132,22 @@ func TestToolCallSummaryLines(t *testing.T) {
 			assert.Eq(t, tc.want, toolLine(t, ws, tc.tool, tc.args))
 		})
 	}
+}
+
+// TestToolCallLineAgentCurrentModel: an agent call without a model in its
+// arguments shows the caller's current model in the notes; an explicit model
+// argument wins over it.
+func TestToolCallLineAgentCurrentModel(t *testing.T) {
+	pal, err := NewPalette("", nil)
+	assert.NoErr(t, err)
+	line := func(args, model string) string {
+		return ToolCallLine(nil, pal.WithColor(false), ToolEvent{Name: "agent", Text: args, Model: model}, "")
+	}
+	assert.Eq(t, "◆ agent explore 独立检查 (background, model=command-code/m2)",
+		line(`{"description":"独立检查","background":true}`, "command-code/m2"))
+	assert.Eq(t, "◆ agent explore 独立检查 (model=other/m1)",
+		line(`{"description":"独立检查","model":"other/m1"}`, "command-code/m2"))
+	assert.Eq(t, "◆ agent explore 独立检查", line(`{"description":"独立检查"}`, ""))
 }
 
 // TestToolCallSummaryFallsBackToJSON: a tool without a summary, a call whose

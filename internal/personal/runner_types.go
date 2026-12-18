@@ -276,6 +276,8 @@ type AgentSummary struct {
 	// foreground run): chat ties the status line's entry to that task, so the
 	// manager - not a delivered notice - decides when the entry is gone.
 	TaskID string
+	// Model is the <provider>/<model> the sub-agent ran on (empty when unknown).
+	Model string
 }
 
 // Event is one transport-neutral lifecycle or model-stream update.

@@ -144,6 +144,10 @@ type Options struct {
 	// (tasks.wake_on_exit; nil: never).
 	Tasks    *tasks.Manager
 	TaskWake <-chan struct{}
+	// TaskNotices delivers background task notices immediately, so a finished
+	// background agent prints its completion line even when wake_on_exit is off
+	// (nil: none).
+	TaskNotices <-chan tasks.Info
 	// Notify controls terminal completion/question notifications.
 	Notify      string
 	NotifyAfter time.Duration
@@ -501,6 +505,20 @@ func Run(ctx context.Context, runner *personal.Runner, opts Options, stdin io.Re
 	// waiting line is down before the exit warnings, the SessionEnd hook and the
 	// usage summary print, and no frame goroutine is left behind.
 	defer render.endThinking()
+	watchDone := make(chan struct{})
+	watchStopped := make(chan struct{})
+	if opts.TaskNotices != nil {
+		go func() {
+			defer close(watchStopped)
+			state.watchTaskNotices(opts.TaskNotices, watchDone)
+		}()
+	} else {
+		close(watchStopped)
+	}
+	defer func() {
+		close(watchDone)
+		<-watchStopped
+	}()
 	err = sess.Run(newLoopFront(state))
 	var takenOver *host.TakenOverError
 	if errors.As(err, &takenOver) {

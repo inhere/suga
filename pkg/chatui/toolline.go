@@ -29,6 +29,9 @@ type ToolEvent struct {
 	Args    map[string]any
 	Text    string
 	IsError bool
+	// Model is the caller's current model ref. The agent summary shows it in
+	// parentheses when the call itself did not name a model.
+	Model string
 }
 
 // toolFallback is the Chinese text of the tool summaries for a host that injects
@@ -67,7 +70,7 @@ func toolText(t Translator) Translator {
 // its family, then the arguments dim. Paths inside workdir are shown relative to
 // it; with an empty workdir every path stays as the call wrote it.
 func ToolCallLine(t Translator, p *Palette, ev ToolEvent, workdir string) string {
-	return formatToolLine(p, ev.Name, ToolCallArgs(t, ev.Name, ev.Text, ev.Args, workdir))
+	return formatToolLine(p, ev.Name, toolCallArgsWithModel(t, ev.Name, ev.Text, ev.Args, workdir, ev.Model))
 }
 
 // ToolResultLine is the one-line display of a tool result: the ok label (or the
@@ -138,7 +141,6 @@ var toolSummaries = map[string]toolSummaryFunc{
 	"shell_exec":       summaryShell,
 	"web_fetch":        summaryURL,
 	"web_search":       summaryQuery,
-	"agent":            summaryAgent,
 	"session_message":  summarySessionMessage,
 	"session_search":   summaryLedger,
 	"session_timeline": summaryTimeline,
@@ -153,14 +155,24 @@ var toolSummaries = map[string]toolSummaryFunc{
 // The workspace makes the paths inside it relative, and secrets are redacted
 // like everywhere else in chat.
 func ToolCallArgs(t Translator, name, text string, full map[string]any, workspace string) string {
-	if summary, ok := toolSummaries[name]; ok {
-		// The event's whole arguments when it carries them (personal.Event
-		// ToolArgs); the cut JSON of Text is only decodable for short calls.
-		args, ok := full, full != nil
-		if !ok {
-			args, ok = toolCallArgMap(text)
-		}
-		if ok {
+	return toolCallArgsWithModel(t, name, text, full, workspace, "")
+}
+
+// toolCallArgsWithModel is ToolCallArgs with the caller's current model, shown
+// by the agent summary when the call did not name its own model.
+func toolCallArgsWithModel(t Translator, name, text string, full map[string]any, workspace, currentModel string) string {
+	// The event's whole arguments when it carries them (personal.Event
+	// ToolArgs); the cut JSON of Text is only decodable for short calls.
+	args, ok := full, full != nil
+	if !ok {
+		args, ok = toolCallArgMap(text)
+	}
+	if ok {
+		if name == "agent" {
+			if line := TruncateLine(redact.Secrets(summaryAgentLine(args, currentModel)), CallArgsLimit); line != "" {
+				return line
+			}
+		} else if summary, found := toolSummaries[name]; found {
 			if line := TruncateLine(redact.Secrets(summary(t, args, workspace)), CallArgsLimit); line != "" {
 				return line
 			}
@@ -465,9 +477,10 @@ func summaryShell(t Translator, args map[string]any, _ string) string {
 	return command + " (" + strings.Join(notes, ", ") + ")"
 }
 
-// summaryAgent: the sub-agent type and the task label it was given (its prompt
-// first line when the call carries no label).
-func summaryAgent(_ Translator, args map[string]any, _ string) string {
+// summaryAgentLine is the sub-agent call line: type, task label (the prompt's
+// first line when the call carries no label), then the notes in parentheses
+// (background and the model the call uses).
+func summaryAgentLine(args map[string]any, currentModel string) string {
 	kind := argText(args, "type")
 	if kind == "" {
 		kind = "explore"
@@ -480,8 +493,19 @@ func summaryAgent(_ Translator, args map[string]any, _ string) string {
 	if task != "" {
 		line += " " + task
 	}
+	notes := make([]string, 0, 2)
 	if argFlag(args, "background") {
-		line += " (background)"
+		notes = append(notes, "background")
+	}
+	model := argText(args, "model")
+	if model == "" {
+		model = currentModel
+	}
+	if model != "" {
+		notes = append(notes, "model="+model)
+	}
+	if len(notes) > 0 {
+		line += " (" + strings.Join(notes, ", ") + ")"
 	}
 	return line
 }

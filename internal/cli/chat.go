@@ -125,7 +125,7 @@ func runChat(ctx context.Context, sess *wiring.Session, opts personalOptions, st
 		CodeHighlight: appconfig.ChatCodeHighlightEnabled(),
 		CodeMaxLines:  codeMaxLines,
 		IdleAfter:     sess.Idle.After, IdleMinRatio: sess.Idle.MinRatio,
-		Tasks: sess.Tasks, TaskWake: sess.TaskWake, StopBackground: sugahooks.StopBackground(), Notify: notify, NotifyAfter: notifyAfter,
+		Tasks: sess.Tasks, TaskWake: sess.TaskWake, TaskNotices: sess.TaskNotices, StopBackground: sugahooks.StopBackground(), Notify: notify, NotifyAfter: notifyAfter,
 		ModelOptions: modelOptions, ModelSwitch: modelSwitch,
 		SetupSession: opts.setupSession,
 		// The session's added directories (:add-dir/:dirs/:rm-dir): the handle

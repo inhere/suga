@@ -33,6 +33,9 @@ type Session struct {
 	Tasks *tasks.Manager
 	// TaskWake wakes an idle chat on a task end (ChatMode and tasks.wake_on_exit).
 	TaskWake <-chan struct{}
+	// TaskNotices carries each task notice as it arrives (ChatMode only), so chat
+	// can show a background agent's completion line independent of wake_on_exit.
+	TaskNotices <-chan tasks.Info
 	// Idle and Models are read in ChatMode only.
 	Idle   appconfig.IdleSettings
 	Models []ModelOption
@@ -48,17 +51,27 @@ func OpenSession(ctx context.Context, spec SessionSpec) (*Session, error) {
 	// Background tasks (write modes): chat wakes on a task end while it waits for
 	// input; the manager is closed (its tasks killed) before the runtime, so their
 	// end events still reach the store.
+	opts := spec.Options
 	wake := make(chan struct{}, 1)
-	taskManager, taskSettings, err := NewTaskManager(func(tasks.Info) {
+	var taskNotices chan tasks.Info
+	if opts.ChatMode {
+		taskNotices = make(chan tasks.Info, 16)
+	}
+	taskManager, taskSettings, err := NewTaskManager(func(info tasks.Info) {
 		select {
 		case wake <- struct{}{}:
 		default:
+		}
+		if taskNotices != nil {
+			select {
+			case taskNotices <- info:
+			default:
+			}
 		}
 	})
 	if err != nil {
 		return nil, err
 	}
-	opts := spec.Options
 	opts.Tasks = taskManager
 	if spec.Dir != "" {
 		opts.Workspace, opts.RuleCWD = spec.Dir, spec.Dir
@@ -68,7 +81,7 @@ func OpenSession(ctx context.Context, spec SessionSpec) (*Session, error) {
 		taskManager.Close()
 		return nil, err
 	}
-	s := &Session{Dir: spec.Dir, Runtime: runtime, Tasks: taskManager}
+	s := &Session{Dir: spec.Dir, Runtime: runtime, Tasks: taskManager, TaskNotices: taskNotices}
 	// Expired trash entries are purged in the background (chat and run).
 	StartTrashPurge()
 	// The session is opened after the runtime is assembled, so its own additional

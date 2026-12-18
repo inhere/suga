@@ -214,14 +214,17 @@ func (r *Renderer) finishAgent(event personal.Event) {
 	if background || summary == nil || summary.Description == "" {
 		return
 	}
+	if r.agentProgressMode() != "summary" {
+		return
+	}
 	if summary.ToolCalls > calls {
 		calls = summary.ToolCalls
 	}
-	if r.agentProgressMode() == "summary" {
-		fmt.Fprintln(r.opts.Out, r.tr().T("approval.render.agent.summary", map[string]any{
-			"description": truncateLine(summary.Description, 40), "calls": calls, "elapsed": formatElapsed(summary.Duration),
-		}))
+	model := summary.Model
+	if model == "" {
+		model = r.currentModelRef()
 	}
+	r.printAgentSummary(summary.Description, calls, summary.Duration, model)
 }
 
 // dropAgentTask forgets the entry of a background agent task that ended.
@@ -233,6 +236,67 @@ func (r *Renderer) dropAgentTask(taskID string) {
 			delete(r.agentProgress, id)
 		}
 	}
+}
+
+// watchTaskNotices prints a finished background agent's completion line as soon
+// as its notice reaches chat, without waiting for a wake-up turn to consume it.
+func (s *chatState) watchTaskNotices(events <-chan tasks.Info, done <-chan struct{}) {
+	for {
+		select {
+		case <-done:
+			return
+		case <-s.ctx.Done():
+			return
+		case info, ok := <-events:
+			if !ok {
+				return
+			}
+			if s.render != nil {
+				s.render.AgentTaskFinished(info)
+			}
+		}
+	}
+}
+
+// printAgentSummary prints one sub-agent completion line: the task label, its
+// tool-call count, elapsed time and the model it ran on when known.
+func (r *Renderer) printAgentSummary(description string, calls int, elapsed time.Duration, model string) {
+	args := map[string]any{"description": truncateLine(description, 40), "calls": calls, "elapsed": formatElapsed(elapsed)}
+	key := "approval.render.agent.summary"
+	if model != "" {
+		args["model"] = model
+		key = "approval.render.agent.summary_model"
+	}
+	fmt.Fprintln(r.opts.Out, r.tr().T(key, args))
+}
+
+// AgentTaskFinished prints the completion line of a finished background agent
+// task as soon as its notice arrives, independent of tasks.wake_on_exit. Only
+// the summary display mode prints it, and only for a task that finished or
+// failed on its own (agent_done): a killed task leaves no completion line. It is
+// idempotent per task id: the later notice consumption prints nothing more.
+func (r *Renderer) AgentTaskFinished(info tasks.Info) {
+	if r.agentProgressMode() != "summary" {
+		return
+	}
+	if info.Kind != "agent" || !strings.HasPrefix(info.Summary, "agent: ") || info.Labels["agent_done"] != "1" {
+		return
+	}
+	r.agentMu.Lock()
+	if r.agentDone == nil {
+		r.agentDone = make(map[string]bool)
+	}
+	if r.agentDone[info.ID] {
+		r.agentMu.Unlock()
+		return
+	}
+	r.agentDone[info.ID] = true
+	r.agentMu.Unlock()
+	model := info.Labels["model"]
+	if model == "" {
+		model = info.Labels["model_param"]
+	}
+	r.printAgentSummary(strings.TrimPrefix(info.Summary, "agent: "), info.Counters["tool_calls"], info.Duration(), model)
 }
 
 // AgentTaskSummaries prints completions of background agents before their task
@@ -250,11 +314,7 @@ func (r *Renderer) AgentTaskSummaries(infos []tasks.Info) {
 		if info.Kind != "agent" || !strings.HasPrefix(info.Summary, "agent: ") {
 			continue
 		}
-		name := strings.TrimPrefix(info.Summary, "agent: ")
-		calls := info.Counters["tool_calls"]
-		fmt.Fprintln(r.opts.Out, r.tr().T("approval.render.agent.summary", map[string]any{
-			"description": truncateLine(name, 40), "calls": calls, "elapsed": formatElapsed(info.Duration()),
-		}))
+		r.AgentTaskFinished(info)
 		r.dropAgentTask(info.ID)
 	}
 	r.refreshAgentStatus()

@@ -2,6 +2,7 @@ package chat
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -534,6 +535,92 @@ func TestRendererAgentProgressModes(t *testing.T) {
 				strings.Contains(got, "子 agent 读文档：2 次工具调用，耗时 3.0s"))
 		})
 	}
+}
+
+// TestRendererAgentSummaryModel: a sub-agent's completion line names the model
+// it ran on - the reported one, or the chat's current model for a synchronous
+// call - and the agent call line notes the model in its parentheses. A finished
+// background task prints its completion line once, a killed one prints none and
+// another display mode prints none.
+func TestRendererAgentSummaryModel(t *testing.T) {
+	t.Run("a sync sub-agent names the model it ran on", func(t *testing.T) {
+		var out bytes.Buffer
+		r := newRenderer(rendererOptions{Out: &out, AgentProgress: "summary"})
+		r.Handle(personal.Event{Kind: "tool_result", ToolName: "agent", CallID: "c1", Text: "report",
+			AgentSummary: &personal.AgentSummary{Description: "survey", ToolCalls: 2, Duration: 2 * time.Second, Model: "command-code/m2"}})
+		assert.StrContains(t, out.String(), "子 agent survey：2 次工具调用，耗时 2.0s，模型 command-code/m2")
+	})
+
+	t.Run("without a reported model the current model is named", func(t *testing.T) {
+		var out bytes.Buffer
+		r := newRenderer(rendererOptions{Out: &out, AgentProgress: "summary", Provider: "command-code", Model: "m2"})
+		r.Handle(personal.Event{Kind: "tool_result", ToolName: "agent", CallID: "c1", Text: "report",
+			AgentSummary: &personal.AgentSummary{Description: "survey", ToolCalls: 1, Duration: time.Second}})
+		assert.StrContains(t, out.String(), "模型 command-code/m2")
+	})
+
+	t.Run("the agent call line shows background and the current model", func(t *testing.T) {
+		var out bytes.Buffer
+		r := newRenderer(rendererOptions{Out: &out, AgentProgress: "summary", Provider: "command-code", Model: "m2"})
+		r.Handle(personal.Event{Kind: "tool_call", ToolName: "agent", CallID: "c1", Text: `{"description":"独立检查","background":true}`})
+		assert.StrContains(t, out.String(), "◆ agent explore 独立检查 (background, model=command-code/m2)")
+	})
+
+	t.Run("a finished background task prints its completion line once", func(t *testing.T) {
+		var out bytes.Buffer
+		r := newRenderer(rendererOptions{Out: &out, AgentProgress: "summary"})
+		info := tasks.Info{ID: "t1", Kind: "agent", Summary: "agent: survey", Started: time.Now().Add(-2 * time.Second),
+			Counters: map[string]int{"tool_calls": 3}, Labels: map[string]string{"agent_done": "1", "model": "command-code/m2"}}
+		r.AgentTaskFinished(info)
+		r.AgentTaskFinished(info)
+		assert.StrContains(t, out.String(), "子 agent survey：3 次工具调用，耗时 2.0s，模型 command-code/m2")
+		// The later notice consumption prints no second line.
+		r.AgentTaskSummaries([]tasks.Info{info})
+		assert.Eq(t, 1, strings.Count(out.String(), "子 agent survey"))
+	})
+
+	t.Run("a killed background task prints no completion line", func(t *testing.T) {
+		var out bytes.Buffer
+		r := newRenderer(rendererOptions{Out: &out, AgentProgress: "summary"})
+		r.AgentTaskFinished(tasks.Info{ID: "t2", Kind: "agent", Summary: "agent: survey",
+			Labels: map[string]string{"model": "command-code/m2"}})
+		assert.Empty(t, out.String())
+	})
+
+	t.Run("another display mode prints no background completion line", func(t *testing.T) {
+		for _, mode := range []string{"full", "off"} {
+			var out bytes.Buffer
+			r := newRenderer(rendererOptions{Out: &out, AgentProgress: mode})
+			r.AgentTaskFinished(tasks.Info{ID: "t3", Kind: "agent", Summary: "agent: survey",
+				Labels: map[string]string{"agent_done": "1", "model": "command-code/m2"}})
+			assert.Empty(t, out.String())
+		}
+	})
+}
+
+// TestChatWatchTaskNotices: the notice watcher prints a finished background
+// agent's completion line as soon as its notice arrives, and stops when the
+// chat is done.
+func TestChatWatchTaskNotices(t *testing.T) {
+	out := &lockedBuffer{}
+	r := newRenderer(rendererOptions{Out: out, AgentProgress: "summary"})
+	s := &chatState{ctx: context.Background(), render: r}
+	events := make(chan tasks.Info, 1)
+	done := make(chan struct{})
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		s.watchTaskNotices(events, done)
+	}()
+	events <- tasks.Info{ID: "t1", Kind: "agent", Summary: "agent: survey", Started: time.Now(),
+		Labels: map[string]string{"agent_done": "1", "model": "command-code/m2"}}
+	for deadline := time.Now().Add(2 * time.Second); !strings.Contains(out.String(), "子 agent survey") && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+	}
+	close(done)
+	<-stopped
+	assert.StrContains(t, out.String(), "子 agent survey：")
+	assert.StrContains(t, out.String(), "模型 command-code/m2")
+	assert.Eq(t, 1, strings.Count(out.String(), "子 agent survey"))
 }
 
 // TestRendererAgentStatusLifecycle: the status line counts a sub-agent only
