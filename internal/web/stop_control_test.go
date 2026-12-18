@@ -60,6 +60,20 @@ func TestStopControlPendingInputs(t *testing.T) {
 		assert.True(t, dec.Turn == nil)
 	})
 
+	t.Run("a running turn alone counts once", func(t *testing.T) {
+		c := newChatRig(t)
+		entered, release := make(chan struct{}, 1), make(chan struct{})
+		c.script(held(entered, release, say("r1")))
+		id := c.create("first")
+		c.await(entered)
+		accepted, pending := c.s.stopRequest(false)
+		assert.False(t, accepted)
+		assert.Eq(t, 1, pending)
+		assert.False(t, c.s.stopping())
+		close(release)
+		c.waitIdle(id, 1)
+	})
+
 	t.Run("a running turn plus a queued follow-up stays countable", func(t *testing.T) {
 		c := newChatRig(t)
 		entered, release := make(chan struct{}, 1), make(chan struct{})

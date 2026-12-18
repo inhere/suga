@@ -3,8 +3,6 @@ package web
 import (
 	"errors"
 	"sync"
-
-	"github.com/inhere/suga/internal/host"
 )
 
 // errStopping is the write-path error once the server accepted a stop: the
@@ -142,9 +140,10 @@ func (s *Server) sealHostedSessions() {
 	}
 }
 
-// pendingStopWork counts the work a non-forced stop must refuse: running/
-// waiting turns, queued or admitted web inputs and deliveries not yet taken.
-// The controller adds its own admitted/activeInputs counters separately.
+// pendingStopWork counts queued or starting web inputs and deliveries not yet
+// taken. Turns running or waiting are counted by the controller's admitted
+// counter from Intercept/TakeFollowUp until TurnEnded, so they are not counted
+// again here.
 func (s *Server) pendingStopWork() int {
 	if s.hosts == nil {
 		return 0
@@ -153,9 +152,6 @@ func (s *Server) pendingStopWork() int {
 	for _, h := range s.hosts.snapshot() {
 		if h.fe == nil {
 			continue
-		}
-		if st, ok := h.fe.StateSnapshot(); ok && (st.Phase == string(host.PhaseTurn) || st.Phase == string(host.PhaseWaiting)) {
-			n++
 		}
 		n += h.fe.pendingWorkCount()
 		if h.sess != nil {
