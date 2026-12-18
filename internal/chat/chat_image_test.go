@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/gookit/color"
 	"github.com/gookit/goutil/x/assert"
 
 	"github.com/inhere/suga/internal/clipboardimage"
@@ -41,11 +42,20 @@ func TestChatImageCommand(t *testing.T) {
 		assert.Require(t, assert.True(t, s.runChatCommand(":image a.png")))
 		assert.Require(t, assert.True(t, s.runChatCommand(":image b.jpg")))
 		assert.Eq(t, 2, len(s.pendingImages))
-		assert.Contains(t, buf.String(), "[已附图 1：4×2 image/png]")
+		assert.Contains(t, buf.String(), "🖼️ [已附图 1：4×2 image/png]")
 		assert.Contains(t, buf.String(), "[已附图 2：4×2 image/png]")
 		buf.Reset()
 		assert.Require(t, assert.True(t, s.runChatCommand(":image")))
 		assert.Contains(t, buf.String(), "[已附图 1：4×2 image/png]")
+	})
+	t.Run("the attached notice is yellow with a picture emoji", func(t *testing.T) {
+		color.ForceColor()
+		t.Cleanup(color.RevertColorLevel)
+		s, buf := imageChatState(fakeReadImage(), true)
+		s.render = newRenderer(rendererOptions{Color: true})
+		assert.Require(t, assert.True(t, s.runChatCommand(":image a.png")))
+		want := color.Yellow.Text("🖼️ [已附图 1：4×2 image/png] 将随下一条消息发送")
+		assert.Contains(t, buf.String(), want)
 	})
 	t.Run("clear drops the queue", func(t *testing.T) {
 		s, buf := imageChatState(fakeReadImage(), true)

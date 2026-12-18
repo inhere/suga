@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gookit/color"
+
 	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/internal/output/termtext"
 	"github.com/inhere/suga/internal/personal/store"
@@ -236,9 +238,9 @@ func (s *chatState) attachImage(arg string) {
 		return
 	}
 	s.pendingImages = append(s.pendingImages, part)
-	fmt.Fprintln(out, s.tr().T("cmd.image.attached", map[string]any{
+	fmt.Fprintln(out, s.imageAttachedNotice(s.tr().T("cmd.image.attached", map[string]any{
 		"count": len(s.pendingImages), "width": part.Width, "height": part.Height, "type": part.MediaType,
-	}))
+	})))
 }
 
 // attachFromClipboard is the Alt+V paste (design 0.3): one clipboard picture
@@ -264,9 +266,20 @@ func (s *chatState) attachFromClipboard() {
 		return
 	}
 	s.pendingImages = append(s.pendingImages, part)
-	fmt.Fprintln(out, s.tr().T("cmd.image.attached", map[string]any{
+	fmt.Fprintln(out, s.imageAttachedNotice(s.tr().T("cmd.image.attached", map[string]any{
 		"count": len(s.pendingImages), "width": part.Width, "height": part.Height, "type": part.MediaType,
-	}))
+	})))
+}
+
+// imageAttachedNotice marks the pending-image notice with a picture emoji and
+// paints it on a colored terminal so the person notices what the next message
+// carries.
+func (s *chatState) imageAttachedNotice(text string) string {
+	text = "🖼️ " + text
+	if s.render == nil {
+		return text
+	}
+	return s.render.paint(color.Yellow, text)
 }
 
 // takePendingImages hands the queued images to the message being sent and
