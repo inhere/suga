@@ -189,8 +189,11 @@ func (h *permissionHook) BeforeTool(_ context.Context, event *agentcore.ToolEven
 	}
 	call := event.Call
 	if call.CallID == "" {
+		h.mu.Lock()
 		h.sequence++
-		call.CallID = fmt.Sprintf("%s-%d", event.RunID, h.sequence)
+		seq := h.sequence
+		h.mu.Unlock()
+		call.CallID = fmt.Sprintf("%s-%d", event.RunID, seq)
 	}
 	id := acp.ToolCallId(call.CallID)
 	kind, readTool := toolKind(h.tool(call.Name))
@@ -365,7 +368,7 @@ func (h *permissionHook) decide(call agentcore.ToolCall, tool agentcore.Tool, re
 	}
 	var pathProtected bool
 	action, rule, scope, clamped, pathProtected = h.policy(call, tool)
-	if scope == "" && h.policy == nil {
+	if scope == "" {
 		scope = call.Name
 	}
 	if strength(action) == 0 {
