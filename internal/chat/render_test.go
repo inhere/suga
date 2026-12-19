@@ -531,8 +531,8 @@ func TestRendererAgentProgressModes(t *testing.T) {
 				AgentSummary: &personal.AgentSummary{Description: "读文档", ToolCalls: 2, Duration: 3 * time.Second}})
 			got := out.String()
 			assert.Eq(t, tc.progress, strings.Contains(got, "  · "))
-			assert.Eq(t, tc.summary, strings.Contains(got, "子 agent 审计 bug：2 次工具调用，耗时 2.0s") &&
-				strings.Contains(got, "子 agent 读文档：2 次工具调用，耗时 3.0s"))
+			assert.Eq(t, tc.summary, strings.Contains(got, "● 子 agent 审计 bug：2 次工具调用，耗时 2.0s") &&
+				strings.Contains(got, "● 子 agent 读文档：2 次工具调用，耗时 3.0s"))
 		})
 	}
 }
@@ -548,7 +548,7 @@ func TestRendererAgentSummaryModel(t *testing.T) {
 		r := newRenderer(rendererOptions{Out: &out, AgentProgress: "summary"})
 		r.Handle(personal.Event{Kind: "tool_result", ToolName: "agent", CallID: "c1", Text: "report",
 			AgentSummary: &personal.AgentSummary{Description: "survey", ToolCalls: 2, Duration: 2 * time.Second, Model: "command-code/m2"}})
-		assert.StrContains(t, out.String(), "子 agent survey：2 次工具调用，耗时 2.0s，模型 command-code/m2")
+		assert.StrContains(t, out.String(), "● 子 agent survey：2 次工具调用，耗时 2.0s，模型 command-code/m2")
 	})
 
 	t.Run("without a reported model the current model is named", func(t *testing.T) {
@@ -573,7 +573,7 @@ func TestRendererAgentSummaryModel(t *testing.T) {
 			Counters: map[string]int{"tool_calls": 3}, Labels: map[string]string{"agent_done": "1", "model": "command-code/m2"}}
 		r.AgentTaskFinished(info)
 		r.AgentTaskFinished(info)
-		assert.StrContains(t, out.String(), "子 agent survey：3 次工具调用，耗时 2.0s，模型 command-code/m2")
+		assert.StrContains(t, out.String(), "● 子 agent survey：3 次工具调用，耗时 2.0s，模型 command-code/m2")
 		// The later notice consumption prints no second line.
 		r.AgentTaskSummaries([]tasks.Info{info})
 		assert.Eq(t, 1, strings.Count(out.String(), "子 agent survey"))

@@ -267,7 +267,7 @@ func (r *Renderer) printAgentSummary(description string, calls int, elapsed time
 		args["model"] = model
 		key = "approval.render.agent.summary_model"
 	}
-	fmt.Fprintln(r.opts.Out, r.tr().T(key, args))
+	fmt.Fprintln(r.opts.Out, "● "+r.tr().T(key, args))
 }
 
 // AgentTaskFinished prints the completion line of a finished background agent

@@ -23,7 +23,7 @@ const (
 	agentPlain = "你好"
 
 	// The lines the agent scenarios wait for.
-	agentSummary = `子 agent smoke survey：1 次工具调用，耗时`
+	agentSummary = `● 子 agent smoke survey：1 次工具调用，耗时`
 	agentResult  = `⎿ ok: SUBREPORT: SMOKE is in target\.txt`
 	agentReport  = `SUBREPORT: SMOKE is in target\.txt`
 	agentStarted = `background agent task t1 started: smoke survey`
@@ -63,7 +63,7 @@ const (
 //	sync: ❯ prompt                                     until(❯ )
 //	sync: agent call shown                             until(◆ agent)
 //	sync full: sub-agent progress line                 until("  · file_grep") [sync-full]
-//	sync summary: count and duration line              until(子 agent smoke survey：1 次工具调用，耗时)
+//	sync summary: count and duration line              until(● 子 agent smoke survey：1 次工具调用，耗时)
 //	sync summary: no per-call progress line            !Contains("  · file_grep") after the turn ended
 //	sync: report is the result                         until(⎿ ok: SUBREPORT: SMOKE is in target.txt)
 //	sync: turn ends                                    until(tokens ·)
@@ -80,7 +80,7 @@ const (
 //	cancel: never shows the raw context canceled       !Contains(context canceled)
 //	cancel: the sub-agent session is not left running  its row's status is not "running"
 //	background: task started / turn ends               until(background agent task t1 started: smoke survey) / until(tokens ·)
-//	background: summary / idle chat woken              until(子 agent …耗时) / until(agent "smoke survey" finished (stop=final))
+//	background: summary / idle chat woken              until(● 子 agent …耗时) / until(agent "smoke survey" finished (stop=final))
 //	background: report in the notice / notice turn ends until(SUBREPORT: …) / until(tokens ·)
 //	error: agent call shown / failed sub-agent result  until(◆ agent) / until(⎿ error: sub-agent failed)
 //	error: turn ends / no running count after it       until(tokens ·) / !Contains(子 agent：N 个运行中)
