@@ -50,7 +50,6 @@ func (s *Session) SettleTurn(deliveries []Queued, heldIDs []string, completed bo
 // many were moved.
 func (s *Session) HoldQueuedDeliveries() int {
 	return s.inbox.HoldQueued(func(delivery Queued) {
-		s.HoldSessionMessage(delivery.Line)
-		s.HoldSessionMessageID(delivery.ID)
+		s.HoldSessionMessageWithID(delivery.Line, delivery.ID)
 	})
 }

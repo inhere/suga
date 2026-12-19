@@ -39,8 +39,12 @@ func (s *Session) Deliver(req personalprocess.DeliverRequest) (personalprocess.D
 	// A session message that has used up the automatic replies is held for the
 	// person's next turn instead of starting one (design session_message D3).
 	if ShouldHoldSessionMessage(from, hops) {
-		s.HoldSessionMessage(DeliveryLineFor(text, from, fromName))
-		s.HoldSessionMessageID(req.ID)
+		if req.ID != "" {
+			if state, dupSettled, dup := s.inbox.DeliveryDuplicate(req.ID, req.WaitProcessed); dup {
+				return personalprocess.Delivery{Queued: state == personalprocess.StateQueued || state == personalprocess.StateHeld, Warning: warning}, dupSettled, nil
+			}
+		}
+		s.HoldSessionMessageWithID(DeliveryLineFor(text, from, fromName), req.ID)
 		if req.ID != "" {
 			// The message is taken and waits for the person: a status query says held
 			// (design session-message-delivery D3).
@@ -288,41 +292,30 @@ func (s *Session) DiscardPendingSendSteers() {
 	s.SettleSendSteers(pending, personalprocess.ErrDiscarded)
 }
 
+// heldSessionMessage is one session message held for the person's next turn:
+// the line the model reads and the sender's message ID kept together.
+type heldSessionMessage struct {
+	line string
+	id   string
+}
+
 // HoldSessionMessage keeps one session message for the next turn the person
-// starts. Deliveries arrive from several socket goroutines, so the queue is
-// guarded.
-func (s *Session) HoldSessionMessage(line string) {
+// starts.
+func (s *Session) HoldSessionMessage(line string) { s.HoldSessionMessageWithID(line, "") }
+
+// HoldSessionMessageWithID keeps one session message with its sender's message
+// ID for the next turn the person starts. Deliveries arrive from several socket
+// goroutines, so the queue is guarded.
+func (s *Session) HoldSessionMessageWithID(line, id string) {
 	s.sessionMu.Lock()
-	s.sessionHeld = append(s.sessionHeld, line)
+	s.sessionHeld = append(s.sessionHeld, heldSessionMessage{line: line, id: id})
 	s.sessionMu.Unlock()
 	s.emitState()
 }
 
-// HoldSessionMessageID records the message ID of a held session message, in the
-// same order as HoldSessionMessage: the completed turn that runs it reports it
-// processed.
-func (s *Session) HoldSessionMessageID(id string) {
-	if id == "" {
-		return
-	}
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
-	s.sessionHeldIDs = append(s.sessionHeldIDs, id)
-}
-
-// TakeHeldSessionMessageIDs hands over the IDs of the held messages the turn about
-// to run carries and clears them.
-func (s *Session) TakeHeldSessionMessageIDs() []string {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
-	ids := s.sessionHeldIDs
-	s.sessionHeldIDs = nil
-	return ids
-}
-
-// TakeHeldSessionMessages hands the held session messages to the turn about to
-// run, as the context that runs before the person's own line.
-func (s *Session) TakeHeldSessionMessages() []string {
+// takeHeldSessionMessages hands the held messages to the turn about to run and
+// clears them, line and ID together.
+func (s *Session) takeHeldSessionMessages() []heldSessionMessage {
 	s.sessionMu.Lock()
 	held := s.sessionHeld
 	s.sessionHeld = nil
@@ -331,6 +324,30 @@ func (s *Session) TakeHeldSessionMessages() []string {
 		s.emitState()
 	}
 	return held
+}
+
+// TakeHeldSessionMessages hands the held lines to the turn about to run, as the
+// context that runs before the person's own line.
+func (s *Session) TakeHeldSessionMessages() []string {
+	held := s.takeHeldSessionMessages()
+	lines := make([]string, len(held))
+	for i, h := range held {
+		lines[i] = h.line
+	}
+	return lines
+}
+
+// TakeHeldSessionMessageIDs hands over the IDs of the held messages the turn
+// about to run carries and clears them with the held lines.
+func (s *Session) TakeHeldSessionMessageIDs() []string {
+	held := s.takeHeldSessionMessages()
+	ids := make([]string, 0, len(held))
+	for _, h := range held {
+		if h.id != "" {
+			ids = append(ids, h.id)
+		}
+	}
+	return ids
 }
 
 // HeldSessionCount is how many session messages wait for the person's next turn

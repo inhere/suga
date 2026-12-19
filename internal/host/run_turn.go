@@ -103,20 +103,26 @@ func (r *loopRun) runOne(req *TurnRequest) (next *TurnRequest, exit bool, err er
 	var heldIDs []string
 	pre := req.Pre
 	if !req.Push {
-		if held := s.TakeHeldSessionMessages(); len(held) > 0 {
+		if held := s.takeHeldSessionMessages(); len(held) > 0 {
+			lines := make([]string, len(held))
+			for i, h := range held {
+				lines[i] = h.line
+				if h.id != "" {
+					heldIDs = append(heldIDs, h.id)
+				}
+			}
 			if in.Injected {
-				line = AppendContext(strings.Join(held, "\n\n"), line)
+				line = AppendContext(strings.Join(lines, "\n\n"), line)
 			} else {
 				// They go in front of what the person typed as injected messages of
 				// their own, before the messages handed back (suga-c6v2).
-				heldPre := make([]personal.Steer, 0, len(held)+len(pre))
-				for _, h := range held {
+				heldPre := make([]personal.Steer, 0, len(lines)+len(pre))
+				for _, h := range lines {
 					heldPre = append(heldPre, personal.Steer{Text: h, Source: personal.SteerSourceHeld})
 				}
 				pre = append(heldPre, pre...)
 			}
 		}
-		heldIDs = s.TakeHeldSessionMessageIDs()
 	}
 	deliveries := req.Batch
 	// Step 3 (chat_turn.go:253-262): a turn that ends before its own receipt would

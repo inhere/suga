@@ -426,7 +426,13 @@ func TestDeliverQueuesHoldsAndWarns(t *testing.T) {
 		assert.Contains(t, log.all(), "notice:"+string(NoticeSteerFull)+":")
 	})
 	t.Run("a session message at the reply limit is held, not queued", func(t *testing.T) {
-		d, _, err := sess.Deliver(personalprocess.DeliverRequest{Mode: personalprocess.ModeFollowUp, Text: "ping", From: personalprocess.SessionFromPrefix + "ab12", FromName: "peer", Hops: 99, ID: "m9"})
+		req := personalprocess.DeliverRequest{Mode: personalprocess.ModeFollowUp, Text: "ping", From: personalprocess.SessionFromPrefix + "ab12", FromName: "peer", Hops: 99, ID: "m9"}
+		d, _, err := sess.Deliver(req)
+		assert.NoErr(t, err)
+		assert.True(t, d.Queued)
+		assert.Eq(t, 1, sess.HeldSessionCount())
+		// A retry of the held message does not add it a second time.
+		d, _, err = sess.Deliver(req)
 		assert.NoErr(t, err)
 		assert.True(t, d.Queued)
 		assert.Eq(t, 1, sess.HeldSessionCount())
@@ -439,6 +445,23 @@ func TestDeliverQueuesHoldsAndWarns(t *testing.T) {
 		assert.Eq(t, "no vision", sess.deliveryWarning(2))
 		assert.Eq(t, "", sess.deliveryWarning(0))
 	})
+}
+
+// TestHeldSessionMessagesKeepPairs: a held message keeps its line and sender's
+// ID in one record, so taking them hands both to the same turn and the old
+// line/ID views clear together.
+func TestHeldSessionMessagesKeepPairs(t *testing.T) {
+	sess, _ := openTurnSession(t)
+	sess.HoldSessionMessageWithID("line-1", "id-1")
+	sess.HoldSessionMessageWithID("line-2", "id-2")
+	assert.Eq(t, []heldSessionMessage{{line: "line-1", id: "id-1"}, {line: "line-2", id: "id-2"}}, sess.takeHeldSessionMessages())
+	assert.Eq(t, 0, sess.HeldSessionCount())
+
+	sess.HoldSessionMessage("plain")
+	assert.Eq(t, []string{"plain"}, sess.TakeHeldSessionMessages())
+	sess.HoldSessionMessageWithID("line-3", "id-3")
+	assert.Eq(t, []string{"id-3"}, sess.TakeHeldSessionMessageIDs())
+	assert.Eq(t, 0, sess.HeldSessionCount())
 }
 
 // TestDeliverSteerMessageID: a `suga send --steer` message that names an ID is

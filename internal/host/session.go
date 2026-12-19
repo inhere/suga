@@ -80,11 +80,11 @@ type Session struct {
 	// inserting into the turn and recording the state happen as one step.
 	steerDeliverMu sync.Mutex
 	// sessionMu guards sessionHeld, the session messages that arrived at the
-	// automatic-reply limit and wait for the next turn the person starts, and
-	// sessionHeldIDs, their message IDs in the same order.
-	sessionMu      sync.Mutex
-	sessionHeld    []string
-	sessionHeldIDs []string
+	// automatic-reply limit and wait for the next turn the person starts. Each
+	// record keeps the line with its message ID so a turn cannot take one without
+	// the other.
+	sessionMu   sync.Mutex
+	sessionHeld []heldSessionMessage
 
 	// loop is what Run keeps across turns (loop.go).
 	loop loopState
