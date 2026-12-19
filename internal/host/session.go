@@ -69,11 +69,16 @@ type Session struct {
 	// steerMu guards steerSeq, the counter naming the messages typed into a turn.
 	steerMu  sync.Mutex
 	steerSeq int
-	// sendMu guards sendSeq and sendSettled: the ids of the messages the session
-	// socket inserted, and the senders waiting for their fate.
+	// sendMu guards sendSeq, sendSettled and sendReqIDs: the ids of the messages the
+	// session socket inserted, the senders waiting for their fate and the sender's
+	// message ID behind each synthetic steer ID.
 	sendMu      sync.Mutex
 	sendSeq     int
 	sendSettled map[string]chan error
+	sendReqIDs  map[string]string
+	// steerDeliverMu serializes --steer deliveries so checking the message ID,
+	// inserting into the turn and recording the state happen as one step.
+	steerDeliverMu sync.Mutex
 	// sessionMu guards sessionHeld, the session messages that arrived at the
 	// automatic-reply limit and wait for the next turn the person starts, and
 	// sessionHeldIDs, their message IDs in the same order.

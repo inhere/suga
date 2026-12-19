@@ -441,6 +441,59 @@ func TestDeliverQueuesHoldsAndWarns(t *testing.T) {
 	})
 }
 
+// TestDeliverSteerMessageID: a `suga send --steer` message that names an ID is
+// recorded as steered for status queries and is inserted only once; the ID
+// follows the message to its terminal state when it reaches the model, and a
+// --wait-processed retry of that ID reads the same fate without a second insert.
+func TestDeliverSteerMessageID(t *testing.T) {
+	sess, _ := openTurnSession(t)
+	turn, err := sess.BeginTurn(Input{Text: "go"})
+	assert.Require(t, assert.NoErr(t, err))
+	defer turn.Finish()
+	turn.SetSteerable(true)
+	inserted := 0
+	var steerID string
+	turn.steer = func(msg personal.Steer) (bool, error) {
+		inserted++
+		steerID = msg.ID
+		return true, nil
+	}
+
+	req := personalprocess.DeliverRequest{Mode: personalprocess.ModeSteer, Text: "now", From: "gofer", ID: "m-steer", WaitProcessed: true}
+	d, settled, err := sess.Deliver(req)
+	assert.Require(t, assert.NoErr(t, err))
+	assert.True(t, d.Steered)
+	assert.Require(t, assert.Eq(t, 1, inserted))
+	state, ok := sess.Inbox().DeliveryState("m-steer")
+	assert.True(t, ok)
+	assert.Eq(t, personalprocess.StateSteered, state)
+
+	// The retry does not insert again and its processed wait follows the first.
+	d, dupSettled, err := sess.Deliver(req)
+	assert.Require(t, assert.NoErr(t, err))
+	assert.True(t, d.Steered)
+	assert.Require(t, assert.NotNil(t, dupSettled))
+	assert.Eq(t, 1, inserted)
+
+	sess.DeliverSendSteer(steerID)
+	assert.NoErr(t, <-settled)
+	assert.NoErr(t, <-dupSettled)
+	state, ok = sess.Inbox().DeliveryState("m-steer")
+	assert.True(t, ok)
+	assert.Eq(t, personalprocess.StateProcessed, state)
+
+	// A duplicate after that final state gets it at once.
+	_, late, err := sess.Deliver(req)
+	assert.Require(t, assert.NoErr(t, err))
+	assert.Require(t, assert.NotNil(t, late))
+	select {
+	case err := <-late:
+		assert.NoErr(t, err)
+	default:
+		t.Fatal("a duplicate after the final state did not get it at once")
+	}
+}
+
 func TestTaskWakeStartsAnIdleSession(t *testing.T) {
 	runner, _ := hostRunner(t)
 	dir := t.TempDir()

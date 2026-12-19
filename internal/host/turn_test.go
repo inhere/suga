@@ -172,7 +172,7 @@ func TestCloseDuringATurn(t *testing.T) {
 	turn.SetSteerable(true)
 	turn.steer = func(personal.Steer) (bool, error) { return true, nil }
 	// A send steer inserted into the turn, and a delivery queued behind it.
-	d, settled, err := sess.Deliver(personalprocess.DeliverRequest{Mode: personalprocess.ModeSteer, Text: "now", From: "gofer"})
+	d, settled, err := sess.Deliver(personalprocess.DeliverRequest{Mode: personalprocess.ModeSteer, Text: "now", From: "gofer", ID: "st-1", WaitProcessed: true})
 	assert.Require(t, assert.NoErr(t, err))
 	assert.True(t, d.Steered)
 	_, _, err = sess.Deliver(personalprocess.DeliverRequest{Mode: personalprocess.ModeFollowUp, Text: "later", From: "cli", ID: "q1", WaitProcessed: true})
@@ -221,6 +221,9 @@ func TestCloseDuringATurn(t *testing.T) {
 	// The inserted send steer and the queued delivery settle as discarded.
 	assert.True(t, errors.Is(<-settled, personalprocess.ErrDiscarded))
 	state, _ := sess.Inbox().DeliveryState("q1")
+	assert.Eq(t, personalprocess.StateDiscarded, state)
+	state, ok := sess.Inbox().DeliveryState("st-1")
+	assert.True(t, ok)
 	assert.Eq(t, personalprocess.StateDiscarded, state)
 	assert.Contains(t, fe.log.all(), "notice:"+string(NoticeExitWarning)+":"+ExitDiscardedQueue)
 }

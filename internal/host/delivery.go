@@ -102,16 +102,7 @@ func (i *Inbox) enqueue(d Queued) (bool, <-chan error, error) {
 			// The duplicate gets the first copy's fate too: at once when it is
 			// final, else when the first copy settles. Without a settled channel a
 			// --wait-processed sender would read a closed connection ("not online").
-			dup := make(chan error, 1)
-			if err, final := deliveryStateErr(state); final {
-				dup <- err
-			} else {
-				if i.deliveryWaiters == nil {
-					i.deliveryWaiters = make(map[string][]chan error)
-				}
-				i.deliveryWaiters[id] = append(i.deliveryWaiters[id], dup)
-			}
-			return true, dup, nil
+			return true, i.duplicateSettledLocked(id, state), nil
 		}
 		i.deliverySeen[id] = struct{}{}
 	}
@@ -125,6 +116,42 @@ func (i *Inbox) enqueue(d Queued) (bool, <-chan error, error) {
 		delete(i.deliverySeen, id)
 		return true, nil, personalprocess.ErrQueueFull
 	}
+}
+
+// DeliveryDuplicate reports whether id is already known to this process. For a
+// --wait-processed duplicate it also returns the channel that follows the first
+// message's fate (final at once, else when that message settles), as Enqueue's
+// duplicate branch does. A new ID returns dup=false.
+func (i *Inbox) DeliveryDuplicate(id string, waitProcessed bool) (state string, settled <-chan error, dup bool) {
+	if id == "" {
+		return "", nil, false
+	}
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if _, seen := i.deliverySeen[id]; !seen {
+		return "", nil, false
+	}
+	state = i.deliveryStates[id]
+	if !waitProcessed {
+		return state, nil, true
+	}
+	return state, i.duplicateSettledLocked(id, state), true
+}
+
+// duplicateSettledLocked returns the channel a --wait-processed duplicate waits
+// on for id's fate: it carries the state's error at once when the state is
+// final, else the waiter is woken when the first message settles. i.mu held.
+func (i *Inbox) duplicateSettledLocked(id, state string) <-chan error {
+	dup := make(chan error, 1)
+	if err, final := deliveryStateErr(state); final {
+		dup <- err
+		return dup
+	}
+	if i.deliveryWaiters == nil {
+		i.deliveryWaiters = make(map[string][]chan error)
+	}
+	i.deliveryWaiters[id] = append(i.deliveryWaiters[id], dup)
+	return dup
 }
 
 // maxDeliveryStates is how many message IDs the state table keeps: a long chat must
@@ -162,6 +189,9 @@ func (i *Inbox) recordDeliveryStateLocked(id, state string) {
 		}
 	}
 	i.deliveryStates[id] = state
+	// An ID recorded here (a held or steered message) was taken by this process
+	// too: a retry of it must not be queued or inserted a second time.
+	i.deliverySeen[id] = struct{}{}
 	// Duplicates of this ID waiting for its fate learn it now.
 	if err, final := deliveryStateErr(state); final {
 		for _, ch := range i.deliveryWaiters[id] {

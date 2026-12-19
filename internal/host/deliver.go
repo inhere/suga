@@ -57,19 +57,45 @@ func (s *Session) Deliver(req personalprocess.DeliverRequest) (personalprocess.D
 		mode = personalprocess.ModeFollowUp
 	}
 	if mode == personalprocess.ModeSteer {
+		s.steerDeliverMu.Lock()
+		if req.ID != "" {
+			// A message ID this process already took is not inserted a second time:
+			// the duplicate reads the first copy's state and gets a wait channel when
+			// it asked for the processed receipt.
+			if state, dupSettled, dup := s.inbox.DeliveryDuplicate(req.ID, req.WaitProcessed); dup {
+				s.steerDeliverMu.Unlock()
+				return personalprocess.Delivery{
+					Steered: state == personalprocess.StateSteered,
+					Queued:  state == personalprocess.StateQueued || state == personalprocess.StateHeld,
+					Warning: warning,
+				}, dupSettled, nil
+			}
+		}
 		settled := make(chan error, 1)
-		accepted, err := s.insertSendSteer(DeliveryLineFor(text, from, fromName), from, images, settled)
+		accepted, err := s.insertSendSteer(req.ID, DeliveryLineFor(text, from, fromName), from, images, settled)
 		if errors.Is(err, personal.ErrSteerQueueFull) {
+			s.steerDeliverMu.Unlock()
 			// The session socket answers queue_full only for its own ErrQueueFull:
 			// a full steering inbox is the same refusal to the sender.
 			return personalprocess.Delivery{}, nil, fmt.Errorf("%w: %w", personalprocess.ErrQueueFull, err)
 		}
 		if err != nil {
+			s.steerDeliverMu.Unlock()
 			return personalprocess.Delivery{}, nil, err
 		}
 		if accepted {
+			s.steerDeliverMu.Unlock()
 			return personalprocess.Delivery{Steered: true, Warning: warning}, settled, nil
 		}
+		// No turn to insert into (or it is already ending): queue for the next
+		// turn, still under the ID lock so a racing duplicate cannot take both
+		// paths.
+		_, queuedSettled, err := s.EnqueueDelivery(req.ID, req.WaitProcessed, text, from, fromName, hops, images)
+		s.steerDeliverMu.Unlock()
+		if err != nil {
+			return personalprocess.Delivery{}, nil, err
+		}
+		return personalprocess.Delivery{Queued: true, Warning: warning}, queuedSettled, nil
 	}
 	queued, settled, err := s.EnqueueDelivery(req.ID, req.WaitProcessed, text, from, fromName, hops, images)
 	if err != nil {
@@ -120,7 +146,7 @@ func (s *Session) deliveryWarning(images int) string {
 // message for the next turn instead, and the turn must not see it at all (it would
 // run it a second time). ErrSteerQueueFull is the full inbox (design D11): the
 // message is neither inserted nor queued.
-func (s *Session) insertSendSteer(line, from string, images []agentcore.ImagePart, settled chan error) (bool, error) {
+func (s *Session) insertSendSteer(reqID, line, from string, images []agentcore.ImagePart, settled chan error) (bool, error) {
 	if s.isSealed() {
 		return false, personalprocess.ErrSessionClosed
 	}
@@ -148,7 +174,12 @@ func (s *Session) insertSendSteer(line, from string, images []agentcore.ImagePar
 		// next turn like any other delivery.
 		return false, nil
 	}
-	s.RememberSendSteer(id, settled)
+	s.rememberSendSteer(id, reqID, settled)
+	if reqID != "" {
+		// The sender's own ID names the message for status queries and retries; the
+		// synthetic steer ID above stays the key of the turn's delivery receipt.
+		s.inbox.RecordDeliveryState(reqID, personalprocess.StateSteered)
+	}
 	return true, nil
 }
 
@@ -165,12 +196,24 @@ func (s *Session) NextSendSteerID() string {
 // RememberSendSteer keeps the channel of a waiting sender until the message's fate
 // is known; without a waiting sender nothing reads it (buffered, never blocking).
 func (s *Session) RememberSendSteer(id string, settled chan error) {
+	s.rememberSendSteer(id, "", settled)
+}
+
+// rememberSendSteer is RememberSendSteer with the sender's own message ID, so
+// its recorded state follows the steer's fate (Delivered/Discarded).
+func (s *Session) rememberSendSteer(id, reqID string, settled chan error) {
 	s.sendMu.Lock()
 	defer s.sendMu.Unlock()
 	if s.sendSettled == nil {
 		s.sendSettled = make(map[string]chan error)
 	}
 	s.sendSettled[id] = settled
+	if reqID != "" {
+		if s.sendReqIDs == nil {
+			s.sendReqIDs = make(map[string]string)
+		}
+		s.sendReqIDs[id] = reqID
+	}
 }
 
 // PendingSendSteers is how many inserted messages still wait for an outcome.
@@ -188,8 +231,11 @@ func (s *Session) PendingSendSteers() int {
 func (s *Session) SettleSendSteer(id string, err error) {
 	s.sendMu.Lock()
 	settled, ok := s.sendSettled[id]
+	reqID := s.sendReqIDs[id]
 	delete(s.sendSettled, id)
+	delete(s.sendReqIDs, id)
 	s.sendMu.Unlock()
+	s.recordSendSteerState(reqID, err)
 	if !ok {
 		return
 	}
@@ -197,6 +243,25 @@ func (s *Session) SettleSendSteer(id string, err error) {
 	case settled <- err:
 	default:
 	}
+}
+
+// recordSendSteerState moves the sender's recorded message ID to the terminal
+// state of the steer it named, waking duplicates waiting on the same ID.
+func (s *Session) recordSendSteerState(reqID string, err error) {
+	if reqID == "" {
+		return
+	}
+	state := personalprocess.StateProcessed
+	switch {
+	case err == nil:
+	case errors.Is(err, personalprocess.ErrDiscarded):
+		state = personalprocess.StateDiscarded
+	case errors.Is(err, personalprocess.ErrHeld):
+		state = personalprocess.StateHeld
+	default:
+		state = personalprocess.StateFailed
+	}
+	s.inbox.RecordDeliveryState(reqID, state)
 }
 
 // SettleSendSteers reports the fate of the messages a finished turn handed back,
@@ -293,8 +358,11 @@ func ShouldHoldSessionMessage(from string, hops int) bool {
 func (s *Session) DeliverSendSteer(steerID string) {
 	s.sendMu.Lock()
 	settled, ok := s.sendSettled[steerID]
+	reqID := s.sendReqIDs[steerID]
 	delete(s.sendSettled, steerID)
+	delete(s.sendReqIDs, steerID)
 	s.sendMu.Unlock()
+	s.recordSendSteerState(reqID, nil)
 	if !ok {
 		return
 	}
