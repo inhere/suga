@@ -119,9 +119,7 @@ func (f *acpFrontend) noteFailure(ctx context.Context, err error) {
 	f.mu.Lock()
 	first := !f.warned
 	f.warned = true
-	if !first {
-		f.dropped++
-	}
+	f.dropped++
 	f.mu.Unlock()
 	if first {
 		slog.Warn("acp: sending to the client failed; later failures of this session are counted and reported when it closes",

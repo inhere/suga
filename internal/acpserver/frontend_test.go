@@ -215,5 +215,5 @@ func TestDisconnectedClientWarnsOnceThenSummarizes(t *testing.T) {
 	text := logs.String()
 	assert.Eq(t, 1, strings.Count(text, "sending to the client failed"))
 	assert.Eq(t, 1, strings.Count(text, "could not be sent to the client"))
-	assert.True(t, strings.Contains(text, "count=2"))
+	assert.True(t, strings.Contains(text, "count=3"))
 }
