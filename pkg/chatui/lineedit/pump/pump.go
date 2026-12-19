@@ -226,10 +226,12 @@ func (r *Pump) Read(p []byte) (int, error) {
 				r.declareNewlineAsText()
 			}
 		}
-		if !records && b == escByte && h.EscKeyWanted() && !h.WaitInput(EscWaitTimeout) {
+		if !records && b == escByte && h.EscKeyWanted() && r.held == nil && !h.WaitInput(EscWaitTimeout) {
 			// Nothing followed the 0x1b within EscWaitTimeout: it is the Esc key, not
 			// the start of a sequence. Declare it before handing the byte over, so the
 			// editor reports the key instead of waiting for the rest of a sequence.
+			// A byte already held by the Alt+Enter lookahead is a follow-up byte, not
+			// an empty wait: the sequence is only split across reads.
 			if !h.HandOver(epoch) {
 				continue
 			}

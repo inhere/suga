@@ -115,6 +115,21 @@ func TestPump_ModeDecidedPerRead(t *testing.T) {
 		assert.Eq(t, 1, pressed)
 	})
 
+	t.Run("a byte held from the Alt+Enter lookahead counts as an Esc follow-up", func(t *testing.T) {
+		in := &bufInput{}
+		h := &modeHooks{altEnter: true, escKey: true}
+		h.Wait = in.wait
+		pressed := 0
+		h.EscPressed = func() { pressed++ }
+		term := newEditor(in, h)
+
+		// The Alt+Enter lookahead consumes "[" into the pump's held byte; no
+		// further byte is ready when the lone-Esc check runs.
+		in.push("a\x1b[")
+		_, _ = term.ReadLine()
+		assert.Eq(t, 0, pressed)
+	})
+
 	t.Run("EscCallback is installed when the terminal has none", func(t *testing.T) {
 		in := &bufInput{}
 		h := &modeHooks{}
