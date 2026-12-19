@@ -16,6 +16,7 @@ import (
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/internal/personal"
+	"github.com/inhere/suga/pkg/agentcore/tools"
 )
 
 const (
@@ -218,7 +219,7 @@ func workerRowText(tr i18n.Translator, row personal.WorkerCheckpoint) string {
 		"started": row.StartedAt.Local().Format("01-02 15:04"),
 		"calls":   row.Calls,
 		"files":   row.Files,
-		"bytes":   formatBytes(row.Bytes),
+		"bytes":   tools.HumanBytes(row.Bytes),
 	}))
 	if row.Running {
 		b.WriteString("  " + tr.T("cmd.undo.state.running"))

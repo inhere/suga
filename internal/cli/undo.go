@@ -16,6 +16,7 @@ import (
 	"github.com/inhere/suga/internal/personal"
 	personalprocess "github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/internal/personal/store"
+	"github.com/inhere/suga/pkg/agentcore/tools"
 )
 
 // newUndoCommand builds the provider-independent `suga session undo` command.
@@ -209,7 +210,7 @@ func renderUndoCheckpointsWithTranslator(rows []personal.Checkpoint, tr i18n.Tra
 	var b strings.Builder
 	b.WriteString(cliText(tr, "cmd.undo.checkpoints.header") + "\n")
 	for _, row := range rows {
-		fmt.Fprintf(&b, "  "+cliText(tr, "cmd.undo.checkpoints.row"), cleanUndoValue(row.TurnID), row.StartedAt.Local().Format("01-02 15:04"), row.Calls, row.Files, formatUndoBytes(row.Bytes))
+		fmt.Fprintf(&b, "  "+cliText(tr, "cmd.undo.checkpoints.row"), cleanUndoValue(row.TurnID), row.StartedAt.Local().Format("01-02 15:04"), row.Calls, row.Files, tools.HumanBytes(row.Bytes))
 		if row.State == personal.SnapshotStateUndone {
 			b.WriteString("  " + cliText(cliTranslator(), "cmd.undo.state.undone"))
 		} else if row.State == personal.SnapshotStatePartial {
@@ -369,15 +370,5 @@ func undoSizeSuffix(size int64) string {
 	if size <= 0 {
 		return ""
 	}
-	return "  " + formatUndoBytes(size)
-}
-
-func formatUndoBytes(size int64) string {
-	if size < 1024 {
-		return fmt.Sprintf("%d B", size)
-	}
-	if size < 1024*1024 {
-		return fmt.Sprintf("%.1f KB", float64(size)/1024)
-	}
-	return fmt.Sprintf("%.1f MB", float64(size)/(1024*1024))
+	return "  " + tools.HumanBytes(size)
 }

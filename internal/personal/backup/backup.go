@@ -18,6 +18,7 @@ import (
 
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/personal/store"
+	"github.com/inhere/suga/pkg/agentcore/tools"
 )
 
 const FormatVersion = 1
@@ -114,7 +115,7 @@ func Create(ctx context.Context, opts Options) (Manifest, error) {
 		return Manifest{}, fmt.Errorf("read free disk space: %w", err)
 	}
 	if free < uint64(dbSize) {
-		return Manifest{}, fmt.Errorf("not enough free disk space for backup snapshot: need about %s, %s available", humanBytes(dbSize), humanBytes(int64(free)))
+		return Manifest{}, fmt.Errorf("not enough free disk space for backup snapshot: need about %s, %s available", tools.HumanBytes(dbSize), tools.HumanBytes(int64(free)))
 	}
 	repo, err := store.Open(dbPath)
 	if err != nil {
@@ -704,19 +705,6 @@ func rejectSymlink(path string) error {
 		return fmt.Errorf("refusing symlink %s", path)
 	}
 	return nil
-}
-func humanBytes(n int64) string {
-	if n < 1024 {
-		return fmt.Sprintf("%d B", n)
-	}
-	value := float64(n)
-	for _, suffix := range []string{"KB", "MB", "GB", "TB"} {
-		value /= 1024
-		if value < 1024 {
-			return fmt.Sprintf("%.1f %s", value, suffix)
-		}
-	}
-	return fmt.Sprintf("%.1f PB", value/1024)
 }
 
 // treeBytes is the size --include-spill would have added (the files under an

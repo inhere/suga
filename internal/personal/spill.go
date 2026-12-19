@@ -122,24 +122,7 @@ func (s *SessionSpiller) checkQuota(content int) error {
 	return fmt.Errorf("spill: %s of spill files plus %s of this output exceeds tools.spill.max_bytes (%s); "+
 		"older outputs are never dropped by this path - compress or remove them with `suga data compress-spill` "+
 		"or raise the limit",
-		humanSpillBytes(usage.LogicalBytes), humanSpillBytes(int64(content)), humanSpillBytes(s.maxBytes))
-}
-
-// humanSpillBytes renders a byte count for the quota error (the CLI report has
-// its own formatter).
-func humanSpillBytes(n int64) string {
-	const unit = 1024
-	if n < unit {
-		return fmt.Sprintf("%d B", n)
-	}
-	value := float64(n)
-	for _, suffix := range []string{"KB", "MB", "GB", "TB"} {
-		value /= unit
-		if value < unit {
-			return fmt.Sprintf("%.1f %s", value, suffix)
-		}
-	}
-	return fmt.Sprintf("%.1f PB", value/unit)
+		tools.HumanBytes(usage.LogicalBytes), tools.HumanBytes(int64(content)), tools.HumanBytes(s.maxBytes))
 }
 
 // writeFileDurably writes data to name (relative to root) so that name either

@@ -8,7 +8,7 @@ import (
 	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/internal/output/termtext"
 	"github.com/inhere/suga/internal/personal"
-	"github.com/inhere/suga/pkg/agentcore/tools"
+	agtools "github.com/inhere/suga/pkg/agentcore/tools"
 )
 
 // contextCmd is the :context command; its options follow it.
@@ -81,7 +81,7 @@ func BuildChatContext(tr i18n.Translator, rep ContextReport, tools ToolsInfo, us
 	b.WriteString(tr.T("cmd.context.header"))
 	total := tools.Tokens
 	b.WriteString(tr.T("cmd.context.tools", map[string]any{
-		"bytes":  formatBytes(int64(tools.Bytes)),
+		"bytes":  agtools.HumanBytes(int64(tools.Bytes)),
 		"tokens": formatTokens(tools.Tokens),
 		"count":  tools.Count,
 	}))
@@ -100,7 +100,7 @@ func BuildChatContext(tr i18n.Translator, rep ContextReport, tools ToolsInfo, us
 		empty = false
 		b.WriteString(tr.T("cmd.context.part", map[string]any{
 			"title":  contextPartTitle(tr, part.Name),
-			"bytes":  formatBytes(int64(part.Bytes)),
+			"bytes":  agtools.HumanBytes(int64(part.Bytes)),
 			"tokens": formatTokens(part.Tokens),
 		}))
 		total += part.Tokens
@@ -115,14 +115,14 @@ func BuildChatContext(tr i18n.Translator, rep ContextReport, tools ToolsInfo, us
 		b.WriteString(tr.T("cmd.context.empty"))
 	}
 	b.WriteString(tr.T("cmd.context.handoff", map[string]any{
-		"bytes": formatBytes(int64(usage.Handoff)), "tokens": formatTokens(usage.HandoffTokens),
+		"bytes": agtools.HumanBytes(int64(usage.Handoff)), "tokens": formatTokens(usage.HandoffTokens),
 	}))
 	b.WriteString(tr.T("cmd.context.history", map[string]any{
-		"bytes": formatBytes(int64(usage.History)), "tokens": formatTokens(usage.HistoryTokens), "count": usage.HistoryMessages,
+		"bytes": agtools.HumanBytes(int64(usage.History)), "tokens": formatTokens(usage.HistoryTokens), "count": usage.HistoryMessages,
 	}))
 	total += usage.HandoffTokens + usage.HistoryTokens
 	if usage.Input > 0 {
-		b.WriteString(tr.T("cmd.context.input", map[string]any{"bytes": formatBytes(int64(usage.Input))}))
+		b.WriteString(tr.T("cmd.context.input", map[string]any{"bytes": agtools.HumanBytes(int64(usage.Input))}))
 	}
 	b.WriteString(tr.T("cmd.context.total", map[string]any{"tokens": formatTokens(total)}))
 	if usage.EstTokens > 0 {
@@ -144,7 +144,7 @@ func BuildChatContextFiles(tr i18n.Translator, rep ContextReport, files []person
 		if file.Turn > 0 {
 			source += " " + tr.T("cmd.context.file.turn", map[string]any{"turn": file.Turn})
 		}
-		lines = append(lines, fmt.Sprintf("%s · %s · %s", termtext.Clean(file.Path), source, formatBytes(int64(file.Bytes))))
+		lines = append(lines, fmt.Sprintf("%s · %s · %s", termtext.Clean(file.Path), source, agtools.HumanBytes(int64(file.Bytes))))
 	}
 	for _, part := range rep.Parts {
 		if part.Name != "rules" {
@@ -157,7 +157,7 @@ func BuildChatContextFiles(tr i18n.Translator, rep ContextReport, files []person
 			} else if file.Truncated {
 				note += tr.T("cmd.context.rule.truncated")
 			}
-			lines = append(lines, fmt.Sprintf("%s · %s · %s", termtext.Clean(file.Path), note, formatBytes(int64(file.Bytes))))
+			lines = append(lines, fmt.Sprintf("%s · %s · %s", termtext.Clean(file.Path), note, agtools.HumanBytes(int64(file.Bytes))))
 		}
 	}
 	if len(lines) == 0 {
@@ -228,9 +228,9 @@ func (s *chatState) toolsInfo(rep ContextReport) ToolsInfo {
 	}
 	raw, _ := json.Marshal(schemas)
 	info.Bytes, info.Tokens, info.Count = len(raw), personal.EstimateTokens(string(raw)), len(schemas)
-	if lookup, ok := reg.(tools.Lookup); ok {
+	if lookup, ok := reg.(agtools.Lookup); ok {
 		for _, schema := range schemas {
-			if tool, err := lookup.Get(schema.Name); err == nil && tools.IsMCP(tool) {
+			if tool, err := lookup.Get(schema.Name); err == nil && agtools.IsMCP(tool) {
 				info.MCP++
 			}
 		}

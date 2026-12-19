@@ -55,7 +55,7 @@ var layerAllowed = map[string][]string{
 	"schedule":         {},
 	"skills":           {},
 	"storage/files":    {".", "api", "internal/runid", "internal/utils"},
-	"tasks":            {"api", "internal/proctree"},
+	"tasks":            {"api", "internal/proctree", "tools"},
 	"tools":            {"api", "testing"},
 	"tools/rules":      {"internal/utils"},
 	"tools/mcp":        {"api", "extproc", "tools"},

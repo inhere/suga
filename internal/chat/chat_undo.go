@@ -11,6 +11,7 @@ import (
 	"github.com/inhere/suga/internal/i18n"
 	"github.com/inhere/suga/internal/output/termtext"
 	"github.com/inhere/suga/internal/personal"
+	"github.com/inhere/suga/pkg/agentcore/tools"
 )
 
 const (
@@ -250,7 +251,7 @@ func checkpointRowText(tr i18n.Translator, row personal.Checkpoint) string {
 		"started": row.StartedAt.Local().Format("01-02 15:04"),
 		"calls":   row.Calls,
 		"files":   row.Files,
-		"bytes":   formatBytes(row.Bytes),
+		"bytes":   tools.HumanBytes(row.Bytes),
 	}))
 	if row.State == personal.SnapshotStateUndone {
 		b.WriteString("  " + tr.T("cmd.undo.state.undone"))
@@ -274,7 +275,7 @@ func checkpointRowText(tr i18n.Translator, row personal.Checkpoint) string {
 func checkpointTotalText(tr i18n.Translator, files int, bytes int64) string {
 	return tr.T("cmd.undo.checkpoints.total", map[string]any{
 		"files": files,
-		"bytes": formatBytes(bytes),
+		"bytes": tools.HumanBytes(bytes),
 		"turns": personal.DefaultSnapshotKeepTurns,
 		"days":  personal.DefaultSnapshotKeepDays,
 	})
@@ -403,7 +404,7 @@ func sizeSuffix(size int64) string {
 	if size <= 0 {
 		return ""
 	}
-	return "  " + formatBytes(size)
+	return "  " + tools.HumanBytes(size)
 }
 
 func reasonSuffix(reason string) string {
@@ -425,14 +426,4 @@ func forceSuffix(tr i18n.Translator, force bool) string {
 		return tr.T("cmd.undo.plan.force")
 	}
 	return ""
-}
-
-func formatBytes(size int64) string {
-	if size < 1024 {
-		return fmt.Sprintf("%d B", size)
-	}
-	if size < 1024*1024 {
-		return fmt.Sprintf("%.1f KB", float64(size)/1024)
-	}
-	return fmt.Sprintf("%.1f MB", float64(size)/(1024*1024))
 }

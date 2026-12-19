@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/inhere/suga/internal/i18n"
+	"github.com/inhere/suga/pkg/agentcore/tools"
 )
 
 // Storage usage report (`suga data usage`, design 2026-10-20).
@@ -729,7 +730,7 @@ func usageSuggestions(rep *UsageReport, translator i18n.Translator) {
 	}
 	if rep.File.FreePages > 0 {
 		rep.File.Suggestion = translator.T("personal.usage.free_pages", map[string]any{
-			"pages": rep.File.FreePages, "bytes": humanUsageBytes(rep.File.FreeBytes),
+			"pages": rep.File.FreePages, "bytes": tools.HumanBytes(rep.File.FreeBytes),
 		})
 	}
 	// The entries section can carry two findings: tool results still inline (a
@@ -737,12 +738,12 @@ func usageSuggestions(rep *UsageReport, translator i18n.Translator) {
 	var entryHints []string
 	if rep.Entries.Tool.Inline.Bytes > 0 {
 		entryHints = append(entryHints, translator.T("personal.usage.tool_inline", map[string]any{
-			"bytes": humanUsageBytes(rep.Entries.Tool.Inline.Bytes),
+			"bytes": tools.HumanBytes(rep.Entries.Tool.Inline.Bytes),
 		}))
 	}
 	if rep.Entries.Assistant.Bytes-rep.Entries.MovedAssistant.Bytes > 0 {
 		entryHints = append(entryHints, translator.T("personal.usage.assistant_inline", map[string]any{
-			"bytes": humanUsageBytes(rep.Entries.Assistant.Bytes - rep.Entries.MovedAssistant.Bytes),
+			"bytes": tools.HumanBytes(rep.Entries.Assistant.Bytes - rep.Entries.MovedAssistant.Bytes),
 		}))
 	}
 	if len(entryHints) > 0 {
@@ -767,20 +768,4 @@ func usageSuggestions(rep *UsageReport, translator i18n.Translator) {
 	} else if rep.Sessions.Dirs > 0 {
 		rep.Sessions.Suggestion = translator.T("personal.usage.sessions")
 	}
-}
-
-// humanUsageBytes formats a byte count for the suggestions.
-func humanUsageBytes(n int64) string {
-	const unit = 1024
-	if n < unit {
-		return fmt.Sprintf("%d B", n)
-	}
-	value := float64(n)
-	for _, suffix := range []string{"KB", "MB", "GB", "TB"} {
-		value /= unit
-		if value < unit {
-			return fmt.Sprintf("%.1f %s", value, suffix)
-		}
-	}
-	return fmt.Sprintf("%.1f PB", value/unit)
 }

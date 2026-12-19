@@ -8,8 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 	"time"
+
+	"github.com/inhere/suga/pkg/agentcore/tools"
 )
 
 const (
@@ -222,18 +223,7 @@ func (o TrashOverflow) Refusal() string {
 
 // HumanBytes writes n with a binary unit (1.5GB, 256MB, 512B).
 func HumanBytes(n int64) string {
-	const unit = 1024
-	if n < unit {
-		return fmt.Sprintf("%dB", n)
-	}
-	div, exp := int64(unit), 0
-	for m := n / unit; m >= unit; m /= unit {
-		div *= unit
-		exp++
-	}
-	s := fmt.Sprintf("%.1f", float64(n)/float64(div))
-	s = strings.TrimSuffix(s, ".0")
-	return s + string("KMGTP"[exp]) + "B"
+	return tools.CompactBytes(n)
 }
 
 // TrashOverflowOf reports whether the call would move more than the trash

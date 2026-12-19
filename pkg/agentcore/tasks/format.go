@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/inhere/suga/pkg/agentcore/tools"
 )
 
 // Describe is a one-line account of a task, shared by the task tool, the
@@ -20,7 +22,7 @@ func Describe(i Info) string {
 	default:
 		state += " after " + roundDuration(i.Duration())
 	}
-	size := fmt.Sprintf("%s / %d lines", humanBytes(i.Bytes), i.Lines)
+	size := fmt.Sprintf("%s / %d lines", tools.HumanBytes(i.Bytes), i.Lines)
 	if i.Truncated {
 		size += " (output cut)"
 	}
@@ -58,16 +60,5 @@ func roundDuration(d time.Duration) string {
 		return d.Round(100 * time.Millisecond).String()
 	default:
 		return d.Round(time.Second).String()
-	}
-}
-
-func humanBytes(n int64) string {
-	switch {
-	case n >= 1<<20:
-		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
-	case n >= 1<<10:
-		return fmt.Sprintf("%.1f KB", float64(n)/(1<<10))
-	default:
-		return fmt.Sprintf("%d B", n)
 	}
 }

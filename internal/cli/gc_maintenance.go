@@ -13,6 +13,7 @@ import (
 	appconfig "github.com/inhere/suga/internal/config"
 	personalprocess "github.com/inhere/suga/internal/personal/process"
 	"github.com/inhere/suga/internal/personal/store"
+	"github.com/inhere/suga/pkg/agentcore/tools"
 )
 
 // Ledger maintenance jobs of the data governance P1 design (0.3): the VACUUM.
@@ -62,17 +63,17 @@ func runGCVacuum(ctx context.Context, out io.Writer) error {
 	}
 	tr := cliTranslator()
 	fmt.Fprintf(out, "%s\n", cliText(tr, "cli.gc.vacuum.done", map[string]any{
-		"before": humanBytes(result.DBBytesBefore), "after": humanBytes(result.DBBytesAfter),
-		"wal_before": humanBytes(result.WALBytesBefore), "wal_after": humanBytes(result.WALBytesAfter),
+		"before": tools.HumanBytes(result.DBBytesBefore), "after": tools.HumanBytes(result.DBBytesAfter),
+		"wal_before": tools.HumanBytes(result.WALBytesBefore), "wal_after": tools.HumanBytes(result.WALBytesAfter),
 	}))
 	if result.BytesAfter < result.BytesBefore {
 		fmt.Fprintf(out, "%s\n", cliText(tr, "cli.gc.vacuum.reclaimed", map[string]any{
-			"before": humanBytes(result.BytesBefore), "after": humanBytes(result.BytesAfter),
-			"reclaimed": humanBytes(result.BytesBefore - result.BytesAfter),
+			"before": tools.HumanBytes(result.BytesBefore), "after": tools.HumanBytes(result.BytesAfter),
+			"reclaimed": tools.HumanBytes(result.BytesBefore - result.BytesAfter),
 		}))
 	} else {
 		fmt.Fprintf(out, "%s\n", cliText(tr, "cli.gc.vacuum.no_reclaim", map[string]any{
-			"before": humanBytes(result.BytesBefore), "after": humanBytes(result.BytesAfter),
+			"before": tools.HumanBytes(result.BytesBefore), "after": tools.HumanBytes(result.BytesAfter),
 		}))
 	}
 	return nil
@@ -85,7 +86,7 @@ func runGCVacuum(ctx context.Context, out io.Writer) error {
 func requireVacuumSpace(dbBytes int64, free uint64) error {
 	if need := 2 * uint64(dbBytes); free < need {
 		return fmt.Errorf("not enough free disk space for VACUUM: need about %s, %s available",
-			humanBytes(int64(need)), humanBytes(int64(free)))
+			tools.HumanBytes(int64(need)), tools.HumanBytes(int64(free)))
 	}
 	return nil
 }
@@ -200,18 +201,5 @@ func humanDuration(d time.Duration) string {
 	return d.String()
 }
 
-// humanBytes formats a byte count for the maintenance report.
-func humanBytes(n int64) string {
-	const unit = 1024
-	if n < unit {
-		return fmt.Sprintf("%d B", n)
-	}
-	value := float64(n)
-	for _, suffix := range []string{"KB", "MB", "GB", "TB"} {
-		value /= unit
-		if value < unit {
-			return fmt.Sprintf("%.1f %s", value, suffix)
-		}
-	}
-	return fmt.Sprintf("%.1f PB", value/unit)
-}
+// humanBytes formats a byte count for the CLI reports (tools.HumanBytes).
+func humanBytes(n int64) string { return tools.HumanBytes(n) }
