@@ -2,6 +2,7 @@ package wiring
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -49,6 +50,39 @@ func TestSetupLoggingIsQuietOutsideTheFile(t *testing.T) {
 	assert.Eq(t, "", stderr.String())
 	// The name carries the day: every process of one day appends to one file.
 	assert.Eq(t, filepath.Join(home, "logs", "suga-"+time.Now().Format("20060102")+".log"), file.Path())
+}
+
+// TestSetupLoggingRedactsSecrets: every log record is redacted at the handler
+// exit, covering messages, error values, URL query tokens, hook/MCP command
+// lines and loggers built with With/WithGroup.
+func TestSetupLoggingRedactsSecrets(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("SUGA_HOME", home)
+	restoreDefaultLogger(t)
+
+	var stderr bytes.Buffer
+	file, err := setupLogging(&stderr, defaultLogTestSettings(), false, time.Now())
+	assert.Require(t, assert.NoErr(t, err))
+	closeLogFile(t, file)
+
+	slog.Warn("upstream token=canary-msg rejected")
+	slog.Warn("provider request failed",
+		"err", errors.New(`Get "https://api.example.com/v1?token=canary-token&x=1": unauthorized`),
+		"url", "https://api.example.com/v1?api_key=canary-key&sig=canary-sig")
+	slog.With("password", "canary-password").Warn("hook failed",
+		"argv", "/bin/hook --api-key canary-argv --verbose",
+		slog.Group("mcp", slog.String("access_token", "canary-group"), slog.Any("err", errors.New("mcp start --token=canary-eq"))))
+
+	data, err := os.ReadFile(file.Path())
+	assert.Require(t, assert.NoErr(t, err))
+	text := string(data)
+	assert.StrNotContains(t, text, "canary")
+	assert.StrContains(t, text, "token=[REDACTED]&x=1")
+	assert.StrContains(t, text, "api_key=[REDACTED]")
+	assert.StrContains(t, text, "--api-key [REDACTED] --verbose")
+	assert.StrContains(t, text, "password=[REDACTED]")
+	assert.StrContains(t, text, "access_token=[REDACTED]")
+	assert.StrContains(t, text, "--token=[REDACTED]")
 }
 
 // TestSetupLoggingDebugAlsoWritesStderr: debug mode is the diagnosing mode, so

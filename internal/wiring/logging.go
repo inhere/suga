@@ -1,6 +1,7 @@
 package wiring
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"log/slog"
@@ -13,6 +14,7 @@ import (
 	"github.com/gookit/rotatefile"
 
 	appconfig "github.com/inhere/suga/internal/config"
+	"github.com/inhere/suga/pkg/agentcore/redact"
 )
 
 // logFileName is the base name of the process log under SUGA_HOME; log.file
@@ -77,7 +79,7 @@ func setupLogging(stderr io.Writer, settings appconfig.LogSettings, debugMode bo
 		_, _ = fmt.Fprintln(stderr, "suga: logging is off (log.file: off, log.stderr: never)")
 		writers = append(writers, io.Discard)
 	}
-	slog.SetDefault(slog.New(slog.NewTextHandler(io.MultiWriter(writers...), &slog.HandlerOptions{Level: level})))
+	slog.SetDefault(slog.New(newRedactingHandler(slog.NewTextHandler(io.MultiWriter(writers...), &slog.HandlerOptions{Level: level}))))
 
 	if openErr != nil {
 		slog.Warn("cannot open the log file; logging to stderr only", "path", settings.File, "err", openErr)
@@ -86,6 +88,86 @@ func setupLogging(stderr io.Writer, settings appconfig.LogSettings, debugMode bo
 		slog.Debug("DEBUG MODE ENABLED - Verbose logging is active", "log_file", logFileHandle.Path())
 	}
 	return logFileHandle, nil
+}
+
+// redactingHandler wraps the process logger so every record message and
+// attribute value passes redact.Secrets before reaching the file or stderr.
+// Provider errors, URL query tokens and hook/MCP command lines are redacted in
+// one place instead of at each log call; loggers made with With/WithGroup stay
+// wrapped too.
+type redactingHandler struct{ slog.Handler }
+
+func newRedactingHandler(inner slog.Handler) slog.Handler { return &redactingHandler{Handler: inner} }
+
+func (h *redactingHandler) Handle(ctx context.Context, r slog.Record) error {
+	out := slog.NewRecord(r.Time, r.Level, redact.Secrets(r.Message), r.PC)
+	r.Attrs(func(a slog.Attr) bool {
+		out.AddAttrs(redactAttr(a))
+		return true
+	})
+	return h.Handler.Handle(ctx, out)
+}
+
+func (h *redactingHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	redacted := make([]slog.Attr, len(attrs))
+	for i, a := range attrs {
+		redacted[i] = redactAttr(a)
+	}
+	return &redactingHandler{Handler: h.Handler.WithAttrs(redacted)}
+}
+
+func (h *redactingHandler) WithGroup(name string) slog.Handler {
+	return &redactingHandler{Handler: h.Handler.WithGroup(name)}
+}
+
+func redactAttr(a slog.Attr) slog.Attr {
+	if sensitiveAttrKey(a.Key) {
+		a.Value = slog.StringValue("[REDACTED]")
+		return a
+	}
+	a.Value = redactValue(a.Value)
+	return a
+}
+
+// sensitiveAttrKey reports an attribute whose whole value is a credential by
+// its name (for example password or access_token), even when the value alone
+// carries no telltale prefix.
+func sensitiveAttrKey(key string) bool {
+	key = strings.ToLower(key)
+	for _, part := range []string{"api_key", "api-key", "token", "secret", "password", "authorization"} {
+		if strings.Contains(key, part) {
+			return true
+		}
+	}
+	return false
+}
+
+func redactValue(v slog.Value) slog.Value {
+	switch v.Kind() {
+	case slog.KindString:
+		return slog.StringValue(redact.Secrets(v.String()))
+	case slog.KindGroup:
+		attrs := v.Group()
+		out := make([]slog.Attr, len(attrs))
+		for i, a := range attrs {
+			out[i] = redactAttr(a)
+		}
+		return slog.GroupValue(out...)
+	case slog.KindLogValuer:
+		return redactValue(v.Resolve())
+	case slog.KindAny:
+		switch x := v.Any().(type) {
+		case error:
+			return slog.StringValue(redact.Secrets(x.Error()))
+		case string:
+			return slog.StringValue(redact.Secrets(x))
+		case []byte:
+			return slog.StringValue(redact.Secrets(string(x)))
+		case fmt.Stringer:
+			return slog.StringValue(redact.Secrets(x.String()))
+		}
+	}
+	return v
 }
 
 // logLevel maps log.level onto a slog level. ReadLogSettings already rejected

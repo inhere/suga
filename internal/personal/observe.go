@@ -135,14 +135,70 @@ func (r *recorder) record(ctx context.Context, e store.Event) {
 	if e.SessionID == "" {
 		return // not inside a turn; nothing to attribute the event to
 	}
+	// Logs and trace events are side records that never go back to the model:
+	// mask credentials once here instead of at each event construction site.
+	e.Error = redact.Secrets(e.Error)
 	if len(e.Error) > maxEventError {
 		e.Error = e.Error[:maxEventError]
 	}
+	e.Attrs = redactEventAttrs(e.Attrs)
 	// A cancelled turn must still persist its events.
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	if _, err := r.sink.AppendEvent(wctx, e); err != nil {
 		slog.Warn("record observability event", "kind", e.Kind, "name", e.Name, "session_id", e.SessionID, "err", err)
+	}
+}
+
+// redactEventAttrs masks credentials in the string values of an event's attrs,
+// recursively through nested maps and lists, without changing their shape or
+// non-string values.
+func redactEventAttrs(attrs map[string]any) map[string]any {
+	if attrs == nil {
+		return nil
+	}
+	out := make(map[string]any, len(attrs))
+	for k, v := range attrs {
+		out[k] = redactEventValue(v)
+	}
+	return out
+}
+
+func redactEventValue(v any) any {
+	switch x := v.(type) {
+	case string:
+		return redact.Secrets(x)
+	case []string:
+		if x == nil {
+			return nil
+		}
+		out := make([]string, len(x))
+		for i, s := range x {
+			out[i] = redact.Secrets(s)
+		}
+		return out
+	case []any:
+		if x == nil {
+			return nil
+		}
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = redactEventValue(item)
+		}
+		return out
+	case map[string]any:
+		return redactEventAttrs(x)
+	case map[string]string:
+		if x == nil {
+			return nil
+		}
+		out := make(map[string]string, len(x))
+		for k, s := range x {
+			out[k] = redact.Secrets(s)
+		}
+		return out
+	default:
+		return v
 	}
 }
 

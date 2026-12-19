@@ -11,9 +11,17 @@ import (
 )
 
 var (
-	secretValue = regexp.MustCompile(`(?i)([a-z0-9_.-]*(?:api[_-]?key|token|secret|password|authorization)[a-z0-9_.-]*)(\s*[:=]\s*)([^\s,;]+)`)
+	secretValue = regexp.MustCompile(`(?i)([a-z0-9_.-]*(?:api[_-]?key|token|secret|password|authorization)[a-z0-9_.-]*)(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&"']+)`)
 	bearerValue = regexp.MustCompile(`(?i)(authorization\s*:\s*bearer\s+)[^\s,;]+`)
 	jsonSecret  = regexp.MustCompile(`(?i)(["'][^"']*(?:api[_-]?key|token|secret|password|authorization)[^"']*["']\s*:\s*["'])([^"']*)(["'])`)
+
+	// urlQuerySecret masks sensitive URL query values while leaving the rest of
+	// the query (the next & or #) intact. Prefixes such as x-api-key or auth_token
+	// are covered by the optional name prefix.
+	urlQuerySecret = regexp.MustCompile(`(?i)([?&](?:[a-z0-9_.-]+[_-])*(?:access[_-]?token|token|api[_-]?key|key|signature|sig|secret|password)=)([^&#\s"']*)`)
+	// cliFlagSecret masks values passed as --token/--api-key style flags in
+	// command lines (hook and MCP startup errors echo them).
+	cliFlagSecret = regexp.MustCompile(`(?i)(^|[\s"'])(--?(?:[a-z0-9]+[_-])*(?:access[_-]?token|token|api[_-]?key|key|signature|sig|secret|password)(?:=|\s+))([^\s"']+)`)
 
 	// htmlComment matches <!-- ... --> across lines (non-greedy).
 	htmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
@@ -30,10 +38,12 @@ var (
 func Secrets(value string) string {
 	value = jsonSecret.ReplaceAllString(value, "$1[REDACTED]$3")
 	value = bearerValue.ReplaceAllString(value, "$1[REDACTED]")
+	value = urlQuerySecret.ReplaceAllString(value, "${1}[REDACTED]")
+	value = cliFlagSecret.ReplaceAllString(value, "${1}${2}[REDACTED]")
 	return secretValue.ReplaceAllStringFunc(value, func(match string) string {
 		groups := secretValue.FindStringSubmatch(match)
 		// "Authorization: Bearer x" was already handled by bearerValue; keep its scheme word.
-		if len(groups) == 4 && strings.EqualFold(groups[1], "authorization") && strings.EqualFold(groups[3], "Bearer") {
+		if len(groups) == 4 && strings.EqualFold(groups[1], "authorization") && strings.EqualFold(strings.Trim(groups[3], "\"'"), "Bearer") {
 			return match
 		}
 		return groups[1] + "=[REDACTED]"
