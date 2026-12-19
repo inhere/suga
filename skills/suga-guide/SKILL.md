@@ -140,7 +140,7 @@ mcp:
   # call_timeout_sec: 120
 ```
 
-- One-off Claude-style configuration: `suga run --mcp-config <file.json>` (the file looks like `{"mcpServers":{"gofer":{"command":"gofer","args":["mcp"]}}}`).
+- One-off Claude-style configuration: `suga run --mcp-config <file.json>`; stdio servers look like `{"mcpServers":{"gofer":{"command":"gofer","args":["mcp"]}}}` and Streamable HTTP ones like `{"mcpServers":{"remote":{"type":"http","url":"https://example.test/mcp","headers":{"Authorization":"Bearer ${TOKEN}"}}}}` (`type` may be `http` or `streamable_http`, or be omitted when `url` is given; `${VAR}` in headers expands from the environment or `$SUGA_HOME/.env`, and header values are never logged).
 - Allow lists: `tools.auto_allow` (normal runs) and `tools.read_only_allow` (the only one honored with `--read-only`; entries must be written as `server/toolglob`). **When both are empty, every MCP call is refused**, which is the most common reason for "the MCP tool has no effect".
 - MCP child processes inherit the startup environment, but `*_API_KEY` / `*_AUTH_TOKEN` and the LLM secret variables suga itself reads are stripped; give them explicitly in each server's `env` when needed.
 - With many tools, `tools.deferred` (default `auto`) defers loading the schemas, and the model fetches them back with `tool_search`.

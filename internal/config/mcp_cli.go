@@ -10,7 +10,15 @@ import (
 	"github.com/inhere/suga/pkg/agentcore/tools/mcp"
 )
 
-// ReadClaudeMCPConfigs reads repeatable Claude-style stdio MCP configuration files.
+// ReadClaudeMCPConfigs reads repeatable Claude-style MCP configuration files
+// ({"mcpServers": {...}}). A server is either stdio ({command, args, env}) or
+// Streamable HTTP ({type: "http" | "streamable_http", url, headers}); both
+// shapes may share one file and several files. Each entry goes through the same
+// normalization as mcp.servers (command and url mutually exclusive, transport
+// names, an http/https url, headers only on HTTP), with the map key as the
+// server id; a duplicate id across or within the files is an error. ${VAR} in
+// headers is expanded from the process environment or $SUGA_HOME/.env and an
+// error never repeats a header value.
 func ReadClaudeMCPConfigs(paths []string) ([]mcp.ServerSettings, error) {
 	var servers []mcp.ServerSettings
 	seen := make(map[string]bool)
@@ -34,24 +42,38 @@ func ReadClaudeMCPConfigs(paths []string) ([]mcp.ServerSettings, error) {
 		}
 		sort.Strings(names)
 		for _, name := range names {
-			var entry struct {
-				Command string            `json:"command"`
-				Args    []string          `json:"args"`
-				Env     map[string]string `json:"env"`
-				Type    string            `json:"type"`
-				URL     string            `json:"url"`
+			id := strings.TrimSpace(name)
+			if id == "" {
+				return nil, fmt.Errorf("MCP config %q has an empty server name", path)
 			}
-			if err := json.Unmarshal(config.Servers[name], &entry); err != nil {
-				return nil, fmt.Errorf("MCP server %q in %q: %w", name, path, err)
+			if seen[id] {
+				return nil, fmt.Errorf("duplicate MCP server %q", id)
 			}
-			if strings.TrimSpace(name) == "" || strings.TrimSpace(entry.Command) == "" || entry.URL != "" || (entry.Type != "" && entry.Type != "stdio") {
-				return nil, fmt.Errorf("MCP server %q in %q requires stdio command", name, path)
+			var item map[string]any
+			if err := json.Unmarshal(config.Servers[name], &item); err != nil {
+				return nil, fmt.Errorf("MCP config %q: mcp server %q: %w", path, id, err)
 			}
-			if seen[name] {
-				return nil, fmt.Errorf("duplicate MCP server %q", name)
+			if item == nil {
+				return nil, fmt.Errorf("MCP config %q: mcp server %q needs a command or a url", path, id)
 			}
-			seen[name] = true
-			servers = append(servers, mcp.ServerSettings{ID: name, Command: entry.Command, Args: entry.Args, Env: entry.Env})
+			// Claude writes the transport as "type"; mcp.servers names the same
+			// field "transport". Accept one spelling only, so they cannot conflict.
+			if rawType, ok := item["type"]; ok {
+				if _, isString := rawType.(string); !isString {
+					return nil, fmt.Errorf("MCP config %q: mcp server %q: type must be a string", path, id)
+				}
+				if _, has := item["transport"]; has {
+					return nil, fmt.Errorf("MCP config %q: mcp server %q: use type or transport, not both", path, id)
+				}
+				item["transport"] = rawType
+			}
+			item["id"] = id
+			server, err := normalizeMCPServerSettings(item)
+			if err != nil {
+				return nil, fmt.Errorf("MCP config %q: %w", path, err)
+			}
+			seen[id] = true
+			servers = append(servers, server)
 		}
 	}
 	return servers, nil

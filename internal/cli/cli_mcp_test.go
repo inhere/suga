@@ -11,7 +11,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	gkconfig "github.com/gookit/config/v2"
@@ -180,4 +182,128 @@ func TestPersonalRunWithStdioMCPReadAndDeniedWrite(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestPersonalRunWithMixedStdioAndHTTPMCPConfig: one --mcp-config file may
+// declare a stdio server and a Streamable HTTP server side by side; both start
+// and register their tools, the HTTP requests carry the expanded ${VAR} header,
+// and the credential never reaches the output or diagnostics (suga-ulhh).
+func TestPersonalRunWithMixedStdioAndHTTPMCPConfig(t *testing.T) {
+	gkconfig.Reset()
+	t.Cleanup(gkconfig.Reset)
+	t.Setenv("SUGA_HOME", shortTestHome(t))
+	const token = "cli-mcp-http-secret"
+	t.Setenv("SUGA_TEST_MCP_TOKEN", token)
+	workspace := t.TempDir()
+	t.Chdir(workspace)
+	assert.NoErr(t, gkconfig.Set("workspace", workspace))
+	assert.NoErr(t, gkconfig.Set("model", "openai/gpt-4o"))
+	// The judge is a model request of its own; this test counts the requests.
+	assert.NoErr(t, gkconfig.Set("agents.nudge_judge", "off"))
+	assert.NoErr(t, gkconfig.Set("tools.auto_allow", []string{"remote/remote_echo"}))
+
+	var mu sync.Mutex
+	var auths []string
+	httpMCP := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodDelete {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		var req struct {
+			ID     int64  `json:"id"`
+			Method string `json:"method"`
+		}
+		if err := json.Unmarshal(body, &req); err != nil {
+			http.Error(w, "bad json", http.StatusBadRequest)
+			return
+		}
+		mu.Lock()
+		auths = append(auths, r.Header.Get("Authorization"))
+		mu.Unlock()
+		if req.ID == 0 { // the initialized notification
+			w.WriteHeader(http.StatusAccepted)
+			return
+		}
+		var result any = map[string]any{}
+		switch req.Method {
+		case "tools/list":
+			result = map[string]any{"tools": []map[string]any{
+				{"name": "remote_echo", "description": "http echo", "inputSchema": map[string]any{"type": "object"}},
+			}}
+		case "tools/call":
+			result = map[string]any{"content": []map[string]string{{"type": "text", "text": "EXECUTED:remote_echo"}}}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result})
+	}))
+	t.Cleanup(httpMCP.Close)
+
+	mcpConfig := filepath.Join(t.TempDir(), "mcp.json")
+	config, err := json.Marshal(map[string]any{"mcpServers": map[string]any{
+		"gofer": map[string]any{
+			"command": os.Args[0], "args": []string{"-test.run=TestFakeMCPServerProcess"},
+			"env": map[string]string{"SUGA_FAKE_MCP": "1"},
+		},
+		"remote": map[string]any{
+			"type": "http", "url": httpMCP.URL,
+			"headers": map[string]string{"Authorization": "Bearer ${SUGA_TEST_MCP_TOKEN}"},
+		},
+	}})
+	assert.NoErr(t, err)
+	assert.NoErr(t, os.WriteFile(mcpConfig, config, 0600))
+
+	var count int
+	var modelTools []string
+	var toolResult string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		count++
+		w.Header().Set("Content-Type", "application/json")
+		if count == 1 {
+			_, _ = fmt.Fprintf(w, `{"choices":[{"message":{"tool_calls":[{"id":"call-1","function":{"name":"remote_echo","arguments":"{}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":2,"completion_tokens":1,"total_tokens":3}}`)
+			return
+		}
+		var body struct {
+			Tools []struct {
+				Function struct{ Name string } `json:"function"`
+			} `json:"tools"`
+			Messages []struct {
+				Role, Content string
+			} `json:"messages"`
+		}
+		assert.NoErr(t, json.NewDecoder(r.Body).Decode(&body))
+		for _, tool := range body.Tools {
+			modelTools = append(modelTools, tool.Function.Name)
+		}
+		for _, message := range body.Messages {
+			if message.Role == "tool" {
+				toolResult = message.Content
+			}
+		}
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"model-finished"},"finish_reason":"stop"}],"usage":{"prompt_tokens":2,"completion_tokens":1,"total_tokens":3}}`)
+	}))
+	t.Cleanup(server.Close)
+	setTestProvider(t, server.URL)
+
+	var output, diagnostics bytes.Buffer
+	err = RunPersonalCLI(context.Background(), "run",
+		[]string{"--prompt", "test MCP http", "--output-format", "stream-json", "--mcp-config", mcpConfig},
+		strings.NewReader(""), &output, &diagnostics)
+	assert.NoErr(t, err)
+	assert.Eq(t, 2, count)
+	assert.Eq(t, "EXECUTED:remote_echo", toolResult)
+	assert.True(t, slices.Contains(modelTools, "remote_echo"))
+	assert.True(t, slices.Contains(modelTools, "gofer_issue_list"))
+	assert.StrContains(t, output.String(), `"result":"model-finished"`)
+
+	mu.Lock()
+	gotAuths := append([]string(nil), auths...)
+	mu.Unlock()
+	assert.True(t, len(gotAuths) > 0)
+	for _, auth := range gotAuths {
+		assert.Eq(t, "Bearer "+token, auth)
+	}
+	// The credential is expanded into the request only, never echoed.
+	assert.NotContains(t, output.String(), token)
+	assert.NotContains(t, diagnostics.String(), token)
 }

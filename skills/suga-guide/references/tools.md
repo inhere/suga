@@ -254,7 +254,7 @@ Three hard rules (the same for built-in hooks, external command hooks and host-i
 
 ## MCP
 
-- Connect with `--mcp-config <file>` (Claude-style `mcpServers` JSON) or `mcp.servers` in the config.
+- Connect with `--mcp-config <file>` (Claude-style `mcpServers` JSON: stdio `command`/`args`/`env`, or Streamable HTTP `url`/`headers` with `type` `http`/`streamable_http` or omitted; both may share one file) or `mcp.servers` in the config.
 - MCP calls are all refused by default and must be allowed in `tools.auto_allow` (`tools.read_only_allow` under `--read-only`), with entries of the form `server/toolglob`; when both are empty all MCP calls are refused.
 - The `annotations.readOnlyHint` a server declares in `tools/list` is only used for reporting: in ACP the `tool_call` and `session/request_permission` of such tools report `kind=read` (the client can auto-allow on that basis; those declaring `destructiveHint: true` still report `other`), and suga itself never allows because of that declaration — the permission request is still sent, and `--read-only` and the allow rules above are unchanged.
 - When there are many tools they are loaded lazily, and the model fetches them through `tool_search`.

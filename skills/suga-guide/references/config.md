@@ -288,11 +288,11 @@ Durations accept days (`180d`, `30d`), Go durations (`4320h`) or seconds. `suga 
 
 | Key | Default | Meaning |
 |---|---|---|
-| `mcp.servers` | `[]` | Default MCP server list; each entry has `id`, `command`, `args`, `env` |
+| `mcp.servers` | `[]` | Default MCP server list; each entry has `id`, `command`, `args`, `env` (stdio) or `id`, `url`, `headers`, `transport` (streamable_http) |
 | `mcp.startup_timeout_sec` | `30` | Timeout (seconds) of one server's initialize + tools/list discovery, so a slow server cannot extend the startup of the others |
 | `mcp.call_timeout_sec` | `120` | Timeout of one MCP tool call (seconds) |
 
-On the command line `--mcp-config <Claude-style JSON>` can also attach one temporarily (repeatable). MCP subprocesses inherit the startup environment, but `*_API_KEY` / `*_AUTH_TOKEN` and the LLM key variables suga reads are stripped.
+On the command line `--mcp-config <Claude-style JSON>` can also attach servers temporarily (repeatable; stdio entries use `command`/`args`/`env`, Streamable HTTP entries use `type` (`http` or `streamable_http`, or omitted with a `url`) plus `url`/`headers`, and both may share one file; `${VAR}` in headers expands from the environment or `$SUGA_HOME/.env`). MCP subprocesses inherit the startup environment, but `*_API_KEY` / `*_AUTH_TOKEN` and the LLM key variables suga reads are stripped.
 
 ## `skills.*`
 
