@@ -109,8 +109,9 @@ func TestWorkerSDK(t *testing.T) {
 		assert.Require(t, assert.NoErr(t, err))
 		props := agentSchema(t, (*bodies)[0])
 		assert.False(t, slices.Contains(typeEnum(props), any("worker")))
+		// cwd is offered for every sub-agent type, worker or not (8a740036).
 		_, hasCwd := props["cwd"]
-		assert.False(t, hasCwd)
+		assert.True(t, hasCwd)
 	})
 	t.Run("AllowWrite true: worker without background", func(t *testing.T) {
 		s, bodies := open(t, []string{workerText("ok")}, SessionOptions{AllowWrite: true, Approver: allowAll{}})
