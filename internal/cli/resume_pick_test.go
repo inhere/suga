@@ -50,6 +50,11 @@ func TestApplyResumePick(t *testing.T) {
 		assert.NoErr(t, err)
 		assert.Eq(t, 0, f.called)
 		assert.Eq(t, "s02", got.ResumeID)
+		// An exact ID from another directory still resumes directly.
+		got, _, err = run("chat", pickOpts("s03"), f)
+		assert.NoErr(t, err)
+		assert.Eq(t, 0, f.called)
+		assert.Eq(t, "s03", got.ResumeID)
 	})
 	t.Run("missing id without a terminal is left to the normal error", func(t *testing.T) {
 		f := &fakePicker{interactive: false, pick: "s01"}
@@ -58,20 +63,27 @@ func TestApplyResumePick(t *testing.T) {
 		assert.Eq(t, 0, f.called)
 		assert.Eq(t, "zqschedule", got.ResumeID)
 	})
-	t.Run("keywords match across directories and the choice replaces the id", func(t *testing.T) {
-		f := &fakePicker{interactive: true, pick: "s03"}
-		got, notice, err := run("chat", pickOpts("zqschedule"), f)
+	t.Run("keywords match the current directory only and the choice replaces the id", func(t *testing.T) {
+		f := &fakePicker{interactive: true, pick: "s06"}
+		got, notice, err := run("chat", pickOpts("task 6"), f)
 		assert.NoErr(t, err)
-		assert.Eq(t, []string{"s03"}, f.offered) // s03 lives in /work/b: --all scope
-		assert.Eq(t, "s03", got.ResumeID)
+		assert.Eq(t, []string{"s06"}, f.offered) // s06 lives in the current directory
+		assert.Eq(t, "s06", got.ResumeID)
 		assert.Eq(t, "", notice)
 	})
-	t.Run("an id prefix matches", func(t *testing.T) {
-		f := &fakePicker{interactive: true, pick: "s10"}
-		_, _, err := run("chat", pickOpts("s1"), f) // not an id itself: matches s10 and s11
+	t.Run("a match only in another directory falls back to this directory", func(t *testing.T) {
+		f := &fakePicker{interactive: true, pick: "s00"}
+		got, notice, err := run("chat", pickOpts("zqschedule"), f)
 		assert.NoErr(t, err)
-		assert.Contains(t, f.offered, "s10")
-		assert.Contains(t, f.offered, "s11")
+		assert.Eq(t, "s00", got.ResumeID)
+		assert.Eq(t, []string{"s00", "s02", "s04", "s06", "s08", "s10"}, f.offered) // s03 is in /work/b
+		assert.Contains(t, notice, "zqschedule")
+	})
+	t.Run("an id prefix matches the current directory only", func(t *testing.T) {
+		f := &fakePicker{interactive: true, pick: "s10"}
+		_, _, err := run("chat", pickOpts("s1"), f) // not an id itself: matches s10 and s11 in all dirs
+		assert.NoErr(t, err)
+		assert.Eq(t, []string{"s10"}, f.offered)
 	})
 	t.Run("no match offers this directory's recent sessions with a notice", func(t *testing.T) {
 		f := &fakePicker{interactive: true, pick: "s00"}

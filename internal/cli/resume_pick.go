@@ -67,9 +67,10 @@ func applyResumePick(ctx context.Context, mode string, opts personalOptions, std
 	}
 	notFound := personal.SessionNotFoundError{ID: opts.ResumeID}
 	tr := cliTranslator()
-	// First the sessions matching the word in every directory; none matching
-	// falls back to this directory's recent sessions, with a notice.
-	listing, err := listSessionRows(ctx, sessionsOptions{limit: resumePickLimit, all: true, query: opts.ResumeID}, time.Now())
+	// First the sessions matching the word in this directory; none matching
+	// falls back to this directory's recent sessions, with a notice. Passing an
+	// exact session ID of another directory resumes it directly above.
+	listing, err := listSessionRows(ctx, sessionsOptions{limit: resumePickLimit, query: opts.ResumeID}, time.Now())
 	if err != nil {
 		return opts, err
 	}
