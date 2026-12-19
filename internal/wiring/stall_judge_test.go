@@ -8,8 +8,8 @@ import (
 	"github.com/gookit/goutil/x/assert"
 
 	appconfig "github.com/inhere/suga/internal/config"
-	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/internal/judge/stalljudge"
+	"github.com/inhere/suga/internal/personal"
 )
 
 // TestStallJudgeBuild: the stall judge is independent of the origin judge's

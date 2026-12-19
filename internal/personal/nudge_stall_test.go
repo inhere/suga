@@ -11,8 +11,8 @@ import (
 	gkconfig "github.com/gookit/config/v2"
 	"github.com/gookit/goutil/x/assert"
 
-	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/internal/judge/stalljudge"
+	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/pkg/agentcore"
 )
 

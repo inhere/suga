@@ -10,8 +10,8 @@ import (
 
 	"github.com/inhere/suga/internal/diffview"
 	"github.com/inhere/suga/internal/i18n"
-	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/internal/judge/stalljudge"
+	"github.com/inhere/suga/internal/personal/store"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/tools"
 	"github.com/inhere/suga/pkg/agentcore/tools/native"

@@ -43,8 +43,8 @@ import (
 
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/judge/judgecall"
-	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/internal/judge/stalljudge"
+	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/pkg/agentcore/redact"
 )
 
