@@ -209,7 +209,7 @@ func inlineOutputBytes() int {
 }
 
 // shellLimits reads tools.shell_limits: the memory, process count and CPU time
-// cap of one shell_exec run and its process tree. memory defaults to 4GiB and
+// cap of one shell_exec run and its process tree. memory defaults to 6GiB and
 // processes to 256; an explicit 0 (or "off") turns that one limit off and
 // tools.shell_limits.off turns all of them off. An unreadable value keeps the
 // default (Open validates the section at startup).

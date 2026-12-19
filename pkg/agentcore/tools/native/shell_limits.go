@@ -34,8 +34,8 @@ type ShellLimits struct {
 // enough that one runaway command cannot take the machine down.
 const (
 	// DefaultShellLimitMemory is the memory limit when tools.shell_limits.memory
-	// is not set (4 GiB).
-	DefaultShellLimitMemory uint64 = 4 << 30
+	// is not set (6 GiB).
+	DefaultShellLimitMemory uint64 = 6 << 30
 	// DefaultShellLimitProcesses is the process limit when
 	// tools.shell_limits.processes is not set (256).
 	DefaultShellLimitProcesses = 256
@@ -52,7 +52,7 @@ func (l ShellLimits) tree() proctree.Limits {
 }
 
 // describe names the limits that are on, for the tool result and the
-// description ("内存 4GiB / 进程数 256").
+// description ("内存 6GiB / 进程数 256").
 func (l ShellLimits) describe() string {
 	var parts []string
 	if l.MemoryBytes > 0 {

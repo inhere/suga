@@ -35,9 +35,11 @@ func TestNativeEnvShellLimitsReachShellTool(t *testing.T) {
 	t.Run("defaults when the section is absent", func(t *testing.T) {
 		resetConfig(t)
 		env := nativeEnv(t.TempDir(), nil, native.ReadDenyList{})
-		assert.Eq(t, native.DefaultShellLimitMemory, env.ShellLimits.MemoryBytes)
+		assert.Eq(t, uint64(6<<30), env.ShellLimits.MemoryBytes)
+		assert.Eq(t, uint64(6<<30), native.DefaultShellLimitMemory)
 		assert.Eq(t, native.DefaultShellLimitProcesses, env.ShellLimits.Processes)
 		assert.Eq(t, time.Duration(0), env.ShellLimits.CPUTime)
+		assert.StrContains(t, shellExecDescription(t, env), "内存 6GiB")
 	})
 
 	t.Run("off turns every limit off", func(t *testing.T) {

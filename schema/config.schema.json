@@ -1286,7 +1286,7 @@
               ]
             },
             "memory": {
-              "description": "shell_exec 进程树的内存上限（如 4GiB），0 / off 不限（受保护键）",
+              "description": "shell_exec 进程树的内存上限（默认 6GiB，如 2GiB），0 / off 不限（受保护键）",
               "type": "string"
             },
             "off": {
