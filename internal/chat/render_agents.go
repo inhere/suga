@@ -282,6 +282,13 @@ func (r *Renderer) AgentTaskFinished(info tasks.Info) {
 	if info.Kind != "agent" || !strings.HasPrefix(info.Summary, "agent: ") || info.Labels["agent_done"] != "1" {
 		return
 	}
+	// The task manager notifies once from inside the run (still Running) and once
+	// after it recorded the end. The end notice drops the entry and refreshes the
+	// status line even when the line was already printed immediately.
+	if info.Status != tasks.Running {
+		r.dropAgentTask(info.ID)
+		defer r.refreshAgentStatus()
+	}
 	r.agentMu.Lock()
 	if r.agentDone == nil {
 		r.agentDone = make(map[string]bool)

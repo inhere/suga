@@ -579,6 +579,29 @@ func TestRendererAgentSummaryModel(t *testing.T) {
 		assert.Eq(t, 1, strings.Count(out.String(), "子 agent survey"))
 	})
 
+	t.Run("a finished background task drops its entry when the task ended", func(t *testing.T) {
+		var out bytes.Buffer
+		r := newRenderer(rendererOptions{Out: &out, AgentProgress: "summary"})
+		r.agentProgress["c1"] = &agentProgressState{description: "survey", background: true, taskID: "t1"}
+		running := tasks.Info{ID: "t1", Kind: "agent", Summary: "agent: survey", Status: tasks.Running, Started: time.Now(),
+			Counters: map[string]int{"tool_calls": 2}, Labels: map[string]string{"agent_done": "1", "model": "p/m"}}
+		r.AgentTaskFinished(running)
+		assert.StrContains(t, out.String(), "子 agent survey")
+		r.agentMu.Lock()
+		_, kept := r.agentProgress["c1"]
+		r.agentMu.Unlock()
+		assert.True(t, kept, "the entry stays while the task is still running")
+
+		ended := running
+		ended.Status, ended.Ended = tasks.Exited, time.Now()
+		r.AgentTaskFinished(ended)
+		assert.Eq(t, 1, strings.Count(out.String(), "子 agent survey"))
+		r.agentMu.Lock()
+		_, kept = r.agentProgress["c1"]
+		r.agentMu.Unlock()
+		assert.False(t, kept, "the ended task drops its entry")
+	})
+
 	t.Run("a killed background task prints no completion line", func(t *testing.T) {
 		var out bytes.Buffer
 		r := newRenderer(rendererOptions{Out: &out, AgentProgress: "summary"})
