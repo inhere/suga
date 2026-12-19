@@ -17,7 +17,8 @@ import (
 // one line of its own - instead of only grepping the byte stream.
 //
 // It handles CR, LF, backspace, ESC[K (erase to the end of the line), ESC[nK
-// (erase the line), ESC[2J (erase the screen), ESC[nA/B/C/D (cursor
+// (erase the line), ESC[nX (erase characters, what ConPTY emits for a cleared
+// run of spaces), ESC[2J (erase the screen), ESC[nA/B/C/D (cursor
 // up/down/right/left), ESC[nG (column), ESC[n;mH (absolute row and column, what
 // ConPTY repaints with), wraps at the window width and scrolls at its height; every
 // other escape (colors, titles, cursor visibility) is skipped. A wide character
@@ -160,6 +161,8 @@ func (s *vtScreen) csi(params, final string) {
 		s.y, s.x = min(row-1, s.height-1), col-1
 	case "K":
 		s.eraseLine(params)
+	case "X":
+		s.eraseChars(n)
 	case "J":
 		s.eraseDisplay(n)
 	}
@@ -181,6 +184,17 @@ func (s *vtScreen) eraseLine(params string) {
 		if s.x < len(row) {
 			row = row[:s.x]
 		}
+	}
+	s.rows[s.row()] = row
+}
+
+// eraseChars replaces n cells from the cursor to the right with spaces for
+// ESC[nX (erase character); the cursor stays where it is.
+func (s *vtScreen) eraseChars(n int) {
+	row := s.cells(s.row())
+	end := min(s.x+n, len(row))
+	for i := s.x; i < end; i++ {
+		row[i] = ' '
 	}
 	s.rows[s.row()] = row
 }
@@ -421,6 +435,7 @@ func selfTestVTScreen(t *testing.T) {
 	}{
 		{"lines", 10, 40, "hello\r\nworld", []string{"hello", "world"}},
 		{"wrap", 10, 40, "abcdefghijklm", []string{"abcdefghij", "klm"}},
+		{"erase characters from the cursor", 10, 40, "abcdef\x1b[1;3H\x1b[2X", []string{"ab  ef"}},
 		{"erase whole row", 10, 40, "abc\r\n\x1b[2Kdef", []string{"abc", "def"}},
 		{"up, column 0, erase to end", 10, 40, "first\r\nsecond\x1b[1A\r\x1b[Kthird", []string{"third", "second"}},
 		{"absolute row and column", 10, 40, "first\r\nsecond\x1b[1;1Hthird", []string{"third", "second"}},

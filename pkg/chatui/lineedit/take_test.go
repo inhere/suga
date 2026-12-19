@@ -151,6 +151,23 @@ func TestTerminal_PrependLine(t *testing.T) {
 	})
 }
 
+func TestTerminal_CtrlUClearsPutBackLineAfterStatus(t *testing.T) {
+	tm, feed, lines := startStatusRead(t, "↳ ")
+	tm.SetStatus("⠋ 思考中… 1s")
+	tm.PrependLine(":checkpoints")
+	tm.SetStatus("")
+	assert.NoErr(t, tm.UpdatePrompt("❯ "))
+
+	feed.in <- "\x15"
+	waitRead(t, feed.waiting)
+	tm.lock.Lock()
+	line, pos := string(tm.line), tm.pos
+	tm.lock.Unlock()
+	assert.Eq(t, "", line)
+	assert.Eq(t, 0, pos)
+	finishRead(t, feed, lines)
+}
+
 func TestTerminal_ReadLineNoHistory(t *testing.T) {
 	tm, mem := newMem("> ", 0)
 	mem.in = append(mem.in, "y\r")
