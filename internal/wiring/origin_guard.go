@@ -9,7 +9,7 @@ import (
 
 	gkconfig "github.com/gookit/config/v2"
 
-	"github.com/inhere/suga/internal/originjudge"
+	"github.com/inhere/suga/internal/judge/originjudge"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/api"
 	"github.com/inhere/suga/pkg/agentcore/redact"

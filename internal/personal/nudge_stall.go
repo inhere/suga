@@ -10,7 +10,7 @@ import (
 	axconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/output/termtext"
 	"github.com/inhere/suga/internal/personal/store"
-	"github.com/inhere/suga/internal/stalljudge"
+	"github.com/inhere/suga/internal/judge/stalljudge"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/redact"
 )

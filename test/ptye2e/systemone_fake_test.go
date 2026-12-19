@@ -14,8 +14,8 @@ import (
 	// assertion package is imported under a name of its own.
 	xassert "github.com/gookit/goutil/x/assert"
 
-	"github.com/inhere/suga/internal/judgecall"
-	"github.com/inhere/suga/internal/originjudge"
+	"github.com/inhere/suga/internal/judge/judgecall"
+	"github.com/inhere/suga/internal/judge/originjudge"
 	"github.com/inhere/suga/pkg/agentcore/llm"
 )
 

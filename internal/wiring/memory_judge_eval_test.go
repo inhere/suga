@@ -29,7 +29,7 @@ import (
 	"github.com/gookit/goutil/x/assert"
 
 	appconfig "github.com/inhere/suga/internal/config"
-	"github.com/inhere/suga/internal/originjudge"
+	"github.com/inhere/suga/internal/judge/originjudge"
 )
 
 type memoryJudgeEvalCase struct {

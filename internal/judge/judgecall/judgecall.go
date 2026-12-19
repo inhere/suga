@@ -11,9 +11,11 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/inhere/suga/pkg/agentcore/api"
 	"github.com/inhere/suga/pkg/agentcore/llm"
+	"github.com/inhere/suga/pkg/agentcore/redact"
 )
 
 // ErrEmpty marks a provider call that returned no result.
@@ -62,6 +64,45 @@ func Call(ctx context.Context, p api.Provider, system, user string, maxTokens in
 		text = res.Content
 	}
 	return text, res.Usage.InputTokens, res.Usage.OutputTokens, nil
+}
+
+// DecodeCall sends system+user through Call and decodes the reply with parse.
+// An empty reply becomes parseErr with "empty result"; a parse error is
+// returned with the call's usage, so the caller decides whether to keep it.
+// A cancelled ctx returns ctx.Err().
+func DecodeCall[T any](ctx context.Context, p api.Provider, system, user string, maxTokens int, parse func(string) (T, error), parseErr error) (v T, in, out int, err error) {
+	text, in, out, err := Call(ctx, p, system, user, maxTokens)
+	if err != nil {
+		if errors.Is(err, ErrEmpty) {
+			var zero T
+			return zero, 0, 0, fmt.Errorf("%w: empty result", parseErr)
+		}
+		return v, 0, 0, err
+	}
+	v, err = parse(text)
+	return v, in, out, err
+}
+
+// RequestText is the trusted user request of a judge prompt: trimmed, redacted
+// and cut to max bytes; an empty request becomes "未知".
+func RequestText(userRequest string, max int) string {
+	request := strings.TrimSpace(redact.Secrets(userRequest))
+	if request == "" {
+		request = "未知"
+	}
+	return Truncate(request, max)
+}
+
+// Truncate cuts s to at most max bytes on a rune boundary, marking the cut.
+func Truncate(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	cut := max
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + "…[已截断]"
 }
 
 // DecodeStrict decodes exactly one JSON object into v with unknown fields

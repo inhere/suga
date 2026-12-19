@@ -3,7 +3,7 @@ package originjudge
 import (
 	"strings"
 
-	"github.com/inhere/suga/internal/judgecall"
+	"github.com/inhere/suga/internal/judge/judgecall"
 	"github.com/inhere/suga/pkg/agentcore/llm"
 	"github.com/inhere/suga/pkg/agentcore/redact"
 )

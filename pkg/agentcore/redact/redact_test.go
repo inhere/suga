@@ -24,6 +24,8 @@ func TestSecrets(t *testing.T) {
 		{"url benign query stays", "https://x/p?q=hello&monkey=1&page=2", "https://x/p?q=hello&monkey=1&page=2"},
 		{"cli flag with space", "hook: /bin/tool --api-key canary-key --verbose", "hook: /bin/tool --api-key [REDACTED] --verbose"},
 		{"cli flag with equals", "mcp: server --token=canary-token --port 9", "mcp: server --token=[REDACTED] --port 9"},
+		{"already masked suffix", "token=[REDACTED]#2", "token=[REDACTED]#2"},
+		{"already masked json key", `{"token=[REDACTED]#2":"[REDACTED]"}`, `{"token=[REDACTED]#2":"[REDACTED]"}`},
 		{"plain", "hello world", "hello world"},
 	}
 	for _, tt := range tests {

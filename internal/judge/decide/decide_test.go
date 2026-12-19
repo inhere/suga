@@ -9,7 +9,7 @@ import (
 
 	"github.com/gookit/goutil/x/assert"
 
-	"github.com/inhere/suga/internal/judgecall"
+	"github.com/inhere/suga/internal/judge/judgecall"
 	"github.com/inhere/suga/pkg/agentcore/llm"
 )
 

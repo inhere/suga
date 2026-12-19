@@ -15,7 +15,7 @@ import (
 
 	"github.com/gookit/goutil/x/assert"
 
-	"github.com/inhere/suga/internal/decide"
+	"github.com/inhere/suga/internal/judge/decide"
 )
 
 // stubDecide replaces decideFn for one test and records the request it got.

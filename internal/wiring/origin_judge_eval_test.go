@@ -36,8 +36,8 @@ import (
 	"github.com/gookit/goutil/x/assert"
 
 	appconfig "github.com/inhere/suga/internal/config"
-	"github.com/inhere/suga/internal/judgecall"
-	"github.com/inhere/suga/internal/originjudge"
+	"github.com/inhere/suga/internal/judge/judgecall"
+	"github.com/inhere/suga/internal/judge/originjudge"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/pkg/agentcore/redact"
 )

@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/gookit/goutil/x/assert"
-	"github.com/inhere/suga/internal/decide"
+	"github.com/inhere/suga/internal/judge/decide"
 )
 
 // decideCall is one recorded call of the stubbed decision.

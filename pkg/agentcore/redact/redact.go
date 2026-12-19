@@ -46,6 +46,11 @@ func Secrets(value string) string {
 		if len(groups) == 4 && strings.EqualFold(groups[1], "authorization") && strings.EqualFold(strings.Trim(groups[3], "\"'"), "Bearer") {
 			return match
 		}
+		// Redacting twice must not change a value again: the marker itself may be
+		// followed by a suffix (decide's colliding keys are token=[REDACTED]#2).
+		if len(groups) == 4 && strings.HasPrefix(strings.Trim(groups[3], "\"'"), "[REDACTED]") {
+			return match
+		}
 		return groups[1] + "=[REDACTED]"
 	})
 }

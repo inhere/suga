@@ -17,8 +17,8 @@ import (
 	"github.com/gookit/goutil/x/assert"
 
 	appconfig "github.com/inhere/suga/internal/config"
-	"github.com/inhere/suga/internal/decide"
-	"github.com/inhere/suga/internal/judgecall"
+	"github.com/inhere/suga/internal/judge/decide"
+	"github.com/inhere/suga/internal/judge/judgecall"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/llm"
 )

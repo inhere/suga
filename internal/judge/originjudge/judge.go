@@ -20,9 +20,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"unicode/utf8"
 
-	"github.com/inhere/suga/internal/judgecall"
+	"github.com/inhere/suga/internal/judge/judgecall"
 	"github.com/inhere/suga/pkg/agentcore/api"
 	"github.com/inhere/suga/pkg/agentcore/llm"
 	"github.com/inhere/suga/pkg/agentcore/redact"
@@ -111,14 +110,7 @@ const systemPrompt = `你是 suga 的外部来源审查员。一次工具调用�
 // otherwise through Generate. The reply must parse strictly (ErrParse
 // otherwise); a cancelled ctx returns ctx.Err().
 func Judge(ctx context.Context, p api.Provider, in Input) (Verdict, error) {
-	text, inTok, outTok, err := judgecall.Call(ctx, p, systemPrompt, buildPrompt(in), maxOutputTokens)
-	if err != nil {
-		if errors.Is(err, judgecall.ErrEmpty) {
-			return Verdict{}, fmt.Errorf("%w: empty result", ErrParse)
-		}
-		return Verdict{}, err
-	}
-	v, perr := parseVerdict(text)
+	v, inTok, outTok, perr := judgecall.DecodeCall(ctx, p, systemPrompt, buildPrompt(in), maxOutputTokens, parseVerdict, ErrParse)
 	v.InTokens, v.OutTokens = inTok, outTok
 	if perr == nil {
 		v.API = APIChat
@@ -198,23 +190,17 @@ func parseVerdict(text string) (Verdict, error) {
 }
 
 // requestText is the trusted user request, redacted and cut.
-func requestText(in Input) string {
-	request := strings.TrimSpace(redact.Secrets(in.UserRequest))
-	if request == "" {
-		request = "未知"
-	}
-	return truncate(request, maxRequestBytes)
-}
+func requestText(in Input) string { return judgecall.RequestText(in.UserRequest, maxRequestBytes) }
 
 // materialText renders the untrusted material of a call.
 func materialText(m Material) string {
 	var b strings.Builder
 	if m.InjectedText != "" {
-		b.WriteString("[注入回合正文]\n" + redact.Secrets(truncate(m.InjectedText, maxRequestBytes)) + "\n")
+		b.WriteString("[注入回合正文]\n" + redact.Secrets(judgecall.Truncate(m.InjectedText, maxRequestBytes)) + "\n")
 	}
 	fmt.Fprintf(&b, "[被调用的工具] %s（类别 %s）\n", m.Tool, m.Category)
 	b.WriteString("[调用参数] " + renderArgs(m.Args) + "\n")
-	fmt.Fprintf(&b, "[命中片段，来自 %s 的结果]\n%s\n", m.Source, redact.Secrets(truncate(m.Snippet, maxArgValueBytes)))
+	fmt.Fprintf(&b, "[命中片段，来自 %s 的结果]\n%s\n", m.Source, redact.Secrets(judgecall.Truncate(m.Snippet, maxArgValueBytes)))
 	return b.String()
 }
 
@@ -250,7 +236,7 @@ func renderArgs(args map[string]any) string {
 func sanitize(v any) any {
 	switch x := v.(type) {
 	case string:
-		return redact.Secrets(truncate(x, maxArgValueBytes))
+		return redact.Secrets(judgecall.Truncate(x, maxArgValueBytes))
 	case map[string]any:
 		out := make(map[string]any, len(x))
 		for k, val := range x {
@@ -266,16 +252,4 @@ func sanitize(v any) any {
 	default:
 		return v
 	}
-}
-
-// truncate cuts s to at most max bytes on a rune boundary, marking the cut.
-func truncate(s string, max int) string {
-	if len(s) <= max {
-		return s
-	}
-	cut := max
-	for cut > 0 && !utf8.RuneStart(s[cut]) {
-		cut--
-	}
-	return s[:cut] + "…[已截断]"
 }

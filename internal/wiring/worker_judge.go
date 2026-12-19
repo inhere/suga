@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/inhere/suga/internal/originjudge"
+	"github.com/inhere/suga/internal/judge/originjudge"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/api"

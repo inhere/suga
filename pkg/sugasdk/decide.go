@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/inhere/suga/internal/decide"
+	"github.com/inhere/suga/internal/judge/decide"
 	"github.com/inhere/suga/internal/wiring"
 )
 

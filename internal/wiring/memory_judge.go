@@ -12,7 +12,7 @@ import (
 	"time"
 
 	appconfig "github.com/inhere/suga/internal/config"
-	"github.com/inhere/suga/internal/originjudge"
+	"github.com/inhere/suga/internal/judge/originjudge"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/pkg/agentcore/api"
 	"github.com/inhere/suga/pkg/agentcore/llm"

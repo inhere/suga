@@ -23,7 +23,7 @@ func TestLayering(t *testing.T) {
 	assert.True(t, len(deps) > 10) // the list itself worked
 	for _, dep := range deps {
 		for _, f := range forbidden {
-			assert.False(t, dep == f || strings.HasPrefix(dep, f+"/"), "internal/decide must not depend on "+dep)
+			assert.False(t, dep == f || strings.HasPrefix(dep, f+"/"), "internal/judge/decide must not depend on "+dep)
 		}
 	}
 }

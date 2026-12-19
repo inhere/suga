@@ -2,7 +2,7 @@
 
 `suga decide`（设计 [2026-12-05-decide-command-design.md](../design/2026-12-05-decide-command-design.md)，issue `suga-aj2v`）给调用方（gofer 的准入与跟进、xhen 的决策台账、脚本）一个快而便宜的判定原语：调用方给出一个问题、若干选项（或一个分数区间）和被判断的材料，一条命令拿到结果、概率和来源。
 
-本文写的是对外契约。内容以 `internal/cli/decide.go`、`internal/decide`、`internal/wiring/decide.go`、`pkg/sugasdk/decide.go` 与它们的测试为准。
+本文写的是对外契约。内容以 `internal/cli/decide.go`、`internal/judge/decide`、`internal/wiring/decide.go`、`pkg/sugasdk/decide.go` 与它们的测试为准。
 
 ## 用途与边界
 

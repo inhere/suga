@@ -9,7 +9,7 @@ import (
 
 	appconfig "github.com/inhere/suga/internal/config"
 	"github.com/inhere/suga/internal/personal"
-	"github.com/inhere/suga/internal/stalljudge"
+	"github.com/inhere/suga/internal/judge/stalljudge"
 )
 
 // TestStallJudgeBuild: the stall judge is independent of the origin judge's

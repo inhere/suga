@@ -17,7 +17,7 @@ import (
 	"time"
 
 	appconfig "github.com/inhere/suga/internal/config"
-	"github.com/inhere/suga/internal/decide"
+	"github.com/inhere/suga/internal/judge/decide"
 	"github.com/inhere/suga/internal/personal"
 	"github.com/inhere/suga/pkg/agentcore"
 )

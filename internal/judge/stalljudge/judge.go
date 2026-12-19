@@ -17,7 +17,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/inhere/suga/internal/judgecall"
+	"github.com/inhere/suga/internal/judge/judgecall"
 	"github.com/inhere/suga/pkg/agentcore/api"
 	"github.com/inhere/suga/pkg/agentcore/llm"
 	"github.com/inhere/suga/pkg/agentcore/redact"
@@ -112,14 +112,7 @@ const systemPrompt = Marker + `
 // otherwise, with the call's usage still returned); a cancelled ctx returns
 // ctx.Err().
 func Judge(ctx context.Context, p api.Provider, in Input) (Verdict, error) {
-	text, inTok, outTok, err := judgecall.Call(ctx, p, systemPrompt, buildPrompt(in), maxOutputTokens)
-	if err != nil {
-		if errors.Is(err, judgecall.ErrEmpty) {
-			return Verdict{}, fmt.Errorf("%w: empty result", ErrParse)
-		}
-		return Verdict{}, err
-	}
-	v, perr := parseVerdict(text)
+	v, inTok, outTok, perr := judgecall.DecodeCall(ctx, p, systemPrompt, buildPrompt(in), maxOutputTokens, parseVerdict, ErrParse)
 	v.InTokens, v.OutTokens = inTok, outTok
 	if perr == nil {
 		v.API = APIChat
@@ -199,13 +192,7 @@ func parseVerdict(text string) (Verdict, error) {
 }
 
 // requestText is the trusted user request, redacted and cut.
-func requestText(in Input) string {
-	request := strings.TrimSpace(redact.Secrets(in.UserRequest))
-	if request == "" {
-		request = "未知"
-	}
-	return truncate(request, maxRequestBytes)
-}
+func requestText(in Input) string { return judgecall.RequestText(in.UserRequest, maxRequestBytes) }
 
 // materialText is the data to judge: the answer tail and the tool summary,
 // redacted before the cut.
@@ -229,7 +216,7 @@ func materialText(in Input) string {
 			if !c.OK {
 				status = "失败"
 			}
-			b.WriteString(redact.Secrets(truncate(c.Name, 64)) + "(" + status + ")")
+			b.WriteString(redact.Secrets(judgecall.Truncate(c.Name, 64)) + "(" + status + ")")
 		}
 	}
 	return b.String()
@@ -254,16 +241,4 @@ func tailRunes(s string, max int) string {
 	}
 	r := []rune(s)
 	return "…[已截断]" + string(r[len(r)-max:])
-}
-
-// truncate cuts s to at most max bytes on a rune boundary, marking the cut.
-func truncate(s string, max int) string {
-	if len(s) <= max {
-		return s
-	}
-	cut := max
-	for cut > 0 && !utf8.RuneStart(s[cut]) {
-		cut--
-	}
-	return s[:cut] + "…[已截断]"
 }

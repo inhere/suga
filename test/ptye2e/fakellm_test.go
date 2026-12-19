@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/inhere/suga/internal/stalljudge"
+	"github.com/inhere/suga/internal/judge/stalljudge"
 )
 
 // fakeLLM is the Go port of scripts/ptysmoke/fakellm.py: an OpenAI-compatible

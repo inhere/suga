@@ -8,7 +8,7 @@ import (
 	"github.com/gookit/goutil/x/assert"
 
 	"github.com/inhere/suga/internal/personal/store"
-	"github.com/inhere/suga/internal/stalljudge"
+	"github.com/inhere/suga/internal/judge/stalljudge"
 )
 
 func TestPlanSnapshot(t *testing.T) {

@@ -27,7 +27,7 @@ import (
 
 	"github.com/gookit/goutil/cflag"
 	"github.com/gookit/goutil/cflag/capp"
-	"github.com/inhere/suga/internal/decide"
+	"github.com/inhere/suga/internal/judge/decide"
 	"github.com/inhere/suga/internal/wiring"
 	"github.com/inhere/suga/pkg/agentcore/redact"
 )

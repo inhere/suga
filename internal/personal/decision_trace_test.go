@@ -8,7 +8,7 @@ import (
 	"github.com/gookit/goutil/x/assert"
 
 	"github.com/inhere/suga/internal/personal/store"
-	"github.com/inhere/suga/internal/stalljudge"
+	"github.com/inhere/suga/internal/judge/stalljudge"
 	"github.com/inhere/suga/pkg/agentcore"
 	"github.com/inhere/suga/pkg/agentcore/mock"
 	"github.com/inhere/suga/pkg/agentcore/tools"
