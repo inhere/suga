@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/coder/acp-go-sdk v0.20.0
-	github.com/dlclark/regexp2/v2 v2.13.2
+	github.com/dlclark/regexp2/v2 v2.14.0
 	github.com/goccy/go-yaml v1.19.2
 	github.com/gookit/cliui v0.5.6
 	github.com/gookit/color v1.6.3
@@ -15,11 +15,11 @@ require (
 	github.com/gookit/ini/v2 v2.3.5
 	github.com/gookit/rotatefile v0.3.3
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
-	golang.org/x/image v0.48.0
-	golang.org/x/net v0.64.0
+	golang.org/x/image v0.49.0
+	golang.org/x/net v0.65.0
 	golang.org/x/sys v0.51.0
-	golang.org/x/term v0.48.0
-	golang.org/x/text v0.44.0
+	golang.org/x/term v0.49.0
+	golang.org/x/text v0.45.0
 	modernc.org/sqlite v1.64.0
 )
 
