@@ -145,27 +145,13 @@ type streamState struct {
 
 	// What the last session event was built from; a change in any of them
 	// (or new rows) sends a fresh one.
-	lastHost    hostDTO
-	lastStatus  string
-	lastPending []string
-	lastHeader  []byte
-	lastState   []byte // the front end State the last session event carried
-	headerReady bool
-}
-
-// stateKey is the encoded front end State (nil when the session has none), to
-// notice a change of it between two checks.
-func (st *streamState) stateKey() []byte {
-	fe := st.front()
-	if fe == nil {
-		return nil
-	}
-	snap, ok := fe.StateSnapshot()
-	if !ok {
-		return nil
-	}
-	b, _ := json.Marshal(snap)
-	return b
+	lastHost     hostDTO
+	lastStatus   string
+	lastPending  []string
+	lastHeader   []byte
+	lastState    stateDTO // the front end State the last session event carried
+	lastHasState bool
+	headerReady  bool
 }
 
 // front is the web front end of the session when this process hosts it.
@@ -278,11 +264,16 @@ func (st *streamState) check(ctx context.Context, first bool) bool {
 		changed = true
 	}
 	pending := st.pending()
+	var snap stateDTO
+	hasState := false
+	if fe := st.front(); fe != nil {
+		snap, hasState = fe.StateSnapshot()
+	}
 	if !changed && st.headerReady && host == st.lastHost && sess.Status == st.lastStatus && slices.Equal(pending, st.lastPending) &&
-		bytes.Equal(st.stateKey(), st.lastState) {
+		hasState == st.lastHasState && snap == st.lastState {
 		return true
 	}
-	return st.pushSession(ctx, host, pending)
+	return st.pushSession(ctx, host, pending, snap, hasState)
 }
 
 func (st *streamState) fail(ctx context.Context, err error) bool {
@@ -381,23 +372,21 @@ func (st *streamState) affectedRows(ctx context.Context, fresh []store.Event) ([
 }
 
 // pushSession sends the session header when it differs from the last one sent.
-func (st *streamState) pushSession(ctx context.Context, host hostDTO, pending []string) bool {
+func (st *streamState) pushSession(ctx context.Context, host hostDTO, pending []string, snap stateDTO, hasState bool) bool {
 	hdr, err := st.s.sessionHeader(ctx, st.repo, st.sess, host)
 	if err != nil {
 		return st.fail(ctx, err)
 	}
 	payload := streamSessionPayload{Session: hdr, Host: host, PendingSessions: pending}
-	if fe := st.front(); fe != nil {
-		if snap, ok := fe.StateSnapshot(); ok {
-			payload.State = &snap
-		}
+	if hasState {
+		payload.State = &snap
 	}
 	data, err := json.Marshal(payload)
 	if err != nil {
 		return st.fail(ctx, err)
 	}
 	st.lastHost, st.lastStatus, st.lastPending = host, st.sess.Status, pending
-	st.lastState = st.stateKey()
+	st.lastState, st.lastHasState = snap, hasState
 	if st.headerReady && bytes.Equal(data, st.lastHeader) {
 		return true
 	}
