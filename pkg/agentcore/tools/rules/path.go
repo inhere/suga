@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/inhere/suga/pkg/agentcore/internal/utils"
 )
 
 // MatchesPath applies a file rule to a resolved tool target. Allow rules are
@@ -121,7 +123,7 @@ func resolveTargetPath(root, target string) (resolvedPath, bool) {
 	existingRelative, existingInside := relativePath(root, existing)
 	expectedExisting := filepath.Join(realRoot, existingRelative)
 	internalLink := !existingInside || !samePath(realExisting, expectedExisting)
-	finalUnsafe := len(tail) == 0 && (!info.Mode().IsRegular() || hardLinked(existing, info))
+	finalUnsafe := len(tail) == 0 && (!info.Mode().IsRegular() || utils.IsHardLinked(existing, info))
 	if len(tail) > 0 && !info.IsDir() {
 		return base, true
 	}

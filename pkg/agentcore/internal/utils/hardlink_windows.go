@@ -1,6 +1,6 @@
 //go:build windows
 
-package rules
+package utils
 
 import (
 	"os"
@@ -8,7 +8,9 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func hardLinked(path string, info os.FileInfo) bool {
+// IsHardLinked reports whether a regular file has another directory entry.
+// Undo refuses such targets because writing one link would mutate the other.
+func IsHardLinked(path string, info os.FileInfo) bool {
 	if !info.Mode().IsRegular() {
 		return false
 	}

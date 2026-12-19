@@ -57,9 +57,9 @@ var layerAllowed = map[string][]string{
 	"storage/files":    {".", "api", "internal/runid", "internal/utils"},
 	"tasks":            {"api", "internal/proctree"},
 	"tools":            {"api", "testing"},
-	"tools/rules":      {},
+	"tools/rules":      {"internal/utils"},
 	"tools/mcp":        {"api", "extproc", "tools"},
-	"tools/native":     {"api", "extproc", "internal/proctree", "memory", "memory/files", "netproxy", "redact", "skills", "tasks", "testutil", "tools", "tools/native/codeintel"},
+	"tools/native":     {"api", "extproc", "internal/proctree", "internal/utils", "memory", "memory/files", "netproxy", "redact", "skills", "tasks", "testutil", "tools", "tools/native/codeintel"},
 	// the pure analysis below the tool shell: no path policy, no file system
 	"tools/native/codeintel": {},
 	// host-side test suites above the kernel
