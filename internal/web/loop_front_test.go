@@ -94,6 +94,11 @@ func TestLoopFrontStop(t *testing.T) {
 	r.send("go", host.ModeFollowUp)
 	r.waitTurnEnds(1)
 	assert.Eq(t, "cancelled", r.fe.turnEnds()[0].Status)
+	r.eventually("the cancelled turn to return the steer", func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(returned) == 1
+	})
 	mu.Lock()
 	assert.Eq(t, [][]string{{"steer that will not be taken"}}, returned)
 	mu.Unlock()
@@ -164,11 +169,9 @@ func TestLoopFrontClosedRefuses(t *testing.T) {
 		case <-time.After(5 * time.Second):
 			t.Fatal("the line never reached the host side")
 		}
-		// The forwarder clears its in-flight mark right after the hand-over.
-		deadline := time.Now().Add(5 * time.Second)
-		for lf.q.count() != 0 && time.Now().Before(deadline) {
-			time.Sleep(time.Millisecond)
-		}
+		// The host marks the line read right after taking it.
+		source := lf.source()
+		source.CompleteLine()
 		assert.Require(t, assert.Eq(t, 0, lf.q.count()))
 		assert.False(t, lf.beginClose(), "a started line must keep the session open")
 		_, err = lf.Submit("still open", host.ModeFollowUp)

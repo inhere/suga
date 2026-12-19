@@ -40,6 +40,10 @@ type inputQueue struct {
 	out  chan host.Input
 	errs chan error
 	quit chan struct{}
+	// done is signalled by CompleteLine once the host has taken the line
+	// the forwarder handed over; the forwarder waits for it before handing
+	// the next line, so an in-flight line clears exactly when it is read.
+	done chan struct{}
 	// stopped is closed when the forwarder goroutine has ended.
 	stopped chan struct{}
 	once    sync.Once
@@ -54,6 +58,7 @@ func newInputQueue(notify func()) *inputQueue {
 		out:     make(chan host.Input),
 		errs:    make(chan error, 1),
 		quit:    make(chan struct{}),
+		done:    make(chan struct{}, 1),
 		stopped: make(chan struct{}),
 		act:     make(chan struct{}),
 		notify:  notify,
@@ -71,12 +76,29 @@ func (w webInput) Lines() <-chan host.Input  { return w.q.out }
 func (w webInput) Activity() <-chan struct{} { return w.q.act }
 func (w webInput) Errors() <-chan error      { return w.q.errs }
 func (w webInput) AckActivity()              {}
-func (w webInput) CompleteLine()             {}
+func (w webInput) CompleteLine()             { w.q.completeLine() }
 
 // tell notifies the session of a queue change (never with mu held).
 func (q *inputQueue) tell() {
 	if q.notify != nil {
 		q.notify()
+	}
+}
+
+// completeLine marks the line the host just took as read: the count drops
+// before the next line can be handed over.
+func (q *inputQueue) completeLine() {
+	q.mu.Lock()
+	if !q.inflight {
+		q.mu.Unlock()
+		return
+	}
+	q.inflight = false
+	q.mu.Unlock()
+	q.tell()
+	select {
+	case q.done <- struct{}{}:
+	default:
 	}
 }
 
@@ -149,7 +171,8 @@ func (q *inputQueue) takeFollowUp() (*host.TurnRequest, bool) {
 }
 
 // forward hands the queued lines to the host one at a time. It blocks on the
-// host's read without holding mu, and ends with close.
+// host's read without holding mu, waits for CompleteLine before handing the
+// next line, and ends with close.
 func (q *inputQueue) forward() {
 	defer close(q.stopped)
 	for {
@@ -168,19 +191,32 @@ func (q *inputQueue) forward() {
 			q.lines = q.lines[1:]
 			q.inflight = true
 			q.mu.Unlock()
-			select {
-			case q.out <- in:
-				q.mu.Lock()
-				q.inflight = false
-				q.mu.Unlock()
-				q.tell()
-			case <-q.quit:
-				q.mu.Lock()
-				q.inflight = false
-				q.mu.Unlock()
+			if !q.hand(in) {
 				return
 			}
 		}
+	}
+}
+
+// hand sends one line to the host and waits until CompleteLine marks it read;
+// false means the queue closed and the forwarder must stop.
+func (q *inputQueue) hand(in host.Input) bool {
+	select {
+	case q.out <- in:
+		select {
+		case <-q.done:
+			return true
+		case <-q.quit:
+			q.mu.Lock()
+			q.inflight = false
+			q.mu.Unlock()
+			return false
+		}
+	case <-q.quit:
+		q.mu.Lock()
+		q.inflight = false
+		q.mu.Unlock()
+		return false
 	}
 }
 

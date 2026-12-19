@@ -40,13 +40,11 @@ func TestWebInputQueue(t *testing.T) {
 		// "a" may already be in the forwarder's hand: still unread.
 		assert.Eq(t, 3, q.count())
 		got := <-q.out
+		q.completeLine()
 		assert.Eq(t, "a", got.Text)
-		deadline := time.Now().Add(hangLimit)
-		for q.count() != 2 && time.Now().Before(deadline) {
-			time.Sleep(time.Millisecond)
-		}
 		assert.Eq(t, 2, q.count())
 		assert.Eq(t, "b", (<-q.out).Text)
+		q.completeLine()
 	})
 
 	t.Run("close is idempotent and ends the forwarder", func(t *testing.T) {
