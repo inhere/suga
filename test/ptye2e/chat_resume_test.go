@@ -100,7 +100,7 @@ func TestChatResume(t *testing.T) {
 		}
 		marker, reply := strings.Index(before, "▣"), strings.Index(before, fmt.Sprintf("SMOKE line %02d", resumeOmitted+1))
 		check(t, name+": the label is above the first prompt", strings.Contains(before, resumeLabel))
-		check(t, name+": the label comes before the reply", reply >= 0 && strings.Index(before, resumeLabel) >= 0 && strings.Index(before, resumeLabel) < reply)
+		check(t, name+": the label comes before the reply", reply >= 0 && strings.Contains(before, resumeLabel) && strings.Index(before, resumeLabel) < reply)
 		check(t, name+": the reply keeps the ▣ marker", marker >= 0 && marker < reply)
 		check(t, name+": the last lines of the reply are shown", strings.Contains(before, resumeTail) && reply >= 0)
 		check(t, name+": the head of the long reply is not shown", !strings.Contains(before, fmt.Sprintf("SMOKE line %02d", resumeOmitted)))
@@ -130,7 +130,7 @@ func TestChatResume(t *testing.T) {
 	until(t, byID, "--session-id: the stale session is recovered", resumeRecovered, m)
 	check(t, "--session-id: the new turn answers", byID.Expect(resumeTail, m, 15*time.Second) && byID.Expect(`tokens · `, m, 15*time.Second))
 	text := byID.Since(m)
-	check(t, "--session-id: the notice is above the answer", strings.Index(text, resumeRecovered) >= 0 && strings.Index(text, resumeRecovered) < strings.Index(text, resumeTail))
+	check(t, "--session-id: the notice is above the answer", strings.Contains(text, resumeRecovered) && strings.Index(text, resumeRecovered) < strings.Index(text, resumeTail))
 	check(t, "--session-id: the model was asked once more", fake.Arrived() == 3)
 	// Leave it running again, for the `run --resume` path below: the fourth line
 	// is typed only at the redrawn prompt (suga-rjhj).

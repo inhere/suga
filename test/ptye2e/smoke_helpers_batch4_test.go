@@ -46,9 +46,6 @@ var (
 	win32CtrlD     = win32Press(68, 4, 8, 0, 1)
 )
 
-// requestsOf returns the requests the fake model has answered so far (a copy).
-func requestsOf(f *fakeLLM) []fakeRequest { return f.Requests() }
-
 // userWants is the user message of every answered request.
 func userWants(f *fakeLLM) []string {
 	reqs := f.Requests()

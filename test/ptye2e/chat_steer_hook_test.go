@@ -112,14 +112,13 @@ func steerHook(t *testing.T, binary string) {
 	// The hook writes to the terminal itself and chat repaints its input line
 	// afterwards, asynchronously: read the screen until the repaint has landed, so
 	// a busy machine does not catch it half way.
-	rows := screenRows(s, steerScreenCols)
 	lastRowOf := func() []int { return steerRowIndexes(screenRows(s, steerScreenCols), typed) }
 	check(t, "hook: the input line is the last row",
 		waitSteerRows(t, s, steerScreenCols, func(rows []string) bool {
 			found := steerRowIndexes(rows, typed)
 			return len(found) > 0 && found[len(found)-1] == len(rows)-1
 		}))
-	rows = screenRows(s, steerScreenCols)
+	rows := screenRows(s, steerScreenCols)
 	found := lastRowOf()
 	if len(found) > 0 {
 		last := rows[found[len(found)-1]]

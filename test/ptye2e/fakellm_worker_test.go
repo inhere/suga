@@ -142,9 +142,6 @@ var noticeRequest = regexp.MustCompile(`请求 (r\d+)（(\w+) 层）`)
 // before it (`- t1 (agent) reports:`) names the background worker.
 var noticeTask = regexp.MustCompile(`(?m)^- (\w+) \(agent\) reports:`)
 
-// startedTask finds the task id a background sub-agent was started with.
-var startedTask = regexp.MustCompile(`background agent task (\w+) started`)
-
 // approveCall answers a worker's approval notice: task approve, or task deny
 // when MainDeny is set, for the first request of the notice that is still
 // unanswered. A notice carries every request still waiting (a newer notice
@@ -187,16 +184,6 @@ func (f *fakeLLM) approveCall(user string, step int, messages []fakeMessage) *to
 // requestKey names one approval request: the task whose mailbox holds it and the
 // request id inside that mailbox.
 type requestKey struct{ task, request string }
-
-// noticeTaskID is the task of the first request notice in user: the last task
-// line before that notice ("" when none precedes it).
-func noticeTaskID(user string) string {
-	keys := noticeRequests(user)
-	if len(keys) == 0 {
-		return ""
-	}
-	return keys[0].task
-}
 
 // noticeRequests lists the requests a task notice carries, in order: every
 // task block of the notice (`- t1 (agent) reports:`) followed by the request

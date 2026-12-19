@@ -73,7 +73,7 @@ func undoScenario(t *testing.T, binary string) {
 			t.Fatal(err)
 		}
 	}
-	s, env := startChatOpts(t, binary, chatOpts{
+	s, _ := startChatOpts(t, binary, chatOpts{
 		Home: home, Work: ws, URL: server.URL, SetEnv: []string{"HOME=" + home},
 		Args: []string{"--add-dir", shared + ":rw"},
 	})
