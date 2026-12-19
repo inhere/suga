@@ -23,13 +23,15 @@ const (
 
 // SkillTool returns a skill's instructions (SKILL.md body) or another file of
 // the skill's directory. Skill directories may lie outside the workspace, so
-// reads go through os.OpenRoot(skillDir): nothing outside that directory.
+// reads go through os.OpenRoot(skillDir): nothing outside that directory. Each
+// call rescans the registry's roots first, so a skill installed, changed or
+// removed while the session runs is seen without a restart (suga-sgq7).
 type SkillTool struct {
 	reg    *skills.Registry
 	maxOut int // raw result cap in bytes; 0 = DefaultRawOutputBytes
 }
 
-// NewSkillTool serves the skills in reg.
+// NewSkillTool serves the skills in reg, rescanning its roots on every call.
 func NewSkillTool(reg *skills.Registry, maxOut int) *SkillTool {
 	return &SkillTool{reg: reg, maxOut: maxOut}
 }
@@ -62,6 +64,10 @@ func (t *SkillTool) Schema() api.ToolSchema {
 }
 
 func (t *SkillTool) Execute(_ context.Context, call api.ToolCall) (*api.ToolResult, error) {
+	// A skill installed after the session started has to be found by name,
+	// query and "*" alike; Reload only rescans the filesystem, it never touches
+	// the segment's frozen prompt listing.
+	t.reg.Reload()
 	name, _ := call.Arguments["name"].(string)
 	if query, _ := call.Arguments["query"].(string); strings.TrimSpace(name) == "" && strings.TrimSpace(query) != "" {
 		return &api.ToolResult{CallID: call.CallID, Name: t.Name(), Content: t.search(query)}, nil

@@ -19,9 +19,10 @@ import (
 	builtinskills "github.com/inhere/suga/skills"
 )
 
-// buildDefaultSkillRegistry scans the skill roots once at startup, releasing
-// the built-in skills into <SUGA_HOME>/skills first so they are found like any
-// other skill.
+// buildDefaultSkillRegistry scans the skill roots, releasing the built-in
+// skills into <SUGA_HOME>/skills first so they are found like any other skill.
+// The registry remembers the roots: Reload rescans them on a new segment, on
+// every skill tool call and on :skills (suga-sgq7).
 func buildDefaultSkillRegistry(workspace string) *capskills.Registry {
 	sugaHome := sugaHomeWithBuiltinSkills()
 	homeDir, _ := os.UserHomeDir()
@@ -183,6 +184,16 @@ func skillsPrompt(reg *capskills.Registry, pol skillPolicy) (string, personal.Sk
 		fmt.Fprintf(&b, "\n## Skill %s (preloaded; directory %s)\n%s\n", s.Name, s.Dir, strings.TrimSpace(body))
 	}
 	return b.String(), stats
+}
+
+// segmentSkillsPrompt is the SkillsSource of a session: a new segment starts
+// here, so the roots are rescanned before the listing is rendered and a skill
+// installed since the last segment is listed (suga-sgq7). The segment snapshot
+// then stays frozen for the rest of the segment, as the prefix cache needs.
+func segmentSkillsPrompt(reg *capskills.Registry) string {
+	reg.Reload()
+	text, _ := skillsPrompt(reg, readSkillPolicy())
+	return text
 }
 
 // SkillInfo is one loaded skill as chat's :skills lists it: its name, the

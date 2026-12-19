@@ -232,6 +232,82 @@ func TestOpenWiresSkills(t *testing.T) {
 	assert.StrContains(t, res.Content, "Steps.")
 }
 
+// TestOpenRescansSkillsWhileRunning: a skill installed, removed or renamed
+// while the runtime is open is seen by the skill tool and chat's :skills
+// without reopening the runtime (suga-sgq7).
+func TestOpenRescansSkillsWhileRunning(t *testing.T) {
+	resetConfig(t)
+	setProviders(t, map[string]any{"openai": map[string]any{"api_key": "k"}})
+	assert.NoErr(t, gkconfig.Set("model", "openai/gpt-4o"))
+	workspace, home, sugaHome := t.TempDir(), t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("SUGA_HOME", sugaHome)
+	writeSkill(t, filepath.Join(home, ".agents", "skills", "shared"), "shared", "User shared skill.")
+	writeSkill(t, filepath.Join(workspace, ".agents", "skills", "demo"), "demo", "Demo skill.")
+
+	allowAll := tools.ApproverFunc(func(context.Context, agentcoreapi.ToolCall, agentcoreapi.Tool) error { return nil })
+	rt, err := Open(context.Background(), Options{Workspace: workspace, RuleCWD: t.TempDir(), Approver: allowAll})
+	assert.Require(t, assert.NoErr(t, err))
+	t.Cleanup(func() { _ = rt.Close() })
+	skillNames := func() []string {
+		var out []string
+		for _, info := range rt.Skills() {
+			out = append(out, info.Name)
+		}
+		return out
+	}
+	call := func(args map[string]any) (*agentcoreapi.ToolResult, error) {
+		return rt.tools.ExecuteTool(context.Background(), agentcoreapi.ToolCall{CallID: "c", Name: "skill", Arguments: args})
+	}
+
+	// Installed while the session runs: the skill tool finds it at once.
+	writeSkill(t, filepath.Join(workspace, ".agents", "skills", "fresh"), "fresh", "Installed later.")
+	res, err := call(map[string]any{"name": "fresh"})
+	assert.Require(t, assert.NoErr(t, err))
+	assert.StrContains(t, res.Content, "# Skill: fresh")
+	res, err = call(map[string]any{"query": "*"})
+	assert.Require(t, assert.NoErr(t, err))
+	assert.StrContains(t, res.Content, "workspace: demo, fresh")
+	// :skills (rt.Skills) rescans the roots too.
+	assert.Eq(t, []string{"demo", "fresh", "shared", "suga-guide"}, skillNames())
+
+	// A workspace skill of the same name now wins over the user root.
+	writeSkill(t, filepath.Join(workspace, ".agents", "skills", "shared"), "shared", "Workspace shared skill.")
+	res, err = call(map[string]any{"query": "shared"})
+	assert.Require(t, assert.NoErr(t, err))
+	assert.StrContains(t, res.Content, "- shared — Workspace shared skill.")
+	res, err = call(map[string]any{"name": "shared"})
+	assert.Require(t, assert.NoErr(t, err))
+	assert.StrContains(t, res.Content, "Directory: "+filepath.Join(workspace, ".agents", "skills", "shared")+"\n")
+	assert.Eq(t, []string{"demo", "fresh", "shared", "suga-guide"}, skillNames())
+
+	// Removed: gone from later calls and from :skills.
+	assert.NoErr(t, os.RemoveAll(filepath.Join(workspace, ".agents", "skills", "fresh")))
+	_, err = call(map[string]any{"name": "fresh"})
+	assert.Err(t, err)
+	assert.Eq(t, []string{"demo", "shared", "suga-guide"}, skillNames())
+}
+
+// TestSegmentSkillsPromptRescans: a new segment's skills listing is rendered
+// from a fresh scan, so a skill installed since the previous segment is listed
+// without reopening the runtime (suga-sgq7).
+func TestSegmentSkillsPromptRescans(t *testing.T) {
+	workspace, home := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("SUGA_HOME", t.TempDir())
+	reg := buildDefaultSkillRegistry(workspace)
+	assert.NotContains(t, segmentSkillsPrompt(reg), "- fresh")
+	writeSkill(t, filepath.Join(workspace, ".agents", "skills", "fresh"), "fresh", "Installed later.")
+	assert.StrContains(t, segmentSkillsPrompt(reg), "- fresh — Installed later.\n")
+	var names []string
+	for _, info := range SkillInfos(nil, reg) {
+		names = append(names, info.Name)
+	}
+	assert.StrContains(t, strings.Join(names, ","), "fresh")
+}
+
 func assertToolNamesEq(t *testing.T, expected []string, actual []string) {
 	t.Helper()
 

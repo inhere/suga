@@ -220,9 +220,13 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 	capabilities.Registry.Register(native.NewSessionSearchTool(ledger))
 	capabilities.Registry.Register(native.NewSessionTimelineTool(ledger))
 	capabilities.Registry.Register(native.NewRecallTool(ledger, inlineOutputBytes()))
-	// Skills are scanned once per process (the built-in ones are released into
+	// Skills are scanned at startup (the built-in ones are released into
 	// <SUGA_HOME>/skills first); the skill tool (read-only, every mode) and the
-	// prompt listing exist only when some skill was found.
+	// prompt listing exist only when some skill was found. The registry is
+	// rescanned in place while the session runs: at a new segment start (the
+	// SkillsSource below), on every skill tool call and on chat's :skills, so a
+	// skill installed meanwhile loads without a restart while the segment's
+	// prompt listing stays frozen for the prefix cache (suga-sgq7).
 	skillReg := buildDefaultSkillRegistry(workspace)
 	if skillReg.Len() > 0 {
 		capabilities.Registry.Register(native.NewSkillTool(skillReg, nativeEnv(workspace, dirs, readDeny).RawBytes))
@@ -454,8 +458,7 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 		// The turn_context event records the session's added directories.
 		AddDirs: func() []string { return dirs.List() },
 		SkillsSource: func() string {
-			text, _ := skillsPrompt(skillReg, readSkillPolicy())
-			return text
+			return segmentSkillsPrompt(skillReg)
 		},
 		SkillsStats: func() personal.SkillsStats {
 			_, stats := skillsPrompt(skillReg, readSkillPolicy())
@@ -511,10 +514,14 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 	rt := &Runtime{Runner: runner, ApprovalMode: opts.ApprovalMode, Registry: capabilities.Registry, PreferredTools: preferredTools,
 		Translator: translator, Language: language,
 		Resident: resident,
-		// :skills lists what the registry holds right now; :context reports the
-		// same resident parts the manifest and the start notice measure, plus what
-		// the visibility layer deferred (the tool table leaves those out).
-		Skills: func() []SkillInfo { return SkillInfos(translator, skillReg) },
+		// :skills lists what the registry holds right now, rescanned when the
+		// command runs; :context reports the same resident parts the manifest and
+		// the start notice measure, plus what the visibility layer deferred (the
+		// tool table leaves those out).
+		Skills: func() []SkillInfo {
+			skillReg.Reload()
+			return SkillInfos(translator, skillReg)
+		},
 		ContextReport: func(rctx context.Context) ContextReport {
 			deferred, loaded := 0, 0
 			if vis != nil {

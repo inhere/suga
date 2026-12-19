@@ -57,4 +57,27 @@ func TestSkillTool(t *testing.T) {
 		_, err := tool.Execute(t.Context(), callWith(map[string]any{}))
 		assert.ErrMsgContains(t, err, "pass name to load a skill or query to search")
 	})
+	t.Run("a skill installed or removed while the tool is held", func(t *testing.T) {
+		liveRoot := t.TempDir()
+		live := NewSkillTool(skills.LoadRoots([]skills.Root{{Dir: liveRoot}}), 0)
+		_, err := live.Execute(t.Context(), callWith(map[string]any{"name": "later"}))
+		assert.Err(t, err)
+
+		// Installed after the registry was loaded: name, query and "*" all see it.
+		dir := filepath.Join(liveRoot, "later")
+		assert.NoErr(t, os.MkdirAll(dir, 0o755))
+		assert.NoErr(t, os.WriteFile(filepath.Join(dir, "SKILL.md"),
+			[]byte("---\nname: later\ndescription: installed later\n---\n# Later\nDo it.\n"), 0o644))
+		assert.StrContains(t, execTool(t, live, map[string]any{"name": "later"}), "# Skill: later\nDirectory: "+dir)
+		assert.StrContains(t, execTool(t, live, map[string]any{"name": "later"}), "# Later\nDo it.")
+		assert.StrContains(t, execTool(t, live, map[string]any{"query": "*"}), "user: later")
+		assert.StrContains(t, execTool(t, live, map[string]any{"query": "installed"}), "- later — installed later")
+
+		// Removed again: the old entry is gone from every lookup.
+		assert.NoErr(t, os.RemoveAll(dir))
+		_, err = live.Execute(t.Context(), callWith(map[string]any{"name": "later"}))
+		assert.Err(t, err)
+		assert.NotContains(t, execTool(t, live, map[string]any{"query": "*"}), "later")
+		assert.StrContains(t, execTool(t, live, map[string]any{"query": "installed"}), "no skill matches")
+	})
 }

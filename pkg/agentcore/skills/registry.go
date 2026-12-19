@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 )
 
@@ -14,11 +15,16 @@ import (
 // (root/<name>/SKILL.md is depth 2; grouped layouts go one level deeper).
 const maxSkillDepth = 3
 
-// Registry holds the skills found at startup. The first registration of a
-// name wins, so roots are loaded in priority order.
+// Registry holds the skills found in the skill roots. The first registration
+// of a name wins, so roots are loaded in priority order. A registry built by
+// LoadRoots remembers its roots and can be rescanned in place with Reload; its
+// methods are safe to call while another goroutine reloads.
 type Registry struct {
+	mu     sync.RWMutex
 	skills []Skill
 	byName map[string]int
+	// roots are the directories the registry was loaded from, kept for Reload.
+	roots []Root
 	// skipped and shadowed are the load diagnostics: a SKILL.md that could not
 	// be parsed, and a skill a higher-priority root kept. They let the manifest
 	// and the chat start notice explain a skill that is installed but absent.
@@ -46,6 +52,8 @@ func (r *Registry) Skipped() []SkippedSkill {
 	if r == nil {
 		return nil
 	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	return append([]SkippedSkill(nil), r.skipped...)
 }
 
@@ -54,6 +62,8 @@ func (r *Registry) Shadowed() []ShadowedSkill {
 	if r == nil {
 		return nil
 	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	return append([]ShadowedSkill(nil), r.shadowed...)
 }
 
@@ -67,6 +77,8 @@ func (r *Registry) Register(s Skill) bool {
 	if key == "" {
 		return false
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if _, dup := r.byName[key]; dup {
 		return false
 	}
@@ -80,6 +92,8 @@ func (r *Registry) Get(name string) (Skill, bool) {
 	if r == nil {
 		return Skill{}, false
 	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	i, ok := r.byName[strings.ToLower(strings.TrimSpace(name))]
 	if !ok {
 		return Skill{}, false
@@ -92,7 +106,9 @@ func (r *Registry) List() []Skill {
 	if r == nil {
 		return nil
 	}
+	r.mu.RLock()
 	out := append([]Skill(nil), r.skills...)
+	r.mu.RUnlock()
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
@@ -102,6 +118,8 @@ func (r *Registry) Len() int {
 	if r == nil {
 		return 0
 	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	return len(r.skills)
 }
 
@@ -115,10 +133,42 @@ type Root struct {
 // LoadRoots scans each root (in priority order) for SKILL.md files and
 // registers them; a later root never replaces an earlier skill of the same
 // name. Missing roots are skipped; an invalid SKILL.md is logged and skipped.
+// The returned registry remembers roots, so Reload can scan them again.
 func LoadRoots(roots []Root) *Registry {
 	reg := NewRegistry()
-	for _, r := range roots {
-		root := r.Dir
+	reg.roots = append([]Root(nil), roots...)
+	reg.scan(roots)
+	return reg
+}
+
+// Reload scans the roots the registry was loaded from again and replaces the
+// registered skills and diagnostics with the result, so a skill added,
+// changed, renamed or removed on disk is seen by the next lookup. Entries
+// added directly with Register and not read from a root are dropped. A
+// registry without roots (NewRegistry) is left unchanged.
+func (r *Registry) Reload() {
+	if r == nil {
+		return
+	}
+	r.mu.RLock()
+	roots := append([]Root(nil), r.roots...)
+	r.mu.RUnlock()
+	if len(roots) == 0 {
+		return
+	}
+	fresh := NewRegistry()
+	fresh.scan(roots)
+	r.mu.Lock()
+	r.skills, r.byName, r.skipped, r.shadowed = fresh.skills, fresh.byName, fresh.skipped, fresh.shadowed
+	r.mu.Unlock()
+}
+
+// scan registers the SKILL.md files found under roots. It runs on a registry
+// that is not shared yet (LoadRoots, or Reload's fresh copy), so it touches the
+// fields directly until Reload publishes them.
+func (r *Registry) scan(roots []Root) {
+	for _, rt := range roots {
+		root := rt.Dir
 		info, err := os.Stat(root)
 		if err != nil || !info.IsDir() {
 			continue
@@ -146,19 +196,18 @@ func LoadRoots(roots []Root) *Registry {
 			s, _, err := ParseFile(path)
 			if err != nil {
 				slog.Warn("skip invalid skill", "path", path, "err", err)
-				reg.skipped = append(reg.skipped, SkippedSkill{Path: path, Err: err.Error()})
+				r.skipped = append(r.skipped, SkippedSkill{Path: path, Err: err.Error()})
 				continue
 			}
-			s.Path, s.Dir, s.Workspace = path, filepath.Dir(path), r.Workspace
-			if !reg.Register(s) {
+			s.Path, s.Dir, s.Workspace = path, filepath.Dir(path), rt.Workspace
+			if !r.Register(s) {
 				// A later root never replaces an earlier skill of the same name;
 				// record both paths so the manifest can say which one won.
-				winner, _ := reg.Get(s.Name)
-				reg.shadowed = append(reg.shadowed, ShadowedSkill{Name: s.Name, Winner: winner.Path, Loser: path})
+				winner, _ := r.Get(s.Name)
+				r.shadowed = append(r.shadowed, ShadowedSkill{Name: s.Name, Winner: winner.Path, Loser: path})
 			}
 		}
 	}
-	return reg
 }
 
 // Search ranks skills against query: each query word found in the name
