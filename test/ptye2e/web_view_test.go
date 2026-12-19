@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -21,7 +22,7 @@ func TestWebView(t *testing.T) {
 	binary := buildSuga(t)
 	server := httptest.NewServer(&fakeLLM{Mode: "text", Delay: 200 * time.Millisecond, Reply: "VIEW_OK"})
 	defer server.Close()
-	work := t.TempDir()
+	work := webViewWorkDir(t)
 	o := chatOpts{Home: t.TempDir(), Work: work, URL: server.URL}
 
 	chat, _ := startChatOpts(t, binary, o)
@@ -204,4 +205,26 @@ func TestWebView(t *testing.T) {
 		ws.waitEntryContains(sid, "来自网页的投递", 20*time.Second))
 
 	exitChat(t, chat)
+}
+
+// webViewWorkDir returns the scenario workspace outside the system temp dir:
+// GET /api/projects hides directories with a tmp component (see
+// TestProjectsExcludeTransientDirs), so a t.TempDir() workspace under Unix /tmp
+// would not be listed.
+func webViewWorkDir(t *testing.T) string {
+	t.Helper()
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := os.MkdirTemp(wd, "webview-work-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Errorf("remove workspace %s: %v", dir, err)
+		}
+	})
+	return dir
 }
