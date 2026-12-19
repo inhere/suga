@@ -35,7 +35,10 @@ func TestDirKey(t *testing.T) {
 	})
 
 	t.Run("case folds only on a case-insensitive file system", func(t *testing.T) {
-		upper, lower := filepath.Join(dir, "ABC"), filepath.Join(dir, "abc")
+		// Resolve the base first: Windows Temp may be a short (RUNNER~1) path,
+		// and NormalizeDir renders the resolved spelling.
+		base := NormalizeDir(dir)
+		upper, lower := filepath.Join(base, "ABC"), filepath.Join(base, "abc")
 		normU, keyU := normalizeDirKey(upper, true)
 		_, keyL := normalizeDirKey(lower, true)
 		assert.Eq(t, keyU, keyL)
