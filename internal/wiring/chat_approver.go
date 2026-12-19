@@ -294,7 +294,7 @@ func (a *chatApprover) scopeFor(call agentcore.ToolCall, tool agentcore.Tool) ap
 	}
 	if call.Name == "shell_exec" {
 		command, _ := call.Arguments["command"].(string)
-		tokens, ok := scopeCommandTokens(command)
+		tokens, ok := approvalrules.CommandTokens(command)
 		if !ok || len(tokens) == 0 {
 			scope.allowAlways = false
 			return scope
@@ -359,44 +359,6 @@ func (a *chatApprover) relativeScopePath(value string) (string, bool) {
 		return "", false
 	}
 	return filepath.ToSlash(relative), true
-}
-
-func scopeCommandTokens(command string) ([]string, bool) {
-	var tokens []string
-	var token strings.Builder
-	var quote byte
-	inToken := false
-	flush := func() {
-		if inToken {
-			tokens = append(tokens, token.String())
-			token.Reset()
-			inToken = false
-		}
-	}
-	for i := 0; i < len(command); i++ {
-		c := command[i]
-		switch {
-		case c == '\'' || c == '"':
-			if quote == 0 {
-				quote = c
-				inToken = true
-			} else if quote == c {
-				quote = 0
-			} else {
-				return nil, false
-			}
-		case c == ' ' && quote == 0:
-			flush()
-		default:
-			token.WriteByte(c)
-			inToken = true
-		}
-	}
-	if quote != 0 {
-		return nil, false
-	}
-	flush()
-	return tokens, true
 }
 
 func scopeTokensText(tokens []string) string {

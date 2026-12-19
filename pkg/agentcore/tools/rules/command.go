@@ -48,11 +48,11 @@ func commandPatternMatches(pattern, command, shell string, windows, requireSafe 
 	if requireSafe && !safeCommand(command, syntax) {
 		return false
 	}
-	patternTokens, ok := commandTokens(pattern)
+	patternTokens, ok := CommandTokens(pattern)
 	if !ok || len(patternTokens) == 0 {
 		return false
 	}
-	commandTokens, ok := commandTokens(command)
+	commandTokens, ok := CommandTokens(command)
 	if !ok || len(commandTokens) == 0 {
 		return false
 	}
@@ -104,7 +104,7 @@ func safeCommand(command string, syntax shellSyntax) bool {
 			return false
 		}
 	}
-	_, ok := commandTokens(command)
+	_, ok := CommandTokens(command)
 	return ok
 }
 
@@ -126,10 +126,10 @@ func allowedCommandByte(c byte, syntax shellSyntax) bool {
 	return false
 }
 
-// commandTokens removes only non-nested grouping quotes. It deliberately treats
+// CommandTokens removes only non-nested grouping quotes. It deliberately treats
 // ASCII space as the sole separator: tabs and other shell whitespace must not be
 // normalized into an allow match.
-func commandTokens(command string) ([]string, bool) {
+func CommandTokens(command string) ([]string, bool) {
 	var tokens []string
 	var token strings.Builder
 	var quote byte

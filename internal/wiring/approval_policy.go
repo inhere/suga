@@ -233,7 +233,7 @@ func approvalScopeKey(policy approvalPolicy, call agentcore.ToolCall, tool agent
 	}
 	if call.Name == "shell_exec" {
 		command, _ := call.Arguments["command"].(string)
-		tokens, ok := scopeCommandTokens(command)
+		tokens, ok := approvalrules.CommandTokens(command)
 		if !ok || len(tokens) == 0 {
 			// An unsafe shell string has no reusable allow_always scope.
 			return ""
