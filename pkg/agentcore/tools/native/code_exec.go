@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/inhere/suga/pkg/agentcore/extproc"
 	"github.com/inhere/suga/pkg/agentcore/internal/proctree"
 	"github.com/inhere/suga/pkg/agentcore/redact"
 	"github.com/inhere/suga/pkg/agentcore/tasks"
@@ -494,9 +495,9 @@ func foregroundOutput(o *handoffOutput, max int) string {
 // variables suga exports to the command on top (extra, read at every call),
 // git and pagers kept from waiting for input.
 func shellEnv(ctx context.Context, extra func(context.Context) []string) []string {
-	env := dropEnv(commandEnv(os.Environ()), exportedEnv)
+	env := extproc.DropEnv(commandEnv(os.Environ()), extproc.ExportedSessionEnv)
 	if extra != nil {
-		env = overrideEnv(env, extra(ctx))
+		env = extproc.OverrideEnv(env, extra(ctx))
 	}
 	return append(env, "GIT_TERMINAL_PROMPT=0", "GIT_PAGER=cat", "PAGER=cat")
 }
@@ -571,63 +572,6 @@ func numberArg(v any) (float64, bool) {
 // own tests, for one) would otherwise act on the agent's configuration.
 var privateEnv = []string{"SUGA_HOME", "SUGA_CONFIG", "SUGA_MODEL"}
 
-// exportedEnv are the session variables suga sets per command. An inherited
-// value (from a nested suga, or from the shell suga was started in) is dropped
-// before the session's own entries go in: a session without a short name, or a
-// command outside a turn, then has no value rather than a foreign one.
-var exportedEnv = []string{"SUGA_SESSION_ID", "SUGA_SESSION_NAME", "SUGA_TURN_ID"}
-
-// dropEnv returns env without the entries named in names (without case).
-func dropEnv(env []string, names []string) []string {
-	out := make([]string, 0, len(env))
-next:
-	for _, kv := range env {
-		name, _, _ := strings.Cut(kv, "=")
-		for _, drop := range names {
-			if strings.EqualFold(name, drop) {
-				continue next
-			}
-		}
-		out = append(out, kv)
-	}
-	return out
-}
-
-// overrideEnv returns env with every name extra sets replaced by extra's value
-// (names compared without case). The inherited entry is dropped rather than
-// shadowed: Unix getenv returns the first match, so a parent's SUGA_SESSION_ID
-// would otherwise win over the session's own one.
-func overrideEnv(env, extra []string) []string {
-	if len(extra) == 0 {
-		return env
-	}
-	out := make([]string, 0, len(env)+len(extra))
-next:
-	for _, kv := range env {
-		name, _, _ := strings.Cut(kv, "=")
-		for _, add := range extra {
-			if addName, _, ok := strings.Cut(add, "="); ok && strings.EqualFold(name, addName) {
-				continue next
-			}
-		}
-		out = append(out, kv)
-	}
-	return append(out, extra...)
-}
-
 // commandEnv returns env without privateEnv (names compared without case:
 // Windows environment names are case-insensitive).
-func commandEnv(env []string) []string {
-	out := make([]string, 0, len(env))
-next:
-	for _, kv := range env {
-		name, _, _ := strings.Cut(kv, "=")
-		for _, p := range privateEnv {
-			if strings.EqualFold(name, p) {
-				continue next
-			}
-		}
-		out = append(out, kv)
-	}
-	return out
-}
+func commandEnv(env []string) []string { return extproc.DropEnv(env, privateEnv) }

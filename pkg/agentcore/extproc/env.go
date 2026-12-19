@@ -43,3 +43,57 @@ func StripCredentials(parent, configured []string) []string {
 	}
 	return append(env, configured...)
 }
+
+// ExportedSessionEnv are the session variables suga exports to child processes
+// (hook commands and shell_exec). An inherited copy of a name is dropped before
+// the session's own entries go in, so a session without a short name (or outside
+// a turn) has no value rather than the parent process's.
+var ExportedSessionEnv = []string{"SUGA_SESSION_ID", "SUGA_SESSION_NAME", "SUGA_TURN_ID"}
+
+// DropEnv returns env without the entries named in names (without case).
+func DropEnv(env []string, names []string) []string {
+	out := make([]string, 0, len(env))
+next:
+	for _, kv := range env {
+		name, _, _ := strings.Cut(kv, "=")
+		for _, drop := range names {
+			if strings.EqualFold(name, drop) {
+				continue next
+			}
+		}
+		out = append(out, kv)
+	}
+	return out
+}
+
+// OverrideEnv returns env with every name extra sets replaced by extra's value
+// (names compared without case). The inherited entry is dropped rather than
+// shadowed: Unix getenv returns the first match, so a parent's value would
+// otherwise win over the process's own one.
+func OverrideEnv(env, extra []string) []string {
+	if len(extra) == 0 {
+		return env
+	}
+	out := make([]string, 0, len(env)+len(extra))
+next:
+	for _, kv := range env {
+		name, _, _ := strings.Cut(kv, "=")
+		for _, add := range extra {
+			if addName, _, ok := strings.Cut(add, "="); ok && strings.EqualFold(name, addName) {
+				continue next
+			}
+		}
+		out = append(out, kv)
+	}
+	return append(out, extra...)
+}
+
+// EnvHas reports whether pairs sets name (without case).
+func EnvHas(pairs []string, name string) bool {
+	for _, kv := range pairs {
+		if k, _, ok := strings.Cut(kv, "="); ok && strings.EqualFold(k, name) {
+			return true
+		}
+	}
+	return false
+}

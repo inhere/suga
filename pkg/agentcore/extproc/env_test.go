@@ -23,3 +23,24 @@ func TestStripCredentials(t *testing.T) {
 		assert.NotContains(t, env, "ANTHROPIC_API_KEY=a")
 	})
 }
+
+// TestEnvHelpers pins the env list helpers shared by hooks and shell_exec:
+// names are compared without case and an inherited entry is dropped before it
+// is overridden.
+func TestEnvHelpers(t *testing.T) {
+	env := []string{"PATH=/bin", "SUGA_SESSION_ID=parent", "suga_home=/h", "SUGA_HOME=/h2", "GOFER_SESSION_ID=g"}
+	extra := []string{"SUGA_SESSION_ID=sess-1", "SUGA_TURN_ID=turn-1"}
+
+	t.Run("DropEnv drops names without case", func(t *testing.T) {
+		assert.Eq(t, []string{"PATH=/bin", "GOFER_SESSION_ID=g"}, DropEnv(env, []string{"SUGA_SESSION_ID", "SUGA_HOME"}))
+	})
+	t.Run("OverrideEnv replaces inherited entries and appends new ones", func(t *testing.T) {
+		assert.Eq(t, []string{"PATH=/bin", "suga_home=/h", "SUGA_HOME=/h2", "GOFER_SESSION_ID=g", "SUGA_SESSION_ID=sess-1", "SUGA_TURN_ID=turn-1"}, OverrideEnv(env, extra))
+		assert.Eq(t, env, OverrideEnv(env, nil))
+	})
+	t.Run("EnvHas checks names without case", func(t *testing.T) {
+		assert.True(t, EnvHas(extra, "suga_session_id"))
+		assert.False(t, EnvHas(extra, "SUGA_SESSION_NAME"))
+		assert.False(t, EnvHas(nil, "SUGA_SESSION_ID"))
+	})
+}

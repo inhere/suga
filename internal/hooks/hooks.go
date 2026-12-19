@@ -29,6 +29,7 @@ import (
 
 	appconfig "github.com/inhere/suga/internal/config"
 	agentcoreapi "github.com/inhere/suga/pkg/agentcore/api"
+	"github.com/inhere/suga/pkg/agentcore/extproc"
 )
 
 // Event is one hook invocation payload.
@@ -536,65 +537,16 @@ func hookEnv(ctx context.Context, sessionID string, extra func(context.Context) 
 	if extra != nil {
 		pairs = extra(ctx)
 	}
-	if sessionID != "" && !envHas(pairs, envSessionID) {
+	if sessionID != "" && !extproc.EnvHas(pairs, envSessionID) {
 		pairs = append(pairs, envSessionID+"="+sessionID)
 	}
-	env := dropEnv(os.Environ(), exportedEnv)
-	if len(pairs) == 0 {
-		return env
-	}
-	out := make([]string, 0, len(env)+len(pairs))
-next:
-	for _, kv := range env {
-		name, _, _ := strings.Cut(kv, "=")
-		for _, add := range pairs {
-			if addName, _, ok := strings.Cut(add, "="); ok && strings.EqualFold(name, addName) {
-				continue next
-			}
-		}
-		out = append(out, kv)
-	}
-	return append(out, pairs...)
+	env := extproc.DropEnv(os.Environ(), extproc.ExportedSessionEnv)
+	return extproc.OverrideEnv(env, pairs)
 }
 
-// The session variables hookEnv adds; SUGA_SESSION_ID is also what the event's
-// session_id says. GOFER_SESSION_ID is not touched: it is gofer's own name.
-const (
-	envSessionID   = "SUGA_SESSION_ID"
-	envSessionName = "SUGA_SESSION_NAME"
-	envTurnID      = "SUGA_TURN_ID"
-)
-
-// exportedEnv are the names hookEnv sets: an inherited value is dropped before
-// them, so a session without a short name (or outside a turn) has no value, not
-// the one of a parent process.
-var exportedEnv = []string{envSessionID, envSessionName, envTurnID}
-
-// dropEnv returns env without the entries named in names (without case).
-func dropEnv(env []string, names []string) []string {
-	out := make([]string, 0, len(env))
-next:
-	for _, kv := range env {
-		name, _, _ := strings.Cut(kv, "=")
-		for _, drop := range names {
-			if strings.EqualFold(name, drop) {
-				continue next
-			}
-		}
-		out = append(out, kv)
-	}
-	return out
-}
-
-// envHas reports whether pairs sets name (without case).
-func envHas(pairs []string, name string) bool {
-	for _, kv := range pairs {
-		if k, _, ok := strings.Cut(kv, "="); ok && strings.EqualFold(k, name) {
-			return true
-		}
-	}
-	return false
-}
+// envSessionID is the one session variable hookEnv fills in from the event's
+// session_id; GOFER_SESSION_ID is not touched (it is gofer's own name).
+const envSessionID = "SUGA_SESSION_ID"
 
 // limitedBuffer keeps at most noticeLimit bytes of a hook's stderr.
 type limitedBuffer struct{ bytes.Buffer }
