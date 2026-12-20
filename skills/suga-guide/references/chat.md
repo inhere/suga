@@ -106,7 +106,7 @@ Local commands, keys, steering, `!` local commands, model switching, resume prev
 
 ## Resume preview and crash recovery
 
-- When resuming an existing session (`--resume <id>`, or `--session-id <id>` pointing at an existing session), before the first prompt the last model reply with body text of that session is shown: a dim "上一次回复：" (last reply:) tells it apart; if too long only the last 40 lines are shown together with a `suga inspect trace` command; when the last turn was interrupted or failed a sentence "上一回合未正常结束" (the last turn did not end normally) is added. Display only: no model call, no session entry.
+- When resuming an existing session (`--resume <id>`, or `--session-id <id>` pointing at an existing session), before the first prompt the last model reply with body text of that session is shown: a dim "上一次回复：" (last reply:) tells it apart; if too long only the last 100 lines are shown together with a `suga inspect trace` command; when the last turn was interrupted or failed a sentence "上一回合未正常结束" (the last turn did not end normally) is added. Display only: no model call, no session entry.
 - After a process is force-killed (kill -9, crash) the session stays in `running`; at the first prompt input after resuming it is first restored to `open` (shows "上一回合异常中断，已恢复会话" — the last turn was interrupted abnormally, session restored — and the interrupted turn is recorded as `cancelled`) and then a new turn starts normally. Behavior is unchanged when a live process is running that session: it is still refused.
 - For the checks when resuming from another directory see `references/sessions.md`.
 

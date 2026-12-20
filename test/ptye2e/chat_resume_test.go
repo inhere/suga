@@ -14,10 +14,10 @@ import (
 
 const (
 	resumeTail  = "SMOKE_RESUME_TAIL"
-	resumeNum   = 50
+	resumeNum   = 150
 	resumeTotal = resumeNum + 1
-	// Lines of the reply chat does not show: the preview is the last 40.
-	resumeOmitted    = resumeTotal - 40
+	// Lines of the reply chat does not show: the preview is the last 100.
+	resumeOmitted    = resumeTotal - 100
 	resumeLabel      = "上一次回复："
 	resumeIncomplete = "上一回合未正常结束"
 	resumeRecovered  = "已恢复会话"
@@ -32,7 +32,7 @@ func resumeReply() string {
 }
 
 // TestChatResume ports scripts/ptysmoke/chat_resume.py: a chat resumed after the
-// process that ran its last turn was killed. The fake model (text mode, a 51-line
+// process that ran its last turn was killed. The fake model (text mode, a 151-line
 // reply, 1s delay) answers once; a second turn is killed while the model is asked
 // for it, leaving the session running. Chat runs with colors ON (the label is dim,
 // the reply goes through the markdown renderer).

@@ -80,7 +80,7 @@ func TestRendererLastReply(t *testing.T) {
 		assert.Eq(t, "上一次回复：\n上一回合未正常结束\n▣ 回答\n", out.String())
 	})
 	t.Run("a long reply shows its last lines with a trace hint", func(t *testing.T) {
-		lines := make([]string, 45)
+		lines := make([]string, replyTailLines+5)
 		for i := range lines {
 			lines[i] = fmt.Sprintf("line%02d", i+1)
 		}
@@ -90,7 +90,7 @@ func TestRendererLastReply(t *testing.T) {
 		assert.StrContains(t, got, "已截断前 5 行，完整记录见 suga inspect trace sess_1\n")
 		assert.StrNotContains(t, got, "line05")
 		assert.StrContains(t, got, "▣ line06\n")
-		assert.StrContains(t, got, "line45\n")
+		assert.StrContains(t, got, fmt.Sprintf("line%02d\n", replyTailLines+5))
 	})
 	t.Run("exactly the line limit is shown whole", func(t *testing.T) {
 		lines := make([]string, replyTailLines)
